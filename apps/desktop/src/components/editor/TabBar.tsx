@@ -366,7 +366,7 @@ export function TabBar({
               {PAGE_ICONS[activePage]}
               {PAGE_LABELS[activePage]}
               {EXPERIMENTAL_PAGES.has(activePage) && (
-                <span className="rounded bg-amber-500/20 px-1 py-0.5 font-medium text-[9px] text-amber-500">
+                <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-600 text-xs dark:text-amber-400">
                   Experimental
                 </span>
               )}
@@ -379,7 +379,7 @@ export function TabBar({
               <ChevronDown className="size-3 opacity-50" />
             </DropdownMenuTrigger>
           </div>
-          <DropdownMenuContent align="start" side="bottom">
+          <DropdownMenuContent align="start" className="min-w-52" side="bottom">
             {(
               [
                 "gallery",
@@ -405,7 +405,7 @@ export function TabBar({
                   {PAGE_ICONS[p]}
                   {PAGE_LABELS[p]}
                   {EXPERIMENTAL_PAGES.has(p) && (
-                    <span className="ml-1 rounded bg-amber-500/20 px-1 py-0.5 font-medium text-[9px] text-amber-500">
+                    <span className="ml-auto shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-600 text-xs dark:text-amber-400">
                       Experimental
                     </span>
                   )}
