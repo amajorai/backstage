@@ -1,4 +1,6 @@
 import { applySvgColorMap } from "@/components/editor/svg-properties";
+import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
+import { regularPolygonPoints, starShapePoints } from "@/lib/layer-geometry";
 import type { Layer, LayerAdjustments } from "@/stores/use-editor-store";
 
 function wordWrapLines(
@@ -23,6 +25,19 @@ function wordWrapLines(
         current = word;
       } else {
         current = test;
+      }
+      // Only a lone word can overflow here: break it by characters, as
+      // Konva's wrap "word" does when no space fits (B34)
+      while (current.length > 1 && ctx.measureText(current).width > maxWidth) {
+        let cut = current.length - 1;
+        while (
+          cut > 1 &&
+          ctx.measureText(current.slice(0, cut)).width > maxWidth
+        ) {
+          cut--;
+        }
+        result.push(current.slice(0, cut));
+        current = current.slice(cut);
       }
     }
     result.push(current);
@@ -91,8 +106,15 @@ export async function renderLayersToCanvas(
   // Clear canvas
   ctx.clearRect(0, 0, width, height);
 
+  // Children of hidden groups are hidden on canvas (KonvaCanvas renderLayer),
+  // so skip them here too (B36)
+  const hiddenGroupIds = new Set(
+    layers.filter((l) => l.type === "group" && !l.visible).map((l) => l.id)
+  );
+
   for (const layer of layers) {
     if (!layer.visible) continue;
+    if (layer.groupId && hiddenGroupIds.has(layer.groupId)) continue;
 
     ctx.save();
 
@@ -105,35 +127,56 @@ export async function renderLayersToCanvas(
     if (layer.type === "shape") {
       ctx.fillStyle = layer.fill;
       if (layer.shapeType === "rect") {
-        if (layer.cornerRadius) {
-          // Simplified rounded rect
-          ctx.beginPath();
-          ctx.roundRect(0, 0, layer.width, layer.height, layer.cornerRadius);
-          ctx.fill();
-        } else {
-          ctx.fillRect(0, 0, layer.width, layer.height);
-        }
-        if (layer.strokeWidth > 0) {
-          ctx.strokeStyle = layer.stroke;
-          ctx.lineWidth = layer.strokeWidth;
-          ctx.strokeRect(0, 0, layer.width, layer.height);
-        }
-      } else if (layer.shapeType === "ellipse") {
+        // One path for fill and stroke so a rounded rect gets a rounded
+        // border; no stroke for an empty colour, like Konva (B33)
         ctx.beginPath();
-        ctx.ellipse(
-          layer.width / 2,
-          layer.height / 2,
-          layer.width / 2,
-          layer.height / 2,
-          0,
-          0,
-          Math.PI * 2
-        );
+        if (layer.cornerRadius) {
+          ctx.roundRect(0, 0, layer.width, layer.height, layer.cornerRadius);
+        } else {
+          ctx.rect(0, 0, layer.width, layer.height);
+        }
         ctx.fill();
-        if (layer.strokeWidth > 0) {
+        if (layer.strokeWidth > 0 && layer.stroke) {
           ctx.strokeStyle = layer.stroke;
           ctx.lineWidth = layer.strokeWidth;
           ctx.stroke();
+        }
+      } else if (layer.shapeType === "ellipse") {
+        // Konva's Ellipse is centred on the layer's x/y (layer-renderers.tsx
+        // passes x/y with radiusX = width / 2), so draw around (0, 0) (B30).
+        ctx.beginPath();
+        ctx.ellipse(0, 0, layer.width / 2, layer.height / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (layer.strokeWidth > 0 && layer.stroke) {
+          ctx.strokeStyle = layer.stroke;
+          ctx.lineWidth = layer.strokeWidth;
+          ctx.stroke();
+        }
+      } else if (layer.shapeType === "polygon" || layer.shapeType === "star") {
+        // Same geometry as Konva RegularPolygon / Star in layer-renderers.tsx:
+        // centred on x/y, radius = min(width, height) / 2 (B29, B30).
+        const outerRadius = Math.min(layer.width, layer.height) / 2;
+        const points =
+          layer.shapeType === "polygon"
+            ? regularPolygonPoints(outerRadius, layer.sides ?? 6)
+            : starShapePoints(
+                outerRadius,
+                outerRadius * (layer.innerRadiusRatio ?? 0.5),
+                layer.starPoints ?? 5
+              );
+        if (points.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+          for (const p of points.slice(1)) {
+            ctx.lineTo(p.x, p.y);
+          }
+          ctx.closePath();
+          ctx.fill();
+          if (layer.strokeWidth > 0 && layer.stroke) {
+            ctx.strokeStyle = layer.stroke;
+            ctx.lineWidth = layer.strokeWidth;
+            ctx.stroke();
+          }
         }
       }
     } else if (
@@ -141,6 +184,7 @@ export async function renderLayersToCanvas(
       layer.type === "draw" ||
       layer.type === "animated-image"
     ) {
+      const imageLayer = layer.type === "image" ? layer : null;
       const img = new Image();
       // For animated images, use the current frame or the first frame
       if (layer.type === "animated-image") {
@@ -176,6 +220,60 @@ export async function renderLayersToCanvas(
             }
           }
 
+          // Flip like ImageLayerComponent's inner group (scale -1 with offset
+          // = size); the clip below is then in flipped space too, as on
+          // canvas. The layer's ctx.save/restore undoes it (B32).
+          if (
+            imageLayer &&
+            (imageLayer.flipHorizontal || imageLayer.flipVertical)
+          ) {
+            ctx.translate(
+              imageLayer.flipHorizontal ? layer.width : 0,
+              imageLayer.flipVertical ? layer.height : 0
+            );
+            ctx.scale(
+              imageLayer.flipHorizontal ? -1 : 1,
+              imageLayer.flipVertical ? -1 : 1
+            );
+          }
+
+          // Fill mode like ImageLayerComponent: "fill" crops the bitmap to
+          // the box aspect, "fit" letterboxes it; "stretch" fills the box (B32)
+          const drawSource = (): void => {
+            const mode = imageLayer?.fillMode ?? "stretch";
+            const nw = img.naturalWidth;
+            const nh = img.naturalHeight;
+            if (!imageLayer || mode === "stretch" || !(nw > 0 && nh > 0)) {
+              ctx.drawImage(source, 0, 0, layer.width, layer.height);
+              return;
+            }
+            const m = getLayerBitmapMapping(imageLayer, nw, nh);
+            if (mode === "fill") {
+              // source may be the sharpened offscreen canvas at another size
+              const fx = source.width / nw;
+              const fy = source.height / nh;
+              ctx.drawImage(
+                source,
+                m.originX * fx,
+                m.originY * fy,
+                layer.width * m.kx * fx,
+                layer.height * m.ky * fy,
+                0,
+                0,
+                layer.width,
+                layer.height
+              );
+              return;
+            }
+            ctx.drawImage(
+              source,
+              -m.originX / m.kx,
+              -m.originY / m.ky,
+              nw / m.kx,
+              nh / m.ky
+            );
+          };
+
           if (filterStr) ctx.filter = filterStr;
           const cornerRadius = "cornerRadius" in layer ? layer.cornerRadius : 0;
           if (cornerRadius) {
@@ -183,10 +281,10 @@ export async function renderLayersToCanvas(
             ctx.beginPath();
             ctx.roundRect(0, 0, layer.width, layer.height, cornerRadius);
             ctx.clip();
-            ctx.drawImage(source, 0, 0, layer.width, layer.height);
+            drawSource();
             ctx.restore();
           } else {
-            ctx.drawImage(source, 0, 0, layer.width, layer.height);
+            drawSource();
           }
           if (filterStr) ctx.filter = "none";
           resolve(null);
@@ -228,12 +326,17 @@ export async function renderLayersToCanvas(
 
       // Glow overrides shadow
       const hasGlow = (layer.glowSize ?? 0) > 0 && layer.glowColor;
+      // A hard shadow (offset, blur 0) shows on canvas, so export it too (B34)
+      const hasTextShadow =
+        layer.shadowBlur > 0 ||
+        (layer.shadowOffsetX ?? 0) !== 0 ||
+        (layer.shadowOffsetY ?? 0) !== 0;
       if (hasGlow) {
         ctx.shadowColor = layer.glowColor ?? "transparent";
         ctx.shadowBlur = layer.glowSize ?? 0;
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 0;
-      } else if (layer.shadowBlur > 0) {
+      } else if (hasTextShadow) {
         ctx.shadowColor = layer.shadowColor;
         ctx.shadowBlur = layer.shadowBlur;
         ctx.shadowOffsetX = layer.shadowOffsetX;
@@ -244,6 +347,14 @@ export async function renderLayersToCanvas(
       const lines = wordWrapLines(ctx, displayText, layer.width);
       const lineHeightPx = layer.fontSize * lineH;
 
+      // With ctx.textAlign "center"/"right" the x passed to fillText is the
+      // centre/right edge, so anchor it inside the text box like Konva does
+      // (box width = layer.width ?? 300, as in layer-renderers.tsx) (B31).
+      const textBoxWidth = layer.width ?? 300;
+      let anchorX = 0;
+      if (layer.align === "center") anchorX = textBoxWidth / 2;
+      else if (layer.align === "right") anchorX = textBoxWidth;
+
       // Background
       if (
         layer.backgroundColor &&
@@ -251,9 +362,9 @@ export async function renderLayersToCanvas(
         !layer.backgroundColor.match(/,\s*0\)$/)
       ) {
         const pad = layer.backgroundPadding ?? 4;
-        const maxWidth = Math.max(
-          ...lines.map((l) => ctx.measureText(l).width)
-        );
+        // Konva sizes the background to the Text node's box width
+        // (layer-renderers.tsx bgSize.width), not the longest line (B34).
+        const maxWidth = textBoxWidth;
         const totalHeight = lines.length * lineHeightPx;
         ctx.save();
         ctx.shadowColor = "transparent";
@@ -280,7 +391,7 @@ export async function renderLayersToCanvas(
           ctx.shadowBlur = layer.glowSize ?? 0;
           ctx.shadowOffsetX = 0;
           ctx.shadowOffsetY = 0;
-        } else if (layer.shadowBlur > 0) {
+        } else if (hasTextShadow) {
           ctx.shadowColor = layer.shadowColor;
           ctx.shadowBlur = layer.shadowBlur;
           ctx.shadowOffsetX = layer.shadowOffsetX;
@@ -291,12 +402,16 @@ export async function renderLayersToCanvas(
       ctx.fillStyle = layer.fill;
       for (let i = 0; i < lines.length; i++) {
         const y = i * lineHeightPx;
-        ctx.fillText(lines[i], 0, y);
+        ctx.fillText(lines[i], anchorX, y);
 
         // Underline / strikethrough
         if (layer.textDecoration) {
           const metrics = ctx.measureText(lines[i]);
           const tw = metrics.width;
+          // Left edge of this line's glyphs for the current alignment
+          let lineStartX = 0;
+          if (layer.align === "center") lineStartX = anchorX - tw / 2;
+          else if (layer.align === "right") lineStartX = anchorX - tw;
           ctx.save();
           ctx.shadowColor = "transparent";
           ctx.shadowBlur = 0;
@@ -305,15 +420,15 @@ export async function renderLayersToCanvas(
           if (layer.textDecoration.includes("underline")) {
             const uy = y + layer.fontSize * 1.1;
             ctx.beginPath();
-            ctx.moveTo(0, uy);
-            ctx.lineTo(tw, uy);
+            ctx.moveTo(lineStartX, uy);
+            ctx.lineTo(lineStartX + tw, uy);
             ctx.stroke();
           }
           if (layer.textDecoration.includes("line-through")) {
             const sy = y + layer.fontSize * 0.55;
             ctx.beginPath();
-            ctx.moveTo(0, sy);
-            ctx.lineTo(tw, sy);
+            ctx.moveTo(lineStartX, sy);
+            ctx.lineTo(lineStartX + tw, sy);
             ctx.stroke();
           }
           ctx.restore();
@@ -324,7 +439,7 @@ export async function renderLayersToCanvas(
         ctx.strokeStyle = layer.stroke;
         ctx.lineWidth = layer.strokeWidth;
         for (let i = 0; i < lines.length; i++) {
-          ctx.strokeText(lines[i], 0, i * lineHeightPx);
+          ctx.strokeText(lines[i], anchorX, i * lineHeightPx);
         }
       }
     }

@@ -137,11 +137,13 @@ export function LayersPanel() {
     activeLayerIds,
     updateLayer,
     removeLayer,
+    removeLayers,
     setActiveLayers,
     toggleLayerSelection,
     reorderLayers,
     addEmptyLayer,
     duplicateLayer,
+    duplicateLayers,
     copyLayers,
     pasteLayers,
     pushHistory,
@@ -332,19 +334,33 @@ export function LayersPanel() {
           currentDropIntoGroupId,
         } = dragState.current;
         const draggingLayer = layers[fromRealIdx];
+        const target = layers[currentDropRealIdx];
         if (
           currentDropIntoGroupId &&
           draggingLayer &&
+          draggingLayer.type !== "group" &&
           draggingLayer.id !== currentDropIntoGroupId
         ) {
           moveLayerToGroup(draggingLayer.id, currentDropIntoGroupId);
         } else if (
-          !currentDropIntoGroupId &&
-          draggingLayer?.groupId &&
-          fromRealIdx !== currentDropRealIdx
+          draggingLayer &&
+          target?.type === "group" &&
+          target.id !== draggingLayer.id
         ) {
-          moveLayerToGroup(draggingLayer.id, null);
+          // A group row stands for its whole span: above the row is above the
+          // group, below the row is the top of its children. A group is never
+          // dropped into another group (this panel shows one level) (B9)
+          const end = getSpanEnd(layers, currentDropRealIdx);
+          const into =
+            currentDropPosition === "after" && draggingLayer.type !== "group";
+          reorderLayers(
+            fromRealIdx,
+            fromRealIdx < end ? end - 1 : end,
+            into ? target.id : (target.groupId ?? null)
+          );
         } else if (fromRealIdx !== currentDropRealIdx) {
+          // reorderLayers sets or clears groupId by where the layer lands, so
+          // a layer dragged out of a group stays at the drop spot (B9, B47)
           const adjustedTarget =
             currentDropPosition === "after"
               ? currentDropRealIdx - 1
@@ -837,7 +853,8 @@ export function LayersPanel() {
               disabled={activeLayerIds.length === 0}
               onClick={() => {
                 sounds.click();
-                for (const id of activeLayerIds) duplicateLayer(id);
+                // One undo step, groups copied whole (B5)
+                duplicateLayers(activeLayerIds);
               }}
               type="button"
             >
@@ -853,7 +870,8 @@ export function LayersPanel() {
               disabled={activeLayerIds.length === 0 || layers.length <= 1}
               onClick={() => {
                 sounds.delete_();
-                for (const id of activeLayerIds) removeLayer(id);
+                // One undo step, and locked layers are kept (B5)
+                removeLayers(activeLayerIds);
               }}
               type="button"
             >

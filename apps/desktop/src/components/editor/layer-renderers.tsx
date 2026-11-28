@@ -727,6 +727,11 @@ function DrawLayerComponent(
   if (!(image && image.crossOrigin)) {
     image = new window.Image();
     image.crossOrigin = "anonymous";
+    // Data URLs decode asynchronously: redraw once loaded, or the paint
+    // layer stays blank until something else redraws (B45)
+    image.onload = () => {
+      nodeRef.current?.getLayer()?.batchDraw();
+    };
     image.src = layer.dataUrl;
     imageCache.current.set(layer.dataUrl, image);
   }

@@ -36,6 +36,8 @@ interface TextPropertiesProps {
   fontFamilies: string[];
   onUpdate: (updates: Partial<Layer>) => void;
   onRefreshFonts: () => void;
+  /** Several text layers selected: per-layer content is not shown. */
+  multi?: boolean;
 }
 
 export function TextProperties({
@@ -43,6 +45,7 @@ export function TextProperties({
   fontFamilies,
   onUpdate,
   onRefreshFonts,
+  multi = false,
 }: TextPropertiesProps) {
   const [openFont, setOpenFont] = useState(false);
   const [searchFont, setSearchFont] = useState("");
@@ -122,15 +125,19 @@ export function TextProperties({
 
   return (
     <>
-      {/* Text content */}
-      <div>
-        <label className="mb-1 block text-muted-foreground text-xs">Text</label>
-        <Input
-          className="h-8"
-          onChange={(e) => onUpdate({ text: e.target.value })}
-          value={layer.text}
-        />
-      </div>
+      {/* Text content (one layer only: each text keeps its own words) */}
+      {!multi && (
+        <div>
+          <label className="mb-1 block text-muted-foreground text-xs">
+            Text
+          </label>
+          <Input
+            className="h-8"
+            onChange={(e) => onUpdate({ text: e.target.value })}
+            value={layer.text}
+          />
+        </div>
+      )}
 
       {/* Font family */}
       <div>

@@ -1,4 +1,24 @@
 import { create } from "zustand";
+import {
+  type AlignEdge,
+  type DistributeAxis,
+  type DistributeMode,
+  type LayerMoves,
+  planAlign,
+  planDistribute,
+  planTranslate,
+} from "@/lib/layer-geometry";
+import {
+  buildParentMap,
+  cloneLayersWithNewIds,
+  collectCopyLayers,
+  duplicateUnits,
+  isDescendantOf,
+  moveUnitStep,
+  moveUnitToEdge,
+  reorderStack,
+} from "@/lib/layer-stack";
+import { measureTextLayer } from "@/lib/text-measure";
 
 // Base layer properties
 interface BaseLayer {
@@ -271,8 +291,22 @@ interface EditorState {
   copyLayers: () => void;
   pasteLayers: () => void;
   duplicateLayer: (id: string) => void;
+  /** Duplicate the selection (groups whole) in one undo step; selects the copies. */
+  duplicateLayers: (ids: string[]) => void;
   setLayerAsBackground: (id: string) => void;
   updateLayer: (id: string, updates: Partial<Layer>) => void;
+  /** Several layers, each with its own changes, in one store update (no history). */
+  updateLayersMap: (updates: Record<string, Partial<Layer>>) => void;
+  // Arrange (P1): each call is one undo step; locked layers never move
+  /** Align the selection (one unit: to the canvas). Several edges = one step. */
+  alignLayers: (ids: string[], edges: AlignEdge[]) => void;
+  distributeLayers: (
+    ids: string[],
+    axis: DistributeAxis,
+    mode: DistributeMode
+  ) => void;
+  /** Move by (dx, dy); a burst of nudges is one undo step. */
+  nudgeLayers: (ids: string[], dx: number, dy: number) => void;
   // Page CRUD
   addPage: () => void;
   removePage: (index: number) => void;
@@ -303,7 +337,17 @@ interface EditorState {
   setSelectActiveLayerOnly: (value: boolean) => void;
   // Ordering
   moveLayer: (id: string, direction: "up" | "down") => void;
-  reorderLayers: (fromIndex: number, toIndex: number) => void;
+  /**
+   * Splice-style move; a group moves whole. The moved unit's group follows
+   * the drop slot, or `parentId` when given (null: page level).
+   */
+  reorderLayers: (
+    fromIndex: number,
+    toIndex: number,
+    parentId?: string | null
+  ) => void;
+  /** Bring to front / send to back among the layer's siblings (groups whole). */
+  arrangeLayer: (id: string, edge: "front" | "back") => void;
   // Canvas
   setCanvasSize: (width: number, height: number) => void;
   reset: () => void;
@@ -318,6 +362,58 @@ interface EditorState {
   _syncLayers: (pages: Page[], activeIndex: number) => void;
   resetHistoryIndex: (index: number) => void;
 }
+
+// Selection after undo/redo/jump: drop ids of layers that do not exist in the
+// restored page, so panels and shortcuts never target a missing layer (B4)
+const keepExistingLayerIds = (ids: string[], layers: Layer[]): string[] => {
+  const existing = new Set(layers.map((l) => l.id));
+  return ids.filter((id) => existing.has(id));
+};
+
+const ALIGN_LABELS: Record<AlignEdge, string> = {
+  left: "Align Left",
+  center: "Align Center",
+  right: "Align Right",
+  top: "Align Top",
+  middle: "Align Middle",
+  bottom: "Align Bottom",
+};
+
+const alignLabel = (edges: AlignEdge[]): string => {
+  const isCentreBoth =
+    edges.length === 2 && edges.includes("center") && edges.includes("middle");
+  if (isCentreBoth) {
+    return "Center";
+  }
+  return edges.length === 1 ? ALIGN_LABELS[edges[0]] : "Align";
+};
+
+/** Offset of pasted and duplicated copies, so they are visible at once. */
+const PASTE_OFFSET = 20;
+
+/** Arrow keys pressed within this pause belong to one nudge undo step. */
+const NUDGE_BURST_MS = 1000;
+// Last nudge: which layers, when, and the history index right after it. Any
+// other history change in between (an edit, undo) starts a new step.
+let lastNudge = { key: "", at: 0, historyIndex: Number.NaN };
+
+/** Pages with x/y replaced for the moved layers of the active page. */
+const pagesWithMoves = (
+  pages: Page[],
+  activePageIndex: number,
+  moves: LayerMoves
+): Page[] => {
+  const newPages = [...pages];
+  const page = newPages[activePageIndex];
+  newPages[activePageIndex] = {
+    ...page,
+    layers: page.layers.map((l) => {
+      const to = moves.get(l.id);
+      return to ? ({ ...l, x: to.x, y: to.y } as Layer) : l;
+    }),
+  };
+  return newPages;
+};
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   pages: [{ id: crypto.randomUUID(), layers: [] }],
@@ -670,12 +766,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const { pages, activePageIndex, activeLayerIds } = get();
     const newPages = [...pages];
     const currentCallback = newPages[activePageIndex];
-    const isGroup =
-      currentCallback.layers.find((l) => l.id === id)?.type === "group";
-
-    const newLayers = isGroup
-      ? currentCallback.layers.filter((l) => l.id !== id && l.groupId !== id)
-      : currentCallback.layers.filter((l) => l.id !== id);
+    // A group goes with all its descendants (nested groups too)
+    const parents = buildParentMap(currentCallback.layers);
+    const newLayers = currentCallback.layers.filter(
+      (l) => l.id !== id && !isDescendantOf(parents, l.id, id)
+    );
 
     const removedIds = new Set(
       currentCallback.layers
@@ -693,7 +788,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   removeLayers: (ids) => {
-    get().pushHistory("Delete Layers");
     const { pages, activePageIndex, activeLayerIds } = get();
     const newPages = [...pages];
     const currentCallback = newPages[activePageIndex];
@@ -708,11 +802,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (safeIdsToRemove.size === 0) {
       return;
     }
+    // Pushed after the no-op guard so nothing-to-do adds no undo step (B2)
+    get().pushHistory("Delete Layers");
 
-    // Also remove children of any groups being removed
-    const groupIdsToRemove = new Set(
-      layersToRemove.filter((l) => l.type === "group").map((l) => l.id)
-    );
+    // Also remove all descendants of any groups being removed
+    const groupIdsToRemove = layersToRemove
+      .filter((l) => l.type === "group")
+      .map((l) => l.id);
+    const parents = buildParentMap(currentCallback.layers);
 
     newPages[activePageIndex] = {
       ...currentCallback,
@@ -720,7 +817,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         (l) =>
           !(
             safeIdsToRemove.has(l.id) ||
-            (l.groupId && groupIdsToRemove.has(l.groupId))
+            groupIdsToRemove.some((g) => isDescendantOf(parents, l.id, g))
           )
       ),
     };
@@ -734,10 +831,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   copyLayers: () => {
     const { layers, activeLayerIds } = get();
-    const activeIdSet = new Set(activeLayerIds);
-    const layersToCopy = layers.filter(
-      (l) => activeIdSet.has(l.id) && !l.locked
-    );
+    // A selected group is copied with its whole span (B7)
+    const layersToCopy = collectCopyLayers(layers, activeLayerIds);
 
     if (layersToCopy.length > 0) {
       const clipped: Layer[] = JSON.parse(JSON.stringify(layersToCopy));
@@ -765,20 +860,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const newPages = [...pages];
     const currentCallback = newPages[activePageIndex];
 
-    // Remap group IDs so pasted children still reference pasted group headers
-    const groupIdMap = new Map<string, string>();
-    const newLayers = clipboard
-      .map((layer) => {
-        const newId = crypto.randomUUID();
-        if (layer.type === "group") groupIdMap.set(layer.id, newId);
-        return { ...layer, id: newId, x: layer.x + 20, y: layer.y + 20 };
-      })
-      .map((layer) => {
-        if (layer.groupId && groupIdMap.has(layer.groupId)) {
-          return { ...layer, groupId: groupIdMap.get(layer.groupId) };
-        }
-        return layer;
-      }) as Layer[];
+    // New ids; pasted children point to their pasted header, and a child
+    // copied without its group does not claim the original group (B7)
+    const { layers: newLayers, rootIds } = cloneLayersWithNewIds(
+      clipboard,
+      PASTE_OFFSET,
+      () => crypto.randomUUID()
+    );
 
     newPages[activePageIndex] = {
       ...currentCallback,
@@ -788,73 +876,44 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set(() => ({
       pages: newPages,
       layers: newPages[activePageIndex].layers,
-      activeLayerIds: newLayers.map((l) => l.id),
+      activeLayerIds: rootIds,
     }));
   },
 
-  duplicateLayer: (id) => {
-    get().pushHistory("Duplicate Layer");
-    const { layers, pages, activePageIndex } = get();
-    const layer = layers.find((l) => l.id === id);
-    if (!layer) return;
+  duplicateLayer: (id) => get().duplicateLayers([id]),
 
-    if (layer.type === "group") {
-      const newGroupId = crypto.randomUUID();
-      const newGroup = {
-        ...JSON.parse(JSON.stringify(layer)),
-        id: newGroupId,
-      } as GroupLayer;
-      const children = layers.filter((l) => l.groupId === id);
-      const newChildren = children.map((c) => ({
-        ...JSON.parse(JSON.stringify(c)),
-        id: crypto.randomUUID(),
-        groupId: newGroupId,
-      })) as Layer[];
-      // Find span end (group header + all its children)
-      const groupIdx = layers.findIndex((l) => l.id === id);
-      let spanEnd = groupIdx + 1;
-      while (spanEnd < layers.length && layers[spanEnd].groupId === id)
-        spanEnd++;
-      const newPages = [...pages];
-      const cur = newPages[activePageIndex];
-      newPages[activePageIndex] = {
-        ...cur,
-        layers: [
-          ...cur.layers.slice(0, spanEnd),
-          newGroup,
-          ...newChildren,
-          ...cur.layers.slice(spanEnd),
-        ],
-      };
-      set({
-        pages: newPages,
-        layers: newPages[activePageIndex].layers,
-        activeLayerIds: [newGroupId],
-      });
-      return;
-    }
-
-    const newLayer = {
-      ...JSON.parse(JSON.stringify(layer)),
-      id: crypto.randomUUID(),
-    };
+  duplicateLayers: (ids) => {
+    const { pages, activePageIndex } = get();
+    // Canva-style: each copy sits just above its source, offset like paste;
+    // a group is copied with its whole span (nested groups too) and a child
+    // copy stays in its group (B5, B6)
+    const result = duplicateUnits(
+      pages[activePageIndex].layers,
+      ids,
+      PASTE_OFFSET,
+      () => crypto.randomUUID()
+    );
+    if (!result || result.newIds.length === 0) return;
+    get().pushHistory(
+      result.newIds.length > 1 ? "Duplicate Layers" : "Duplicate Layer"
+    );
     const newPages = [...pages];
     newPages[activePageIndex] = {
       ...newPages[activePageIndex],
-      layers: [...newPages[activePageIndex].layers, newLayer],
+      layers: result.layers,
     };
     set({
       pages: newPages,
-      layers: newPages[activePageIndex].layers,
-      activeLayerIds: [newLayer.id],
+      layers: result.layers,
+      activeLayerIds: result.newIds,
     });
   },
 
   setLayerAsBackground: (id) => {
-    get().pushHistory("Set Background");
     const { layers, pages, activePageIndex, canvasWidth, canvasHeight } = get();
     const layerIndex = layers.findIndex((l) => l.id === id);
     if (layerIndex === -1) return;
+    get().pushHistory("Set Background");
     const layer = layers[layerIndex];
     const newLayers = layers.filter((_, i) => i !== layerIndex);
     const updatedLayer = {
@@ -897,6 +956,73 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }));
   },
 
+  updateLayersMap: (updates) => {
+    const { pages, activePageIndex } = get();
+    const newPages = [...pages];
+    const page = newPages[activePageIndex];
+    newPages[activePageIndex] = {
+      ...page,
+      layers: page.layers.map((l) => {
+        const changes = updates[l.id];
+        return changes ? ({ ...l, ...changes } as Layer) : l;
+      }),
+    };
+    set({ pages: newPages, layers: newPages[activePageIndex].layers });
+  },
+
+  alignLayers: (ids, edges) => {
+    const { layers, canvasWidth, canvasHeight, pages, activePageIndex } = get();
+    const moves = planAlign(
+      layers,
+      ids,
+      edges,
+      { width: canvasWidth, height: canvasHeight },
+      measureTextLayer
+    );
+    // Already aligned: no undo step (B2 pattern)
+    if (moves.size === 0) {
+      return;
+    }
+    get().pushHistory(alignLabel(edges));
+    const newPages = pagesWithMoves(pages, activePageIndex, moves);
+    set({ pages: newPages, layers: newPages[activePageIndex].layers });
+  },
+
+  distributeLayers: (ids, axis, mode) => {
+    const { layers, pages, activePageIndex } = get();
+    const moves = planDistribute(layers, ids, axis, mode, measureTextLayer);
+    if (moves.size === 0) {
+      return;
+    }
+    get().pushHistory(
+      axis === "horizontal"
+        ? "Distribute Horizontally"
+        : "Distribute Vertically"
+    );
+    const newPages = pagesWithMoves(pages, activePageIndex, moves);
+    set({ pages: newPages, layers: newPages[activePageIndex].layers });
+  },
+
+  nudgeLayers: (ids, dx, dy) => {
+    const { layers, pages, activePageIndex, historyIndex } = get();
+    const moves = planTranslate(layers, ids, dx, dy);
+    if (moves.size === 0) {
+      return;
+    }
+    const now = Date.now();
+    const key = `${activePageIndex}|${[...ids].sort((a, b) => a.localeCompare(b)).join(",")}`;
+    const continuesBurst =
+      key === lastNudge.key &&
+      now - lastNudge.at < NUDGE_BURST_MS &&
+      historyIndex === lastNudge.historyIndex;
+    if (!continuesBurst) {
+      get().pushHistory("Nudge");
+    }
+    const newPages = pagesWithMoves(pages, activePageIndex, moves);
+    set({ pages: newPages, layers: newPages[activePageIndex].layers });
+    lastNudge = { key, at: now, historyIndex: get().historyIndex };
+  },
+
   setActiveLayers: (ids) => set({ activeLayerIds: ids }),
   toggleLayerSelection: (id) =>
     set((state) => {
@@ -915,75 +1041,52 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setSelectActiveLayerOnly: (value) => set({ selectActiveLayerOnly: value }),
 
+  // Ordering works on units (a group header with its whole span, or one
+  // layer) among siblings, so groups stay whole (B9); see lib/layer-stack.ts
   moveLayer: (id, direction) => {
-    get().pushHistory("Reorder Layer");
     const { pages, activePageIndex } = get();
+    const layers = moveUnitStep(pages[activePageIndex].layers, id, direction);
+    if (!layers) {
+      return;
+    }
+    get().pushHistory("Reorder Layer");
     const newPages = [...pages];
-    const currentCallback = newPages[activePageIndex];
-    const layers = [...currentCallback.layers];
-
-    const index = layers.findIndex((l) => l.id === id);
-    if (index === -1) {
-      return;
-    }
-
-    const newIndex = direction === "up" ? index + 1 : index - 1;
-    if (newIndex < 0 || newIndex >= layers.length) {
-      return;
-    }
-
-    [layers[index], layers[newIndex]] = [layers[newIndex], layers[index]];
-
-    newPages[activePageIndex] = {
-      ...currentCallback,
-      layers,
-    };
-
+    newPages[activePageIndex] = { ...newPages[activePageIndex], layers };
     set({ pages: newPages, layers });
   },
 
-  reorderLayers: (fromIndex, toIndex) => {
-    get().pushHistory("Reorder Layers");
+  reorderLayers: (fromIndex, toIndex, parentId) => {
     const { pages, activePageIndex } = get();
-    const newPages = [...pages];
-    const currentCallback = newPages[activePageIndex];
-    const layers = [...currentCallback.layers];
-
-    const movingLayer = layers[fromIndex];
-    if (movingLayer?.type === "group") {
-      // Move entire span: group header + all contiguous children
-      let spanEnd = fromIndex + 1;
-      while (
-        spanEnd < layers.length &&
-        layers[spanEnd].groupId === movingLayer.id
-      ) {
-        spanEnd++;
-      }
-      const span = layers.slice(fromIndex, spanEnd);
-      const without = [...layers.slice(0, fromIndex), ...layers.slice(spanEnd)];
-      const adjustedTo =
-        toIndex > fromIndex
-          ? Math.max(0, toIndex - span.length + 1)
-          : Math.min(without.length, toIndex);
-      without.splice(adjustedTo, 0, ...span);
-      newPages[activePageIndex] = { ...currentCallback, layers: without };
-      set({ pages: newPages, layers: without });
+    // A group moves with its span; the moved unit joins or leaves groups by
+    // where it lands, or as the caller says (B9, B47)
+    const layers = reorderStack(
+      pages[activePageIndex].layers,
+      fromIndex,
+      toIndex,
+      parentId
+    );
+    if (!layers) {
       return;
     }
+    get().pushHistory("Reorder Layers");
+    const newPages = [...pages];
+    newPages[activePageIndex] = { ...newPages[activePageIndex], layers };
+    set({ pages: newPages, layers });
+  },
 
-    const [removed] = layers.splice(fromIndex, 1);
-    layers.splice(toIndex, 0, removed);
-
-    newPages[activePageIndex] = {
-      ...currentCallback,
-      layers,
-    };
-
+  arrangeLayer: (id, edge) => {
+    const { pages, activePageIndex } = get();
+    const layers = moveUnitToEdge(pages[activePageIndex].layers, id, edge);
+    if (!layers) {
+      return;
+    }
+    get().pushHistory(edge === "front" ? "Bring to Front" : "Send to Back");
+    const newPages = [...pages];
+    newPages[activePageIndex] = { ...newPages[activePageIndex], layers };
     set({ pages: newPages, layers });
   },
 
   createGroup: (layerIds, name = "Group") => {
-    get().pushHistory("Group Layers");
     const { pages, activePageIndex } = get();
     const layers = pages[activePageIndex].layers;
 
@@ -993,6 +1096,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       .sort((a, b) => a - b);
 
     if (selectedIndices.length === 0) return;
+    get().pushHistory("Group Layers");
 
     const groupId = crypto.randomUUID();
     const groupLayer: GroupLayer = {
@@ -1046,11 +1150,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().pushHistory("Ungroup");
     const { pages, activePageIndex } = get();
     const layers = pages[activePageIndex].layers;
+    // Children of a nested group move up to the group's own parent
+    const parentGroupId = layers.find((l) => l.id === groupId)?.groupId;
 
     const newLayers = layers
       .filter((l) => l.id !== groupId)
       .map((l) => {
         if (l.groupId !== groupId) return l;
+        if (parentGroupId) return { ...l, groupId: parentGroupId } as Layer;
         const { groupId: _g, ...rest } = l;
         return rest as Layer;
       });
@@ -1079,12 +1186,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   moveLayerToGroup: (layerId, targetGroupId) => {
-    get().pushHistory("Move to Group");
     const { pages, activePageIndex } = get();
     const layers = [...pages[activePageIndex].layers];
 
     const layerIdx = layers.findIndex((l) => l.id === layerId);
     if (layerIdx === -1) return;
+    get().pushHistory("Move to Group");
 
     const [movedLayer] = layers.splice(layerIdx, 1);
 
@@ -1163,11 +1270,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   removePage: (index) => {
-    get().pushHistory("Remove Page");
     const { pages, activePageIndex } = get();
     if (pages.length <= 1) {
       return; // Cannot remove last page
     }
+    get().pushHistory("Remove Page");
 
     const newPages = pages.filter((_, i) => i !== index);
     let newActiveIndex = activePageIndex;
@@ -1197,20 +1304,29 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   duplicatePage: (index) => {
-    get().pushHistory("Duplicate Page");
     const { pages } = get();
     const pageToDup = pages[index];
     if (!pageToDup) {
       return;
     }
+    get().pushHistory("Duplicate Page");
 
+    // New id per layer; children point to their group's NEW id so groups on
+    // the copy keep their children (B8)
+    const idMap = new Map<string, string>();
+    for (const l of pageToDup.layers) {
+      idMap.set(l.id, crypto.randomUUID());
+    }
     // Deep clone layers
-    const newLayers = JSON.parse(JSON.stringify(pageToDup.layers)).map(
-      (l: Layer) => ({
-        ...l,
-        id: crypto.randomUUID(), // Ensure new IDs for layers
-      })
-    );
+    const newLayers = (
+      JSON.parse(JSON.stringify(pageToDup.layers)) as Layer[]
+    ).map((l: Layer) => ({
+      ...l,
+      id: idMap.get(l.id) ?? crypto.randomUUID(), // Ensure new IDs for layers
+      ...(l.groupId && idMap.has(l.groupId)
+        ? { groupId: idMap.get(l.groupId) }
+        : {}),
+    })) as Layer[];
 
     const newPage: Page = {
       id: crypto.randomUUID(),
@@ -1321,10 +1437,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   pushHistory: (label = "Edit") => {
     const { pages, historyPast, userGuides, canvasWidth, canvasHeight } = get();
+    // Pages are kept by reference (B3): every store action replaces pages,
+    // page and layer objects instead of mutating them, so an old entry can
+    // never change. Deep-cloning here copied every base64 image on each edit.
     const newPast = [
       ...historyPast,
       {
-        pages: JSON.parse(JSON.stringify(pages)),
+        pages,
         label,
         userGuides: JSON.parse(JSON.stringify(userGuides)),
         canvasWidth,
@@ -1358,7 +1477,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const newPast = historyPast.slice(0, -1);
     const newFuture = [
       {
-        pages: JSON.parse(JSON.stringify(pages)),
+        pages,
         label: prev.label,
         userGuides: JSON.parse(JSON.stringify(userGuides)),
         canvasWidth,
@@ -1371,10 +1490,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({
       historyPast: newPast,
       historyFuture: newFuture,
-      pages: JSON.parse(JSON.stringify(prev.pages)),
+      pages: prev.pages,
       historyIndex: historyIndex - 1,
       activePageIndex: validIndex,
       layers: prev.pages[validIndex].layers,
+      activeLayerIds: keepExistingLayerIds(
+        get().activeLayerIds,
+        prev.pages[validIndex].layers
+      ),
       userGuides: JSON.parse(JSON.stringify(prev.userGuides)),
       canvasWidth: prev.canvasWidth,
       canvasHeight: prev.canvasHeight,
@@ -1401,7 +1524,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       historyPast: [
         ...historyPast,
         {
-          pages: JSON.parse(JSON.stringify(pages)),
+          pages,
           label: next.label,
           userGuides: JSON.parse(JSON.stringify(userGuides)),
           canvasWidth,
@@ -1409,10 +1532,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         },
       ],
       historyFuture: remainingFuture,
-      pages: JSON.parse(JSON.stringify(next.pages)),
+      pages: next.pages,
       historyIndex: historyIndex + 1,
       activePageIndex: validIndex,
       layers: next.pages[validIndex].layers,
+      activeLayerIds: keepExistingLayerIds(
+        get().activeLayerIds,
+        next.pages[validIndex].layers
+      ),
       userGuides: JSON.parse(JSON.stringify(next.userGuides)),
       canvasWidth: next.canvasWidth,
       canvasHeight: next.canvasHeight,
@@ -1434,7 +1561,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const allEntries = [
       ...historyPast,
       {
-        pages: JSON.parse(JSON.stringify(pages)),
+        pages,
         label: "_current",
         userGuides: JSON.parse(JSON.stringify(userGuides)),
         canvasWidth,
@@ -1458,10 +1585,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({
       historyPast: newPast,
       historyFuture: newFuture,
-      pages: JSON.parse(JSON.stringify(target.pages)),
+      pages: target.pages,
       historyIndex: historyIndex + (panelIndex - currentPos),
       activePageIndex: validIndex,
       layers: target.pages[validIndex].layers,
+      activeLayerIds: keepExistingLayerIds(
+        get().activeLayerIds,
+        target.pages[validIndex].layers
+      ),
       userGuides: JSON.parse(JSON.stringify(target.userGuides)),
       canvasWidth: target.canvasWidth,
       canvasHeight: target.canvasHeight,
