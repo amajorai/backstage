@@ -36,6 +36,9 @@ sha2 = "0.10"
 once_cell = "1.19"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Studio: the pinned ffmpeg downloads are single gzip-compressed executables.
+# Already in Cargo.lock through `zip`, so nothing new is downloaded.
+flate2 = "1"
 futures-util = { version = "0.3", optional = true }
 # Local embedding engine. Gated behind the `local-embeddings` feature (on by
 # default) so it can be excluded on targets with no ort prebuilt — notably
@@ -48,7 +51,7 @@ image = { version = "0.25", optional = true }
 # Local image + text embeddings: nomic-embed-vision-v1.5 / nomic-embed-text-v1.5,
 # both 768-dim and aligned. Pins ort =2.0.0-rc.12, matching the version above.
 fastembed = { version = "5", optional = true }
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "net", "time", "io-util", "process"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "net", "time", "io-util", "process", "sync"] }
 axum = { version = "0.8" }
 tauri-plugin-deep-link = "2"
 
