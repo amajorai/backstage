@@ -33,6 +33,7 @@ import { sileo } from "sileo";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { generateThumbnailName } from "@/lib/gemini-rename";
 import { getGeminiApiKey } from "@/lib/gemini-store";
+import { getSpanEnd } from "@/lib/layer-stack";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { GroupLayer, Layer } from "@/stores/use-editor-store";

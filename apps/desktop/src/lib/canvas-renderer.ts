@@ -306,7 +306,10 @@ export async function renderLayersToCanvas(
     } else if (layer.type === "text") {
       const fontStyle = layer.fontStyle || "normal";
       ctx.font = `${fontStyle} ${layer.fontSize}px ${layer.fontFamily || "Inter, sans-serif"}`;
-      ctx.textBaseline = "top";
+      // Konva 10 sets each line on an alphabetic baseline placed from the
+      // font's ascent and descent; "top" drew text a few px higher than the
+      // canvas.
+      ctx.textBaseline = "alphabetic";
       ctx.textAlign = (layer.align as CanvasTextAlign) || "left";
 
       // Apply letter spacing if supported
@@ -346,6 +349,13 @@ export async function renderLayersToCanvas(
       const lineH = layer.lineHeight ?? 1;
       const lines = wordWrapLines(ctx, displayText, layer.width);
       const lineHeightPx = layer.fontSize * lineH;
+      const mMetrics = ctx.measureText("M");
+      const ascent =
+        mMetrics.fontBoundingBoxAscent ?? mMetrics.actualBoundingBoxAscent;
+      const descent =
+        mMetrics.fontBoundingBoxDescent ?? mMetrics.actualBoundingBoxDescent;
+      const baselineOffset = (ascent - descent) / 2 + lineHeightPx / 2;
+      const decorationOffset = Math.round(layer.fontSize / 4);
 
       // With ctx.textAlign "center"/"right" the x passed to fillText is the
       // centre/right edge, so anchor it inside the text box like Konva does
@@ -401,10 +411,10 @@ export async function renderLayersToCanvas(
 
       ctx.fillStyle = layer.fill;
       for (let i = 0; i < lines.length; i++) {
-        const y = i * lineHeightPx;
+        const y = i * lineHeightPx + baselineOffset;
         ctx.fillText(lines[i], anchorX, y);
 
-        // Underline / strikethrough
+        // Underline / strikethrough, placed and shadowed as Konva draws them
         if (layer.textDecoration) {
           const metrics = ctx.measureText(lines[i]);
           const tw = metrics.width;
@@ -413,22 +423,20 @@ export async function renderLayersToCanvas(
           if (layer.align === "center") lineStartX = anchorX - tw / 2;
           else if (layer.align === "right") lineStartX = anchorX - tw;
           ctx.save();
-          ctx.shadowColor = "transparent";
-          ctx.shadowBlur = 0;
           ctx.strokeStyle = layer.fill;
-          ctx.lineWidth = Math.max(1, layer.fontSize / 15);
+          ctx.lineWidth = layer.fontSize / 15;
           if (layer.textDecoration.includes("underline")) {
-            const uy = y + layer.fontSize * 1.1;
+            const uy = y + decorationOffset;
             ctx.beginPath();
             ctx.moveTo(lineStartX, uy);
-            ctx.lineTo(lineStartX + tw, uy);
+            ctx.lineTo(lineStartX + Math.round(tw), uy);
             ctx.stroke();
           }
           if (layer.textDecoration.includes("line-through")) {
-            const sy = y + layer.fontSize * 0.55;
+            const sy = y - decorationOffset;
             ctx.beginPath();
             ctx.moveTo(lineStartX, sy);
-            ctx.lineTo(lineStartX + tw, sy);
+            ctx.lineTo(lineStartX + Math.round(tw), sy);
             ctx.stroke();
           }
           ctx.restore();
@@ -439,7 +447,7 @@ export async function renderLayersToCanvas(
         ctx.strokeStyle = layer.stroke;
         ctx.lineWidth = layer.strokeWidth;
         for (let i = 0; i < lines.length; i++) {
-          ctx.strokeText(lines[i], anchorX, i * lineHeightPx);
+          ctx.strokeText(lines[i], anchorX, i * lineHeightPx + baselineOffset);
         }
       }
     }
