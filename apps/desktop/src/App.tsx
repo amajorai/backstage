@@ -18,6 +18,7 @@ import {
 import { MessageCircle } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
+import { AgentPermissionPrompt } from "@/components/AgentPermissionPrompt";
 import { AiProjectPage } from "@/components/AiProjectPage";
 import { AiProjectsGallery } from "@/components/AiProjectsGallery";
 import { ArchivePage } from "@/components/ArchivePage";
@@ -724,6 +725,7 @@ export default function App() {
           <UpdateChecker />
           <VersionGateModal />
           <WindowBoundsManager />
+          <AgentPermissionPrompt />
         </div>
         <Sidebar
           className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"

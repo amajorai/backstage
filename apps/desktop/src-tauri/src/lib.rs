@@ -10,6 +10,7 @@ pub mod embeddings;
 pub mod http_bridge;
 pub mod secure_storage;
 pub mod security;
+pub mod tools;
 pub mod upscale;
 pub mod youtube_oauth;
 
@@ -206,33 +207,37 @@ pub fn run() {
                 embeddings::spawn_idle_unloader(app.handle().clone());
             }
 
-            // Initialize ACP tool-call state
-            app.manage(acp::AcpState::new());
+            // The tool registry that every agent surface calls into.
+            app.manage(tools::ToolsState::new());
 
-            // Start local HTTP bridge for MCP clients
-            let pending = app.state::<acp::AcpState>().pending.clone();
+            // Local MCP bridge for agents. It listens only while the user has
+            // the agent feature on; the settings page turns it on and off at
+            // runtime through `mcp_bridge_set_enabled`.
+            let bridge = http_bridge::BridgeManager::new();
+            app.manage(bridge.clone());
             let app_handle = app.handle().clone();
-            let port: u16 = std::env::var("BACKSTAGE_HTTP_PORT")
-                .ok()
-                .and_then(|v| v.parse().ok())
-                .or_else(|| {
-                    use tauri_plugin_store::StoreExt;
-                    let store = app.store("settings.json").ok()?;
-                    store
-                        .get("mcp_port")
-                        .and_then(|v| v.as_u64())
-                        .and_then(|n| u16::try_from(n).ok())
-                })
-                .unwrap_or(37842);
-            tauri::async_runtime::spawn(async move {
-                http_bridge::start(pending, app_handle, port).await;
-            });
+            http_bridge::start_if_enabled(&app_handle, &bridge);
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             acp::acp_prompt,
-            acp::acp_tool_result,
+            tools::agent_tool_result,
+            tools::agent_tools_set_domains,
+            tools::agent_tools_list,
+            tools::permissions::agent_permission_respond,
+            tools::permissions::agent_permission_pending,
+            tools::permissions::agent_policy_get,
+            tools::permissions::agent_policy_set,
+            tools::files::agent_write_export,
+            tools::files::agent_export_path,
+            tools::files::agent_read_image_file,
+            tools::files::agent_fetch_image,
+            tools::files::agent_exe_path,
+            http_bridge::mcp_bridge_status,
+            http_bridge::mcp_bridge_set_enabled,
+            http_bridge::mcp_bridge_token_reveal,
+            http_bridge::mcp_bridge_token_rotate,
             secure_storage::secure_storage_store,
             secure_storage::secure_storage_retrieve,
             secure_storage::secure_storage_remove_encrypted,

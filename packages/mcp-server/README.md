@@ -1,6 +1,15 @@
 # @backstage/mcp-server
 
-MCP server that proxies tool calls from Claude Desktop (and other MCP clients) to the Backstage HTTP bridge running locally on port 37842.
+Stdio MCP server that forwards tool calls to the Backstage bridge on this computer. It is for MCP clients that
+only speak stdio. A client that speaks HTTP MCP does not need it: point it at `http://127.0.0.1:37842/mcp` with
+the token, as shown in Backstage under Settings, AI, Agent bridge.
+
+## What the bridge asks for
+
+- Backstage must be running with experimental features on. The bridge is off otherwise.
+- Every request needs `Authorization: Bearer <token>`. This proxy reads the token from `BACKSTAGE_MCP_TOKEN`.
+  Copy it from Settings, AI, Agent bridge. If you replace the token there, update it here too.
+- The bridge only accepts the hosts `127.0.0.1:<port>` and `localhost:<port>`.
 
 ## Build
 
@@ -12,39 +21,24 @@ bun run build
 
 This compiles `src/index.ts` to `dist/index.js`.
 
-## Claude Desktop Configuration
-
-Add to your `claude_desktop_config.json` under `mcpServers`:
+## Client configuration (stdio)
 
 ```json
 {
   "mcpServers": {
     "backstage": {
       "command": "node",
-      "args": ["/absolute/path/to/packages/mcp-server/dist/index.js"]
-    }
-  }
-}
-```
-
-Backstage must be running for tool calls to succeed. The server will start but requests will fail until the app is open.
-
-## Environment Variables
-
-- `BACKSTAGE_API_URL` - Override the default bridge URL (`http://localhost:37842`). Useful if Backstage is configured to use a non-default port.
-
-Example:
-
-```json
-{
-  "mcpServers": {
-    "backstage": {
-      "command": "node",
-      "args": ["/path/to/dist/index.js"],
+      "args": ["/absolute/path/to/packages/mcp-server/dist/index.js"],
       "env": {
-        "BACKSTAGE_API_URL": "http://localhost:9000"
+        "BACKSTAGE_MCP_TOKEN": "<token from Backstage settings>"
       }
     }
   }
 }
 ```
+
+## Environment variables
+
+- `BACKSTAGE_MCP_TOKEN` (required): the access token of the bridge.
+- `BACKSTAGE_API_URL` (optional): bridge address, default `http://127.0.0.1:37842`. Change it when Backstage
+  uses another port, for example `http://127.0.0.1:9000`.
