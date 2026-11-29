@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import { sileo } from "sileo";
+import { AgentPermissionPrompt } from "@/components/AgentPermissionPrompt";
 import { AutoRenameQueue } from "@/components/AutoRenameQueue";
 import { BackgroundRemovalQueue } from "@/components/BackgroundRemovalQueue";
 import { BottomToolbar } from "@/components/BottomToolbar";
@@ -798,6 +799,7 @@ export default function App() {
           <UpdateChecker />
           <VersionGateModal />
           <WindowBoundsManager />
+          <AgentPermissionPrompt />
         </div>
         <Sidebar
           className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"

@@ -27,15 +27,15 @@ test("only configured local bridge requests send the shared credential", async (
   ).toThrow("local HTTP");
   expect(calls).toBe(0);
   const request = bridgeClient(server.url.href, token);
-  expect((await request("/api/tools")).status).toBe(200);
-  expect(
-    (
-      await request("/api/tools/call", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      })
-    ).status
-  ).toBe(200);
+  const post = (method: string) =>
+    request("/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {} }),
+    });
+  const listed = await post("tools/list");
+  expect(listed.status).toBe(200);
+  expect(((await listed.json()) as { path: string }).path).toBe("/mcp");
+  expect((await post("tools/call")).status).toBe(200);
   expect(calls).toBe(2);
 });

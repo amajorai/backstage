@@ -14,7 +14,9 @@ export function bridgeClient(base: string, token: string | undefined) {
     throw new Error(
       "Copy the authenticated MCP configuration from Backstage Settings"
     );
-  return (path: "/api/tools" | "/api/tools/call", init?: RequestInit) =>
+  // The bridge has one route, `POST /mcp` (JSON-RPC). The old REST routes
+  // (`/api/tools`, `/api/tools/call`) are gone.
+  return (path: "/mcp", init?: RequestInit) =>
     fetch(new URL(path, url), {
       ...init,
       redirect: "error",
