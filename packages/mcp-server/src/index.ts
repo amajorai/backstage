@@ -8,22 +8,24 @@ import {
   type ListToolsResult,
 } from "@modelcontextprotocol/sdk/types.js";
 
+import { bridgeClient } from "./bridge-client.js";
+
 /**
  * Stdio MCP server that forwards `tools/list` and `tools/call` to the
  * Backstage bridge (`POST /mcp` on loopback). The bridge asks for a bearer
- * token on every request; this proxy reads it from `BACKSTAGE_MCP_TOKEN`.
+ * token on every request. This proxy reads it from `BACKSTAGE_MCP_TOKEN`
+ * (the name the Settings snippets use) or `BACKSTAGE_API_TOKEN`, and refuses
+ * to start without a well-formed token or with a non-local bridge URL.
  */
 
-const TRAILING_SLASHES = /\/+$/;
 const DEFAULT_URL = "http://127.0.0.1:37842";
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 
-const BACKSTAGE_URL = (process.env.BACKSTAGE_API_URL ?? DEFAULT_URL).replace(
-  TRAILING_SLASHES,
-  ""
+const bridge = bridgeClient(
+  process.env.BACKSTAGE_API_URL ?? DEFAULT_URL,
+  process.env.BACKSTAGE_MCP_TOKEN ?? process.env.BACKSTAGE_API_TOKEN
 );
-const TOKEN = process.env.BACKSTAGE_MCP_TOKEN ?? "";
 
 interface RpcReply<T> {
   error?: { code: number; message: string };
@@ -36,19 +38,11 @@ const callBridge = async <T>(
   method: string,
   params: Record<string, unknown>
 ): Promise<T> => {
-  if (!TOKEN) {
-    throw new Error(
-      "BACKSTAGE_MCP_TOKEN is not set. Copy the access token from Backstage, Settings, AI, Agent bridge."
-    );
-  }
   const requestId = nextRequestId;
   nextRequestId += 1;
-  const res = await fetch(`${BACKSTAGE_URL}/mcp`, {
+  const res = await bridge("/mcp", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${TOKEN}`,
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params }),
   });
   if (res.status === HTTP_UNAUTHORIZED) {

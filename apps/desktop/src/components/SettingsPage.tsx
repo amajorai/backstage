@@ -2222,20 +2222,10 @@ function StorageSettings({
       // - Missing manifest is OK (legacy backups from before manifest support).
       // - Present but malformed → abort (don't risk corrupting current data).
       // - Present and any data schema version exceeds what this app supports → abort.
-      const zipBytes = await readFile(zipPath);
-      const peekZip = await JSZip.loadAsync(zipBytes);
-      const manifestFile = peekZip.file("manifest.json");
-      if (manifestFile) {
-        let manifest: {
-          dataSchemaVersions?: Record<string, number>;
-        };
-        try {
-          manifest = JSON.parse(await manifestFile.async("string"));
-        } catch {
-          throw new Error(
-            "Backup manifest is corrupt. Refusing to restore — file an issue if this backup was produced by a recent version."
-          );
-        }
+      const manifest = await invoke<{
+        dataSchemaVersions?: Record<string, number>;
+      } | null>("backup_manifest", { zipPath });
+      if (manifest) {
         const backupVersions = manifest.dataSchemaVersions ?? {};
         const currentSqliteVersion = await getSqliteSchemaVersion();
         const currentVersions: Record<string, number> = {
@@ -2423,7 +2413,7 @@ function StorageSettings({
             </Button>
           </SettingRow>
           <SettingRow
-            description="Restore from a previously exported backup ZIP."
+            description="Restore from a previously exported backup ZIP. ACP agent commands must be reconfigured after restoring."
             title="Import Backup"
           >
             <Button

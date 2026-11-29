@@ -20,7 +20,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use aes_gcm::aead::OsRng;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -28,11 +27,10 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Router};
-use base64::Engine as _;
-use rand::RngCore;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 use tauri::{AppHandle, Emitter, Manager, State as TauriState};
 use tauri_plugin_store::StoreExt;
 
@@ -45,8 +43,9 @@ const SETTINGS_STORE: &str = "settings.json";
 const FEATURE_FLAG_FIELD: &str = "experimental_features_enabled";
 const PORT_FIELD: &str = "mcp_port";
 const TOKEN_STORAGE_KEY: &str = "mcp_bridge_token";
-const TOKEN_BYTES: usize = 32;
-/// Length of 32 bytes in unpadded base64url.
+/// Length of 32 bytes in unpadded base64url (what `http_auth::valid_token`
+/// accepts).
+#[cfg(test)]
 const TOKEN_CHARS: usize = 43;
 const MAX_PRESENTED_TOKEN_CHARS: usize = 256;
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
@@ -301,17 +300,14 @@ impl BridgeManager {
     }
 }
 
+/// 32 random bytes from the OS, unpadded base64url. One generator and one
+/// format check for the whole bridge: the ones from `http_auth` (#24).
 fn generate_token() -> String {
-    let mut bytes = [0u8; TOKEN_BYTES];
-    OsRng.fill_bytes(&mut bytes);
-    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+    crate::http_auth::new_token()
 }
 
 fn is_well_formed_token(token: &str) -> bool {
-    token.len() == TOKEN_CHARS
-        && token
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    crate::http_auth::valid_token(token)
 }
 
 /// Returns the token and whether it is safely on disk.
@@ -338,12 +334,9 @@ fn sha256(bytes: &[u8]) -> [u8; 32] {
     out
 }
 
+/// Constant-time compare from `subtle`, the same primitive `http_auth` uses.
 fn constant_time_eq(a: &[u8; 32], b: &[u8; 32]) -> bool {
-    let mut diff = 0u8;
-    for i in 0..32 {
-        diff |= a[i] ^ b[i];
-    }
-    std::hint::black_box(diff) == 0
+    bool::from(a.ct_eq(b))
 }
 
 /// Port from `BACKSTAGE_HTTP_PORT`, else settings, else the default.
@@ -766,6 +759,32 @@ pub fn mcp_bridge_token_rotate(
     // were given to whoever held the old one.
     tools.permissions().forget_grants();
     Ok(fresh)
+}
+
+/// Address and per-install token of the running bridge (#24's command, kept
+/// for callers that want both at once). Refuses while the bridge is not
+/// listening, so no client configuration is handed out for a closed port.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BridgeConfiguration {
+    pub url: String,
+    pub token: String,
+    pub configured_port: u16,
+}
+
+#[tauri::command]
+pub fn mcp_bridge_configuration(
+    app: AppHandle,
+    manager: TauriState<'_, BridgeManager>,
+) -> Result<BridgeConfiguration, String> {
+    let port = manager
+        .running_port()
+        .ok_or_else(|| "MCP bridge is not listening".to_string())?;
+    Ok(BridgeConfiguration {
+        url: format!("http://127.0.0.1:{port}"),
+        token: manager.token(),
+        configured_port: configured_port(&app),
+    })
 }
 
 #[cfg(test)]
