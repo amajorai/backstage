@@ -9,41 +9,27 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
+import { TooltipProvider } from "@repo/ui/tooltip";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@repo/ui/tooltip";
-import { MessageCircle } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+  type CSSProperties,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { sileo } from "sileo";
-import { AiProjectPage } from "@/components/AiProjectPage";
-import { AiProjectsGallery } from "@/components/AiProjectsGallery";
-import { ArchivePage } from "@/components/ArchivePage";
 import { AutoRenameQueue } from "@/components/AutoRenameQueue";
 import { BackgroundRemovalQueue } from "@/components/BackgroundRemovalQueue";
 import { BottomToolbar } from "@/components/BottomToolbar";
 import { CommandPalette } from "@/components/CommandPalette";
-import { ExplorePage } from "@/components/ExplorePage";
-import { ExportDialog } from "@/components/ExportDialog";
 import { TabBar } from "@/components/editor/TabBar";
 import { FolderColorPicker } from "@/components/FolderColorPicker";
 import { Gallery } from "@/components/Gallery";
-import { GeminiImagePage } from "@/components/GeminiImagePage";
-import { ChatPanel } from "@/components/GlobalChat";
 import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";
-import { ImageEditor } from "@/components/ImageEditor";
-import { LicenseActivation } from "@/components/LicenseActivation";
-import { MyChannelPage } from "@/components/MyChannelPage";
-// biome-ignore lint/correctness/noUnusedImports: used in JSX below
-import { OnboardingPage } from "@/components/OnboardingPage";
-import { SettingsPage } from "@/components/SettingsPage";
-import { TrashPage } from "@/components/TrashPage";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Toaster } from "@/components/ui/sonner";
 import { VersionGateModal } from "@/components/VersionGateModal";
-import { VideoExtractor } from "@/components/VideoExtractor";
 import { useAcpToolRunner } from "@/hooks/use-acp-tool-runner";
 import { useAppUpdater } from "@/hooks/use-app-updater";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
@@ -63,6 +49,89 @@ import { useLicenseStore } from "@/stores/use-license-store";
 import { useNavigationStore } from "@/stores/use-navigation-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
+
+// Pages and heavy dialogs load on first use so startup only parses the
+// gallery shell. Each one pulls large dependencies (Konva, recharts, the
+// Gemini SDK, the chat renderer) that most sessions never touch.
+const AiProjectPage = lazy(() =>
+  import("@/components/AiProjectPage").then((m) => ({
+    default: m.AiProjectPage,
+  }))
+);
+const AiProjectsGallery = lazy(() =>
+  import("@/components/AiProjectsGallery").then((m) => ({
+    default: m.AiProjectsGallery,
+  }))
+);
+const ArchivePage = lazy(() =>
+  import("@/components/ArchivePage").then((m) => ({ default: m.ArchivePage }))
+);
+const ExplorePage = lazy(() =>
+  import("@/components/ExplorePage").then((m) => ({ default: m.ExplorePage }))
+);
+const ExportDialog = lazy(() =>
+  import("@/components/ExportDialog").then((m) => ({ default: m.ExportDialog }))
+);
+const GeminiImagePage = lazy(() =>
+  import("@/components/GeminiImagePage").then((m) => ({
+    default: m.GeminiImagePage,
+  }))
+);
+const ImageEditor = lazy(() =>
+  import("@/components/ImageEditor").then((m) => ({ default: m.ImageEditor }))
+);
+const LicenseActivation = lazy(() =>
+  import("@/components/LicenseActivation").then((m) => ({
+    default: m.LicenseActivation,
+  }))
+);
+const MyChannelPage = lazy(() =>
+  import("@/components/MyChannelPage").then((m) => ({
+    default: m.MyChannelPage,
+  }))
+);
+const OnboardingPage = lazy(() =>
+  import("@/components/OnboardingPage").then((m) => ({
+    default: m.OnboardingPage,
+  }))
+);
+const SettingsPage = lazy(() =>
+  import("@/components/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+const TrashPage = lazy(() =>
+  import("@/components/TrashPage").then((m) => ({ default: m.TrashPage }))
+);
+const VideoExtractor = lazy(() =>
+  import("@/components/VideoExtractor").then((m) => ({
+    default: m.VideoExtractor,
+  }))
+);
+const ChatPanel = lazy(() =>
+  import("@/components/GlobalChat").then((m) => ({ default: m.ChatPanel }))
+);
+
+/** Quiet placeholder while a page chunk loads: the same card the page sits
+ * in, with a spinner that only fades in if loading takes noticeably long. */
+function PageFallback({
+  bare = false,
+  screen = false,
+}: {
+  bare?: boolean;
+  screen?: boolean;
+}) {
+  let frame =
+    "relative mx-1 mb-1 flex flex-1 items-center justify-center overflow-hidden rounded-xl border-2 border-border bg-background";
+  if (screen) {
+    frame = "flex h-screen items-center justify-center bg-muted";
+  } else if (bare) {
+    frame = "flex h-full min-h-0 flex-1 items-center justify-center";
+  }
+  return (
+    <div className={frame}>
+      <div className="bs-delayed-spinner size-5 rounded-full border-2 border-muted-foreground/40 border-t-transparent" />
+    </div>
+  );
+}
 
 export type ViewMode = "3" | "4" | "5" | "row";
 export type Page =
@@ -114,6 +183,12 @@ export default function App() {
     "settings" | "ai-generate" | null
   >(null);
   const [chatOpen, setChatOpen] = useState(false);
+  // The chat panel (markdown, syntax highlighting, diff viewer) is only
+  // downloaded the first time the assistant is opened, then stays mounted.
+  const [chatEverOpened, setChatEverOpened] = useState(false);
+  if (chatOpen && !chatEverOpened) {
+    setChatEverOpened(true);
+  }
 
   const saveProject = useGalleryStore((s) => s.saveProject);
   const thumbnails = useGalleryStore((s) => s.thumbnails);
@@ -242,18 +317,19 @@ export default function App() {
     !isInitialLoadDone || (isValidating && !isValidated);
   if (showInitialLoading && !hasPassedInitialLoadRef.current) {
     return (
-      <div className="flex h-screen items-center justify-center bg-muted">
-        <div className="flex flex-col items-center gap-4">
-          <div className="size-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" />
-          <p className="text-muted-foreground text-sm">Loading...</p>
-        </div>
-      </div>
+      // Settings and the license usually load in a few frames; the spinner
+      // only fades in if they take longer, so normal launches show no flash.
+      <PageFallback screen />
     );
   }
   hasPassedInitialLoadRef.current = true;
 
   if (!onboardingCompleted) {
-    return <OnboardingPage onComplete={() => setOnboardingCompleted(true)} />;
+    return (
+      <Suspense fallback={<PageFallback screen />}>
+        <OnboardingPage onComplete={() => setOnboardingCompleted(true)} />
+      </Suspense>
+    );
   }
 
   // Route an export request through the license gate. Activated users go
@@ -409,7 +485,6 @@ export default function App() {
     : null;
 
   const showGallery = page === "gallery" && !editorVisible;
-  const isSettingsPage = page === "settings" && !editorVisible;
 
   return (
     <TooltipProvider>
@@ -421,7 +496,20 @@ export default function App() {
         style={{ "--sidebar-width": "29rem" } as CSSProperties}
       >
         <div className="flex h-screen min-w-0 flex-1 flex-col bg-muted">
-          <TabBar onPageChange={goToPage} />
+          {/* The assistant launcher lives in the title bar (experimental
+            features only). It used to be a floating button that sat on top of
+            thumbnails and the editor's properties panel. */}
+          <TabBar
+            assistant={
+              experimentalFeaturesEnabled
+                ? {
+                    open: chatOpen,
+                    onToggle: () => setChatOpen((open) => !open),
+                  }
+                : undefined
+            }
+            onPageChange={goToPage}
+          />
 
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* Main content column — shrinks when the chat panel is open */}
@@ -452,19 +540,21 @@ export default function App() {
                     className="relative flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background"
                     data-dialog-container={editorVisible ? "active" : undefined}
                   >
-                    <ImageEditor
-                      onAiGenerate={handleOpenAiGenerate}
-                      onClose={() => openPageTab("gallery")}
-                      onExport={() => requestExportThumbnail(editorThumbnail)}
-                      onOpenSettings={() =>
-                        setEditorRightPanel((panel) =>
-                          panel === "settings" ? null : "settings"
-                        )
-                      }
-                      snapshot={editorTab.snapshot}
-                      tabId={editorTab.id}
-                      thumbnail={editorThumbnail}
-                    />
+                    <Suspense fallback={<PageFallback bare />}>
+                      <ImageEditor
+                        onAiGenerate={handleOpenAiGenerate}
+                        onClose={() => openPageTab("gallery")}
+                        onExport={() => requestExportThumbnail(editorThumbnail)}
+                        onOpenSettings={() =>
+                          setEditorRightPanel((panel) =>
+                            panel === "settings" ? null : "settings"
+                          )
+                        }
+                        snapshot={editorTab.snapshot}
+                        tabId={editorTab.id}
+                        thumbnail={editorThumbnail}
+                      />
+                    </Suspense>
                   </div>
 
                   {editorRightPanel && (
@@ -475,103 +565,107 @@ export default function App() {
                       minWidth={400}
                       side="right"
                     >
-                      {editorRightPanel === "settings" ? (
-                        <SettingsPage
-                          onClose={() => setEditorRightPanel(null)}
-                        />
-                      ) : (
-                        <div className="flex h-full flex-col overflow-hidden rounded-xl border-2 border-border bg-background">
-                          <GeminiImagePage
-                            canvasHeight={aiCanvasHeight}
-                            canvasWidth={aiCanvasWidth}
-                            editorLayers={aiEditorLayers}
-                            onClose={handleCloseAiGenerate}
-                            onSaveAsImage={handleSaveAiImage}
-                            onSaveAsLayer={handleSaveAiLayer}
-                            onSettings={() => setEditorRightPanel("settings")}
+                      <Suspense fallback={<PageFallback bare />}>
+                        {editorRightPanel === "settings" ? (
+                          <SettingsPage
+                            onClose={() => setEditorRightPanel(null)}
                           />
-                        </div>
-                      )}
+                        ) : (
+                          <div className="flex h-full flex-col overflow-hidden rounded-xl border-2 border-border bg-background">
+                            <GeminiImagePage
+                              canvasHeight={aiCanvasHeight}
+                              canvasWidth={aiCanvasWidth}
+                              editorLayers={aiEditorLayers}
+                              onClose={handleCloseAiGenerate}
+                              onSaveAsImage={handleSaveAiImage}
+                              onSaveAsLayer={handleSaveAiLayer}
+                              onSettings={() => setEditorRightPanel("settings")}
+                            />
+                          </div>
+                        )}
+                      </Suspense>
                     </ResizablePanel>
                   )}
                 </div>
               )}
 
-              {/* AI Generate — full page from gallery or remix */}
-              {page === "ai-generate" &&
-                (aiGenerateSource === "gallery" ||
-                  aiGenerateSource === "remix") && (
-                  <GeminiImagePage
-                    canvasHeight={aiCanvasHeight}
-                    canvasWidth={aiCanvasWidth}
-                    editorLayers={null}
-                    fullPage
-                    onClose={handleCloseAiGenerate}
-                    onSaveAsImage={handleSaveAiImage}
-                    onSaveAsLayer={undefined}
+              <Suspense fallback={<PageFallback />}>
+                {/* AI Generate — full page from gallery or remix */}
+                {page === "ai-generate" &&
+                  (aiGenerateSource === "gallery" ||
+                    aiGenerateSource === "remix") && (
+                    <GeminiImagePage
+                      canvasHeight={aiCanvasHeight}
+                      canvasWidth={aiCanvasWidth}
+                      editorLayers={null}
+                      fullPage
+                      onClose={handleCloseAiGenerate}
+                      onSaveAsImage={handleSaveAiImage}
+                      onSaveAsLayer={undefined}
+                      onSettings={() => openPageTab("settings")}
+                      remixSourceUrl={remixSourceUrl ?? undefined}
+                      remixTitle={remixTitle ?? undefined}
+                    />
+                  )}
+
+                {/* AI Projects */}
+                {page === "ai-projects" &&
+                  !editorVisible &&
+                  (openAiProjectId ? (
+                    <div
+                      className={contentClassWithBottom}
+                      data-dialog-container="active"
+                    >
+                      <AiProjectPage
+                        onClose={() => setOpenAiProjectId(null)}
+                        onSettings={() => openPageTab("settings")}
+                        projectId={openAiProjectId}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className={contentClassWithBottom}
+                      data-dialog-container="active"
+                    >
+                      <AiProjectsGallery
+                        onOpenProject={(id) => setOpenAiProjectId(id)}
+                      />
+                    </div>
+                  ))}
+
+                {/* Explore */}
+                {page === "explore" && !editorVisible && (
+                  <ExplorePage
+                    onClose={() => openPageTab("gallery")}
+                    onRemix={handleRemix}
                     onSettings={() => openPageTab("settings")}
-                    remixSourceUrl={remixSourceUrl ?? undefined}
-                    remixTitle={remixTitle ?? undefined}
                   />
                 )}
 
-              {/* AI Projects */}
-              {page === "ai-projects" &&
-                !editorVisible &&
-                (openAiProjectId ? (
-                  <div
-                    className={contentClassWithBottom}
-                    data-dialog-container="active"
-                  >
-                    <AiProjectPage
-                      onClose={() => setOpenAiProjectId(null)}
-                      onSettings={() => openPageTab("settings")}
-                      projectId={openAiProjectId}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className={contentClassWithBottom}
-                    data-dialog-container="active"
-                  >
-                    <AiProjectsGallery
-                      onOpenProject={(id) => setOpenAiProjectId(id)}
-                    />
-                  </div>
-                ))}
+                {/* My Channel */}
+                {page === "my-channel" && !editorVisible && (
+                  <MyChannelPage
+                    onClose={() => openPageTab("gallery")}
+                    onRemix={handleRemix}
+                    onSettings={() => openPageTab("settings")}
+                  />
+                )}
 
-              {/* Explore */}
-              {page === "explore" && !editorVisible && (
-                <ExplorePage
-                  onClose={() => openPageTab("gallery")}
-                  onRemix={handleRemix}
-                  onSettings={() => openPageTab("settings")}
-                />
-              )}
+                {/* Trash */}
+                {page === "trash" && !editorVisible && (
+                  <TrashPage onClose={() => openPageTab("gallery")} />
+                )}
 
-              {/* My Channel */}
-              {page === "my-channel" && !editorVisible && (
-                <MyChannelPage
-                  onClose={() => openPageTab("gallery")}
-                  onRemix={handleRemix}
-                  onSettings={() => openPageTab("settings")}
-                />
-              )}
+                {/* Archive */}
+                {page === "archive" && !editorVisible && (
+                  <ArchivePage onClose={() => openPageTab("gallery")} />
+                )}
 
-              {/* Trash */}
-              {page === "trash" && !editorVisible && (
-                <TrashPage onClose={() => openPageTab("gallery")} />
-              )}
-
-              {/* Archive */}
-              {page === "archive" && !editorVisible && (
-                <ArchivePage onClose={() => openPageTab("gallery")} />
-              )}
-
-              {/* Settings */}
-              {page === "settings" && !editorVisible && (
-                <SettingsPage onClose={() => openPageTab("gallery")} />
-              )}
+                {/* Settings */}
+                {page === "settings" && !editorVisible && (
+                  <SettingsPage onClose={() => openPageTab("gallery")} />
+                )}
+              </Suspense>
 
               {showGallery && (
                 <div className="mx-1 mb-1">
@@ -591,32 +685,34 @@ export default function App() {
             </div>
           </div>
 
-          {showExtractor && (
-            <VideoExtractor onClose={() => setShowExtractor(false)} />
-          )}
-          {exportingThumbnail && (
-            <ExportDialog
-              onClose={() => setExportingThumbnail(null)}
-              thumbnail={exportingThumbnail}
-              useCurrentEditorState={editorVisible}
-            />
-          )}
-          {exportingThumbnails.length > 0 && (
-            <ExportDialog
-              onClose={() => setExportingThumbnails([])}
-              thumbnails={exportingThumbnails}
-            />
-          )}
-          {licenseGateOpen && !isValidated && (
-            <div className="fixed inset-0 z-[1100]">
-              <LicenseActivation
-                onBack={() => {
-                  pendingExportRef.current = null;
-                  closeLicenseGate();
-                }}
+          <Suspense fallback={null}>
+            {showExtractor && (
+              <VideoExtractor onClose={() => setShowExtractor(false)} />
+            )}
+            {exportingThumbnail && (
+              <ExportDialog
+                onClose={() => setExportingThumbnail(null)}
+                thumbnail={exportingThumbnail}
+                useCurrentEditorState={editorVisible}
               />
-            </div>
-          )}
+            )}
+            {exportingThumbnails.length > 0 && (
+              <ExportDialog
+                onClose={() => setExportingThumbnails([])}
+                thumbnails={exportingThumbnails}
+              />
+            )}
+            {licenseGateOpen && !isValidated && (
+              <div className="fixed inset-0 z-[1100]">
+                <LicenseActivation
+                  onBack={() => {
+                    pendingExportRef.current = null;
+                    closeLicenseGate();
+                  }}
+                />
+              </div>
+            )}
+          </Suspense>
           <NewProjectDialog
             onCreate={handleCreateProject}
             onOpenChange={setNewProjectOpen}
@@ -697,28 +793,6 @@ export default function App() {
             open={commandOpen}
           />
           <Toaster />
-          {/* Assistant launcher — gated behind experimental features, and hidden
-            on the settings page and while the chat panel is open. Uses the
-            default (primary) button variant. */}
-          {experimentalFeaturesEnabled && !(isSettingsPage || chatOpen) && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  aria-label="Open assistant"
-                  className="fixed right-5 bottom-16 z-50 size-14 rounded-full shadow-lg transition-transform hover:scale-110"
-                  onClick={() => {
-                    sounds.click();
-                    setChatOpen(true);
-                  }}
-                  size="icon"
-                  type="button"
-                >
-                  <MessageCircle className="size-6" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="left">Assistant</TooltipContent>
-            </Tooltip>
-          )}
           <BackgroundRemovalQueue />
           <AutoRenameQueue />
           <UpdateChecker />
@@ -731,7 +805,11 @@ export default function App() {
           side="right"
         >
           <SidebarContent className="gap-0 overflow-hidden p-0">
-            <ChatPanel onClose={() => setChatOpen(false)} />
+            {chatEverOpened && (
+              <Suspense fallback={<PageFallback bare />}>
+                <ChatPanel onClose={() => setChatOpen(false)} />
+              </Suspense>
+            )}
           </SidebarContent>
         </Sidebar>
       </SidebarProvider>

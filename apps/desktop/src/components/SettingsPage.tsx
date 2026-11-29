@@ -43,7 +43,7 @@ import {
   Download,
   ExternalLink,
   Loader2,
-  MessageCircle,
+  MessageSquareText,
   Monitor,
   Moon,
   Pencil,
@@ -198,11 +198,12 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
               </button>
             ))}
           </div>
-          {/* Feedback button — fixed to viewport bottom-right */}
+          {/* Feedback sits in the bar with a label: a floating bubble covered
+              the settings list and used the same icon as the Assistant. */}
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                className="fixed right-5 bottom-16 z-50 flex size-14 items-center justify-center rounded-full border border-border bg-muted text-foreground shadow-lg transition-all hover:scale-110"
+              <Button
+                className="ml-auto gap-1.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   sounds.click();
                   // biome-ignore lint/suspicious/noExplicitAny: userjot sdk
@@ -217,12 +218,17 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
                   uj?.setTheme?.(resolved);
                   uj?.showWidget?.();
                 }}
+                size="sm"
                 type="button"
+                variant="ghost"
               >
-                <MessageCircle className="size-6" />
-              </button>
+                <MessageSquareText className="size-4" />
+                Feedback
+              </Button>
             </TooltipTrigger>
-            <TooltipContent side="left">Send feedback</TooltipContent>
+            <TooltipContent side="top">
+              Report a bug or suggest a feature
+            </TooltipContent>
           </Tooltip>
         </div>
       </div>
@@ -690,6 +696,7 @@ function OnboardingSettings() {
               setOnboardingCompleted(false);
             }}
             size="sm"
+            variant="secondary"
           >
             <RefreshCw className="mr-1.5 size-3.5" />
             Reset
@@ -1287,6 +1294,7 @@ function AppearanceSettings() {
                 handlePreviewSeason();
               }}
               size="sm"
+              variant="secondary"
             >
               {previewSeasonTheme ? "Previewing…" : "Preview"}
             </Button>

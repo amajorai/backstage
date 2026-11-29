@@ -33,14 +33,21 @@ import {
   GalleryThumbnails,
   ImagePlus,
   LayoutTemplate,
-  Loader2,
   MonitorPlay,
   Plus,
   Search,
   SquareDashedMousePointer,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type GridStateSnapshot, VirtuosoGrid } from "react-virtuoso";
 import { sileo } from "sileo";
 import type { ViewMode } from "@/App";
@@ -53,7 +60,6 @@ import {
 } from "@/components/gallery/VirtuosoGridComponents";
 import { ThumbnailGridItem } from "@/components/ThumbnailGridItem";
 import { AddMenu } from "@/components/toolbar/add-menu";
-import { VideoExtractor } from "@/components/VideoExtractor";
 import { useDragSelection } from "@/hooks/use-drag-selection";
 import { setDragPreview } from "@/lib/drag-preview";
 import {
@@ -70,6 +76,15 @@ import {
 } from "@/stores/use-gallery-store";
 import { useGalleryUIStore } from "@/stores/use-gallery-ui-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
+
+// Loaded the first time "Upload Video" is opened. A static import here kept
+// the whole video extractor in the startup bundle even though App.tsx
+// already loads it on demand.
+const VideoExtractor = lazy(() =>
+  import("@/components/VideoExtractor").then((m) => ({
+    default: m.VideoExtractor,
+  }))
+);
 
 // Sentinel folder id for the "No folder" pseudo-folder (thumbnails with no folderId)
 const NO_FOLDER_ID = "__none__";
@@ -512,9 +527,10 @@ export function Gallery({
 
   if (!isLoaded) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4">
-        <Loader2 className="size-10 animate-spin text-muted-foreground" />
-        <p className="text-muted-foreground text-sm">Loading thumbnails...</p>
+      // The project list reads from a local database and is usually ready in
+      // a few frames, so the spinner only fades in when it is genuinely slow.
+      <div className="flex flex-1 items-center justify-center">
+        <div className="bs-delayed-spinner size-5 rounded-full border-2 border-muted-foreground/40 border-t-transparent" />
       </div>
     );
   }
@@ -1004,7 +1020,11 @@ export function Gallery({
             <ContextMenuItem
               onClick={() => {
                 sounds.select();
-                toggleSelectionMode();
+                // Only switch selection mode on; toggling while it was already
+                // on used to turn it off and drop the selection.
+                if (!isSelectionMode) {
+                  toggleSelectionMode();
+                }
                 selectAll(projects.map((t) => t.id));
               }}
             >
@@ -1029,7 +1049,9 @@ export function Gallery({
       </div>
 
       {showVideoExtractor && (
-        <VideoExtractor onClose={() => setShowVideoExtractor(false)} />
+        <Suspense fallback={null}>
+          <VideoExtractor onClose={() => setShowVideoExtractor(false)} />
+        </Suspense>
       )}
 
       <AddColorBackgroundDialog

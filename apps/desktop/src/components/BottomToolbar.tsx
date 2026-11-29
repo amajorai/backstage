@@ -179,17 +179,34 @@ export function BottomToolbar({
         return;
       }
 
-      if (e.key === "Delete" || e.key === "Backspace") {
+      // "/" or Ctrl/Cmd+F jumps to search.
+      if (
+        (e.key === "/" && !(e.ctrlKey || e.metaKey || e.altKey)) ||
+        ((e.ctrlKey || e.metaKey) && e.key === "f")
+      ) {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+        return;
+      }
+
+      const hasSelection = selectedIds.size > 0;
+
+      if ((e.key === "Delete" || e.key === "Backspace") && hasSelection) {
         e.preventDefault();
         setDeleteDialogOpen(true);
       }
 
-      if ((e.ctrlKey || e.metaKey) && (e.key === "d" || e.key === "j")) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (e.key === "d" || e.key === "j") &&
+        hasSelection
+      ) {
         e.preventDefault();
         handleBulkDuplicate();
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key === "b") {
+      if ((e.ctrlKey || e.metaKey) && e.key === "b" && hasSelection) {
         e.preventDefault();
         handleBulkRemoveBackground();
       }
@@ -337,7 +354,16 @@ export function BottomToolbar({
   const showHistory = searchFocused && filteredHistory.length > 0;
 
   return (
-    <header className="flex h-12 items-center justify-between bg-muted px-4">
+    // Three real columns, so search stays centred but gives way when the
+    // window is narrow. It used to be absolutely centred at a fixed width and
+    // slid over the buttons beside it below roughly 900px.
+    <header
+      className={
+        showDefaultToolbar
+          ? "grid h-12 grid-cols-[1fr_minmax(7rem,auto)_1fr] items-center gap-3 bg-muted px-4"
+          : "flex h-12 items-center justify-between bg-muted px-4"
+      }
+    >
       {isSelectionMode && selectedIds.size > 0 ? (
         <SelectionToolbar
           isDuplicating={isDuplicating}
@@ -355,7 +381,7 @@ export function BottomToolbar({
           selectedCount={selectedIds.size}
         />
       ) : (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           <ViewModeButtons
             onViewModeChange={onViewModeChange}
             viewMode={viewMode}
@@ -385,9 +411,9 @@ export function BottomToolbar({
 
       {/* Search — center */}
       {showDefaultToolbar && (
-        <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5">
+        <div className="flex min-w-0 items-center justify-center gap-1.5">
           {/* Search container — bg here so input can be transparent */}
-          <div className="relative h-8 w-72 rounded-md bg-background transition-all focus-within:w-96 focus-within:ring-1 focus-within:ring-primary/20">
+          <div className="relative h-8 w-72 min-w-0 max-w-full shrink rounded-md bg-background transition-all focus-within:w-96 focus-within:ring-1 focus-within:ring-primary/20">
             {showHistory && (
               <SearchHistoryDropdown
                 items={filteredHistory}
@@ -430,6 +456,14 @@ export function BottomToolbar({
                 if (e.key === "Tab" && ghostText) {
                   e.preventDefault();
                   setSearchQuery(suggestion);
+                } else if (e.key === "Escape") {
+                  // First Escape clears the query, the next leaves the field.
+                  e.preventDefault();
+                  if (searchQuery) {
+                    setSearchQuery("");
+                  } else {
+                    inputRef.current?.blur();
+                  }
                 }
               }}
               placeholder={
@@ -485,7 +519,7 @@ export function BottomToolbar({
       )}
 
       {/* Right side buttons */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 justify-self-end whitespace-nowrap">
         <Button
           onClick={() => {
             sounds.click();

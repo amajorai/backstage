@@ -48,9 +48,9 @@ import {
   type KonvaLayerSpec,
 } from "@/lib/gemini-text";
 import {
-  resolveFormattedEmoji,
-  resolveIconToDataUrl,
-} from "@/lib/icon-resolver";
+  getLoadedIconResolver,
+  loadIconResolver,
+} from "@/lib/icon-resolver-lazy";
 import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
 import {
   deleteRecovery,
@@ -1539,7 +1539,7 @@ export function ImageEditor({
         });
       }
     } else if (spec.type === "icon" && spec.iconKeyword) {
-      const iconResult = resolveIconToDataUrl(
+      const iconResult = getLoadedIconResolver()?.resolveIconToDataUrl(
         spec.iconKeyword,
         spec.iconSize || 64,
         spec.iconColor || spec.fill || "#000000"
@@ -1560,7 +1560,9 @@ export function ImageEditor({
         }
       }
     } else if (spec.type === "emoji" && spec.emojiKeyword) {
-      const emojiData = resolveFormattedEmoji(spec.emojiKeyword);
+      const emojiData = getLoadedIconResolver()?.resolveFormattedEmoji(
+        spec.emojiKeyword
+      );
       if (emojiData) {
         store.addImageLayer(emojiData.url, spec.width || 64, spec.height || 64);
         const id = useEditorStore.getState().activeLayerIds[0];
@@ -1629,6 +1631,10 @@ export function ImageEditor({
             config.count
           );
         }
+
+        // Icon and emoji specs resolve synchronously below; make sure the
+        // on-demand icon resolver is loaded before applying any slide.
+        await loadIconResolver();
 
         const state = useEditorStore.getState();
         const isPage0Empty =

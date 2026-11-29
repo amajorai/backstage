@@ -1,4 +1,4 @@
-﻿import { Button, buttonVariants } from "@repo/ui/button";
+import { Button, buttonVariants } from "@repo/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,11 +29,16 @@ import {
   Wand2,
   Zap,
 } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
 import * as sounds from "@/lib/sounds";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useEditorStore } from "@/stores/use-editor-store";
-import { IconPicker } from "./IconPicker";
 import { LogoPicker } from "./LogoPicker";
+
+// The picker renders every Lucide and HugeIcons glyph; load it on first open.
+const IconPicker = lazy(() =>
+  import("./IconPicker").then((m) => ({ default: m.IconPicker }))
+);
 
 interface EditorToolbarProps {
   isProcessing: boolean;
@@ -70,6 +75,12 @@ export function EditorToolbar({
   onShowLogoPickerChange,
   onUpscaleLayer,
 }: EditorToolbarProps) {
+  // Mount the lazy icon picker on first open, then keep it mounted so its
+  // close animation still plays.
+  const [iconPickerMounted, setIconPickerMounted] = useState(false);
+  if (showIconPicker && !iconPickerMounted) {
+    setIconPickerMounted(true);
+  }
   const {
     activeTool,
     canUndo,
@@ -672,11 +683,15 @@ export function EditorToolbar({
         <TooltipContent side="right">Redo (Ctrl+Y)</TooltipContent>
       </Tooltip>
 
-      <IconPicker
-        onOpenChange={onShowIconPickerChange}
-        onSelect={onAddIcon}
-        open={showIconPicker}
-      />
+      {iconPickerMounted && (
+        <Suspense fallback={null}>
+          <IconPicker
+            onOpenChange={onShowIconPickerChange}
+            onSelect={onAddIcon}
+            open={showIconPicker}
+          />
+        </Suspense>
+      )}
       <LogoPicker onOpenChange={onShowLogoPickerChange} open={showLogoPicker} />
     </div>
   );
