@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { sileo } from "sileo";
+import { AiProvidersSettings } from "@/components/settings/AiProvidersSettings";
 import { McpBridgeSettings } from "@/components/settings/McpBridgeSettings";
 import {
   getSeasonDisplayEmoji,
@@ -76,6 +77,12 @@ import {
   useUpdateStore,
 } from "@/hooks/use-app-updater";
 import {
+  AGENT_PRESETS,
+  type AgentPreset,
+  presetForAgent,
+  upgradedAdapterArgs,
+} from "@/lib/ai-providers/agent-presets";
+import {
   APP_DATA_DIRS,
   APP_DATA_FILES,
   DATA_SCHEMA_VERSIONS,
@@ -86,11 +93,6 @@ import {
   getActiveEmbeddingModelVersion,
   getEmbeddingProviderStatus,
 } from "@/lib/embedding-provider";
-import {
-  getGeminiApiKey,
-  removeGeminiApiKey,
-  setGeminiApiKey,
-} from "@/lib/gemini-store";
 import { getHfToken, removeHfToken, setHfToken } from "@/lib/hf-store";
 import { POLAR_CONFIG } from "@/lib/polar-config";
 import {
@@ -108,7 +110,14 @@ import {
   removeYoutubeApiKey,
   setYoutubeApiKey,
 } from "@/lib/youtube-store";
-import { useAppSettingsStore } from "@/stores/use-app-settings-store";
+import { useAiSettingsStore } from "@/stores/use-ai-settings-store";
+import {
+  type AcpAgent,
+  type AcpAgentEnvVar,
+  type BgRemovalProvider,
+  type BgRemovalQuality,
+  useAppSettingsStore,
+} from "@/stores/use-app-settings-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
@@ -254,174 +263,6 @@ function SettingRow({ title, description, children }: SettingRowProps) {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-interface GeminiKeySectionProps {
-  hasKey: boolean;
-  onKeyChange: (hasKey: boolean) => void;
-}
-
-function GeminiKeySection({ hasKey, onKeyChange }: GeminiKeySectionProps) {
-  const [apiKey, setApiKey] = useState("");
-  const [showRemoveDialog, setShowRemoveDialog] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
-
-  const { bgRemovalGeminiEnabled, setBgRemovalGeminiEnabled } =
-    useAppSettingsStore();
-
-  const handleSave = useCallback(async () => {
-    if (!apiKey.trim()) {
-      sileo.error({ title: "Please enter an API key" });
-      return;
-    }
-    try {
-      await setGeminiApiKey(apiKey.trim());
-      onKeyChange(true);
-      setApiKey("");
-      sileo.success({ title: "API key saved securely" });
-    } catch {
-      sileo.error({ title: "Failed to save API key" });
-    }
-  }, [apiKey, onKeyChange]);
-
-  const handleConfirmRemove = useCallback(async () => {
-    setIsRemoving(true);
-    try {
-      await removeGeminiApiKey();
-      onKeyChange(false);
-      if (bgRemovalGeminiEnabled) await setBgRemovalGeminiEnabled(false);
-      setShowRemoveDialog(false);
-      sileo.success({ title: "API key removed" });
-    } catch {
-      sileo.error({ title: "Failed to remove API key" });
-    } finally {
-      setIsRemoving(false);
-    }
-  }, [onKeyChange, bgRemovalGeminiEnabled, setBgRemovalGeminiEnabled]);
-
-  const willDisableAnything = bgRemovalGeminiEnabled;
-
-  return (
-    <div className="space-y-4">
-      <Dialog
-        onOpenChange={(open) => {
-          open ? sounds.dialogOpen() : sounds.dialogClose();
-          setShowRemoveDialog(open);
-        }}
-        open={showRemoveDialog}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remove Gemini API key?</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            {willDisableAnything && (
-              <>
-                <p className="text-muted-foreground text-sm">
-                  This will also disable:
-                </p>
-                <ul className="space-y-1 text-sm">
-                  {bgRemovalGeminiEnabled && (
-                    <li className="text-muted-foreground">
-                      • Gemini Pre-processing
-                    </li>
-                  )}
-                </ul>
-              </>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              onClick={() => {
-                sounds.click();
-                setShowRemoveDialog(false);
-              }}
-              variant="ghost"
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={isRemoving}
-              onClick={() => {
-                sounds.delete_();
-                handleConfirmRemove();
-              }}
-              variant="destructive"
-            >
-              {isRemoving ? (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              ) : (
-                <Trash2 className="mr-2 size-4" />
-              )}
-              Remove
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <p className="mb-3 pl-2 font-medium text-muted-foreground text-xs">
-        API Keys
-      </p>
-      <div>
-        <SettingRow
-          description="Required for AI image generation."
-          title="Gemini"
-        >
-          {hasKey ? (
-            <Button
-              onClick={() => {
-                sounds.dialogOpen();
-                setShowRemoveDialog(true);
-              }}
-              size="sm"
-              variant="destructive"
-            >
-              <Trash2 className="mr-2 size-4" />
-              Remove
-            </Button>
-          ) : (
-            <div className="flex items-center gap-2">
-              <Input
-                className="w-64"
-                id="gemini-api-key"
-                onChange={(e) => setApiKey(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSave();
-                }}
-                placeholder="Enter your API key"
-                type="password"
-                value={apiKey}
-              />
-              {apiKey.trim().length > 0 && (
-                <Button
-                  className="size-8 text-muted-foreground hover:text-foreground"
-                  onClick={() => {
-                    sounds.success();
-                    handleSave();
-                  }}
-                  size="icon"
-                  variant="ghost"
-                >
-                  <Check className="size-4" />
-                </Button>
-              )}
-            </div>
-          )}
-        </SettingRow>
-        <button
-          className="mt-1.5 inline-flex items-center gap-1 pl-4 text-muted-foreground text-xs hover:text-foreground hover:underline"
-          onClick={() => {
-            sounds.click();
-            openUrl("https://aistudio.google.com/apikey");
-          }}
-          type="button"
-        >
-          <ExternalLink className="size-3" />
-          Get your key from Google AI Studio
-        </button>
-      </div>
     </div>
   );
 }
@@ -1057,24 +898,24 @@ function AiSettings() {
   const experimentalFeaturesEnabled = useAppSettingsStore(
     (s) => s.experimentalFeaturesEnabled
   );
-  const [hasGeminiKey, setHasGeminiKey] = useState(false);
-  const [geminiKeyLoaded, setGeminiKeyLoaded] = useState(false);
+  const loadAiSettings = useAiSettingsStore((s) => s.load);
+  const aiSettingsLoaded = useAiSettingsStore((s) => s.loaded);
+  // Gemini pre-processing for background removal runs on the Gemini key.
+  const hasGeminiKey = useAiSettingsStore((s) => s.keyed.google === true);
 
   useEffect(() => {
-    getGeminiApiKey()
-      .then((k) => {
-        const hasKey = !!k;
-        setHasGeminiKey(hasKey);
-        if (!hasKey) {
+    loadAiSettings()
+      .then(() => {
+        if (!useAiSettingsStore.getState().keyed.google) {
           const { bgRemovalGeminiEnabled, setBgRemovalGeminiEnabled } =
             useAppSettingsStore.getState();
           if (bgRemovalGeminiEnabled) setBgRemovalGeminiEnabled(false);
         }
       })
-      .finally(() => setGeminiKeyLoaded(true));
-  }, []);
+      .catch(() => undefined);
+  }, [loadAiSettings]);
 
-  if (!geminiKeyLoaded) {
+  if (!aiSettingsLoaded) {
     return (
       <div className="py-8 text-center text-muted-foreground text-sm">
         Loading…
@@ -1085,7 +926,7 @@ function AiSettings() {
   return (
     <div className="space-y-6">
       <h2 className="pl-2 font-semibold text-lg">AI</h2>
-      <GeminiKeySection hasKey={hasGeminiKey} onKeyChange={setHasGeminiKey} />
+      <AiProvidersSettings />
       {experimentalFeaturesEnabled && <EmbeddingSettings />}
       <ProcessingSettings hasGeminiKey={hasGeminiKey} />
       {experimentalFeaturesEnabled && <AgentSettings />}
@@ -3016,38 +2857,6 @@ async function addDirToZip(
   }
 }
 
-// Each agent speaks ACP differently. Claude Code and Codex have no native ACP
-// mode — they're driven through the Zed adapter packages run via npx. Gemini
-// CLI and Cursor expose ACP natively (a flag / a subcommand). npx-based entries
-// auto-install the adapter on first run.
-const AGENT_PRESETS: Pick<AcpAgent, "name" | "command" | "args" | "envVars">[] =
-  [
-    {
-      name: "Claude Code",
-      command: "npx",
-      args: ["-y", "@zed-industries/claude-code-acp"],
-      envVars: [],
-    },
-    {
-      name: "Gemini CLI",
-      command: "gemini",
-      args: ["--experimental-acp"],
-      envVars: [],
-    },
-    {
-      name: "OpenAI Codex",
-      command: "npx",
-      args: ["-y", "@zed-industries/codex-acp"],
-      envVars: [],
-    },
-    {
-      name: "Cursor",
-      command: "cursor-agent",
-      args: ["acp"],
-      envVars: [],
-    },
-  ];
-
 function serializeEnvVars(vars: AcpAgentEnvVar[]): string {
   return vars.map((v) => `${v.key}=${v.value}`).join("\n");
 }
@@ -3063,6 +2872,14 @@ function parseEnvVars(raw: string): AcpAgentEnvVar[] {
     });
 }
 
+const AGENT_KEY_LABELS: Record<"none" | "anthropic" | "openai", string> = {
+  none: "No, the agent signs in by itself",
+  anthropic: "Yes, my Anthropic key (ANTHROPIC_API_KEY)",
+  openai: "Yes, my OpenAI key (OPENAI_API_KEY)",
+};
+
+const ARGS_SPLIT = /\s+/;
+
 function AgentSettings() {
   const { acpAgents, acpTextGenAgentId, setAcpAgents, setAcpTextGenAgentId } =
     useAppSettingsStore();
@@ -3070,37 +2887,47 @@ function AgentSettings() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<AcpAgent | null>(null);
   const [presetChosen, setPresetChosen] = useState(false);
+  const [chosenPreset, setChosenPreset] = useState<AgentPreset | null>(null);
   const [formName, setFormName] = useState("");
   const [formCommand, setFormCommand] = useState("");
   const [formArgs, setFormArgs] = useState("");
   const [formEnvVars, setFormEnvVars] = useState("");
+  const [formKey, setFormKey] = useState<"none" | "anthropic" | "openai">(
+    "none"
+  );
 
   const resetForm = useCallback(() => {
     setDialogOpen(false);
     setEditingAgent(null);
     setPresetChosen(false);
+    setChosenPreset(null);
     setFormName("");
     setFormCommand("");
     setFormArgs("");
     setFormEnvVars("");
+    setFormKey("none");
   }, []);
 
   const openAddDialog = useCallback(() => {
     setEditingAgent(null);
     setPresetChosen(false);
+    setChosenPreset(null);
     setFormName("");
     setFormCommand("");
     setFormArgs("");
     setFormEnvVars("");
+    setFormKey("none");
     setDialogOpen(true);
   }, []);
 
   const handleEdit = useCallback((agent: AcpAgent) => {
     setEditingAgent(agent);
+    setChosenPreset(presetForAgent(agent) ?? null);
     setFormName(agent.name);
     setFormCommand(agent.command);
     setFormArgs(agent.args.join(" "));
     setFormEnvVars(serializeEnvVars(agent.envVars));
+    setFormKey(agent.useBackstageKey ?? "none");
     setDialogOpen(true);
   }, []);
 
@@ -3110,7 +2937,10 @@ function AgentSettings() {
       return;
     }
     const envVars = parseEnvVars(formEnvVars);
-    const args = formArgs.trim() ? formArgs.trim().split(/\s+/) : [];
+    const args = formArgs.trim() ? formArgs.trim().split(ARGS_SPLIT) : [];
+    // Only the choice is stored. The key itself is read from secure storage
+    // when the agent starts and handed to that process alone.
+    const useBackstageKey = formKey === "none" ? undefined : formKey;
 
     let updated: AcpAgent[];
     if (editingAgent) {
@@ -3122,6 +2952,7 @@ function AgentSettings() {
               command: formCommand.trim(),
               args,
               envVars,
+              useBackstageKey,
             }
           : a
       );
@@ -3132,6 +2963,7 @@ function AgentSettings() {
         command: formCommand.trim(),
         args,
         envVars,
+        useBackstageKey,
       };
       updated = [...acpAgents, newAgent];
     }
@@ -3144,6 +2976,7 @@ function AgentSettings() {
     formCommand,
     formArgs,
     formEnvVars,
+    formKey,
     editingAgent,
     acpAgents,
     setAcpAgents,
@@ -3161,11 +2994,27 @@ function AgentSettings() {
     [acpAgents, acpTextGenAgentId, setAcpAgents, setAcpTextGenAgentId]
   );
 
-  const applyPreset = useCallback((preset: (typeof AGENT_PRESETS)[0]) => {
+  const handleUpgrade = useCallback(
+    async (agent: AcpAgent) => {
+      const args = upgradedAdapterArgs(agent.args);
+      if (!args) {
+        return;
+      }
+      await setAcpAgents(
+        acpAgents.map((a) => (a.id === agent.id ? { ...a, args } : a))
+      );
+      sileo.success({ title: `${agent.name} now uses the current adapter` });
+    },
+    [acpAgents, setAcpAgents]
+  );
+
+  const applyPreset = useCallback((preset: AgentPreset) => {
+    setChosenPreset(preset);
     setFormName(preset.name);
     setFormCommand(preset.command);
     setFormArgs(preset.args.join(" "));
     setFormEnvVars(serializeEnvVars(preset.envVars));
+    setFormKey("none");
   }, []);
 
   return (
@@ -3191,6 +3040,22 @@ function AgentSettings() {
 
           {editingAgent || presetChosen ? (
             <div className="space-y-3">
+              {chosenPreset && (
+                <p className="text-muted-foreground text-xs leading-snug">
+                  {chosenPreset.signIn}{" "}
+                  <button
+                    className="inline-flex items-center gap-0.5 text-foreground hover:underline"
+                    onClick={() => {
+                      sounds.click();
+                      openUrl(chosenPreset.docsUrl);
+                    }}
+                    type="button"
+                  >
+                    Docs
+                    <ExternalLink className="ml-0.5 size-3" />
+                  </button>
+                </p>
+              )}
               <Input
                 className="h-14"
                 onChange={(e) => setFormName(e.target.value)}
@@ -3209,11 +3074,44 @@ function AgentSettings() {
                 placeholder="Arguments, space-separated (e.g. --acp)"
                 value={formArgs}
               />
+              <div className="space-y-1">
+                <p className="pl-1 font-medium text-xs">
+                  Use my API key from Backstage
+                </p>
+                <Select
+                  onValueChange={(v) => {
+                    if (v === "none" || v === "anthropic" || v === "openai") {
+                      setFormKey(v);
+                    }
+                  }}
+                  value={formKey}
+                >
+                  <SelectTrigger className="w-full" size="lg">
+                    <SelectValue>{AGENT_KEY_LABELS[formKey]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">
+                      {AGENT_KEY_LABELS.none}
+                    </SelectItem>
+                    <SelectItem value="anthropic">
+                      {AGENT_KEY_LABELS.anthropic}
+                    </SelectItem>
+                    <SelectItem value="openai">
+                      {AGENT_KEY_LABELS.openai}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="pl-1 text-muted-foreground text-xs leading-snug">
+                  For agents built on the Claude Agent SDK or the OpenAI Agents
+                  SDK. The key from Settings &gt; AI is given to the agent when
+                  it starts and is never saved with the agent.
+                </p>
+              </div>
               <textarea
                 className="w-full resize-none rounded-3xl border border-transparent bg-input/50 px-3 py-3 font-mono text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                 onChange={(e) => setFormEnvVars(e.target.value)}
                 placeholder={
-                  "Environment variables, one per line\nANTHROPIC_API_KEY=sk-ant-…"
+                  "Other environment variables, one per line\nNAME=value"
                 }
                 rows={3}
                 value={formEnvVars}
@@ -3273,37 +3171,13 @@ function AgentSettings() {
           <FrameHeader className="px-4 py-3">
             <div className="flex items-center gap-2">
               <div className="flex-1 pr-2">
-                <p className="font-medium text-sm">Active agent</p>
+                <p className="font-medium text-sm">ACP agents</p>
                 <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-                  Used for auto-rename and other text tasks
+                  Claude Code, Codex, Gemini CLI and others, signed in with your
+                  own subscription. Use one for text features above or in the
+                  chat panel.
                 </p>
               </div>
-              <Select
-                onValueChange={(v) =>
-                  setAcpTextGenAgentId(v === "none" ? null : v)
-                }
-                value={acpTextGenAgentId ?? "none"}
-              >
-                <SelectTrigger
-                  className="w-44 border-none bg-transparent shadow-none focus:bg-transparent dark:bg-transparent"
-                  size="sm"
-                >
-                  <SelectValue>
-                    {acpTextGenAgentId === null
-                      ? "Gemini (default)"
-                      : (acpAgents.find((a) => a.id === acpTextGenAgentId)
-                          ?.name ?? "Gemini (default)")}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Gemini (default)</SelectItem>
-                  {acpAgents.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <Button
                 onClick={() => {
                   sounds.click();
@@ -3331,10 +3205,28 @@ function AgentSettings() {
                 <p className="font-medium text-sm">{agent.name}</p>
                 <p className="truncate text-muted-foreground text-xs">
                   {agent.command} {agent.args.join(" ")}
+                  {agent.useBackstageKey
+                    ? ` (uses your ${agent.useBackstageKey === "anthropic" ? "Anthropic" : "OpenAI"} key)`
+                    : ""}
                 </p>
               </div>
               <div className="ml-2 flex shrink-0 items-center gap-1">
+                {upgradedAdapterArgs(agent.args) && (
+                  <Button
+                    onClick={() => {
+                      sounds.click();
+                      handleUpgrade(agent);
+                    }}
+                    size="sm"
+                    title="The adapter package was renamed. Switch to the current one."
+                    variant="ghost"
+                  >
+                    <RefreshCw className="mr-1.5 size-3.5" />
+                    Update
+                  </Button>
+                )}
                 <Button
+                  aria-label={`Edit ${agent.name}`}
                   onClick={() => {
                     sounds.click();
                     handleEdit(agent);
@@ -3345,6 +3237,7 @@ function AgentSettings() {
                   <Pencil className="size-4" />
                 </Button>
                 <Button
+                  aria-label={`Remove ${agent.name}`}
                   onClick={() => {
                     sounds.delete_();
                     handleDelete(agent.id);
