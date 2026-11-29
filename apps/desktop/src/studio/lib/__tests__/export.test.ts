@@ -1,11 +1,41 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  ExportCancelledError,
-  type ExportProgressInfo,
-  exportProject,
-} from "@/studio/lib/export";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import type { ExportProgressInfo } from "@/studio/lib/export";
 import type { ExportSettings } from "@/studio/lib/export-plan";
 import { createDefaultEdit, type StudioProject } from "@/studio/types";
+
+// bun's module mocks last for the whole run, and other test files replace
+// `invoke` (and `join`) without passing calls on to Tauri's IPC. These two
+// mocks do exactly what the real functions do, so the IPC fake below gets the
+// calls whichever file ran before this one.
+interface TauriInternals {
+  invoke: (
+    command: string,
+    args: unknown,
+    options: unknown
+  ) => Promise<unknown>;
+}
+const internals = (): TauriInternals =>
+  (
+    (globalThis as Record<string, unknown>).window as {
+      __TAURI_INTERNALS__: TauriInternals;
+    }
+  ).__TAURI_INTERNALS__;
+const realCore = await import("@tauri-apps/api/core");
+const realPath = await import("@tauri-apps/api/path");
+mock.module("@tauri-apps/api/core", () => ({
+  ...realCore,
+  invoke: (command: string, args: unknown = {}, options?: unknown) =>
+    internals().invoke(command, args, options),
+}));
+mock.module("@tauri-apps/api/path", () => ({
+  ...realPath,
+  join: (...paths: string[]) =>
+    internals().invoke("plugin:path|join", { paths }, undefined),
+}));
+
+const { ExportCancelledError, exportProject } = await import(
+  "@/studio/lib/export"
+);
 
 // The whole export loop with the browser and Tauri replaced by in-memory
 // fakes: Tauri's IPC (window.__TAURI_INTERNALS__), an OffscreenCanvas whose
