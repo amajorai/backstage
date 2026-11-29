@@ -568,7 +568,7 @@ export function TabBar({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
-              className="w-60 whitespace-nowrap"
+              className="w-64 whitespace-nowrap"
               side="bottom"
             >
               <DropdownMenuItem

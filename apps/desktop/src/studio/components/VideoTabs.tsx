@@ -22,6 +22,10 @@ const watchEditor = (
 ): (() => void) => {
   const unregister = registerOpenEditor(tab.projectId, store);
   let lastName = store.getState().project.name;
+  // A tab restored from disk may carry an older name than project.json.
+  if (tab.name !== lastName) {
+    useTabsStore.getState().updateVideoTabName(tab.projectId, lastName);
+  }
   let lastSaveState = store.getState().saveState;
   const unsubscribe = store.subscribe((state) => {
     if (state.project.name !== lastName) {
