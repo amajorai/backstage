@@ -4,12 +4,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@repo/ui/tooltip";
-import { GalleryThumbnails } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
+import { BackstageMark } from "./backstage-mark";
 import { getCurrentSeason, SEASONS, SnowfallBackground } from "./snow-flakes";
 
 interface TitleBarProps {
@@ -93,14 +93,13 @@ export function TitleBar({
                   className="flex items-center justify-center outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   onClick={handleLogoClick}
                 >
-                  <GalleryThumbnails
+                  <BackstageMark
                     className={cn(
-                      "fill-foreground transition-opacity hover:opacity-80 active:opacity-60",
+                      "text-foreground transition-opacity hover:opacity-80 active:opacity-60",
                       bounceKey > 0 && "logo-bounce"
                     )}
                     key={bounceKey}
-                    size={16}
-                    strokeWidth={3}
+                    size={18}
                   />
                 </button>
               </TooltipTrigger>
