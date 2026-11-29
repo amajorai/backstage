@@ -1,6 +1,7 @@
 // The video tabs of the app shell: one VideoEditor per open recording, next
-// to the image editor. Hidden tabs stay mounted (display: none) so their
-// undo history and playhead survive a tab switch, like image tabs.
+// to the image editor. Each sits in its own workspace pane, which keeps it
+// mounted while hidden, so undo history and playhead survive a tab switch,
+// like image tabs.
 
 import { useRef } from "react";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
@@ -12,7 +13,10 @@ import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
 
 interface VideoTabPaneProps {
   tab: VideoTabEntry;
+  /** The tab has the focus: its shortcuts are live. */
   isActive: boolean;
+  /** The tab is on screen, alone or in a split. Defaults to `isActive`. */
+  isVisible?: boolean;
 }
 
 /** Keeps the library index and the tab label in step with the editor. */
@@ -53,16 +57,21 @@ const watchEditor = (
   };
 };
 
-const VideoTabPane = ({ tab, isActive }: VideoTabPaneProps) => {
+/** One recording's editor. Its workspace pane hides and shows it. */
+export const VideoTabPane = ({
+  tab,
+  isActive,
+  isVisible = isActive,
+}: VideoTabPaneProps) => {
   const stopWatching = useRef<(() => void) | null>(null);
   return (
     <div
-      className="mx-1 mb-1 flex flex-1 overflow-hidden rounded-xl border-2 border-border bg-background"
-      data-dialog-container={isActive ? "active" : undefined}
-      style={{ display: isActive ? "flex" : "none" }}
+      className="mx-1 mb-1 flex min-h-0 flex-1 overflow-hidden rounded-xl border-2 border-border bg-background"
+      data-dialog-container={isVisible ? "active" : undefined}
     >
       <VideoEditor
         isActive={isActive}
+        isVisible={isVisible}
         onClose={() => useTabsStore.getState().closeTab(tab.id)}
         onExport={(project) =>
           useStudioUiStore
@@ -76,23 +85,5 @@ const VideoTabPane = ({ tab, isActive }: VideoTabPaneProps) => {
         projectDir={tab.projectDir}
       />
     </div>
-  );
-};
-
-export const VideoTabs = () => {
-  const tabs = useTabsStore((state) => state.tabs);
-  const activeTabId = useTabsStore((state) => state.activeTabId);
-  return (
-    <>
-      {tabs.map((tab) =>
-        tab.kind === "video" ? (
-          <VideoTabPane
-            isActive={tab.id === activeTabId}
-            key={tab.id}
-            tab={tab}
-          />
-        ) : null
-      )}
-    </>
   );
 };

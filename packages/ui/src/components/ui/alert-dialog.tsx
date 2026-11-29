@@ -11,6 +11,14 @@ function getActiveDialogContainer() {
   if (typeof document === "undefined") {
     return undefined;
   }
+  // In a split view several panes are on screen; the dialog belongs to the
+  // one with the focus.
+  const focused = document.querySelectorAll<HTMLElement>(
+    "[data-pane-focused='true'] [data-dialog-container='active']"
+  );
+  if (focused.length > 0) {
+    return focused.item(focused.length - 1) ?? undefined;
+  }
   const containers = document.querySelectorAll<HTMLElement>(
     "[data-dialog-container='active']"
   );

@@ -27,8 +27,14 @@ import {
 export interface VideoEditorProps {
   /** Absolute path of the project folder (`<appData>/recordings/<id>`). */
   projectDir: string;
-  /** False while another tab is in front: shortcuts are unbound, playback stops. */
+  /** False while another tab has the focus: shortcuts are unbound. */
   isActive: boolean;
+  /**
+   * False while the tab is out of sight: playback stops. In a split view a
+   * recording can be on screen, and keep playing, without the focus.
+   * Defaults to `isActive`.
+   */
+  isVisible?: boolean;
   onClose: () => void;
   onExport: (project: StudioProject) => void;
   /** Called with the editor store once the project is open, and null after. */
@@ -139,6 +145,7 @@ const failureFor = (error: unknown): LoadState => {
 export const VideoEditor = ({
   projectDir,
   isActive,
+  isVisible,
   onClose,
   onExport,
   onStoreChange,
@@ -187,11 +194,12 @@ export const VideoEditor = ({
   }, [store]);
 
   // A hidden tab never keeps playing.
+  const onScreen = isVisible ?? isActive;
   useEffect(() => {
-    if (!isActive && store) {
+    if (!onScreen && store) {
       store.getState().setPlaying(false);
     }
-  }, [isActive, store]);
+  }, [onScreen, store]);
 
   if (state.status === "loading") {
     return (

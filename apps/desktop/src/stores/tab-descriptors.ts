@@ -154,27 +154,36 @@ const restoreOne = (
 };
 
 /**
- * Tabs from what `describeTab` wrote. Unknown, damaged and stale entries
- * (deleted image projects, trashed recordings) are skipped; the same
- * recording is never restored twice.
+ * One entry per written tab, in the written order: the restored tab, or null
+ * where it was skipped. Unknown, damaged and stale entries (deleted image
+ * projects, trashed recordings) are skipped; the same recording is never
+ * restored twice. Split layouts are written by tab position, so they need
+ * the gaps kept.
  */
-export const restoreTabs = (
+export const restoreTabSlots = (
   raw: unknown,
   context: RestoreTabsContext
-): TabEntry[] => {
+): (TabEntry | null)[] => {
   if (!Array.isArray(raw)) {
     return [];
   }
   const restored: TabEntry[] = [];
-  for (const item of raw) {
+  return raw.map((item) => {
     const tab = restoreOne(item, context);
     if (!tab) {
-      continue;
+      return null;
     }
     if (tab.kind === "video" && findVideoTab(restored, tab.projectId)) {
-      continue;
+      return null;
     }
     restored.push(tab);
-  }
-  return restored;
+    return tab;
+  });
 };
+
+/** Tabs from what `describeTab` wrote, without the skipped ones. */
+export const restoreTabs = (
+  raw: unknown,
+  context: RestoreTabsContext
+): TabEntry[] =>
+  restoreTabSlots(raw, context).filter((tab): tab is TabEntry => tab !== null);

@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "@repo/ui/tailwind.css";
 @import "./components/agent-elements/agent-ui.css";
+@import "./components/tabs/tabs.css";
 @source "../../../packages/ui/src";
 
 @custom-variant dark (&:is(.dark *));
