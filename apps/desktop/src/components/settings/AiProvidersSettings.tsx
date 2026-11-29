@@ -237,13 +237,13 @@ function ModelSelect({
         }}
         value={value}
       >
-        <SelectTrigger aria-label="Model" className="w-48" size="sm">
+        <SelectTrigger aria-label="Model" className="w-60" size="sm">
           <SelectValue>
             {options.find((entry) => entry.id === value)?.name ??
               "Pick a model"}
           </SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="w-auto min-w-(--anchor-width) max-w-96">
           {options.map((entry) => (
             <SelectItem key={entry.id} value={entry.id}>
               {entry.name}
@@ -437,7 +437,7 @@ function FeatureRouting({ localEmbeddings }: { localEmbeddings: boolean }) {
           }}
           value={textValue}
         >
-          <SelectTrigger aria-label="Text provider" className="w-44" size="sm">
+          <SelectTrigger aria-label="Text provider" className="w-52" size="sm">
             <SelectValue>{textLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -484,7 +484,7 @@ function FeatureRouting({ localEmbeddings }: { localEmbeddings: boolean }) {
           }}
           value={images.providerId}
         >
-          <SelectTrigger aria-label="Image provider" className="w-44" size="sm">
+          <SelectTrigger aria-label="Image provider" className="w-52" size="sm">
             <SelectValue>
               {providerLabel(images.providerId, isReady(images.providerId))}
             </SelectValue>
@@ -535,7 +535,7 @@ function FeatureRouting({ localEmbeddings }: { localEmbeddings: boolean }) {
         >
           <SelectTrigger
             aria-label="Search provider"
-            className="w-44"
+            className="w-52"
             size="sm"
           >
             <SelectValue>{searchLabel}</SelectValue>
@@ -589,7 +589,7 @@ function FeatureRouting({ localEmbeddings }: { localEmbeddings: boolean }) {
         >
           <SelectTrigger
             aria-label="Backstage agent provider"
-            className="w-44"
+            className="w-52"
             size="sm"
           >
             <SelectValue>
