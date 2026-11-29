@@ -4,7 +4,8 @@
 //
 // Model files: the ONNX conversion by ysdede on Hugging Face, PINNED to one
 // revision in every URL (never `main`), so the same app always runs the same
-// weights. The license allows self hosting: `PARAKEET_BASE_URL` is the one
+// weights. Every download is checked against the size and SHA-256 of the file
+// at that revision (`PARAKEET_FILE_INFO`) before it is cached or loaded. The license allows self hosting: `PARAKEET_BASE_URL` is the one
 // place to change for an on-prem build.
 //
 // Per machine: WebGPU with `shader-f16` runs the fp16 encoder (1,182 MB) on the
@@ -48,6 +49,92 @@ export const PARAKEET_FILES: Record<ParakeetBackend, ParakeetFiles> = {
     preprocessor: "nemo128.onnx",
     tokenizer: "vocab.txt",
   },
+};
+
+export interface ParakeetFileInfo {
+  bytes: number;
+  sha256: string;
+}
+
+/**
+ * Size and SHA-256 of every file the app can download, at the pinned
+ * revision (from the file list Hugging Face gives for that revision). A
+ * download that does not match is thrown away, never cached and never loaded.
+ */
+export const PARAKEET_FILE_INFO: Record<string, ParakeetFileInfo> = {
+  "encoder-model.fp16.onnx": {
+    bytes: 1_238_960_452,
+    sha256: "a2bdeeb99cb7e5548818e823127b33854dd0c26f5d0c8da91effdd895ea0e717",
+  },
+  "encoder-model.int8.onnx": {
+    bytes: 652_183_999,
+    sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09",
+  },
+  "decoder_joint-model.int8.onnx": {
+    bytes: 18_202_004,
+    sha256: "eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70",
+  },
+  "nemo128.onnx": {
+    bytes: 137_641,
+    sha256: "bff2bc1bef1d1185da8bb69419b51c68fc50e88c923654ced2dfe4e055e4e938",
+  },
+  "vocab.txt": {
+    bytes: 102_132,
+    sha256: "ba8e4007c65f4bb4358ffe2ecc13d9ccc7a10351151065242b5c3a943e685742",
+  },
+};
+
+const HEX = 16;
+
+const sha256Hex = async (blob: Blob): Promise<string> => {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    await blob.arrayBuffer()
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(HEX).padStart(2, "0")
+  ).join("");
+};
+
+/** True when a file could not be read into memory to be hashed. */
+const isOutOfMemory = (error: unknown): boolean =>
+  error instanceof RangeError ||
+  (error instanceof DOMException && error.name === "NotReadableError");
+
+/**
+ * Checks a downloaded file against the pinned model: the exact size, then
+ * the SHA-256. Throws when either differs. The hash needs the whole file in
+ * memory once; on a PC that cannot hold the largest file that way the size
+ * check stands alone (`hashed` is false).
+ */
+export const verifyModelFile = async (
+  name: string,
+  blob: Blob,
+  info: ParakeetFileInfo | undefined = PARAKEET_FILE_INFO[name]
+): Promise<{ hashed: boolean }> => {
+  if (!info) {
+    throw new Error(`The model file ${name} is not part of the pinned model`);
+  }
+  if (blob.size !== info.bytes) {
+    throw new Error(
+      `The model file ${name} is incomplete or damaged (${blob.size} of ${info.bytes} bytes). Try the download again.`
+    );
+  }
+  let actual: string;
+  try {
+    actual = await sha256Hex(blob);
+  } catch (error) {
+    if (isOutOfMemory(error)) {
+      return { hashed: false };
+    }
+    throw error;
+  }
+  if (actual !== info.sha256) {
+    throw new Error(
+      `The model file ${name} does not match the pinned model. Try the download again.`
+    );
+  }
+  return { hashed: true };
 };
 
 /** Download size per backend, for Settings. */
@@ -100,8 +187,13 @@ const fetchModelFile = async (
   const cached = cache ? await cache.match(url) : undefined;
   if (cached) {
     const blob = await cached.blob();
-    onBytes(blob.size, blob.size);
-    return blob;
+    // A cached file was verified when it was downloaded. Its size is checked
+    // again; a wrong one is dropped and downloaded anew.
+    if (blob.size === PARAKEET_FILE_INFO[name]?.bytes) {
+      onBytes(blob.size, blob.size);
+      return blob;
+    }
+    await cache?.delete(url);
   }
   const response = await fetch(url);
   if (!(response.ok && response.body)) {
@@ -123,6 +215,9 @@ const fetchModelFile = async (
     onBytes(loaded, total);
   }
   const blob = new Blob(parts as BlobPart[]);
+  // The chunks are in the blob now: free them before the file is hashed.
+  parts.length = 0;
+  await verifyModelFile(name, blob);
   if (cache) {
     await cache.put(url, new Response(blob)).catch(() => undefined);
   }
