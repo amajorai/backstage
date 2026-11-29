@@ -5,8 +5,6 @@
 
 import type { EmbeddingModel, ImageModel, LanguageModel } from "ai";
 import { getProvider, type ProviderDefinition, type SdkKind } from "./catalog";
-import { getProviderKey } from "./keys";
-import { providerFetch } from "./provider-fetch";
 import type { ProviderEndpoints } from "./settings";
 
 export interface ProviderModels {
@@ -81,7 +79,9 @@ export const connectProvider = async (
     );
   }
   const apiKey =
-    provider.authKind === "local" ? null : await getProviderKey(provider.id);
+    provider.authKind === "local"
+      ? null
+      : await (await import("./keys")).getProviderKey(provider.id);
   if (provider.authKind === "api-key" && provider.id !== "custom" && !apiKey) {
     throw new ProviderSetupError(
       `Add a key for ${provider.name} in Settings > AI.`
@@ -97,22 +97,25 @@ export const connectProvider = async (
 
 const key = (connection: ProviderConnection): string => connection.apiKey ?? "";
 
-type Factory = (connection: ProviderConnection) => Promise<ProviderModels>;
+type Factory = (
+  connection: ProviderConnection,
+  transport: typeof fetch
+) => Promise<ProviderModels>;
 
 const FACTORIES: Record<SdkKind, Factory> = {
-  anthropic: async (connection) => {
+  anthropic: async (connection, transport) => {
     const { createAnthropic } = await import("@ai-sdk/anthropic");
     const provider = createAnthropic({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return { language: (id) => provider(id) };
   },
-  openai: async (connection) => {
+  openai: async (connection, transport) => {
     const { createOpenAI } = await import("@ai-sdk/openai");
     const provider = createOpenAI({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
@@ -120,11 +123,11 @@ const FACTORIES: Record<SdkKind, Factory> = {
       embedding: (id) => provider.embeddingModel(id),
     };
   },
-  google: async (connection) => {
+  google: async (connection, transport) => {
     const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
     const provider = createGoogleGenerativeAI({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
@@ -132,11 +135,11 @@ const FACTORIES: Record<SdkKind, Factory> = {
       embedding: (id) => provider.embeddingModel(id),
     };
   },
-  openrouter: async (connection) => {
+  openrouter: async (connection, transport) => {
     const { createOpenRouter } = await import("@openrouter/ai-sdk-provider");
     const provider = createOpenRouter({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
       appName: "Backstage",
     });
     return {
@@ -144,49 +147,49 @@ const FACTORIES: Record<SdkKind, Factory> = {
       image: (id) => provider.imageModel(id),
     };
   },
-  xai: async (connection) => {
+  xai: async (connection, transport) => {
     const { createXai } = await import("@ai-sdk/xai");
     const provider = createXai({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
       image: (id) => provider.image(id),
     };
   },
-  groq: async (connection) => {
+  groq: async (connection, transport) => {
     const { createGroq } = await import("@ai-sdk/groq");
     const provider = createGroq({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return { language: (id) => provider(id) };
   },
-  mistral: async (connection) => {
+  mistral: async (connection, transport) => {
     const { createMistral } = await import("@ai-sdk/mistral");
     const provider = createMistral({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
       embedding: (id) => provider.embeddingModel(id),
     };
   },
-  deepseek: async (connection) => {
+  deepseek: async (connection, transport) => {
     const { createDeepSeek } = await import("@ai-sdk/deepseek");
     const provider = createDeepSeek({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return { language: (id) => provider(id) };
   },
-  togetherai: async (connection) => {
+  togetherai: async (connection, transport) => {
     const { createTogetherAI } = await import("@ai-sdk/togetherai");
     const provider = createTogetherAI({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
@@ -194,11 +197,11 @@ const FACTORIES: Record<SdkKind, Factory> = {
       embedding: (id) => provider.embeddingModel(id),
     };
   },
-  fireworks: async (connection) => {
+  fireworks: async (connection, transport) => {
     const { createFireworks } = await import("@ai-sdk/fireworks");
     const provider = createFireworks({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
@@ -206,36 +209,36 @@ const FACTORIES: Record<SdkKind, Factory> = {
       embedding: (id) => provider.embeddingModel(id),
     };
   },
-  cerebras: async (connection) => {
+  cerebras: async (connection, transport) => {
     const { createCerebras } = await import("@ai-sdk/cerebras");
     const provider = createCerebras({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return { language: (id) => provider(id) };
   },
-  perplexity: async (connection) => {
+  perplexity: async (connection, transport) => {
     const { createPerplexity } = await import("@ai-sdk/perplexity");
     const provider = createPerplexity({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return { language: (id) => provider(id) };
   },
-  moonshotai: async (connection) => {
+  moonshotai: async (connection, transport) => {
     const { createMoonshotAI } = await import("@ai-sdk/moonshotai");
     const provider = createMoonshotAI({
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return { language: (id) => provider(id) };
   },
-  azure: async (connection) => {
+  azure: async (connection, transport) => {
     const { createAzure } = await import("@ai-sdk/azure");
     const provider = createAzure({
       resourceName: connection.setting,
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
@@ -243,19 +246,19 @@ const FACTORIES: Record<SdkKind, Factory> = {
       embedding: (id) => provider.embeddingModel(id),
     };
   },
-  bedrock: async (connection) => {
+  bedrock: async (connection, transport) => {
     const { createAmazonBedrock } = await import("@ai-sdk/amazon-bedrock");
     const provider = createAmazonBedrock({
       region: connection.setting,
       apiKey: key(connection),
-      fetch: providerFetch,
+      fetch: transport,
     });
     return {
       language: (id) => provider(id),
       embedding: (id) => provider.embeddingModel(id),
     };
   },
-  "openai-compatible": async (connection) => {
+  "openai-compatible": async (connection, transport) => {
     const { createOpenAICompatible } = await import(
       "@ai-sdk/openai-compatible"
     );
@@ -263,7 +266,7 @@ const FACTORIES: Record<SdkKind, Factory> = {
       name: connection.provider.id,
       baseURL: connection.baseUrl,
       apiKey: connection.apiKey ?? undefined,
-      fetch: providerFetch,
+      fetch: transport,
       includeUsage: true,
     });
     return {
@@ -275,9 +278,14 @@ const FACTORIES: Record<SdkKind, Factory> = {
 };
 
 /** The AI SDK models of one connected provider. */
-export const providerModels = (
+export const providerModels = async (
   connection: ProviderConnection
-): Promise<ProviderModels> => FACTORIES[connection.provider.sdk](connection);
+): Promise<ProviderModels> => {
+  // Security's transport (Tauri HTTP plugin with the host allow list),
+  // loaded on use so modules that only build requests stay testable.
+  const { providerFetch } = await import("./provider-fetch");
+  return FACTORIES[connection.provider.sdk](connection, providerFetch);
+};
 
 /**
  * How a provider makes images. Gemini image models answer a normal chat call

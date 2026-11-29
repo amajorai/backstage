@@ -432,7 +432,7 @@ export const PROVIDERS: readonly ProviderDefinition[] = [
     sdk: "openai-compatible",
     baseUrl: "",
     docsUrl: "https://platform.openai.com/docs/api-reference/chat",
-    capabilities: TEXT_VISION_TOOLS,
+    capabilities: ["text", "vision", "tools", "embeddings"],
     modelList: "openai",
     endpointField: {
       id: "baseUrl",

@@ -5,10 +5,9 @@
 
 import { jsonSchema, tool } from "ai";
 import { loadIconResolver } from "@/lib/icon-resolver-lazy";
+import { parseSlides } from "./parse";
 import { generateFeatureText } from "./text";
 
-const JSON_BLOCK_REGEX = /```json\n([\s\S]*?)\n```/;
-const CODE_BLOCK_REGEX = /```\n([\s\S]*?)\n```/;
 const MAX_TOOL_STEPS = 6;
 
 // Legacy simple slide format
@@ -97,34 +96,6 @@ const searchIcons = tool({
 });
 
 const CAROUSEL_TOOLS = { search_icons: searchIcons };
-
-/** The JSON inside a fenced block, or the whole answer when it is not fenced. */
-export const extractJson = (text: string): string => {
-  const match = text.match(JSON_BLOCK_REGEX) ?? text.match(CODE_BLOCK_REGEX);
-  return (match?.[1] ?? text).trim();
-};
-
-/** Parses the slides out of a model answer. Throws a readable error when there are none. */
-export const parseSlides = (text: string): CarouselSlideKonva[] => {
-  if (!text.trim()) {
-    throw new Error("The AI returned no slides. Try again.");
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(extractJson(text));
-  } catch {
-    throw new Error("The AI answer was not valid slide data. Try again.");
-  }
-  if (!Array.isArray(parsed)) {
-    throw new Error("The AI answer was not a list of slides. Try again.");
-  }
-  return parsed.filter(
-    (slide): slide is CarouselSlideKonva =>
-      typeof slide === "object" &&
-      slide !== null &&
-      Array.isArray((slide as { layers?: unknown }).layers)
-  );
-};
 
 // Full Theme Mode with Tool Use
 export async function generateCarouselKonvaFull(

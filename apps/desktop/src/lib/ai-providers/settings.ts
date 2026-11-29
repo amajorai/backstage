@@ -4,7 +4,6 @@
 // with a `schemaVersion`, read through `migrateAiSettings`. Keys live in the
 // OS secure storage (`keys.ts`), never here.
 
-import { migrate } from "@/lib/schema-migration";
 import { isProviderId } from "./catalog";
 
 export const AI_SETTINGS_FIELD = "ai_settings";
@@ -200,6 +199,32 @@ export const migrateV0ToV1 = (data: Raw, legacy: LegacyAiSettings): Raw => {
   };
 };
 
+type Migration = (data: Raw) => Raw;
+
+/**
+ * The v{n} to v{n+1} steps, run in order on read. Kept here rather than in
+ * the shared helper so the legacy input travels with the step that needs it.
+ */
+const runMigrations = (raw: unknown, legacy: LegacyAiSettings): Raw => {
+  const migrations: Record<number, Migration> = {
+    0: (data) => migrateV0ToV1(data, legacy),
+  };
+  let current: Raw = isObject(raw) ? { ...raw } : {};
+  if (typeof current.schemaVersion !== "number") {
+    current = { ...current, schemaVersion: 0 };
+  }
+  let version = current.schemaVersion as number;
+  while (version < AI_SETTINGS_SCHEMA_VERSION) {
+    const step = migrations[version];
+    if (!step) {
+      break;
+    }
+    current = step(current);
+    version = current.schemaVersion as number;
+  }
+  return current;
+};
+
 /**
  * Reads stored AI settings of any version. Unknown fields are kept so a newer
  * app's data survives a round trip through this version; invalid values fall
@@ -209,11 +234,7 @@ export const migrateAiSettings = (
   raw: unknown,
   legacy: LegacyAiSettings
 ): AiSettings & Raw => {
-  const migrated = migrate<Raw>(
-    raw,
-    { 0: (data) => migrateV0ToV1(data, legacy) },
-    AI_SETTINGS_SCHEMA_VERSION
-  );
+  const migrated = runMigrations(raw, legacy);
   const routing = isObject(migrated.routing) ? migrated.routing : {};
   return {
     ...migrated,

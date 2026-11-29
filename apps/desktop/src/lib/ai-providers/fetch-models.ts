@@ -5,7 +5,6 @@
 
 import type { ProviderDefinition, ProviderModel } from "./catalog";
 import { nextPageCursor, parseModelList } from "./model-lists";
-import { providerFetch } from "./provider-fetch";
 import type { ProviderConnection } from "./sdk";
 
 const MAX_PAGES = 10;
@@ -95,10 +94,12 @@ const describeStatus = (status: number): string => {
  * otherwise (with `error` saying why, for the Test button).
  */
 export const listProviderModels = async (
-  connection: ProviderConnection,
-  fetchImpl: typeof fetch = providerFetch
+  connection: Pick<ProviderConnection, "apiKey" | "baseUrl" | "provider">,
+  fetchImpl?: typeof fetch
 ): Promise<ModelListResult> => {
   const { provider } = connection;
+  // Security's transport, loaded on use; tests pass a fake instead.
+  const doFetch = fetchImpl ?? (await import("./provider-fetch")).providerFetch;
   const models: ProviderModel[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -108,7 +109,7 @@ export const listProviderModels = async (
     }
     let response: Response;
     try {
-      response = await fetchImpl(request.url, { headers: request.headers });
+      response = await doFetch(request.url, { headers: request.headers });
     } catch {
       return staticList(
         provider,

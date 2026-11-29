@@ -5,7 +5,6 @@
 // process, and never stored, logged or put in an error.
 
 import type { AcpAgent } from "@/stores/use-app-settings-store";
-import { getProviderKeyForAgentEnv } from "./keys";
 
 export type AgentKeyProvider = "anthropic" | "openai";
 
@@ -33,9 +32,13 @@ export class AgentKeyMissingError extends Error {
 
 export const buildAgentEnv = async (
   agent: Pick<AcpAgent, "envVars" | "useBackstageKey">,
-  getKey: (
-    provider: AgentKeyProvider
-  ) => Promise<string | null> = getProviderKeyForAgentEnv
+  getKey: (provider: AgentKeyProvider) => Promise<string | null> = async (
+    provider
+  ) => {
+    // Loaded on use, so code that never injects a key never loads the store.
+    const { getProviderKeyForAgentEnv } = await import("./keys");
+    return getProviderKeyForAgentEnv(provider);
+  }
 ): Promise<Record<string, string>> => {
   const env: Record<string, string> = {};
   for (const { key, value } of agent.envVars) {
