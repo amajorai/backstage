@@ -1,15 +1,25 @@
 name: E2E Tests
 
+# Not on the push path: a debug build plus the WebDriver specs take about
+# 30 minutes. Runs nightly, by hand, or when another workflow (a release)
+# calls it. No automatic retries.
 on:
-    push:
-        branches: [master]
-    pull_request:
-        branches: [master]
+    schedule:
+        - cron: "0 18 * * *"
     workflow_dispatch:
+    workflow_call:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: e2e-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
     e2e-test:
         runs-on: windows-latest
+        timeout-minutes: 75
 
         steps:
             - uses: actions/checkout@v4
@@ -17,7 +27,7 @@ jobs:
             - name: Setup Bun
               uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: latest
+                  bun-version-file: package.json
 
             - name: Setup Rust
               uses: dtolnay/rust-toolchain@stable
@@ -40,18 +50,43 @@ jobs:
                   Move-Item -Path "msedgedriver.exe" -Destination "$env:USERPROFILE\.cargo\bin\" -Force
 
             - name: Install dependencies
-              run: bun install
-              working-directory: apps/desktop
+              run: bun install --frozen-lockfile
 
             - name: Install E2E test dependencies
-              run: npm install
+              run: npm ci
               working-directory: apps/desktop/e2e
 
             - name: Build Tauri app (debug)
               run: bun run tauri build --debug --no-bundle
               working-directory: apps/desktop
 
+            # The WebDriver error "DevToolsActivePort file doesn't exist" only
+            # says that the app was gone before its webview started; the app's
+            # own output is swallowed by msedgedriver. Launch the binary once
+            # on its own so a startup panic (and its message) shows up here.
+            - name: Launch smoke check (app must stay up for 20 seconds)
+              shell: pwsh
+              env:
+                  RUST_BACKTRACE: "1"
+              run: |
+                  $exe = "src-tauri\target\debug\backstage.exe"
+                  $p = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput smoke-out.log -RedirectStandardError smoke-err.log
+                  $exited = $p.WaitForExit(20000)
+                  if ($exited) {
+                      Write-Output "::error::backstage.exe exited during startup with code $($p.ExitCode)"
+                      Get-Content smoke-out.log, smoke-err.log -ErrorAction SilentlyContinue | Select-Object -Last 80
+                      exit 1
+                  }
+                  Stop-Process -Id $p.Id -Force
+                  Get-Content smoke-err.log -ErrorAction SilentlyContinue | Select-Object -Last 40
+              working-directory: apps/desktop
+
             - name: Run E2E tests
+              env:
+                  # The binary was built in the step above; do not rebuild it
+                  # once per spec file.
+                  E2E_SKIP_BUILD: "1"
+                  RUST_BACKTRACE: "1"
               run: |
                   npm test 2>&1 | Tee-Object -FilePath e2e-test-output.log
                   $testExit = $LASTEXITCODE
