@@ -13,12 +13,18 @@ import {
   type ToolHandlerTable,
   type ToolOutcome,
 } from "./types";
+import { createVideoHandlers } from "./video";
+import { appVideoHost } from "./video-host";
 
 export const TOOL_CALL_EVENT = "agent-tool-call";
 
 const handlers: ToolHandlerTable = {
   ...createImageHandlers(appImageHost),
+  ...createVideoHandlers(appVideoHost),
 };
+
+/** Optional tool domains this build serves (`agent_tools_set_domains`). */
+export const BOUND_TOOL_DOMAINS = ["video"] as const;
 
 /** Runs one tool call and never throws: a failure is an `isError` outcome. */
 export const runAgentTool = async (

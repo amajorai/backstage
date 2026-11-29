@@ -11,6 +11,10 @@ import {
   toolsOfDomain,
 } from "@/lib/agent-tools/manifest";
 import type { ToolHandlerTable } from "@/lib/agent-tools/types";
+import {
+  createVideoHandlers,
+  type VideoToolHost,
+} from "@/lib/agent-tools/video";
 
 // The keywords the hand-written validator in `src-tauri/src/tools/validate.rs`
 // understands. A manifest that uses anything else fails here, so no keyword
@@ -118,10 +122,24 @@ const unusedImageHost = new Proxy(
   }
 ) as ImageToolHost;
 
+const unusedVideoHost: VideoToolHost = {
+  activeVideo: () => {
+    throw new Error("not used by this test");
+  },
+  context: new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error("not used by this test");
+      },
+    }
+  ) as VideoToolHost["context"],
+};
+
 const WEBVIEW_HANDLERS: Record<ToolDomain, ToolHandlerTable> = {
   image: createImageHandlers(unusedImageHost),
   recording: {},
-  video: {},
+  video: createVideoHandlers(unusedVideoHost),
   jobs: {},
 };
 

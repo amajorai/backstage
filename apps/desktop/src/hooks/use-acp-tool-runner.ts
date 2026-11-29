@@ -1,6 +1,11 @@
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
-import { dispatchAgentToolCall, TOOL_CALL_EVENT } from "@/lib/agent-tools";
+import {
+  BOUND_TOOL_DOMAINS,
+  dispatchAgentToolCall,
+  TOOL_CALL_EVENT,
+} from "@/lib/agent-tools";
 import type { AgentToolCall } from "@/lib/agent-tools/types";
 
 /**
@@ -13,6 +18,10 @@ export function useAcpToolRunner() {
     const unlistenPromise = listen<AgentToolCall>(TOOL_CALL_EVENT, (event) => {
       dispatchAgentToolCall(event.payload).catch(() => undefined);
     });
+    // The video tools are served by this build: tell Rust to list them.
+    invoke("agent_tools_set_domains", {
+      domains: [...BOUND_TOOL_DOMAINS],
+    }).catch(() => undefined);
 
     return () => {
       unlistenPromise.then((unlisten) => unlisten()).catch(() => undefined);
