@@ -43,7 +43,7 @@ const jsonLd = {
       operatingSystem: "Windows 10+, macOS 11+, Linux",
       downloadUrl: `${SITE_URL}/download`,
       installUrl: `${SITE_URL}/download`,
-      image: `${SITE_URL}/opengraph-image`,
+      image: `${SITE_URL}/opengraph-image.jpg`,
       featureList: FEATURES,
       license: "https://www.gnu.org/licenses/agpl-3.0.html",
       isAccessibleForFree: true,
