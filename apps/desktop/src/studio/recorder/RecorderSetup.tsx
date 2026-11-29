@@ -46,21 +46,28 @@ const toCountdown = (value: string): CountdownSeconds => {
 };
 
 /**
- * Why system audio cannot be switched on yet. The bundled ffmpeg has no
- * WASAPI loopback input on Windows (only DirectShow, which needs a "Stereo
- * Mix" device most PCs do not have), and the capture code has no other
- * audio source. Recording what the computer plays needs a native loopback
- * capture (a new Rust dependency), so the switch stays off and says so.
+ * Why the system audio switch is off on this computer. Rust records the
+ * sound the computer plays through WASAPI loopback, which exists on Windows
+ * only; `capabilities.systemAudio` is false on macOS and Linux.
  */
 const SYSTEM_AUDIO_UNAVAILABLE =
-  "Recording the sound your computer plays is not available yet. Your microphone is recorded.";
+  "Recording the sound your computer plays works on Windows only. Your microphone is recorded.";
+
+const SYSTEM_AUDIO_HINT =
+  "Records the sound your computer plays, such as video calls, music and app sounds.";
 
 interface SystemAudioRowProps {
   available: boolean;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
 }
 
-/** System audio: shown so the gap is visible, enabled only when Rust can capture it. */
-const SystemAudioRow = ({ available }: SystemAudioRowProps) => (
+/** System audio: a working switch where Rust can capture it, an honest note where not. */
+const SystemAudioRow = ({
+  available,
+  checked,
+  onCheckedChange,
+}: SystemAudioRowProps) => (
   <Tooltip>
     <TooltipTrigger asChild>
       <div className="flex items-center justify-between gap-3">
@@ -70,15 +77,14 @@ const SystemAudioRow = ({ available }: SystemAudioRowProps) => (
         </span>
         <Switch
           aria-label="Record system audio"
-          checked={false}
+          checked={available && checked}
           disabled={!available}
+          onCheckedChange={onCheckedChange}
         />
       </div>
     </TooltipTrigger>
     <TooltipContent className="max-w-64">
-      {available
-        ? "Records the sound your computer plays."
-        : SYSTEM_AUDIO_UNAVAILABLE}
+      {available ? SYSTEM_AUDIO_HINT : SYSTEM_AUDIO_UNAVAILABLE}
     </TooltipContent>
   </Tooltip>
 );
@@ -94,6 +100,7 @@ export const RecorderSetup = ({
   const target = useRecorder((state) => state.target);
   const fps = useRecorder((state) => state.fps);
   const countdownSeconds = useRecorder((state) => state.countdownSeconds);
+  const systemAudio = useRecorder((state) => state.systemAudio);
   const cameraDeviceId = useRecorder((state) => state.cameraDeviceId);
   const microphoneDeviceId = useRecorder((state) => state.microphoneDeviceId);
   const cameraStream = useRecorder((state) => state.cameraStream);
@@ -185,7 +192,11 @@ export const RecorderSetup = ({
             )}
           </DeviceSelect>
 
-          <SystemAudioRow available={false} />
+          <SystemAudioRow
+            available={capabilities.systemAudio}
+            checked={systemAudio}
+            onCheckedChange={actions.setSystemAudio}
+          />
 
           <SegmentedField
             label="Frame rate"

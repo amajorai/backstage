@@ -5,6 +5,7 @@
 
 import { lazy, Suspense, useEffect } from "react";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
+import { onRecorderHotkey } from "@/studio/lib/native";
 import { RecorderDialog } from "@/studio/recorder/RecorderDialog";
 import { RecordingBar } from "@/studio/recorder/RecordingBar";
 import {
@@ -12,7 +13,9 @@ import {
   stopRecordingWithFeedback,
 } from "@/studio/recorder/recorder-actions";
 import {
+  globalHotkeyAction,
   isMacPlatform,
+  type RecorderHotkeyAction,
   recorderHotkeyAction,
 } from "@/studio/recorder/recorder-hotkeys";
 import { recorderStore } from "@/studio/stores/recorder-store";
@@ -24,6 +27,27 @@ const VideoExportDialog = lazy(() =>
     default: m.VideoExportDialog,
   }))
 );
+
+/** Runs a recorder shortcut, the same way for in-app and system-wide keys. */
+const runRecorderAction = (action: RecorderHotkeyAction): void => {
+  const store = recorderStore.getState();
+  switch (action) {
+    case "open":
+      useStudioUiStore.getState().openRecorder();
+      break;
+    case "stop":
+      stopRecordingWithFeedback().catch(logRecorderFailure("stop"));
+      break;
+    case "pause":
+      store.pause().catch(logRecorderFailure("pause"));
+      break;
+    case "resume":
+      store.resume().catch(logRecorderFailure("resume"));
+      break;
+    default:
+      break;
+  }
+};
 
 const useRecorderHotkeys = (): void => {
   useEffect(() => {
@@ -39,27 +63,40 @@ const useRecorderHotkeys = (): void => {
       }
       event.preventDefault();
       event.stopPropagation();
-      const store = recorderStore.getState();
-      switch (action) {
-        case "open":
-          useStudioUiStore.getState().openRecorder();
-          break;
-        case "stop":
-          stopRecordingWithFeedback().catch(logRecorderFailure("stop"));
-          break;
-        case "pause":
-          store.pause().catch(logRecorderFailure("pause"));
-          break;
-        case "resume":
-          store.resume().catch(logRecorderFailure("resume"));
-          break;
-        default:
-          break;
-      }
+      runRecorderAction(action);
     };
     // Capture phase: the shortcut works even when a text field has focus.
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+
+  // System-wide keys: Rust registers them while a take runs and emits each
+  // press, also when another app has focus.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    let disposed = false;
+    onRecorderHotkey((event) => {
+      const action = globalHotkeyAction(
+        event.key,
+        recorderStore.getState().phase
+      );
+      if (action) {
+        runRecorderAction(action);
+      }
+    })
+      .then((stop) => {
+        if (disposed) {
+          stop();
+        } else {
+          unlisten = stop;
+        }
+      })
+      // Outside Tauri (tests, browser preview) there is no event bus.
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   }, []);
 };
 

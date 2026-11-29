@@ -35,6 +35,11 @@ export interface RecordingBarViewProps {
   droppedFrames: number;
   /** A pause or resume that failed. */
   actionError: string | null;
+  /**
+   * Something the user should know that does not stop the take: system audio
+   * missing or lost, a system-wide key held by another program.
+   */
+  notice?: string | null;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -59,6 +64,7 @@ interface LiveControlsProps {
   droppingFrames: boolean;
   droppedFrames: number;
   actionError: string | null;
+  notice: string | null;
   onPause: () => void;
   onResume: () => void;
   onAskDiscard: () => void;
@@ -91,6 +97,7 @@ const LiveControls = ({
   droppingFrames,
   droppedFrames,
   actionError,
+  notice,
   onPause,
   onResume,
   onAskDiscard,
@@ -119,6 +126,14 @@ const LiveControls = ({
       >
         <TriangleAlert aria-hidden="true" className="size-3" />
         Dropping frames
+      </output>
+    ) : null}
+    {notice ? (
+      <output className="flex items-center px-1" title={notice}>
+        <TriangleAlert
+          aria-label={notice}
+          className="size-4 text-amber-600 dark:text-amber-400"
+        />
       </output>
     ) : null}
     {actionError ? (
@@ -179,6 +194,7 @@ export const RecordingBarView = ({
   droppingFrames,
   droppedFrames,
   actionError,
+  notice = null,
   onPause,
   onResume,
   onStop,
@@ -249,6 +265,7 @@ export const RecordingBarView = ({
           droppingFrames={droppingFrames}
           hotkeys={hotkeys}
           microphoneStream={microphoneStream}
+          notice={notice}
           onAskDiscard={() => setConfirmingDiscard(true)}
           onAskRestart={() => setConfirmingRestart(true)}
           onPause={onPause}
