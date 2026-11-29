@@ -1,11 +1,12 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { litertWasm } from "./vite-litert-wasm";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), litertWasm(__dirname)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

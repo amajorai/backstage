@@ -1,5 +1,5 @@
 // EVERYTHING that touches Desert Ant Labs' SDK lives in this one file:
-// loading Uhm (filler words), running it, and the model files the SDK caches.
+// loading Uhm (filler words), running it, and telling whether it is loaded.
 // Security reviews and hardens it here. (Transcription is Parakeet, in
 // `parakeet.ts`; Desert Ant is used only for Uhm.)
 //
@@ -7,43 +7,133 @@
 // - Uhm is loaded ONLY through its published SDK package, unmodified. We
 //   never load its weights with our own runtime code, never patch or
 //   rebundle the SDK, and never copy its model files: the SDK downloads them
-//   from Desert Ant's host and caches them itself.
+//   itself (from Desert Ant's repository on Hugging Face).
 // - The SDK's own license and telemetry requests (no audio, no text) are
 //   never blocked, proxied or faked.
 // - Nothing the model returns (filler spans) goes to a log or to analytics;
 //   it is returned to the caller and shown only in the editor.
 //
-// SDK 5.0.0 has no API key (its README: "there is no API key"). SDK 6 adds
-// `DesertAnt.configure({ apiKey })`; when the app moves to 6, the key comes
-// from the build env `VITE_DESERT_ANT_KEY` and is set in `loadUhm` below,
-// before the first load. Users are never asked for a key.
+// Host settings (SDK 5.0.0): its core reads `globalThis.__dalAppId` and
+// `globalThis.__dalApiKey` when a model loads; there is no `configure()` call
+// before SDK 6. Both are set in `applyHostSettings` below, before the first
+// load. The app id is the Tauri bundle identifier. The key comes only from
+// the build env `VITE_DESERT_ANT_KEY` (one key for the app; users are never
+// asked for one) and is never logged or sent anywhere by our code. Without
+// it the SDK runs in its development mode. `__dalDeviceId` is never set: the
+// SDK keeps its own random install id.
 //
-// The SDK is imported dynamically, so the main thread can use the cache
-// helpers at the bottom without loading a model runtime. The loading
-// functions run inside `desert-ant.worker.ts`.
+// LiteRT.js (the SDK's model runtime) is loaded from the app's own files,
+// never from a CDN: `vite-litert-wasm.ts` ships `@litertjs/core/wasm/` under
+// `litert-wasm/` and `litertWasmDir` below points the SDK at it.
+//
+// Uhm runs on the page, not in a Web Worker. LiteRT.js loads its runtime
+// with a script tag on a page and with `importScripts()` in a worker, and
+// `importScripts()` does not exist in module workers, the only kind that can
+// import this SDK (it uses top-level await). On a page every file comes from
+// the app itself. The SDK is imported dynamically, so nothing of it loads
+// until filler words are used; `desert-ant-client.ts` is the only caller.
 
 import type { FillerSpan } from "@/studio/ai/engines/types";
+import { identifier as tauriIdentifier } from "../../../../src-tauri/tauri.conf.json";
 
 type UhmModule = typeof import("@desert-ant-labs/uhm");
 type UhmInstance = Awaited<ReturnType<UhmModule["Uhm"]["load"]>>;
 
-let uhm: Promise<UhmInstance> | null = null;
+/** Folder of the LiteRT.js runtime files (the same name as in `vite-litert-wasm.ts`). */
+export const LITERT_WASM_FOLDER = "litert-wasm";
 
-/** Loads Uhm once (downloads about 51 MB on first use, then from cache). */
+/** The app id the SDK reports with its License Check: the Tauri identifier. */
+export const DESERT_ANT_APP_ID: string = tauriIdentifier;
+
+/**
+ * URL of the app's own copy of the LiteRT.js runtime, for `litertWasmDir`.
+ * Always on the app's origin: `baseUrl` is the build's base path and `origin`
+ * the page or worker location.
+ */
+export const litertWasmDir = (baseUrl: string, origin: string): string => {
+  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  const resolved = new URL(`${base}${LITERT_WASM_FOLDER}/`, origin).href;
+  // `tauri://localhost` has no `origin` a URL object reports: compare roots.
+  if (!resolved.startsWith(new URL("/", origin).href)) {
+    throw new Error("The filler word runtime must load from the app itself");
+  }
+  return resolved;
+};
+
+/** The build's Desert Ant key, or undefined (the SDK's development mode). */
+export const desertAntKey = (value: unknown): string | undefined => {
+  const key = typeof value === "string" ? value.trim() : "";
+  return key ? key : undefined;
+};
+
+interface HostSettings {
+  __dalAppId?: string;
+  __dalApiKey?: string;
+}
+
+/**
+ * Sets what the SDK's core reads from the global object. Not enumerable, so
+ * a dump of the global object does not list the key.
+ */
+export const applyHostSettings = (
+  target: object,
+  key: string | undefined
+): void => {
+  const settings: HostSettings = { __dalAppId: DESERT_ANT_APP_ID };
+  if (key) {
+    settings.__dalApiKey = key;
+  }
+  for (const [name, value] of Object.entries(settings)) {
+    Object.defineProperty(target, name, {
+      value,
+      enumerable: false,
+      writable: false,
+      configurable: true,
+    });
+  }
+};
+
+let uhm: Promise<UhmInstance> | null = null;
+let uhmLoaded = false;
+
+/** Loads Uhm once per session (downloads its 24 MB model from Hugging Face). */
 export const loadUhm = (
   onProgress?: (fraction: number) => void
 ): Promise<UhmInstance> => {
   if (!uhm) {
     uhm = (async () => {
+      applyHostSettings(
+        globalThis,
+        desertAntKey(import.meta.env.VITE_DESERT_ANT_KEY)
+      );
       const { Uhm } = await import("@desert-ant-labs/uhm");
-      return await Uhm.load({ onProgress });
+      return await Uhm.load({
+        onProgress,
+        litertWasmDir: litertWasmDir(
+          import.meta.env.BASE_URL ?? "/",
+          globalThis.location.href
+        ),
+      });
     })();
-    // A failed load may work later (offline now, online then).
-    uhm.catch(() => {
-      uhm = null;
-    });
+    uhm.then(
+      () => {
+        uhmLoaded = true;
+      },
+      // A failed load may work later (offline now, online then).
+      () => {
+        uhm = null;
+      }
+    );
   }
   return uhm;
+};
+
+/** Releases the loaded model and its memory (the next use loads it again). */
+export const disposeUhm = (): void => {
+  const loaded = uhm;
+  uhm = null;
+  uhmLoaded = false;
+  loaded?.then((model) => model.dispose()).catch(() => undefined);
 };
 
 /** Finds filler words in mono samples. Cuts happen on a click: precision bias. */
@@ -68,38 +158,20 @@ export const isLicenseFailure = (error: unknown): boolean =>
   LICENSE_WORDS.test(error instanceof Error ? error.message : String(error));
 
 // ---------------------------------------------------------------------------
-// Model files the SDK cached (main thread, Settings > Local AI)
+// Model state (Settings > Local AI)
 // ---------------------------------------------------------------------------
+//
+// Checked in the harness with SDK 5.0.0: in the browser the SDK keeps Uhm's
+// model file in memory only (nothing in the Cache API or IndexedDB), so it is
+// downloaded again from Hugging Face the first time filler words are used
+// after each app start. The SDK's own license record (localStorage keys under
+// `ai.desertant.`) is never read, changed or deleted by our code.
 
-/**
- * Cache API caches that hold Uhm's files. Its core caches through the
- * browser; the names are matched loosely and checked in the harness run.
- * License data is never in these caches and is never touched.
- */
-const UHM_CACHE_PATTERN = /^desert-ant-uhm(-|$)|litert.*uhm|uhm.*model/i;
+/** True while Uhm is loaded in this session (no download needed). */
+export const isUhmCached = (): Promise<boolean> => Promise.resolve(uhmLoaded);
 
-const uhmCacheNames = async (): Promise<string[]> => {
-  if (typeof caches === "undefined") {
-    return [];
-  }
-  const names = await caches.keys();
-  return names.filter((name) => UHM_CACHE_PATTERN.test(name));
-};
-
-/** True when Uhm's files are in the browser cache (no download needed). */
-export const isUhmCached = async (): Promise<boolean> => {
-  for (const name of await uhmCacheNames()) {
-    const cache = await caches.open(name);
-    if ((await cache.keys()).length > 0) {
-      return true;
-    }
-  }
-  return false;
-};
-
-/** Deletes Uhm's cached files. The next use downloads them again. */
-export const deleteUhmCache = async (): Promise<void> => {
-  for (const name of await uhmCacheNames()) {
-    await caches.delete(name);
-  }
+/** Nothing is stored on disk for Uhm: unloading it (`disposeUhm`) is all. */
+export const deleteUhmCache = (): Promise<void> => {
+  disposeUhm();
+  return Promise.resolve();
 };

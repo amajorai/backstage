@@ -1,6 +1,6 @@
 // Web Worker: Silero VAD through onnxruntime-web (WASM, one thread, so it
 // needs no cross-origin isolation). Only Silero runs on our own runtime;
-// Desert Ant's models are loaded by their SDK in `desert-ant.worker.ts`.
+// Desert Ant's Uhm is loaded by its own SDK in `desert-ant.ts`.
 
 // The WASM-only bundle carries its JS glue; only the binary is fetched, from
 // our own build output (Vite copies the file and gives its URL).

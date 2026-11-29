@@ -6,6 +6,7 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { litertWasm } from "../vite-litert-wasm";
 import { harnessExportServer } from "./export-server";
 
 const desktopRoot = path.resolve(__dirname, "..");
@@ -17,7 +18,7 @@ export default defineConfig({
   appType: "mpa",
   publicDir: process.env.HARNESS_PUBLIC ?? path.resolve(scratch, "public"),
   cacheDir: path.resolve(scratch, "cache"),
-  plugins: [react(), harnessExportServer()],
+  plugins: [react(), harnessExportServer(), litertWasm(desktopRoot)],
   resolve: {
     alias: { "@": path.resolve(desktopRoot, "./src") },
   },
