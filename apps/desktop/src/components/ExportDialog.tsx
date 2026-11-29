@@ -151,6 +151,19 @@ const parsePageRange = (input: string, totalPages: number): number[] => {
   return Array.from(indices).sort((a, b) => a - b);
 };
 
+// JPEG has no alpha: transparent pixels would encode as black. Paint white
+// under everything already drawn, like Canva (B38).
+const applyJpegMatte = (canvas: HTMLCanvasElement): void => {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "destination-over";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+};
+
 const formatPageSelection = (indices: number[]): string => {
   if (indices.length === 0) return "";
   // Simple comma separated list for now
@@ -188,6 +201,8 @@ export function ExportDialog({
     "all"
   );
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
+  // Page shown in the editor when the dialog opened (0 outside the editor)
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [customRange, setCustomRange] = useState("");
   const [layerScope, setLayerScope] = useState<
     "composite" | "single" | "select"
@@ -245,6 +260,7 @@ export function ExportDialog({
       let items: any[] = [];
       let srcWidth = 0;
       let srcHeight = 0;
+      let startPageIndex = 0;
 
       if (useCurrentEditorState) {
         const state = useEditorStore.getState();
@@ -252,6 +268,10 @@ export function ExportDialog({
         if (items.length > 0) {
           srcWidth = state.canvasWidth;
           srcHeight = state.canvasHeight;
+          startPageIndex = Math.min(
+            Math.max(0, state.activePageIndex),
+            items.length - 1
+          );
         }
       } else {
         const data = await loadLayerDataForId(primaryThumbnail.id);
@@ -270,6 +290,7 @@ export function ExportDialog({
 
       if (items.length > 0) {
         setPages(items);
+        setCurrentPageIndex(startPageIndex);
 
         if (!(srcWidth && srcHeight) && primaryThumbnail.id) {
           const url = await loadFullImageForId(primaryThumbnail.id);
@@ -292,7 +313,7 @@ export function ExportDialog({
             canvas.width = srcWidth;
             canvas.height = srcHeight;
             renderLayersToCanvas(
-              items[0].layers,
+              items[startPageIndex].layers,
               srcWidth,
               srcHeight,
               canvas
@@ -352,7 +373,7 @@ export function ExportDialog({
     } else if (exportScope === "custom") {
       indicesToExport = selectedIndices;
     } else if (exportScope === "current") {
-      indicesToExport = [0];
+      indicesToExport = [Math.min(currentPageIndex, pages.length - 1)];
     }
 
     if (indicesToExport.length === 0) {
@@ -451,6 +472,7 @@ export function ExportDialog({
         if (needsScaling) {
           ctx.restore();
         }
+        if (format === "jpeg") applyJpegMatte(canvas);
 
         let exportBytes: Uint8Array;
         if (upscaleEnabled && format !== "gif" && format !== "mp4") {
@@ -562,6 +584,7 @@ export function ExportDialog({
     upscaleEnabled,
     upscaleScale,
     upscaleModel,
+    currentPageIndex,
   ]);
 
   // Animated export handler for GIF/MP4
@@ -575,7 +598,7 @@ export function ExportDialog({
     } else if (exportScope === "custom") {
       indicesToExport = selectedIndices;
     } else {
-      indicesToExport = [0];
+      indicesToExport = [Math.min(currentPageIndex, pages.length - 1)];
     }
 
     if (indicesToExport.length === 0) {
@@ -783,6 +806,7 @@ export function ExportDialog({
     selectedIndices,
     primaryThumbnail?.name,
     originalDimensions,
+    currentPageIndex,
   ]);
 
   const handleMultiThumbnailExport = useCallback(async () => {
@@ -859,6 +883,7 @@ export function ExportDialog({
         if (scaleX !== 1 || scaleY !== 1) {
           ctx.restore();
         }
+        if (format === "jpeg") applyJpegMatte(canvas);
 
         const blob = await new Promise<Blob>((resolve) => {
           canvas.toBlob(
@@ -1094,7 +1119,8 @@ export function ExportDialog({
             format !== "mp4" &&
             (() => {
               const activePage =
-                pages[exportScope === "current" ? 0 : 0] ?? pages[0];
+                pages[exportScope === "current" ? currentPageIndex : 0] ??
+                pages[0];
               const layerList = activePage?.layers ?? [];
               if (layerList.length <= 1) return null;
               return (

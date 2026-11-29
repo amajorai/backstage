@@ -392,3 +392,13 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     },
   };
 });
+
+/**
+ * True when the active tab is a project tab, i.e. the image editor is the
+ * visible tab. The editor stays mounted (display: none) behind page tabs, so
+ * its window-level keyboard handlers must check this before acting (B11).
+ */
+export const isEditorTabActive = (): boolean => {
+  const { tabs, activeTabId } = useTabsStore.getState();
+  return tabs.find((t) => t.id === activeTabId)?.kind === "project";
+};

@@ -25,6 +25,8 @@ import {
 interface ImagePropertiesProps {
   layer: ImageLayer;
   onUpdate: (updates: Partial<Layer>) => void;
+  /** Several images selected: changes go to all, per-image tools are hidden. */
+  multi?: boolean;
 }
 
 function getCornerRadii(
@@ -62,39 +64,18 @@ function ColorSwatch({ color }: { color: string }) {
   );
 }
 
-export function ImageProperties({ layer, onUpdate }: ImagePropertiesProps) {
+export function ImageProperties({
+  layer,
+  onUpdate,
+  multi = false,
+}: ImagePropertiesProps) {
   const [linkedRadius, setLinkedRadius] = useState(() => {
     if (typeof layer.cornerRadius === "number") return true;
     const [a, b, c, d] = layer.cornerRadius;
     return a === b && b === c && c === d;
   });
-  const [locked, setLocked] = useState(layer.lockAspectRatio ?? true);
 
   const radii = getCornerRadii(layer.cornerRadius);
-  const visualW = Math.round(layer.width * layer.scaleX);
-  const visualH = Math.round(layer.height * layer.scaleY);
-
-  const handleWChange = (val: number) => {
-    if (val < 1) return;
-    const newScaleX = val / layer.width;
-    if (locked) {
-      const newScaleY = (newScaleX / layer.scaleX) * layer.scaleY;
-      onUpdate({ scaleX: newScaleX, scaleY: newScaleY });
-    } else {
-      onUpdate({ scaleX: newScaleX });
-    }
-  };
-
-  const handleHChange = (val: number) => {
-    if (val < 1) return;
-    const newScaleY = val / layer.height;
-    if (locked) {
-      const newScaleX = (newScaleY / layer.scaleY) * layer.scaleX;
-      onUpdate({ scaleX: newScaleX, scaleY: newScaleY });
-    } else {
-      onUpdate({ scaleY: newScaleY });
-    }
-  };
 
   const handleRadiusChange = (index: number, value: number) => {
     if (linkedRadius) {
@@ -125,106 +106,9 @@ export function ImageProperties({ layer, onUpdate }: ImagePropertiesProps) {
 
   return (
     <div className="space-y-3">
-      {/* Position & Size */}
+      {/* Position, size and rotation live in the Position panel (P1) */}
+      <SectionDivider label="Flip" />
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="mb-1 block text-muted-foreground text-xs">
-              X
-            </label>
-            <Input
-              className="h-8 text-xs"
-              onChange={(e) => onUpdate({ x: Number(e.target.value) || 0 })}
-              type="number"
-              value={Math.round(layer.x)}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Y
-            </label>
-            <Input
-              className="h-8 text-xs"
-              onChange={(e) => onUpdate({ y: Number(e.target.value) || 0 })}
-              type="number"
-              value={Math.round(layer.y)}
-            />
-          </div>
-        </div>
-        <div className="flex items-end gap-1">
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              W
-            </label>
-            <Input
-              className="h-8 text-xs"
-              min={1}
-              onChange={(e) => handleWChange(Number(e.target.value) || 1)}
-              type="number"
-              value={visualW}
-            />
-          </div>
-          <Button
-            className="size-8 shrink-0"
-            onClick={() => {
-              sounds.click();
-              const next = !locked;
-              setLocked(next);
-              onUpdate({ lockAspectRatio: next });
-            }}
-            size="icon"
-            title={locked ? "Unlock aspect ratio" : "Lock aspect ratio"}
-            variant="ghost"
-          >
-            {locked ? (
-              <Link className="size-3" />
-            ) : (
-              <Unlink className="size-3" />
-            )}
-          </Button>
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              H
-            </label>
-            <Input
-              className="h-8 text-xs"
-              min={1}
-              onChange={(e) => handleHChange(Number(e.target.value) || 1)}
-              type="number"
-              value={visualH}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Transform */}
-      <SectionDivider label="Transform" />
-      <div className="space-y-2">
-        <div>
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Rotation
-          </label>
-          <div className="flex items-center gap-2">
-            <Slider
-              className="flex-1"
-              max={180}
-              min={-180}
-              onValueChange={([v]) => onUpdate({ rotation: v })}
-              step={1}
-              value={[layer.rotation]}
-            />
-            <Input
-              className="h-7 w-14 shrink-0 px-1 text-center text-xs"
-              max={180}
-              min={-180}
-              onChange={(e) =>
-                onUpdate({ rotation: Number(e.target.value) || 0 })
-              }
-              type="number"
-              value={Math.round(layer.rotation)}
-            />
-          </div>
-        </div>
         <div className="flex gap-2">
           <Button
             className="h-8 flex-1 gap-1 text-xs"
@@ -458,7 +342,9 @@ export function ImageProperties({ layer, onUpdate }: ImagePropertiesProps) {
       <div className="border-border border-t pt-3">
         <AdjustmentProperties
           adjustments={layer.adjustments ?? { ...DEFAULT_ADJUSTMENTS }}
-          onAutoAdjust={() => computeAutoAdjustments(layer.dataUrl)}
+          onAutoAdjust={
+            multi ? undefined : () => computeAutoAdjustments(layer.dataUrl)
+          }
           onUpdate={(adjustments) => onUpdate({ adjustments })}
         />
       </div>

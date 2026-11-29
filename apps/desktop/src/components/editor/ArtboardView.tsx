@@ -11,6 +11,7 @@ import { KonvaCanvas } from "@/components/editor/KonvaCanvas";
 import { StaticPageCanvas } from "@/components/editor/StaticPageCanvas";
 import * as sounds from "@/lib/sounds";
 import type { Page } from "@/stores/use-editor-store";
+import { isEditorTabActive } from "@/stores/use-tabs-store";
 
 const ARTBOARD_GAP = 80;
 const ARTBOARD_LABEL_HEIGHT = 28;
@@ -107,6 +108,7 @@ export function ArtboardView({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
+      if (!isEditorTabActive()) return;
       const tag = (document.activeElement as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       e.preventDefault();
