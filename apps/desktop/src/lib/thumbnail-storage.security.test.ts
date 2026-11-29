@@ -36,22 +36,25 @@ mock.module("@tauri-apps/plugin-fs", () => ({
     operations.push({ name: "rename", path, target });
   },
 }));
+// Same rule for our own modules: keep the real pure helpers (data URL
+// conversion, schema migration) so later test files that import them are not
+// handed a fake, and replace only the parts that touch the disk or console.
+const realFsUtils = await import("@/lib/fs-utils");
+const realLogger = await import("@/lib/logger");
 mock.module("@/lib/fs-utils", () => ({
+  ...realFsUtils,
   ensureDir: (path: string) => {
     operations.push({ name: "mkdir", path });
   },
-  bytesToDataUrl: () => "data:image/webp;base64,AA==",
-  dataUrlToBytes: () => new Uint8Array(),
 }));
 mock.module("@/lib/logger", () => ({
+  ...realLogger,
   logger: {
+    ...realLogger.logger,
     error: () => undefined,
     warn: () => undefined,
     info: () => undefined,
   },
-}));
-mock.module("@/lib/schema-migration", () => ({
-  migrate: (value: unknown) => value,
 }));
 const storage = await import("./thumbnail-storage");
 test("traversal and absolute identifiers never reach thumbnail or trash filesystem operations", async () => {
