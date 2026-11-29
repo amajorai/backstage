@@ -3,7 +3,11 @@ import { expect, mock, test } from "bun:test";
 let fail = true;
 const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
 mock.module("@/lib/logger", () => ({ logger: { error: () => {} } }));
+// bun applies module mocks to the whole test run, so keep the real exports
+// (other modules such as @tauri-apps/api/event import them) and replace only invoke.
+const realCore = await import("@tauri-apps/api/core");
 mock.module("@tauri-apps/api/core", () => ({
+  ...realCore,
   invoke: async (command: string, args: Record<string, unknown>) => {
     calls.push({ command, args });
     if (command === "secure_storage_retrieve")

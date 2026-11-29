@@ -1,13 +1,22 @@
 import { expect, mock, test } from "bun:test";
-import { join as nodeJoin } from "node:path";
+import { posix } from "node:path";
+
+// The fixture paths are POSIX style, so join them the same way on every OS.
+const nodeJoin = posix.join;
 
 const operations: { name: string; path: string; target?: string }[] = [];
 const files = new Map<string, Uint8Array>();
+// bun applies module mocks to the whole test run, so keep the real exports
+// that other modules import and replace only what this test needs.
+const realPath = await import("@tauri-apps/api/path");
+const realFs = await import("@tauri-apps/plugin-fs");
 mock.module("@tauri-apps/api/path", () => ({
+  ...realPath,
   appDataDir: () => Promise.resolve("/fixture/app"),
   join: (...parts: string[]) => Promise.resolve(nodeJoin(...parts)),
 }));
 mock.module("@tauri-apps/plugin-fs", () => ({
+  ...realFs,
   exists: (path: string) => {
     operations.push({ name: "exists", path });
     return Promise.resolve(true);
