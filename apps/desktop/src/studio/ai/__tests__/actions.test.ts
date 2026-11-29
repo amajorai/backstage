@@ -76,14 +76,14 @@ const AUDIO: PcmAudio = {
   offsetMs: MIC_OFFSET_MS,
 };
 
-const VOZ_RESULT: TranscriptionResult = {
+const ASR_RESULT: TranscriptionResult = {
   words: [
     { text: "Hello", start: 0.2, end: 0.6 },
     { text: "and", start: 0.7, end: 0.9 },
     { text: "welcome", start: 1.0, end: 1.6 },
     { text: "back", start: 5.2, end: 5.6 },
   ],
-  model: { engine: "fake-voz", name: "Fake", version: "1" },
+  model: { engine: "fake-asr", name: "Fake", version: "1" },
   realtimeFactor: 40,
 };
 
@@ -107,8 +107,8 @@ const engines = (overrides: Partial<AiEngines> = {}): AiEngines => ({
       Promise.resolve({ frameMs: FRAME_MS, probabilities: vadPattern() }),
   },
   transcription: {
-    id: "fake-voz",
-    transcribe: () => Promise.resolve(structuredClone(VOZ_RESULT)),
+    id: "fake-asr",
+    transcribe: () => Promise.resolve(structuredClone(ASR_RESULT)),
   },
   fillers: {
     id: "fake-uhm",
@@ -251,7 +251,7 @@ describe("transcription", () => {
     expect(summary.wordCount).toBe(4);
     const transcript = speechTranscript(editor);
     expect(transcript?.source).toBe("microphone");
-    expect(transcript?.model).toEqual(VOZ_RESULT.model);
+    expect(transcript?.model).toEqual(ASR_RESULT.model);
     expect(transcript?.createdAt).toBe("2026-11-29T12:00:00.000Z");
     expect(transcript?.words[0]).toEqual({
       text: "Hello",

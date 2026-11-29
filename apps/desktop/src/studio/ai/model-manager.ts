@@ -3,12 +3,17 @@
 // failed with a readable reason. Download and Delete go through here.
 
 import { create } from "zustand";
+import { downloadUhm, unloadUhm } from "@/studio/ai/engines/desert-ant-client";
+import type { ParakeetBackend } from "@/studio/ai/engines/parakeet";
 import {
-  downloadDesertAntModel,
-  unloadDesertAntModels,
-} from "@/studio/ai/engines/desert-ant-client";
-import { LicenseCheckError } from "@/studio/ai/engines/types";
-import type { LocalModelId } from "@/studio/ai/model-catalog";
+  downloadParakeet,
+  unloadParakeet,
+} from "@/studio/ai/engines/parakeet-client";
+import { LicenseCheckError, type ProgressFn } from "@/studio/ai/engines/types";
+import type {
+  DownloadableModelId,
+  LocalModelId,
+} from "@/studio/ai/model-catalog";
 
 export type ModelStatus =
   | { state: "unknown" }
@@ -17,24 +22,50 @@ export type ModelStatus =
   | { state: "ready" }
   | { state: "failed"; reason: string; license: boolean };
 
-export interface ModelStorage {
-  isCached: (model: "voz" | "uhm") => Promise<boolean>;
-  remove: (model: "voz" | "uhm") => Promise<void>;
+interface ModelOps {
+  download: (onProgress: ProgressFn) => Promise<unknown>;
+  /** Frees the loaded model (it holds its files open and its memory). */
+  unload: () => void;
+  isCached: () => Promise<boolean>;
+  removeFiles: () => Promise<void>;
 }
+
+// The storage helpers are imported on demand: they live with the code that
+// loads each model.
+const MODEL_OPS: Record<DownloadableModelId, ModelOps> = {
+  parakeet: {
+    download: (onProgress) => downloadParakeet(onProgress),
+    unload: unloadParakeet,
+    isCached: async () =>
+      (await import("@/studio/ai/engines/parakeet")).isParakeetCached(),
+    removeFiles: async () =>
+      (await import("@/studio/ai/engines/parakeet")).deleteParakeetCache(),
+  },
+  uhm: {
+    download: (onProgress) => downloadUhm(onProgress),
+    unload: unloadUhm,
+    isCached: async () =>
+      (await import("@/studio/ai/engines/desert-ant")).isUhmCached(),
+    removeFiles: async () =>
+      (await import("@/studio/ai/engines/desert-ant")).deleteUhmCache(),
+  },
+};
 
 interface ModelManagerState {
   status: Record<LocalModelId, ModelStatus>;
+  /** Where Parakeet runs on this PC (decides its download), once known. */
+  parakeetBackend: ParakeetBackend | null;
   /** Reads which models are already on this PC. */
   refresh: () => Promise<void>;
-  download: (model: "voz" | "uhm") => Promise<void>;
-  remove: (model: "voz" | "uhm") => Promise<void>;
+  download: (model: DownloadableModelId) => Promise<void>;
+  remove: (model: DownloadableModelId) => Promise<void>;
   /** A job in the editor loaded or failed to load a model. */
-  report: (model: "voz" | "uhm", status: ModelStatus) => void;
+  report: (model: DownloadableModelId, status: ModelStatus) => void;
 }
 
 const NETWORK_FAILURE = /fetch|network|HTTP/i;
 
-const readable = (error: unknown): ModelStatus => {
+export const modelStatusFromError = (error: unknown): ModelStatus => {
   if (error instanceof LicenseCheckError) {
     return { state: "failed", reason: error.message, license: true };
   }
@@ -48,14 +79,6 @@ const readable = (error: unknown): ModelStatus => {
   };
 };
 
-/** The storage helpers live with the SDK code; imported on demand. */
-const storage = async (): Promise<ModelStorage> => {
-  const { isModelCached, deleteCachedModel } = await import(
-    "@/studio/ai/engines/desert-ant"
-  );
-  return { isCached: isModelCached, remove: deleteCachedModel };
-};
-
 export const useModelManager = create<ModelManagerState>()((set, get) => {
   const setStatus = (model: LocalModelId, status: ModelStatus): void =>
     set({ status: { ...get().status, [model]: status } });
@@ -63,17 +86,23 @@ export const useModelManager = create<ModelManagerState>()((set, get) => {
   return {
     status: {
       "silero-vad": { state: "ready" },
-      voz: { state: "unknown" },
+      parakeet: { state: "unknown" },
       uhm: { state: "unknown" },
     },
+    parakeetBackend: null,
     refresh: async () => {
-      const { isCached } = await storage();
-      for (const model of ["voz", "uhm"] as const) {
+      if (!get().parakeetBackend) {
+        const { pickParakeetBackend } = await import(
+          "@/studio/ai/engines/parakeet"
+        );
+        set({ parakeetBackend: await pickParakeetBackend() });
+      }
+      for (const model of ["parakeet", "uhm"] as const) {
         const current = get().status[model].state;
         if (current === "downloading" || current === "ready") {
           continue;
         }
-        const cached = await isCached(model).catch(() => false);
+        const cached = await MODEL_OPS[model].isCached().catch(() => false);
         setStatus(model, { state: cached ? "ready" : "not-downloaded" });
       }
     },
@@ -83,23 +112,19 @@ export const useModelManager = create<ModelManagerState>()((set, get) => {
       }
       setStatus(model, { state: "downloading", progress: null });
       try {
-        await downloadDesertAntModel(model, (fraction) =>
+        await MODEL_OPS[model].download((fraction) =>
           setStatus(model, { state: "downloading", progress: fraction })
         );
         setStatus(model, { state: "ready" });
       } catch (error) {
-        setStatus(model, readable(error));
+        setStatus(model, modelStatusFromError(error));
       }
     },
     remove: async (model) => {
-      // Loaded copies hold the files open and about 1.2 GB of memory.
-      unloadDesertAntModels();
-      const { remove } = await storage();
-      await remove(model);
+      MODEL_OPS[model].unload();
+      await MODEL_OPS[model].removeFiles();
       setStatus(model, { state: "not-downloaded" });
     },
     report: (model, status) => setStatus(model, status),
   };
 });
-
-export const modelStatusFromError = readable;

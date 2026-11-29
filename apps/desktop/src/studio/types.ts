@@ -243,8 +243,8 @@ export interface TranscriptWord {
 
 export interface TranscriptModel {
   /**
-   * Engine that made the transcript, e.g. `desert-ant-voz`. Kept so a later
-   * engine (an open Parakeet fallback) can sit next to it.
+   * Engine that made the transcript, e.g. `parakeet-tdt-0.6b-v3`. Kept so
+   * transcripts of different engines can sit side by side.
    */
   engine: string;
   /** Model name as the engine reports it. */

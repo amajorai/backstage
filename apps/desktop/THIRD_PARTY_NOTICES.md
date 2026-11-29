@@ -3,14 +3,31 @@
 Backstage's video editor runs these models on the user's PC. Audio, video,
 transcripts and captions are processed locally and never uploaded.
 
-## Voz and Uhm by Desert Ant Labs
+## NVIDIA Parakeet TDT 0.6B v3 (transcription)
 
-Transcription (Voz) and filler-word detection (Uhm) by Desert Ant Labs:
-https://desertant.com
+Transcription by NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0, ONNX conversion by
+ysdede): https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 
-- Voz (speech to text with word times) through the SDK package
-  `@desert-ant-labs/voz`, and Uhm (filler word detection) through
-  `@desert-ant-labs/uhm`, both with `@desert-ant-labs/core`.
+- Model: NVIDIA Parakeet TDT 0.6B v3 by NVIDIA, licensed under the Creative
+  Commons Attribution 4.0 International License (CC BY 4.0):
+  https://creativecommons.org/licenses/by/4.0/
+- ONNX files: https://huggingface.co/ysdede/parakeet-tdt-0.6b-v3-onnx, pinned to
+  revision `e5356bf6e24bdb7a269536b0e9e7869bc034b893`. Provenance as stated in
+  that repo's ATTRIBUTION.md: converted from `istupakov/parakeet-tdt-0.6b-v3-onnx`
+  (snapshot `8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce`); the fp16 models are
+  derived from the fp32 models with an fp16 cast fix for ONNX Runtime; the
+  `nemo128.onnx` preprocessor was rebuilt from onnx-asr.
+- Changes made by Backstage: none. The files are downloaded from Hugging Face on
+  first use and cached on the PC; they are not part of this app.
+- Runtime: package `parakeet.js` (https://github.com/ysdede/parakeet.js),
+  MIT License, Copyright (c) 2025 Yunus Seyhan Dede.
+
+## Uhm by Desert Ant Labs (filler words)
+
+Filler-word detection (Uhm) by Desert Ant Labs: https://desertant.com
+
+- Uhm through the SDK package `@desert-ant-labs/uhm` with
+  `@desert-ant-labs/core` (and LiteRT.js, `@litertjs/core`).
 - Licensed under the Desert Ant Labs Source-Available License:
   https://license.desertant.com. Terms of Service: https://license.desertant.com/terms.
   Attribution: https://license.desertant.com/attribution.
@@ -21,10 +38,9 @@ https://desertant.com
 - Third party notices of the SDK:
   https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/THIRD_PARTY_NOTICES.md
 - Third party notices of the weights:
-  https://huggingface.co/desert-ant-labs/voz/blob/main/THIRD_PARTY_NOTICES.md and
   https://huggingface.co/desert-ant-labs/uhm/blob/main/THIRD_PARTY_NOTICES.md
 
-## Silero VAD
+## Silero VAD (silence detection)
 
 - Model file `public/models/silero-vad/silero_vad.onnx`, from
   https://github.com/snakers4/silero-vad, shipped with the app. Used for

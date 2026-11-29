@@ -274,7 +274,7 @@ export const clearSilencePreview = (ai: AiEditorStore): void => {
 };
 
 // ---------------------------------------------------------------------------
-// Transcription (Voz)
+// Transcription (Parakeet)
 // ---------------------------------------------------------------------------
 
 export interface TranscribeSummary {

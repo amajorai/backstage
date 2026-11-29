@@ -61,7 +61,11 @@ describe("project schema v2 (local AI)", () => {
     const transcripts = [
       {
         source: "microphone",
-        model: { engine: "desert-ant-voz", name: "voz", version: "6.0.0" },
+        model: {
+          engine: "parakeet-tdt-0.6b-v3",
+          name: "NVIDIA Parakeet TDT 0.6B v3",
+          version: "e5356bf6e24bdb7a269536b0e9e7869bc034b893",
+        },
         createdAt: "2026-11-29T00:00:00Z",
         words: [{ text: "hi", start: 300, end: 500 }],
       },
