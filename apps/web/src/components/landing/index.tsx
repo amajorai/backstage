@@ -1,7 +1,6 @@
 "use client";
 
 import { PolarEmbedCheckout } from "@polar-sh/checkout/embed";
-import { Barlow_Condensed, Fraunces, Instrument_Sans } from "next/font/google";
 import { useEffect, useState } from "react";
 import "@/styles/landing.css";
 import {
@@ -12,29 +11,9 @@ import {
 import { Acts } from "./acts";
 import { Footer, Nav } from "./chrome";
 import { CurtainCall, Faq, HouseRules, Tickets } from "./closing";
+import { stageFonts } from "./fonts";
 import { Hero, Programme } from "./hero";
 import { DownloadEmailDialog, useGitHubStars, useMediaQuery } from "./kit";
-
-const display = Fraunces({
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-  axes: ["SOFT", "WONK", "opsz"],
-  variable: "--font-bs-display",
-  display: "swap",
-});
-
-const label = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-bs-label",
-  display: "swap",
-});
-
-const body = Instrument_Sans({
-  subsets: ["latin"],
-  variable: "--font-bs-body",
-  display: "swap",
-});
 
 type Theme = "dark" | "light";
 const THEME_KEY = "bs-house-lights";
@@ -72,10 +51,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div
-      className={`${display.variable} ${label.variable} ${body.variable} bs-root`}
-      data-theme={theme ?? undefined}
-    >
+    <div className={`${stageFonts} bs-root`} data-theme={theme ?? undefined}>
       <Nav
         lightsUp={lightsUp}
         onDownload={openDownload}
