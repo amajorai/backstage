@@ -156,6 +156,7 @@ export const buildRecordedProject = (
       capture: result.capture,
     },
     edit,
+    transcripts: [],
   };
 };
 
