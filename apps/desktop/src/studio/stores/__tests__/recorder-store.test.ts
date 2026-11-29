@@ -434,6 +434,65 @@ describe("recorder store: session", () => {
     expect(t.opened[0].tracks[0].stopped).toBe(true);
   });
 
+  test("restart cancels the take and records again with the same setup and devices", async () => {
+    const t = setup();
+    t.store.getState().openSetup();
+    t.store.getState().setCameraDeviceId("cam1");
+    await flush();
+    t.store.getState().setTarget(TARGET);
+    t.store.getState().setFps(30);
+    t.store.getState().setCountdownSeconds(0);
+    const started = t.store.getState().start();
+    t.resolveSession();
+    await started;
+    await t.store.getState().pause();
+    t.resetSession();
+    const restarted = t.store.getState().restart();
+    await flush();
+    t.resolveSession({ ...SESSION, sessionId: "s2" });
+    await restarted;
+    expect(t.store.getState().phase).toBe("recording");
+    expect(t.store.getState().session?.sessionId).toBe("s2");
+    expect(t.log.filter((entry) => entry === "cancelRecording")).toHaveLength(
+      1
+    );
+    expect(t.startCalls).toHaveLength(2);
+    expect(t.startCalls[1].target).toEqual(TARGET);
+    expect(t.startCalls[1].fps).toBe(30);
+    // The camera was not closed and opened again.
+    expect(t.opened).toHaveLength(1);
+    expect(t.opened[0].tracks[0].stopped).toBe(false);
+    expect(t.store.getState().cameraStream).toBe(t.opened[0].stream);
+    expect(t.trackEvents).toContain("stop");
+  });
+
+  test("restart is ignored outside a running take", async () => {
+    const t = setup();
+    t.store.getState().openSetup();
+    t.store.getState().setTarget(TARGET);
+    await t.store.getState().restart();
+    expect(t.store.getState().phase).toBe("setup");
+    expect(t.log).not.toContain("cancelRecording");
+  });
+
+  test("a restart whose cancel fails ends in error", async () => {
+    const t = setup({
+      cancelRecording: async () => {
+        throw new Error("busy");
+      },
+    });
+    t.store.getState().openSetup();
+    t.store.getState().setTarget(TARGET);
+    t.store.getState().setCountdownSeconds(0);
+    const started = t.store.getState().start();
+    t.resolveSession();
+    await started;
+    await t.store.getState().restart();
+    expect(t.store.getState().phase).toBe("error");
+    expect(t.store.getState().error).toContain("could not be restarted");
+    expect(t.startCalls).toHaveLength(1);
+  });
+
   test("a session that dies in Rust becomes an error and stops the devices", async () => {
     const t = setup();
     await t.store.getState().connect();

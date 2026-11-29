@@ -1,6 +1,16 @@
 import { load } from "@tauri-apps/plugin-store";
 import { create } from "zustand";
 import { logger } from "@/lib/logger";
+import {
+  makeProjectTab as buildProjectTab,
+  describeTab,
+  findVideoTab,
+  makePageTab,
+  makeVideoTab,
+  type PersistedTabDescriptor,
+  restoreTabs,
+  type VideoTabTarget,
+} from "@/stores/tab-descriptors";
 import type { EditorSnapshot } from "@/stores/use-editor-store";
 import { useEditorStore } from "@/stores/use-editor-store";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
@@ -35,13 +45,17 @@ export interface PageTabEntry {
   page: PageId;
 }
 
-export type TabEntry = ProjectTabEntry | PageTabEntry;
+/** A recording open in the video editor. The editor autosaves, so it is never dirty. */
+export interface VideoTabEntry {
+  kind: "video";
+  id: string;
+  projectId: string;
+  /** Absolute path of the project folder. */
+  projectDir: string;
+  name: string;
+}
 
-// How tabs are written to disk. Page tabs survive a restart just like project
-// tabs so the strip restores exactly as the user left it.
-type PersistedTabDescriptor =
-  | { kind: "page"; page: PageId }
-  | { kind: "project"; thumbnailId: string };
+export type TabEntry = ProjectTabEntry | PageTabEntry | VideoTabEntry;
 
 interface TabsState {
   tabs: TabEntry[];
@@ -51,6 +65,15 @@ interface TabsState {
   openTab: (thumbnail: ThumbnailItem) => string;
   openTabBackground: (thumbnail: ThumbnailItem) => void;
   openPageTab: (page: PageId) => string;
+  /** Opens (or focuses) the video tab of a recording. Returns the tab id. */
+  openVideoTab: (
+    target: VideoTabTarget,
+    options?: { background?: boolean }
+  ) => string;
+  /** Keeps the label of a recording's tab in step with its new name. */
+  updateVideoTabName: (projectId: string, name: string) => void;
+  /** Closes every tab of a recording (it went to the trash). */
+  closeVideoTabs: (projectId: string) => void;
   closeTab: (tabId: string) => void;
   closeOtherTabs: (tabId: string) => void;
   duplicateTab: (tabId: string) => void;
@@ -89,18 +112,11 @@ function captureSnapshot(savedHistoryIndex: number): EditorSnapshot {
 }
 
 function createGalleryTab(): PageTabEntry {
-  return { kind: "page", id: crypto.randomUUID(), page: "gallery" };
+  return makePageTab(crypto.randomUUID(), "gallery");
 }
 
 function makeProjectTab(thumbnailId: string, name: string): ProjectTabEntry {
-  return {
-    kind: "project",
-    id: crypto.randomUUID(),
-    thumbnailId,
-    name,
-    snapshot: null,
-    savedHistoryIndex: -1,
-  };
+  return buildProjectTab(crypto.randomUUID(), thumbnailId, name);
 }
 
 // Returns `tabs` with the live editor state folded into the currently-active
@@ -181,6 +197,49 @@ export const useTabsStore = create<TabsState>()((set, get) => {
 
       void get().savePersistedTabs();
       return newTab.id;
+    },
+
+    openVideoTab: (target, options) => {
+      const { tabs, activeTabId } = get();
+      const existing = findVideoTab(tabs, target.projectId);
+      if (existing) {
+        if (!options?.background) {
+          get().setActiveTab(existing.id);
+        }
+        return existing.id;
+      }
+      const newTab = makeVideoTab(crypto.randomUUID(), target);
+      set({
+        tabs: [...withActiveSnapshot(tabs, activeTabId), newTab],
+        ...(options?.background ? {} : { activeTabId: newTab.id }),
+      });
+      void get().savePersistedTabs();
+      return newTab.id;
+    },
+
+    updateVideoTabName: (projectId, name) => {
+      const tab = findVideoTab(get().tabs, projectId);
+      if (!tab || tab.name === name) return;
+      set((s) => ({
+        tabs: s.tabs.map((t) =>
+          t.kind === "video" && t.projectId === projectId ? { ...t, name } : t
+        ),
+      }));
+      void get().savePersistedTabs();
+    },
+
+    closeVideoTabs: (projectId) => {
+      for (const tab of get().tabs) {
+        if (tab.kind === "video" && tab.projectId === projectId) {
+          get().closeTab(tab.id);
+        }
+      }
+      // Never offer a trashed recording in "Reopen closed tab".
+      set((s) => ({
+        closedTabs: s.closedTabs.filter(
+          (t) => !(t.kind === "video" && t.projectId === projectId)
+        ),
+      }));
     },
 
     closeTab: (tabId: string) => {
@@ -332,12 +391,11 @@ export const useTabsStore = create<TabsState>()((set, get) => {
         );
         if (!useAppSettingsStore.getState().persistTabs) return;
         const { tabs } = get();
-        const descriptors: PersistedTabDescriptor[] = tabs.map((t) =>
-          t.kind === "project"
-            ? { kind: "project", thumbnailId: t.thumbnailId }
-            : { kind: "page", page: t.page }
-        );
-        const store = await load(TABS_STORE_NAME, { autoSave: true });
+        const descriptors: PersistedTabDescriptor[] = tabs.map(describeTab);
+        const store = await load(TABS_STORE_NAME, {
+          autoSave: true,
+          defaults: {},
+        });
         await store.set(PERSISTED_TABS_KEY, descriptors);
         await store.save();
       } catch (error) {
@@ -352,36 +410,28 @@ export const useTabsStore = create<TabsState>()((set, get) => {
         );
         if (!useAppSettingsStore.getState().persistTabs) return;
 
-        const store = await load(TABS_STORE_NAME, { autoSave: false });
+        const store = await load(TABS_STORE_NAME, {
+          autoSave: false,
+          defaults: {},
+        });
         const raw = await store.get<unknown>(PERSISTED_TABS_KEY);
         if (!Array.isArray(raw) || raw.length === 0) return;
 
         const { useGalleryStore } = await import("@/stores/use-gallery-store");
         const { thumbnails } = useGalleryStore.getState();
+        const { useRecordingsStore } = await import(
+          "@/stores/use-recordings-store"
+        );
+        const recordings = useRecordingsStore.getState();
 
-        const restored: TabEntry[] = [];
-        for (const item of raw) {
-          // Back-compat: the legacy format persisted bare thumbnailId strings.
-          if (typeof item === "string") {
-            const thumb = thumbnails.find((t) => t.id === item);
-            if (thumb) restored.push(makeProjectTab(item, thumb.name));
-            continue;
-          }
-          if (item && typeof item === "object" && "kind" in item) {
-            const desc = item as PersistedTabDescriptor;
-            if (desc.kind === "project") {
-              const thumb = thumbnails.find((t) => t.id === desc.thumbnailId);
-              if (thumb)
-                restored.push(makeProjectTab(desc.thumbnailId, thumb.name));
-            } else if (desc.kind === "page") {
-              restored.push({
-                kind: "page",
-                id: crypto.randomUUID(),
-                page: desc.page,
-              });
-            }
-          }
-        }
+        const restored: TabEntry[] = restoreTabs(raw, {
+          thumbnailName: (id) => thumbnails.find((t) => t.id === id)?.name,
+          // Before the library has loaded every recording is kept: the
+          // editor itself says so when one is gone.
+          hasRecording: (projectId) =>
+            !recordings.isLoaded || recordings.isActive(projectId),
+          createId: () => crypto.randomUUID(),
+        });
 
         if (restored.length > 0) {
           set({ tabs: restored, activeTabId: restored[0].id });

@@ -53,6 +53,17 @@ const discardRecording = async (): Promise<void> => {
   }
 };
 
+const restartRecording = async (): Promise<void> => {
+  await recorderStore.getState().restart();
+  const { error, phase } = recorderStore.getState();
+  if (phase === "error" && error) {
+    sileo.error({
+      title: "The recording could not restart",
+      description: error,
+    });
+  }
+};
+
 const logFailure = (action: string) => (error: unknown) => {
   logger.error({ err: error }, `[Recorder] ${action} failed`);
 };
@@ -146,6 +157,9 @@ export const RecordingBar = ({
       }}
       onPause={() => {
         recorderStore.getState().pause().catch(logFailure("pause"));
+      }}
+      onRestart={() => {
+        restartRecording().catch(logFailure("restart"));
       }}
       onResume={() => {
         recorderStore.getState().resume().catch(logFailure("resume"));

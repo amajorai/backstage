@@ -14,6 +14,7 @@ import {
   MicOff,
   Pause,
   Play,
+  RotateCcw,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -36,6 +37,8 @@ export interface RecordingBarViewProps {
   onResume: () => void;
   onStop: () => void;
   onDiscard: () => void;
+  /** Throws this take away and records again with the same setup. */
+  onRestart: () => void;
   className?: string;
 }
 
@@ -55,6 +58,7 @@ interface LiveControlsProps {
   onPause: () => void;
   onResume: () => void;
   onAskDiscard: () => void;
+  onAskRestart: () => void;
 }
 
 /** Meter, warnings, pause/resume and discard: shown while not finishing. */
@@ -67,6 +71,7 @@ const LiveControls = ({
   onPause,
   onResume,
   onAskDiscard,
+  onAskRestart,
 }: LiveControlsProps) => (
   <>
     <Divider />
@@ -111,6 +116,16 @@ const LiveControls = ({
       {paused ? <Play /> : <Pause />}
     </Button>
     <Button
+      aria-label="Restart recording"
+      className="rounded-full text-muted-foreground"
+      onClick={onAskRestart}
+      size="icon-sm"
+      title="Restart"
+      variant="ghost"
+    >
+      <RotateCcw />
+    </Button>
+    <Button
       aria-label="Discard recording"
       className="rounded-full text-muted-foreground hover:text-destructive"
       onClick={onAskDiscard}
@@ -142,9 +157,11 @@ export const RecordingBarView = ({
   onResume,
   onStop,
   onDiscard,
+  onRestart,
   className,
 }: RecordingBarViewProps) => {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [confirmingRestart, setConfirmingRestart] = useState(false);
   const paused = phase === "paused";
   const finishing = phase === "finishing";
 
@@ -205,6 +222,7 @@ export const RecordingBarView = ({
           droppingFrames={droppingFrames}
           microphoneStream={microphoneStream}
           onAskDiscard={() => setConfirmingDiscard(true)}
+          onAskRestart={() => setConfirmingRestart(true)}
           onPause={onPause}
           onResume={onResume}
           paused={paused}
@@ -249,6 +267,29 @@ export const RecordingBarView = ({
               variant="destructive"
             >
               Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog onOpenChange={setConfirmingRestart} open={confirmingRestart}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Start this take again?</AlertDialogTitle>
+            <AlertDialogDescription>
+              What was recorded so far is deleted, and a new recording starts
+              with the same screen, camera and microphone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep recording</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmingRestart(false);
+                onRestart();
+              }}
+            >
+              Restart
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

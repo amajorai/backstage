@@ -118,6 +118,11 @@ export interface RecorderState {
   stop: () => Promise<FinishRecordingOutput | null>;
   /** Throws the running recording away (Rust deletes its folder). */
   discard: () => Promise<void>;
+  /**
+   * Throws the running take away and starts again with the same source,
+   * devices, frame rate and countdown (the devices stay open).
+   */
+  restart: () => Promise<void>;
   /** Leaves the error phase. */
   dismissError: () => void;
 
@@ -338,6 +343,33 @@ export const createRecorderStore = (
         });
       }
       setDeviceState(kind, { stream, pending: false });
+    };
+
+    /** A device that went away during the take is opened again. */
+    const reopenLostDevices = async (): Promise<void> => {
+      const reopen: Promise<void>[] = [];
+      if (get().cameraDeviceId !== null && !get().cameraStream) {
+        reopen.push(acquireDevice("camera"));
+      }
+      if (get().microphoneDeviceId !== null && !get().microphoneStream) {
+        reopen.push(acquireDevice("microphone"));
+      }
+      await Promise.all(reopen);
+    };
+
+    /**
+     * Stops the recorders and cancels the Rust session for a restart. The
+     * camera and microphone streams are kept for the next take. Resolves the
+     * cancel error, or null.
+     */
+    const cancelTake = async (): Promise<unknown> => {
+      await stopTracks();
+      try {
+        await deps.cancelRecording();
+        return null;
+      } catch (error) {
+        return error ?? new Error("Unknown error");
+      }
     };
 
     /** Stops the webview recorders and returns their outcomes. */
@@ -626,6 +658,32 @@ export const createRecorderStore = (
         })();
         settling = cleanup;
         await cleanup;
+      },
+
+      restart: async () => {
+        if (!(get().target && move("restart"))) {
+          return;
+        }
+        sessionToken += 1;
+        const token = sessionToken;
+        set({ ...SESSION_RESET, error: null });
+        const cleanup = cancelTake();
+        settling = cleanup.then(() => undefined);
+        const cancelError = await cleanup;
+        if (token !== sessionToken || get().phase !== "setup") {
+          return;
+        }
+        if (cancelError !== null) {
+          await fail(
+            `The recording could not be restarted. ${messageOf(cancelError)}`.trim()
+          );
+          return;
+        }
+        await reopenLostDevices();
+        if (token !== sessionToken) {
+          return;
+        }
+        await get().start();
       },
 
       dismissError: () => {

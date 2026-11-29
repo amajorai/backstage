@@ -24,6 +24,7 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  Clapperboard,
   Compass,
   File,
   GalleryHorizontal,
@@ -47,6 +48,7 @@ import {
   SnowfallBackground,
 } from "@/components/snow-flakes";
 import * as sounds from "@/lib/sounds";
+import { tabLabel } from "@/stores/tab-descriptors";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useEditorStore } from "@/stores/use-editor-store";
 import type { PageId, TabEntry } from "@/stores/use-tabs-store";
@@ -134,6 +136,19 @@ function TabCloseSlot({
         <X className="size-3" />
       </button>
     </span>
+  );
+}
+
+/** Page tabs show their page icon, image tabs a file, video tabs a clapperboard. */
+function TabIcon({ tab, isActive }: { tab: TabEntry; isActive: boolean }) {
+  if (tab.kind === "page") {
+    return PAGE_ICONS[tab.page];
+  }
+  const className = `size-3 ${isActive ? "text-foreground" : "opacity-60"}`;
+  return tab.kind === "video" ? (
+    <Clapperboard className={className} />
+  ) : (
+    <File className={className} />
   );
 }
 
@@ -431,8 +446,7 @@ export function TabBar({
             const isDragging = draggingIndex === index;
             const isExperimental =
               tab.kind === "page" && EXPERIMENTAL_PAGES.has(tab.page);
-            const label =
-              tab.kind === "project" ? tab.name : PAGE_LABELS[tab.page];
+            const label = tabLabel(tab, PAGE_LABELS);
 
             return (
               <Fragment key={tab.id}>
@@ -467,13 +481,7 @@ export function TabBar({
                       style={{ maxWidth: tabMaxWidth }}
                     >
                       <span className="flex size-3 shrink-0 items-center justify-center">
-                        {tab.kind === "project" ? (
-                          <File
-                            className={`size-3 ${isActive ? "text-foreground" : "opacity-60"}`}
-                          />
-                        ) : (
-                          PAGE_ICONS[tab.page]
-                        )}
+                        <TabIcon isActive={isActive} tab={tab} />
                       </span>
                       <span className="min-w-0 truncate">{label}</span>
                       {isExperimental && (
@@ -523,9 +531,7 @@ export function TabBar({
                         Reopen Closed Tab
                         {closedTabs.length > 0 && (
                           <span className="text-muted-foreground text-xs">
-                            {closedTabs[0].kind === "project"
-                              ? closedTabs[0].name
-                              : PAGE_LABELS[closedTabs[0].page]}
+                            {tabLabel(closedTabs[0], PAGE_LABELS)}
                           </span>
                         )}
                       </div>
