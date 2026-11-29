@@ -78,3 +78,6 @@ keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 # Used by the embedding acceptance test to synthesize WebP fixtures (the format
 # preview thumbnails are stored in) so the test exercises the real decode path.
 image = { version = "0.25", features = ["webp"] }
+# The bridge auth test drives the router with `ServiceExt::oneshot`. tower is
+# already in the tree through axum; it is named here so the test compiles.
+tower = { version = "0.5", features = ["util"] }
