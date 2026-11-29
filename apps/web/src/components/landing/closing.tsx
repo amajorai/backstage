@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  AnimatePresence,
   motion,
   useMotionValue,
   useMotionValueEvent,
@@ -11,11 +10,10 @@ import {
 } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { click as playClick } from "@/lib/sounds";
+import { FAQ_ITEMS, LIST_PRICE, PRICE } from "./content";
 import { Curtains, Valance } from "./hero";
 import {
   CHECKOUT_URL,
-  LIST_PRICE,
-  PRICE,
   Reveal,
   useMediaQuery,
   usePrefersReducedMotion,
@@ -158,48 +156,6 @@ export function Tickets({ onDownload }: { onDownload: () => void }) {
 }
 
 // ─── FAQ ──────────────────────────────────────────────────────────────
-const FAQ_ITEMS = [
-  {
-    q: "Wasn't Backstage a thumbnail app?",
-    a: "It started as one. The thumbnail studio is still here, as Act III. Around it there is now a screen recorder, a video editor and a stage door for AI agents, so the whole production happens in one app.",
-  },
-  {
-    q: "What does lifetime mean?",
-    a: `You pay $${PRICE} once and Backstage works on your machine for good. There is no subscription, no expiry and no credits meter. Your purchase includes one year of updates from the day you buy. After that year your app keeps running as it is, and you only renew if you want newer versions.`,
-  },
-  {
-    q: "Which agents can use it?",
-    a: "Claude Code, anything built on the Claude Agent SDK, and Ryu. They connect to Backstage over a local connection on your own machine, protected by a token, and get the same tools you have: recording, video editing, image editing and export.",
-  },
-  {
-    q: "Do I have to use AI?",
-    a: "No. The recorder, the video editor, the layer editor, the gallery and export all work with AI switched off. Background removal runs on your device and needs no key.",
-  },
-  {
-    q: "Why do I bring my own key?",
-    a: "AI generation costs compute. Other tools fold that into a monthly fee and then ration what you use. Backstage uses your own key, so you pay only for what you generate. Image generation runs on Google's Gemini API with a key from aistudio.google.com.",
-  },
-  {
-    q: "Is my footage uploaded anywhere?",
-    a: "No. Recordings, edits and exports stay on your disk. The only things that leave are the AI requests you choose to make, and those go straight from your machine to the provider on your own key.",
-  },
-  {
-    q: "Can I use it on more than one machine?",
-    a: "Yes. Your license covers every device you personally use. We don't count seats.",
-  },
-  {
-    q: "What about refunds?",
-    a: "You have 30 days to ask for your money back, no questions. Reply to the receipt email or message us on X and we refund you within 24 hours.",
-  },
-  {
-    q: "What if the app shuts down?",
-    a: "Backstage is open source under AGPL-3.0 and the full source is on GitHub. Your installed copy keeps running. If we ever stop maintaining it, you can build it yourself, fork it, or pay someone to keep it going.",
-  },
-  {
-    q: "Can I use the cutouts commercially?",
-    a: "Yes, with the default build: its background removal model has a permissive license. The optional open-source build can use BRIA RMBG-1.4, which gives sharper cutouts but is licensed for non-commercial use only.",
-  },
-];
 
 export function Faq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -220,6 +176,7 @@ export function Faq() {
               return (
                 <div className="bs-faq-item" key={item.q}>
                   <button
+                    aria-controls={`faq-a-${i}`}
                     aria-expanded={open}
                     className="bs-faq-q"
                     onClick={() => {
@@ -233,22 +190,25 @@ export function Faq() {
                       +
                     </span>
                   </button>
-                  <AnimatePresence initial={false}>
-                    {open ? (
-                      <motion.div
-                        animate={{ height: "auto", opacity: 1 }}
-                        className="bs-faq-a"
-                        exit={{ height: 0, opacity: 0 }}
-                        initial={{ height: 0, opacity: 0 }}
-                        transition={{
-                          duration: 0.35,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      >
-                        <p>{item.a}</p>
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>
+                  {/* Every answer stays in the server HTML so search engines
+                      can read it. Closed answers collapse to zero height. */}
+                  <motion.div
+                    animate={
+                      open
+                        ? { height: "auto", opacity: 1 }
+                        : { height: 0, opacity: 0 }
+                    }
+                    className="bs-faq-a"
+                    id={`faq-a-${i}`}
+                    inert={!open}
+                    initial={false}
+                    transition={{
+                      duration: 0.35,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  >
+                    <p>{item.a}</p>
+                  </motion.div>
                 </div>
               );
             })}

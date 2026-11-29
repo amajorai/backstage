@@ -3,7 +3,8 @@
 import { Lightbulb, LightbulbOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { click as playClick } from "@/lib/sounds";
-import { Brand, GITHUB_URL, GitHubIcon } from "./kit";
+import { GITHUB_URL } from "./content";
+import { Brand, GitHubIcon } from "./kit";
 
 const NAV_LINKS = [
   ["#programme", "Programme"],
@@ -101,11 +102,12 @@ export function Nav({
 }
 
 const SHOW_LINKS = [
-  ["#act-1", "The Take"],
-  ["#act-2", "The Cut"],
-  ["#act-3", "The Poster"],
-  ["#act-4", "The Crew"],
-  ["#tickets", "Tickets"],
+  ["#act-1", "Screen recorder"],
+  ["#act-2", "Video editor"],
+  ["#act-3", "Thumbnail maker"],
+  ["#act-4", "AI agents"],
+  ["#tickets", "Pricing"],
+  ["/download", "Download"],
 ] as const;
 
 const SOURCE_LINKS = [

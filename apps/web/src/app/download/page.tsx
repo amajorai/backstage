@@ -1,6 +1,32 @@
 import { GalleryThumbnails } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DownloadLinks } from "./download-links";
+
+const TITLE = "Download for Mac, Windows and Linux";
+const DESCRIPTION =
+  "Download Backstage free: a screen recorder, video editor and thumbnail maker in one open-source desktop app. Installers for Windows 10+, macOS 11+ and Linux (AppImage, deb).";
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/download" },
+  openGraph: {
+    type: "website",
+    url: "/download",
+    siteName: "Backstage",
+    title: `${TITLE} | Backstage`,
+    description: DESCRIPTION,
+    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    site: "@amajor_ai",
+    title: `${TITLE} | Backstage`,
+    description: DESCRIPTION,
+    images: ["/opengraph-image"],
+  },
+};
 
 interface GitHubAsset {
   name: string;

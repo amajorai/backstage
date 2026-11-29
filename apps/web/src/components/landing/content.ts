@@ -1,0 +1,91 @@
+// Plain data shared by the landing page (client) and the SEO metadata and
+// structured data (server). Keep it free of "use client" so server code gets
+// real values instead of client references.
+
+export const SITE_URL = "https://backstage.amajor.ai";
+export const SITE_NAME = "Backstage";
+export const GITHUB_URL = "https://github.com/amajorai/backstage";
+export const X_HANDLE = "@amajor_ai";
+
+/** Launch price and list price in USD. Keep in step with the Polar product. */
+export const PRICE = 29;
+export const LIST_PRICE = 59;
+
+export const SEO_TITLE =
+  "Backstage: Screen Recorder, Video Editor & Thumbnail Maker";
+export const SEO_DESCRIPTION = `Record your screen, edit the video and design thumbnails in one open-source desktop app for Mac, Windows and Linux. AI agents built in. Pay $${PRICE} once.`;
+
+export const SEO_KEYWORDS = [
+  "screen recorder",
+  "video editor",
+  "thumbnail maker",
+  "image editor",
+  "screen recording software",
+  "open source screen recorder",
+  "Loom alternative",
+  "Screen Studio alternative",
+  "Canva alternative",
+  "auto zoom screen recorder",
+  "AI video editor",
+  "Claude Code",
+  "MCP",
+  "desktop app",
+  "Mac",
+  "Windows",
+  "Linux",
+];
+
+export const FEATURES = [
+  "Screen, window and area recording",
+  "Camera bubble and microphone",
+  "Cursor tracking and automatic zooms",
+  "Timeline video editor with fast export",
+  "Layer-based image and thumbnail editor",
+  "On-device background removal",
+  "AI agents through a local MCP bridge (Claude Code, Claude Agent SDK, Ryu)",
+  "Works offline, footage never uploaded",
+  "Open source under AGPL-3.0",
+];
+
+export const FAQ_ITEMS = [
+  {
+    q: "Wasn't Backstage a thumbnail app?",
+    a: "It started as one. The thumbnail studio is still here, as Act III. Around it there is now a screen recorder, a video editor and a stage door for AI agents, so the whole production happens in one app.",
+  },
+  {
+    q: "What does lifetime mean?",
+    a: `You pay $${PRICE} once and Backstage works on your machine for good. There is no subscription, no expiry and no credits meter. Your purchase includes one year of updates from the day you buy. After that year your app keeps running as it is, and you only renew if you want newer versions.`,
+  },
+  {
+    q: "Which agents can use it?",
+    a: "Claude Code, anything built on the Claude Agent SDK, and Ryu. They connect to Backstage over a local connection on your own machine, protected by a token, and get the same tools you have: recording, video editing, image editing and export.",
+  },
+  {
+    q: "Do I have to use AI?",
+    a: "No. The recorder, the video editor, the layer editor, the gallery and export all work with AI switched off. Background removal runs on your device and needs no key.",
+  },
+  {
+    q: "Why do I bring my own key?",
+    a: "AI generation costs compute. Other tools fold that into a monthly fee and then ration what you use. Backstage uses your own key, so you pay only for what you generate. Image generation runs on Google's Gemini API with a key from aistudio.google.com.",
+  },
+  {
+    q: "Is my footage uploaded anywhere?",
+    a: "No. Recordings, edits and exports stay on your disk. The only things that leave are the AI requests you choose to make, and those go straight from your machine to the provider on your own key.",
+  },
+  {
+    q: "Can I use it on more than one machine?",
+    a: "Yes. Your license covers every device you personally use. We don't count seats.",
+  },
+  {
+    q: "What about refunds?",
+    a: "You have 30 days to ask for your money back, no questions. Reply to the receipt email or message us on X and we refund you within 24 hours.",
+  },
+  {
+    q: "What if the app shuts down?",
+    a: "Backstage is open source under AGPL-3.0 and the full source is on GitHub. Your installed copy keeps running. If we ever stop maintaining it, you can build it yourself, fork it, or pay someone to keep it going.",
+  },
+  {
+    q: "Can I use the cutouts commercially?",
+    a: "Yes, with the default build: its background removal model has a permissive license. The optional open-source build can use BRIA RMBG-1.4, which gives sharper cutouts but is licensed for non-commercial use only.",
+  },
+];

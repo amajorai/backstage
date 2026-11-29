@@ -14,10 +14,10 @@ import {
   switchOff as playSwitchOff,
   switchOn as playSwitchOn,
 } from "@/lib/sounds";
+import { PRICE } from "./content";
 import {
   ACTS,
   CHECKOUT_URL,
-  PRICE,
   Reveal,
   useMediaQuery,
   usePrefersReducedMotion,

@@ -31,11 +31,6 @@ import { cn } from "@/lib/utils";
 export const CHECKOUT_URL =
   process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL ??
   "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_aGUui9yb3Gb4ebQMX2FFj13h4kBHGKrVW29fM0Nqp2m/redirect";
-export const GITHUB_URL = "https://github.com/amajorai/backstage";
-
-/** Launch price and list price in USD. Keep in step with the Polar product. */
-export const PRICE = 29;
-export const LIST_PRICE = 59;
 
 export const ACTS = [
   {
