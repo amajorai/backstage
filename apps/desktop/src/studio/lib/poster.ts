@@ -39,6 +39,43 @@ const waitFor = (
     target.addEventListener("error", onError, { once: true });
   });
 
+export interface PosterPlan {
+  /** Where to seek in the screen file, in ms. */
+  seekMs: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where the poster frame is and how big the poster is. Pure, unit-tested:
+ * a little after the first kept frame (in file time, so the track offset is
+ * taken off), never past the last frame, at most 640 px wide.
+ * Null when the video has no picture size.
+ */
+export const posterPlan = (
+  project: StudioProject,
+  video: { durationMs: number; width: number; height: number }
+): PosterPlan | null => {
+  const { display } = project.sources;
+  const firstKeptMs = project.edit.clips[0]?.sourceStart ?? 0;
+  const mediaMs = Math.max(0, firstKeptMs - display.offsetMs) + POSTER_LEAD_MS;
+  const durationMs =
+    Number.isFinite(video.durationMs) && video.durationMs > 0
+      ? video.durationMs
+      : display.durationMs;
+  const sourceWidth = video.width || display.width;
+  const sourceHeight = video.height || display.height;
+  if (!(sourceWidth > 0 && sourceHeight > 0)) {
+    return null;
+  }
+  const width = Math.min(POSTER_WIDTH, sourceWidth);
+  return {
+    seekMs: Math.min(mediaMs, Math.max(0, durationMs - 50)),
+    width,
+    height: Math.round((width / sourceWidth) * sourceHeight),
+  };
+};
+
 /**
  * Draws the first kept frame of the project's screen track and writes it as
  * `poster.jpg`. Returns the file name, or throws when the video cannot be
@@ -57,23 +94,28 @@ export const savePoster = async (
     const loaded = waitFor(video, "loadeddata");
     video.src = await mediaUrl(projectDir, display.path);
     await loaded;
-    const firstKeptMs = project.edit.clips[0]?.sourceStart ?? 0;
-    const mediaMs =
-      Math.max(0, firstKeptMs - display.offsetMs) + POSTER_LEAD_MS;
-    const durationMs = Number.isFinite(video.duration)
-      ? video.duration * 1000
-      : display.durationMs;
-    const seeked = waitFor(video, "seeked");
-    video.currentTime = Math.min(mediaMs, Math.max(0, durationMs - 50)) / 1000;
-    await seeked;
-
-    const sourceWidth = video.videoWidth || display.width;
-    const sourceHeight = video.videoHeight || display.height;
-    if (!(sourceWidth && sourceHeight)) {
+    const plan = posterPlan(project, {
+      durationMs: video.duration * 1000,
+      width: video.videoWidth,
+      height: video.videoHeight,
+    });
+    if (!plan) {
       throw new Error("The screen recording has no picture");
     }
-    const width = Math.min(POSTER_WIDTH, sourceWidth);
-    const height = Math.round((width / sourceWidth) * sourceHeight);
+    const seeked = waitFor(video, "seeked");
+    video.currentTime = plan.seekMs / 1000;
+    await seeked;
+
+    // The size is read again after the seek: some files report it late.
+    const final = posterPlan(project, {
+      durationMs: video.duration * 1000,
+      width: video.videoWidth,
+      height: video.videoHeight,
+    });
+    if (!final) {
+      throw new Error("The screen recording has no picture");
+    }
+    const { width, height } = final;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
