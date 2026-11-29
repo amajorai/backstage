@@ -4,6 +4,7 @@ import {
   type GenerateContentResult,
   GoogleGenerativeAI,
   type Part,
+  SchemaType,
   type Tool,
 } from "@google/generative-ai";
 import { loadIconResolver } from "./icon-resolver-lazy";
@@ -81,10 +82,10 @@ const searchIconsTool: FunctionDeclaration = {
   description:
     "Search for available icons (Lucide and HugeIcons) by name, keyword, or description.",
   parameters: {
-    type: "OBJECT",
+    type: SchemaType.OBJECT,
     properties: {
       query: {
-        type: "STRING",
+        type: SchemaType.STRING,
         description: "Search query (e.g., 'rocket', 'arrow', 'user')",
       },
     },
