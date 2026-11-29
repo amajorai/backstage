@@ -64,7 +64,7 @@ export const LOCAL_MODELS: Record<LocalModelId, LocalModelInfo> = {
     name: "Uhm",
     by: "Desert Ant Labs",
     purpose: "Finds filler words such as um, uh and hmm.",
-    sizeLabel: "51 MB",
+    sizeLabel: "24 MB, downloaded again after each app start",
     license: "Desert Ant Labs Source-Available License",
     licenseUrl: "https://license.desertant.com",
     bundled: false,

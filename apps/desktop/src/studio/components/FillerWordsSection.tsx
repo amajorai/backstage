@@ -108,8 +108,8 @@ export const FillerWordsSection = () => {
       </Button>
       <p className="text-muted-foreground text-xs">
         {needsDownload
-          ? `Best on English speech. The first time downloads ${LOCAL_MODELS.uhm.name} (${LOCAL_MODELS.uhm.sizeLabel}).`
-          : "Best on English speech."}
+          ? `Best on English speech. Downloads ${LOCAL_MODELS.uhm.name} first (24 MB). The editor pauses while it listens.`
+          : "Best on English speech. The editor pauses while it listens."}
       </p>
     </InspectorSection>
   );

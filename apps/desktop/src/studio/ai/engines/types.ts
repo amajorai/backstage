@@ -71,7 +71,7 @@ export class LicenseCheckError extends Error {
   constructor(message?: string) {
     super(
       message ??
-        "Transcription needs to connect once a month to check its license. Connect to the internet and try again."
+        "Filler word detection needs to connect once a month to check its license. Connect to the internet and try again."
     );
     this.name = "LicenseCheckError";
   }

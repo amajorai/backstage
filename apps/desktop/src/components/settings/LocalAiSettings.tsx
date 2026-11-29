@@ -147,10 +147,11 @@ export const LocalAiSettings = () => {
           <ShieldCheck aria-hidden="true" className="mt-px size-3.5 shrink-0" />
           <span>
             Transcription, captions, silence and filler word cuts run on this
-            PC. Your audio, video and transcripts never leave it. Models are
-            downloaded once, then work offline. Filler word detection connects
-            about once a month to check its license; that check carries no audio
-            and no text.
+            PC. Your audio, video and transcripts never leave it. The
+            transcription model is downloaded once, then works offline. The
+            filler word model is downloaded again after each app start, and
+            connects about once a month to check its license; that check carries
+            no audio and no text.
           </span>
         </p>
       </FrameHeader>
