@@ -50,7 +50,10 @@ const selectionBounds = (
 export const TranscriptSection = () => {
   const store = useVideoEditorStore();
   const ai = useAiEditorStore();
-  const track = useVideoEditor((state) => speechTrackOf(state.project.sources));
+  // The selector returns the stored object: `speechTrackOf` builds a new one
+  // on every call, which a store selector must never return.
+  const sources = useVideoEditor((state) => state.project.sources);
+  const track = useMemo(() => speechTrackOf(sources), [sources]);
   const transcripts = useVideoEditor((state) => state.project.transcripts);
   const clips = useVideoEditor((state) => state.edit.clips);
   const selection = useAiEditor((state) => state.wordSelection);
