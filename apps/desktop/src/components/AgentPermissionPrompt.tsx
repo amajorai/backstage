@@ -54,7 +54,9 @@ export function AgentPermissionPrompt() {
     getPendingPermissions()
       .then((pending) => {
         if (!disposed) {
-          setQueue((current) => pending.reduce(enqueuePermission, current));
+          setQueue((current) =>
+            (pending ?? []).reduce(enqueuePermission, current)
+          );
         }
       })
       .catch(() => undefined);
