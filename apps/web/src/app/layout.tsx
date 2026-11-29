@@ -20,9 +20,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Backstage · YouTube thumbnails that actually click",
+  title: "Backstage · Record, cut and design in one studio",
   description:
-    "The open-source YouTube thumbnail studio. Layer-based editor, AI background removal, Gemini image gen, all on your machine. Bring your own keys. One-time purchase $29 — 1 year of updates included.",
+    "Backstage is an open-source desktop studio for the whole production: a screen recorder, a video editor, an image studio, and AI agents that work the same tools you do. Runs on your machine. Pay once.",
 };
 
 export default function RootLayout({

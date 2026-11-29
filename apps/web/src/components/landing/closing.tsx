@@ -1,145 +1,156 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
-import * as sounds from "@/lib/sounds";
-import { cn } from "@/lib/utils";
-import { Counter, Magnetic, Reveal, SplitReveal } from "./motion-primitives";
-import { CHECKOUT_URL, Eyebrow, GITHUB_URL, SectionTitle } from "./support";
-import { EmberField } from "./three-stage";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { click as playClick } from "@/lib/sounds";
+import { Curtains, Valance } from "./hero";
+import {
+  CHECKOUT_URL,
+  LIST_PRICE,
+  PRICE,
+  Reveal,
+  useMediaQuery,
+  usePrefersReducedMotion,
+} from "./kit";
 
-// ─── Pricing ──────────────────────────────────────────────────────────
-const PRICING_FEATURES = [
-  "Layer editor, AI tools, video extractor, carousel",
-  "Mac, Windows, and Linux signed binaries",
-  "1 year of updates (template library, A/B analyzer, more)",
-  "Priority email support, direct from the dev",
-  "Use on every device you own",
+// ─── House rules ──────────────────────────────────────────────────────
+const RULES = [
+  {
+    title: "Nothing leaves the building",
+    body: "Recording, editing, cutouts and export all happen on your machine. It works offline, and your footage is never uploaded to us.",
+  },
+  {
+    title: "One ticket, no season pass",
+    body: "Pay once and keep it. No subscription, no seat counting, and no credits meter ticking in the corner.",
+  },
+  {
+    title: "Bring your own keys",
+    body: "AI features run on your own API keys, so you pay the provider's price with nothing added on top. Keys stay in your system keychain.",
+  },
+  {
+    title: "The script is public",
+    body: "Backstage is open source under AGPL-3.0. Read it, build it or fork it. If we ever stop, your copy keeps running.",
+  },
 ];
 
-function CheckIcon() {
+export function HouseRules() {
   return (
-    <svg
-      aria-hidden="true"
-      className="mt-0.5 shrink-0 text-[var(--stage-red)]"
-      fill="none"
-      height="15"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2.5"
-      viewBox="0 0 24 24"
-      width="15"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
+    <section className="bs-rules-band" id="house-rules">
+      <div aria-hidden="true" className="bs-gelstrip" />
+      <div className="bs-wrap bs-section">
+        <Reveal className="bs-rules-head">
+          <div>
+            <span className="bs-label" style={{ color: "var(--brass)" }}>
+              Interval
+            </span>
+            <h2 className="bs-display">House rules.</h2>
+          </div>
+          <p className="bs-lead">
+            A recorder subscription, an editor subscription and a design
+            subscription. Or one ticket.
+          </p>
+        </Reveal>
+        <ol className="bs-rules">
+          {RULES.map((rule, i) => (
+            <li key={rule.title}>
+              <Reveal className="bs-rule" delay={i * 90}>
+                <span className="bs-label bs-rule-no">Rule {i + 1}</span>
+                <h3 className="bs-display">{rule.title}</h3>
+                <p>{rule.body}</p>
+              </Reveal>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 
-export function Pricing() {
-  return (
-    <section className="py-24 md:py-36" id="pricing">
-      <div className="mx-auto max-w-[1280px] px-6">
-        <div className="text-center">
-          <div className="flex justify-center">
-            <Eyebrow>One-time payment</Eyebrow>
-          </div>
-          <SectionTitle className="text-center">
-            One ticket. Every show.{" "}
-            <span className="text-[var(--stage-red)]">Forever.</span>
-          </SectionTitle>
-          <Reveal className="mx-auto mt-5 max-w-[520px]" delay={0.15}>
-            <p className="text-base text-white/50 md:text-lg">
-              Early bird pricing locks in your rate forever. The price goes up
-              every 100 customers — next stop $35 on May 25.
-            </p>
-          </Reveal>
-        </div>
+// ─── Tickets ──────────────────────────────────────────────────────────
+const INCLUDED = [
+  "Recorder, video editor, image studio and agent tools",
+  "Mac, Windows and Linux",
+  "One year of updates included",
+  "Use it on every device you own",
+  "Email support straight from the developer",
+  "30-day refunds, no questions",
+];
 
-        <Reveal className="mx-auto mt-14 max-w-3xl" delay={0.1}>
-          <div className="stage-glow-border rounded-3xl p-px">
-            <div className="grid overflow-hidden rounded-[calc(1.5rem-1px)] bg-[#0b0b0e] md:grid-cols-[1fr_300px]">
-              <div className="flex flex-col gap-5 p-8">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-[var(--stage-red)] px-2.5 py-1 font-bold text-[11px] text-white">
-                    EARLY BIRD
-                  </span>
-                  <span className="text-sm text-white/45">
-                    Price goes up every 100 users
-                  </span>
+export function Tickets({ onDownload }: { onDownload: () => void }) {
+  return (
+    <section className="bs-section" id="tickets">
+      <div className="bs-wrap">
+        <Reveal className="bs-tickets-head">
+          <span className="bs-label" style={{ color: "var(--brass)" }}>
+            Box office
+          </span>
+          <h2 className="bs-display">
+            One ticket. <em>Every show.</em>
+          </h2>
+          <p className="bs-lead">
+            Launch price: ${PRICE} once, down from ${LIST_PRICE}. A year of
+            updates is included, and the app keeps working after that.
+          </p>
+        </Reveal>
+
+        <Reveal delay={120}>
+          <div className="bs-ticket">
+            <div className="bs-ticket-main">
+              <div aria-hidden="true" className="bs-ticket-foil" />
+              <div className="bs-ticket-body">
+                <div className="bs-label bs-ticket-kicker">
+                  <span>A Major presents</span>
+                  <span>All four acts</span>
+                  <span>No expiry</span>
                 </div>
-                <div>
-                  <h3 className="mb-1 font-display text-2xl text-white uppercase tracking-wide">
-                    Backstage Lifetime
-                  </h3>
-                  <p className="text-sm text-white/45">
-                    One payment. Every feature. Every platform. Yours forever,
-                    with 1 year of updates included.
-                  </p>
-                </div>
-                <ul className="flex flex-col gap-2.5">
-                  {PRICING_FEATURES.map((item) => (
-                    <li
-                      className="flex items-start gap-2.5 text-sm text-white/70"
-                      key={item}
-                    >
-                      <CheckIcon />
-                      {item}
-                    </li>
+                <h3 className="bs-display">Backstage Lifetime</h3>
+                <p>
+                  One payment for every tool on every platform. It is yours to
+                  keep.
+                </p>
+                <ul className="bs-ticket-list">
+                  {INCLUDED.map((item) => (
+                    <li key={item}>{item}</li>
                   ))}
                 </ul>
-                <div className="mt-2 flex items-center gap-3">
-                  <span className="whitespace-nowrap font-mono text-[11px] text-white/40 uppercase tracking-wide">
-                    384/1000 sold
-                  </span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[var(--stage-red)] to-[#ff7a3d]"
-                      style={{ width: "38.4%" }}
-                    />
-                  </div>
-                  <span className="whitespace-nowrap font-mono text-[11px] text-white/40 uppercase tracking-wide">
-                    expires May 25
-                  </span>
-                </div>
-              </div>
-              <div className="flex flex-col gap-4 border-white/5 bg-white/[0.02] p-8 md:border-l">
-                <div className="font-mono text-[11px] text-white/35 uppercase tracking-[0.24em]">
-                  Pay once
-                </div>
-                <div className="flex items-end gap-2.5">
-                  <Counter
-                    className="font-display text-7xl text-white"
-                    duration={1.2}
-                    from={262}
-                    prefix="$"
-                    to={29}
-                  />
-                  <span className="mb-2 text-white/30 text-xl line-through">
-                    $59
-                  </span>
-                </div>
-                <p className="text-white/40 text-xs">
-                  USD, tax included. Billed once via Polar. No auto-renewal. No
-                  card on file.
-                </p>
-                <a
-                  className="stage-button stage-button-primary w-full justify-center"
-                  data-polar-checkout
-                  data-polar-checkout-theme="dark"
-                  href={CHECKOUT_URL}
-                  onClick={sounds.click}
-                >
-                  Buy Backstage Lifetime
-                </a>
-                <p className="text-center text-[11px] text-white/35">
-                  Secure checkout via Polar. Instant license delivery.
-                  <br />
-                  30-day no-questions refunds.
-                </p>
               </div>
             </div>
+            <div className="bs-ticket-stub">
+              <span className="bs-label bs-admit">Admit one</span>
+              <div className="bs-price">
+                <span className="bs-display bs-price-now">${PRICE}</span>
+                <span className="bs-price-was">${LIST_PRICE}</span>
+              </div>
+              <small>
+                USD, paid once through Polar. No renewal and no card kept on
+                file.
+              </small>
+              <a
+                className="bs-btn bs-btn-primary"
+                data-polar-checkout
+                data-polar-checkout-theme="dark"
+                href={CHECKOUT_URL}
+                onClick={playClick}
+              >
+                Buy Backstage Lifetime
+              </a>
+            </div>
           </div>
+          <p className="bs-tickets-foot">
+            Not sure yet?{" "}
+            <button onClick={onDownload} type="button">
+              Download it free
+            </button>{" "}
+            and look around first.
+          </p>
         </Reveal>
       </div>
     </section>
@@ -149,183 +160,174 @@ export function Pricing() {
 // ─── FAQ ──────────────────────────────────────────────────────────────
 const FAQ_ITEMS = [
   {
-    q: 'What does "lifetime" actually mean?',
-    a: 'You hire Backstage once for $29 and it works on your machine forever — no subscription, no expiry, no "AI credit" meter. Your purchase includes 1 year of updates from the day you buy. After that year, your app keeps running exactly as it was; you just won\'t receive new versions unless you renew. If we shut down tomorrow, your designer keeps working because it lives on your machine, not ours.',
+    q: "Wasn't Backstage a thumbnail app?",
+    a: "It started as one. The thumbnail studio is still here, as Act III. Around it there is now a screen recorder, a video editor and a stage door for AI agents, so the whole production happens in one app.",
   },
   {
-    q: 'What\'s "bring your own Gemini key" and why?',
-    a: "AI image generation needs compute. Other tools bundle that cost into a fat monthly fee, then ration your usage. Backstage uses Google's Gemini API and you bring your own free key from aistudio.google.com, so the cost is whatever you actually generate. Most creators spend under $2 a month on Gemini. Your key is stored locally and encrypted in your OS keychain.",
+    q: "What does lifetime mean?",
+    a: `You pay $${PRICE} once and Backstage works on your machine for good. There is no subscription, no expiry and no credits meter. Your purchase includes one year of updates from the day you buy. After that year your app keeps running as it is, and you only renew if you want newer versions.`,
+  },
+  {
+    q: "Which agents can use it?",
+    a: "Claude Code, anything built on the Claude Agent SDK, and Ryu. They connect to Backstage over a local connection on your own machine, protected by a token, and get the same tools you have: recording, video editing, image editing and export.",
   },
   {
     q: "Do I have to use AI?",
-    a: "No. The layer editor, video extractor, gallery, and export pipeline all work without any AI features turned on. Background removal runs locally in WebAssembly with no API key needed. Gemini is only used if you choose to generate or edit images with it.",
+    a: "No. The recorder, the video editor, the layer editor, the gallery and export all work with AI switched off. Background removal runs on your device and needs no key.",
+  },
+  {
+    q: "Why do I bring my own key?",
+    a: "AI generation costs compute. Other tools fold that into a monthly fee and then ration what you use. Backstage uses your own key, so you pay only for what you generate. Image generation runs on Google's Gemini API with a key from aistudio.google.com.",
+  },
+  {
+    q: "Is my footage uploaded anywhere?",
+    a: "No. Recordings, edits and exports stay on your disk. The only things that leave are the AI requests you choose to make, and those go straight from your machine to the provider on your own key.",
+  },
+  {
+    q: "Can I use it on more than one machine?",
+    a: "Yes. Your license covers every device you personally use. We don't count seats.",
+  },
+  {
+    q: "What about refunds?",
+    a: "You have 30 days to ask for your money back, no questions. Reply to the receipt email or message us on X and we refund you within 24 hours.",
   },
   {
     q: "What if the app shuts down?",
-    a: "Backstage is open source under the AGPL-3.0 license. The full source is on GitHub. Your installed copy keeps running indefinitely. If we ever stop maintaining it, you can build the latest version yourself, fork it, or hire anyone to keep it running.",
+    a: "Backstage is open source under AGPL-3.0 and the full source is on GitHub. Your installed copy keeps running. If we ever stop maintaining it, you can build it yourself, fork it, or pay someone to keep it going.",
   },
   {
-    q: "Can I use it on multiple machines?",
-    a: "Yes. Your license activates on every device you personally use: work laptop, home desktop, the M-series Mac you just got. We don't count seats. We trust you to be reasonable.",
-  },
-  {
-    q: "Refunds?",
-    a: "30-day no-questions money back. Reply to the receipt email or DM us on X and we refund you within 24 hours. We'd rather have happy non-customers than grumpy ones.",
-  },
-  {
-    q: "What about commercial use of the BRIA model?",
-    a: "The default Backstage build uses a WebAssembly background-removal model under a permissive license that's fine for commercial use. The optional open-source build includes BRIA RMBG-1.4, which has a non-commercial license: it's there for hobbyists who want the sharper cutouts. For monetized YouTube channels, the default model is all you need.",
-  },
-  {
-    q: "Why is it so cheap compared to hiring an actual designer?",
-    a: "A freelance thumbnail designer charges $50–200 per thumbnail or $300–800/month on retainer. Backstage does the same job for $29 once. It doesn't pay for your AI compute, doesn't run a SaaS backend, and has no sales team or investors to repay. Built by a small team that wants the tool to exist at a fair price.",
+    q: "Can I use the cutouts commercially?",
+    a: "Yes, with the default build: its background removal model has a permissive license. The optional open-source build can use BRIA RMBG-1.4, which gives sharper cutouts but is licensed for non-commercial use only.",
   },
 ];
 
-export function FAQ() {
+export function Faq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section
-      className="border-white/5 border-t bg-[#08080a] py-24 md:py-36"
-      id="faq"
-    >
-      <div className="mx-auto max-w-[1280px] px-6">
-        <div className="grid gap-12 md:grid-cols-[1fr_1.4fr]">
-          <div>
-            <Eyebrow>FAQ</Eyebrow>
-            <SectionTitle>
-              Straight <span className="text-white/35">answers.</span>
-            </SectionTitle>
-          </div>
-          <Reveal delay={0.1}>
-            <div className="flex flex-col">
-              {FAQ_ITEMS.map((item, i) => {
-                const open = openIndex === i;
-                return (
-                  <div
-                    className="border-white/8 border-b first:border-t"
-                    key={item.q}
+    <section className="bs-section" id="faq" style={{ paddingTop: 0 }}>
+      <div className="bs-wrap bs-faq">
+        <Reveal>
+          <span className="bs-label" style={{ color: "var(--brass)" }}>
+            FAQ
+          </span>
+          <h2 className="bs-display">Questions from the stalls.</h2>
+        </Reveal>
+        <Reveal delay={120}>
+          <div className="bs-faq-list">
+            {FAQ_ITEMS.map((item, i) => {
+              const open = openIndex === i;
+              return (
+                <div className="bs-faq-item" key={item.q}>
+                  <button
+                    aria-expanded={open}
+                    className="bs-faq-q"
+                    onClick={() => {
+                      playClick();
+                      setOpenIndex(open ? null : i);
+                    }}
+                    type="button"
                   >
-                    <button
-                      aria-expanded={open}
-                      className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left"
-                      onClick={() => {
-                        sounds.click();
-                        setOpenIndex(open ? null : i);
-                      }}
-                      type="button"
-                    >
-                      <span
-                        className={cn(
-                          "font-medium text-base transition-colors",
-                          open ? "text-white" : "text-white/65"
-                        )}
+                    {item.q}
+                    <span aria-hidden="true" className="bs-faq-mark">
+                      +
+                    </span>
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {open ? (
+                      <motion.div
+                        animate={{ height: "auto", opacity: 1 }}
+                        className="bs-faq-a"
+                        exit={{ height: 0, opacity: 0 }}
+                        initial={{ height: 0, opacity: 0 }}
+                        transition={{
+                          duration: 0.35,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
                       >
-                        {item.q}
-                      </span>
-                      <motion.span
-                        animate={{ rotate: open ? 45 : 0 }}
-                        className={cn(
-                          "shrink-0 text-lg",
-                          open ? "text-[var(--stage-red)]" : "text-white/40"
-                        )}
-                        transition={{ duration: 0.25 }}
-                      >
-                        +
-                      </motion.span>
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {open && (
-                        <motion.div
-                          animate={{ height: "auto", opacity: 1 }}
-                          className="overflow-hidden"
-                          exit={{ height: 0, opacity: 0 }}
-                          initial={{ height: 0, opacity: 0 }}
-                          transition={{
-                            duration: 0.35,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                        >
-                          <p className="pb-5 text-sm text-white/50 leading-relaxed">
-                            {item.a}
-                          </p>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
-            </div>
-          </Reveal>
-        </div>
+                        <p>{item.a}</p>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </Reveal>
       </div>
     </section>
   );
 }
 
-// ─── Final CTA ────────────────────────────────────────────────────────
-export function FinalCta() {
+// ─── Curtain call ─────────────────────────────────────────────────────
+// The curtains draw shut as the section scrolls in, and the last call to
+// action is written on the closed curtain.
+export function CurtainCall({ onDownload }: { onDownload: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
+  const narrow = useMediaQuery("(max-width: 720px)");
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "start 0.2"],
+  });
+  const target = useTransform(scrollYProgress, [0, 1], [1, 0]);
+  const sprung = useSpring(target, { stiffness: 70, damping: 20 });
+  const shut = useMotionValue(0);
+  const progress = reduced ? shut : sprung;
+
+  const fade = (p: number) => {
+    const el = copyRef.current;
+    if (el) {
+      el.style.opacity = String(Math.min(1, Math.max(0, 1 - p * 2.4)));
+    }
+  };
+
+  useMotionValueEvent(progress, "change", fade);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sync once per source
+  useEffect(() => {
+    fade(progress.get());
+  }, [progress]);
+
   return (
-    <section className="relative overflow-hidden py-32 md:py-44">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(60% 70% at 50% 100%, rgb(255 51 88 / 0.16), transparent 70%)",
-        }}
-      />
-      <EmberField />
-      <div className="relative z-10 mx-auto flex max-w-[1280px] flex-col items-center px-6 text-center">
-        <p className="mb-6 font-mono text-[11px] text-white/40 uppercase tracking-[0.32em]">
-          Last call
+    <section className="bs-finale bs-on-stage" ref={ref}>
+      <div aria-hidden="true" className="bs-backdrop" />
+      <div aria-hidden="true" className="bs-floor" />
+      <Curtains narrow={narrow} progress={progress} />
+      <Valance />
+      <div className="bs-finale-copy" ref={copyRef}>
+        <span className="bs-label" style={{ color: "var(--brass-lit)" }}>
+          Curtain call
+        </span>
+        <h2 className="bs-display">
+          That&apos;s the show. <em>Now make yours.</em>
+        </h2>
+        <p>
+          Download Backstage free and look around, or pay ${PRICE} once and keep
+          it for good.
         </p>
-        <SplitReveal
-          as="h2"
-          className="font-display text-[clamp(3rem,9vw,7.5rem)] text-white uppercase leading-[0.88] tracking-tight"
-          mode="chars"
-          stagger={0.02}
-        >
-          Hire your designer{" "}
-          <em className="font-serif-accent text-[var(--stage-red)] normal-case italic">
-            tonight.
-          </em>
-        </SplitReveal>
-        <Reveal className="mt-6" delay={0.3}>
-          <p className="text-base text-white/50 md:text-lg">
-            Pay $29 once. No monthly salary, no creative briefs, no Slack DMs.
-          </p>
-        </Reveal>
-        <Reveal className="mt-9" delay={0.45}>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <Magnetic>
-              <a
-                className="stage-button stage-button-primary stage-button-lg"
-                data-polar-checkout
-                data-polar-checkout-theme="dark"
-                href={CHECKOUT_URL}
-                onClick={sounds.click}
-              >
-                Get lifetime access · $29
-              </a>
-            </Magnetic>
-            <Magnetic>
-              <a
-                className="stage-button stage-button-ghost"
-                href={GITHUB_URL}
-                onClick={sounds.click}
-                rel="noopener"
-                target="_blank"
-              >
-                View source on GitHub
-              </a>
-            </Magnetic>
-          </div>
-          <p className="mt-4 font-mono text-[11px] text-white/35 uppercase tracking-[0.2em]">
-            30-day refunds · No card on file · Yours forever
-          </p>
-        </Reveal>
+        <div className="bs-hero-cta" style={{ marginTop: 6 }}>
+          <a
+            className="bs-btn bs-btn-cream bs-btn-lg"
+            data-polar-checkout
+            data-polar-checkout-theme="dark"
+            href={CHECKOUT_URL}
+            onClick={playClick}
+          >
+            Get your ticket · ${PRICE}
+          </a>
+          <button
+            className="bs-btn bs-btn-ghost bs-btn-lg"
+            onClick={onDownload}
+            type="button"
+          >
+            Download free
+          </button>
+        </div>
+        <span className="bs-label" style={{ color: "rgb(255 246 234 / 0.8)" }}>
+          30-day refunds · No subscription · Open source
+        </span>
       </div>
     </section>
   );

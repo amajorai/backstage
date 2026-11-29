@@ -1,55 +1,98 @@
 "use client";
 
 import { PolarEmbedCheckout } from "@polar-sh/checkout/embed";
-import { Anton, Instrument_Serif } from "next/font/google";
-import { useEffect } from "react";
+import { Barlow_Condensed, Fraunces, Instrument_Sans } from "next/font/google";
+import { useEffect, useState } from "react";
 import "@/styles/landing.css";
-import { FAQ, FinalCta, Pricing } from "./closing";
-import { Hero, MarqueeBand, StageIntro } from "./hero";
-import { CompareTable, Money, OpenSource, Privacy } from "./proof";
-import { Scenes } from "./scenes";
-import { Footer, Grain, Nav, useGitHubData } from "./support";
+import {
+  download as playDownload,
+  switchOff as playSwitchOff,
+  switchOn as playSwitchOn,
+} from "@/lib/sounds";
+import { Acts } from "./acts";
+import { Footer, Nav } from "./chrome";
+import { CurtainCall, Faq, HouseRules, Tickets } from "./closing";
+import { Hero, Programme } from "./hero";
+import { DownloadEmailDialog, useGitHubStars, useMediaQuery } from "./kit";
 
-const anton = Anton({
-  weight: "400",
+const display = Fraunces({
   subsets: ["latin"],
-  variable: "--font-anton",
+  style: ["normal", "italic"],
+  axes: ["SOFT", "WONK", "opsz"],
+  variable: "--font-bs-display",
+  display: "swap",
 });
 
-const instrumentSerif = Instrument_Serif({
-  weight: "400",
-  style: "italic",
+const label = Barlow_Condensed({
   subsets: ["latin"],
-  variable: "--font-serif-accent",
+  weight: ["500", "600", "700"],
+  variable: "--font-bs-label",
+  display: "swap",
 });
+
+const body = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-bs-body",
+  display: "swap",
+});
+
+type Theme = "dark" | "light";
+const THEME_KEY = "bs-house-lights";
 
 export default function LandingPage() {
-  const { stars } = useGitHubData();
+  const stars = useGitHubStars();
+  const systemLight = useMediaQuery("(prefers-color-scheme: light)");
+  const [theme, setTheme] = useState<Theme | null>(null);
+  const [showDownload, setShowDownload] = useState(false);
 
   useEffect(() => {
     PolarEmbedCheckout.init();
+    const saved = window.localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "light") {
+      setTheme(saved);
+    }
   }, []);
+
+  const lightsUp = (theme ?? (systemLight ? "light" : "dark")) === "light";
+
+  const toggleLights = () => {
+    const next: Theme = lightsUp ? "dark" : "light";
+    if (next === "light") {
+      playSwitchOn();
+    } else {
+      playSwitchOff();
+    }
+    setTheme(next);
+    window.localStorage.setItem(THEME_KEY, next);
+  };
+
+  const openDownload = () => {
+    playDownload();
+    setShowDownload(true);
+  };
 
   return (
     <div
-      className={`${anton.variable} ${instrumentSerif.variable} dark landing-root min-h-screen overflow-x-hidden bg-[#050505] pb-20 font-sans text-white md:pb-0`}
+      className={`${display.variable} ${label.variable} ${body.variable} bs-root`}
+      data-theme={theme ?? undefined}
     >
-      <StageIntro />
-      <Grain />
-      <Nav stars={stars} />
+      <Nav
+        lightsUp={lightsUp}
+        onDownload={openDownload}
+        onToggleLights={toggleLights}
+        stars={stars}
+      />
       <main>
-        <Hero />
-        <MarqueeBand />
-        <Scenes />
-        <Money />
-        <Privacy />
-        <CompareTable />
-        <OpenSource />
-        <Pricing />
-        <FAQ />
-        <FinalCta />
+        <Hero onDownload={openDownload} />
+        <Programme />
+        <Acts />
+        <HouseRules />
+        <Tickets onDownload={openDownload} />
+        <Faq />
+        <CurtainCall onDownload={openDownload} />
       </main>
-      <Footer />
+      <Footer lightsUp={lightsUp} onToggleLights={toggleLights} />
+      <DownloadEmailDialog onOpenChange={setShowDownload} open={showDownload} />
     </div>
   );
 }
