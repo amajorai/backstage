@@ -16,6 +16,8 @@ interface HarnessState {
   exportProgress?: unknown;
   exportResult?: unknown;
   runExport?: (settings: Record<string, unknown>) => Promise<unknown>;
+  /** Local AI steps on the open project (`main.tsx`), for real-model checks. */
+  localAi?: Record<string, (...args: never[]) => Promise<unknown>>;
 }
 
 declare global {
