@@ -20,13 +20,17 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  CircleDot,
   Clapperboard,
   Compass,
   File,
+  FileVideo,
   GalleryHorizontal,
   GalleryThumbnails,
   GitBranch,
@@ -53,6 +57,13 @@ import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useEditorStore } from "@/stores/use-editor-store";
 import type { PageId, TabEntry } from "@/stores/use-tabs-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
+import { RecordButton } from "@/studio/components/RecordButton";
+import {
+  isMacPlatform,
+  recorderHotkeyLabels,
+} from "@/studio/recorder/recorder-hotkeys";
+import { openRecorder } from "@/studio/stores/studio-ui-store";
+import { importVideoFromDisk } from "@/studio/studio-actions";
 
 const PAGE_LABELS: Record<PageId, string> = {
   gallery: "Home",
@@ -560,6 +571,28 @@ export function TabBar({
               className="w-60 whitespace-nowrap"
               side="bottom"
             >
+              <DropdownMenuItem
+                onClick={() => {
+                  sounds.click();
+                  openRecorder();
+                }}
+              >
+                <CircleDot className="size-3 shrink-0 text-red-600 dark:text-red-400" />
+                New Recording
+                <DropdownMenuShortcut>
+                  {recorderHotkeyLabels(isMacPlatform()).record}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  sounds.click();
+                  importVideoFromDisk().catch(() => undefined);
+                }}
+              >
+                <FileVideo className="size-3 shrink-0" />
+                Import Video to Edit
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               {ADDABLE_PAGES.map((p) => (
                 <DropdownMenuItem
                   key={p}
@@ -585,6 +618,8 @@ export function TabBar({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        <RecordButton className="ml-2" />
 
         {assistant && (
           <button

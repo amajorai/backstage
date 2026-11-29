@@ -1,7 +1,7 @@
 import { Button } from "@repo/ui/button";
 import { Spinner } from "@repo/ui/spinner";
 import { FileX, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { logger } from "@/lib/logger";
 import { useEditorShortcuts } from "@/studio/components/use-editor-shortcuts";
 import { VideoEditorWorkspace } from "@/studio/components/VideoEditorWorkspace";
@@ -31,6 +31,8 @@ export interface VideoEditorProps {
   isActive: boolean;
   onClose: () => void;
   onExport: (project: StudioProject) => void;
+  /** Called with the editor store once the project is open, and null after. */
+  onStoreChange?: (store: VideoEditorStore | null) => void;
 }
 
 type LoadState =
@@ -139,6 +141,7 @@ export const VideoEditor = ({
   isActive,
   onClose,
   onExport,
+  onStoreChange,
 }: VideoEditorProps) => {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -170,6 +173,18 @@ export const VideoEditor = ({
   }, [projectDir, attempt]);
 
   useEditorShortcuts(store, isActive);
+
+  const onStoreChangeRef = useRef(onStoreChange);
+  onStoreChangeRef.current = onStoreChange;
+  useEffect(() => {
+    if (!store) {
+      return;
+    }
+    onStoreChangeRef.current?.(store);
+    return () => {
+      onStoreChangeRef.current?.(null);
+    };
+  }, [store]);
 
   // A hidden tab never keeps playing.
   useEffect(() => {
