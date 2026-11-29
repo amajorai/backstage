@@ -137,6 +137,27 @@ export interface StartRecordingOptions {
    * Default false: the editor draws its own smooth cursor.
    */
   bakeCursor?: boolean;
+  /**
+   * Record the sound the computer plays (WASAPI loopback, Windows only; see
+   * `CaptureCapabilities.systemAudio`). A failure never stops the recording:
+   * it comes back as `RecordingSession.systemAudioError`.
+   */
+  systemAudio?: boolean;
+}
+
+/** One system-wide recorder key and whether Backstage could register it. */
+export interface GlobalHotkeyAvailability {
+  /** As shown to the user, e.g. `Alt+Shift+P`. */
+  label: string;
+  /** False when another program holds the key. */
+  available: boolean;
+}
+
+/** The system-wide keys, registered by Rust only while a recording runs. */
+export interface GlobalHotkeys {
+  /** Pause while recording, resume while paused. */
+  pause: GlobalHotkeyAvailability;
+  stop: GlobalHotkeyAvailability;
 }
 
 export interface RecordingSession {
@@ -151,6 +172,12 @@ export interface RecordingSession {
    */
   startedAtEpochMs: number;
   capture: CaptureInfo;
+  /** True while system audio is recorded for this session. */
+  systemAudio?: boolean;
+  /** Why system audio is not recorded although it was asked for. */
+  systemAudioError?: string;
+  /** The system-wide pause and stop keys of this session. */
+  hotkeys?: GlobalHotkeys;
 }
 
 export type RecordingPhase =
@@ -176,6 +203,13 @@ export interface RecordingResult {
   /** File name of the cursor telemetry inside the project folder, if recorded. */
   cursorPath?: string;
   capture: CaptureInfo;
+  /**
+   * The sound the computer played (`system-audio.wav` inside the project
+   * folder, offset 0 against the screen track), when it was recorded.
+   */
+  systemAudio?: AudioTrackSource;
+  /** Why system audio is missing or ended early, as a sentence. */
+  systemAudioWarning?: string;
 }
 
 /** Emitted about twice a second while a session exists, and on every phase change. */
@@ -201,6 +235,28 @@ export const cancelRecording = (): Promise<void> =>
 
 export const recordingStatus = (): Promise<RecordingStatus> =>
   invoke("studio_recording_status");
+
+/** A system-wide recorder key was pressed (only while a recording runs). */
+export interface RecorderHotkeyEvent {
+  key: "pause" | "stop";
+}
+
+export const RECORDER_HOTKEY_EVENT = "studio-recorder-hotkey";
+
+/** A plain sentence: system audio stopped during the recording (device unplugged or changed). */
+export const SYSTEM_AUDIO_LOST_EVENT = "studio-system-audio-lost";
+
+export const onRecorderHotkey = (
+  handler: (event: RecorderHotkeyEvent) => void
+): Promise<UnlistenFn> =>
+  listen<RecorderHotkeyEvent>(RECORDER_HOTKEY_EVENT, (event) =>
+    handler(event.payload)
+  );
+
+export const onSystemAudioLost = (
+  handler: (message: string) => void
+): Promise<UnlistenFn> =>
+  listen<string>(SYSTEM_AUDIO_LOST_EVENT, (event) => handler(event.payload));
 
 export const onRecordingStatus = (
   handler: (status: RecordingStatus) => void

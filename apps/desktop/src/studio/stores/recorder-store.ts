@@ -20,10 +20,12 @@ import {
   type CaptureTarget,
   cancelRecording,
   onRecordingStatus,
+  onSystemAudioLost,
   pauseRecording,
   type RecordingSession,
   type RecordingStatus,
   resumeRecording,
+  type StartRecordingOptions,
   startRecording,
   stopRecording,
 } from "@/studio/lib/native";
@@ -66,6 +68,11 @@ export interface RecorderState {
   /** null is "No microphone", `SYSTEM_DEFAULT_DEVICE` the system default. */
   microphoneDeviceId: string | null;
   countdownSeconds: CountdownSeconds;
+  /**
+   * Record the sound the computer plays. The dialog offers it only where
+   * Rust reports the capability (Windows).
+   */
+  systemAudio: boolean;
   /** Seconds left on the countdown; 0 when not counting. */
   countdownRemaining: number;
   /** True between Start and the first frame (ffmpeg is starting). */
@@ -95,6 +102,11 @@ export interface RecorderState {
   error: string | null;
   /** A pause or resume that failed; the session goes on. */
   actionError: string | null;
+  /**
+   * Why system audio is not (or no longer) recorded in the running session,
+   * as a sentence. The recording goes on without it.
+   */
+  systemAudioNotice: string | null;
 
   // Setup
   /** The record dialog opened: phase "setup", devices open. */
@@ -106,6 +118,7 @@ export interface RecorderState {
   setCountdownSeconds: (seconds: CountdownSeconds) => void;
   setCameraDeviceId: (deviceId: string | null) => void;
   setMicrophoneDeviceId: (deviceId: string | null) => void;
+  setSystemAudio: (on: boolean) => void;
 
   // Session
   /** Starts ffmpeg and the countdown. Resolves when recording or failed. */
@@ -128,6 +141,8 @@ export interface RecorderState {
 
   /** Native status from `onRecordingStatus` (exposed for tests). */
   applyStatus: (status: RecordingStatus) => void;
+  /** System audio stopped mid-recording (`onSystemAudioLost`; exposed for tests). */
+  applySystemAudioLost: (message: string) => void;
   /** Calls `listener` with every finished recording. Returns the unsubscribe. */
   onRecorded: (listener: (output: FinishRecordingOutput) => void) => () => void;
   /** Subscribes to the native status once. Safe to call many times. */
@@ -143,6 +158,7 @@ export interface RecorderDeps {
   stopRecording: typeof stopRecording;
   cancelRecording: typeof cancelRecording;
   onRecordingStatus: typeof onRecordingStatus;
+  onSystemAudioLost: typeof onSystemAudioLost;
   getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>;
   startWebviewTracks: typeof startWebviewTracks;
   finishRecording: (
@@ -159,6 +175,7 @@ export const defaultRecorderDeps: RecorderDeps = {
   stopRecording,
   cancelRecording,
   onRecordingStatus,
+  onSystemAudioLost,
   getUserMedia: (constraints) =>
     navigator.mediaDevices.getUserMedia(constraints),
   startWebviewTracks: (options) => startWebviewTracks(options),
@@ -212,6 +229,21 @@ const deviceConstraints = (
       };
 };
 
+/** The options of `startRecording`; system audio is sent only when asked for. */
+const startOptions = (
+  target: CaptureTarget,
+  fps: RecorderFps,
+  projectName: string,
+  systemAudio: boolean
+): StartRecordingOptions =>
+  systemAudio
+    ? { target, fps, projectName, systemAudio: true }
+    : { target, fps, projectName };
+
+/** Why the new session records no system audio, when it was asked for. */
+const systemAudioNoticeOf = (session: RecordingSession): string | null =>
+  session.systemAudioError ?? null;
+
 const SESSION_RESET = {
   session: null,
   projectName: null,
@@ -222,6 +254,7 @@ const SESSION_RESET = {
   statusReceivedAtMs: 0,
   dropped: INITIAL_DROPPED_FRAMES,
   actionError: null,
+  systemAudioNotice: null,
 } as const;
 
 export const createRecorderStore = (
@@ -240,6 +273,7 @@ export const createRecorderStore = (
   };
   const recordedListeners = new Set<(output: FinishRecordingOutput) => void>();
   let unlisten: (() => void) | null = null;
+  let unlistenSystemAudio: (() => void) | null = null;
   let connecting: Promise<void> | null = null;
 
   return createStore<RecorderState>()((set, get) => {
@@ -419,6 +453,7 @@ export const createRecorderStore = (
       cameraDeviceId: null,
       microphoneDeviceId: null,
       countdownSeconds: 3,
+      systemAudio: false,
       cameraStream: null,
       microphoneStream: null,
       cameraPending: false,
@@ -462,9 +497,10 @@ export const createRecorderStore = (
         set({ microphoneDeviceId });
         acquireDevice("microphone").catch(() => undefined);
       },
+      setSystemAudio: (systemAudio) => set({ systemAudio }),
 
       start: async () => {
-        const { target, fps, countdownSeconds } = get();
+        const { target, fps, countdownSeconds, systemAudio } = get();
         if (!target || transition(get().phase, "start") === null) {
           return;
         }
@@ -487,11 +523,9 @@ export const createRecorderStore = (
 
         // ffmpeg starts NOW, with the countdown, so hardware encoders are warm
         // when it ends; the head is trimmed in the project (headTrimMs).
-        const sessionPromise = deps.startRecording({
-          target,
-          fps,
-          projectName,
-        });
+        const sessionPromise = deps.startRecording(
+          startOptions(target, fps, projectName, systemAudio)
+        );
         pendingSession = sessionPromise;
         const countdown = runCountdown(countdownSeconds, token);
 
@@ -512,7 +546,11 @@ export const createRecorderStore = (
           // Cancelled while ffmpeg was starting; `cancelCountdown` stops it.
           return;
         }
-        set({ session, starting: false });
+        set({
+          session,
+          starting: false,
+          systemAudioNotice: systemAudioNoticeOf(session),
+        });
         tracks = deps.startWebviewTracks({
           projectDir: session.projectDir,
           startedAtEpochMs: session.startedAtEpochMs,
@@ -714,6 +752,14 @@ export const createRecorderStore = (
         }
       },
 
+      applySystemAudioLost: (message) => {
+        // Only a running take can lose its system audio; a late event after
+        // stop or discard finds no session and is ignored.
+        if (get().session) {
+          set({ systemAudioNotice: message });
+        }
+      },
+
       onRecorded: (listener) => {
         recordedListeners.add(listener);
         return () => {
@@ -731,6 +777,9 @@ export const createRecorderStore = (
               get().applyStatus(status)
             );
             unlisten = stopListening;
+            unlistenSystemAudio = await deps.onSystemAudioLost((message) =>
+              get().applySystemAudioLost(message)
+            );
           } catch {
             // Outside Tauri (tests, browser preview) there is no event bus.
           } finally {
@@ -743,6 +792,8 @@ export const createRecorderStore = (
       teardown: () => {
         unlisten?.();
         unlisten = null;
+        unlistenSystemAudio?.();
+        unlistenSystemAudio = null;
         if (get().phase === "setup" || get().phase === "idle") {
           releaseDevices();
         }

@@ -2,10 +2,15 @@
 // the recorder phase to one action, so the rules are unit-tested
 // (`__tests__/recorder-hotkeys.test.ts`).
 //
-// The shortcuts work while a Backstage window has focus. System-wide
-// shortcuts would need the global shortcut plugin, which is not a
-// dependency of the app.
+// The shortcuts below work while a Backstage window has focus. While a
+// recording runs, Rust also registers system-wide keys for pause and stop
+// (`src-tauri/src/studio/global_hotkeys.rs`, Alt+Shift+P and Alt+Shift+R,
+// Option+Shift on macOS) and emits `studio-recorder-hotkey` when one is
+// pressed; `globalHotkeyAction` maps that to an action. They differ from the
+// in-app keys because Ctrl+Shift+P and Ctrl+Shift+R belong to common apps
+// (VS Code, browsers) that a system-wide grab would break while recording.
 
+import type { GlobalHotkeys, RecorderHotkeyEvent } from "@/studio/lib/native";
 import type { RecorderPhase } from "@/studio/recorder/recorder-phase";
 
 export type RecorderHotkeyAction = "open" | "stop" | "pause" | "resume";
@@ -89,3 +94,60 @@ export const recorderHotkeyLabels = (isMac: boolean): RecorderHotkeyLabels => {
 /** True on macOS, read from the user agent (no Tauri call needed). */
 export const isMacPlatform = (): boolean =>
   typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
+
+/**
+ * What a system-wide key press does in this phase, or null. The keys are
+ * registered only while recording or paused; a press that arrives in any
+ * other phase (a late event after stop) does nothing.
+ */
+export const globalHotkeyAction = (
+  key: RecorderHotkeyEvent["key"],
+  phase: RecorderPhase
+): Exclude<RecorderHotkeyAction, "open"> | null => {
+  if (key === "stop") {
+    return phase === "recording" || phase === "paused" ? "stop" : null;
+  }
+  if (phase === "recording") {
+    return "pause";
+  }
+  return phase === "paused" ? "resume" : null;
+};
+
+/**
+ * The keys the recording bar shows: the system-wide key where Backstage holds
+ * it, the in-app key where it does not (or when Rust reported no keys).
+ */
+export const recordingBarHotkeyLabels = (
+  inApp: RecorderHotkeyLabels,
+  global: GlobalHotkeys | undefined
+): RecorderHotkeyLabels => ({
+  record: inApp.record,
+  pause: global?.pause.available ? global.pause.label : inApp.pause,
+  stop: global?.stop.available ? global.stop.label : inApp.stop,
+});
+
+/**
+ * A sentence for the recording bar when a system-wide key is held by another
+ * program, or null when every key is available (or none were reported). The
+ * in-app key still works while Backstage has focus.
+ */
+export const unavailableHotkeyNotice = (
+  inApp: RecorderHotkeyLabels,
+  global: GlobalHotkeys | undefined
+): string | null => {
+  if (!global) {
+    return null;
+  }
+  const sentences: string[] = [];
+  if (!global.pause.available) {
+    sentences.push(
+      `${global.pause.label} is used by another program, so pause from other apps is off. ${inApp.pause} pauses while Backstage has focus.`
+    );
+  }
+  if (!global.stop.available) {
+    sentences.push(
+      `${global.stop.label} is used by another program, so stop from other apps is off. ${inApp.stop} stops while Backstage has focus.`
+    );
+  }
+  return sentences.length > 0 ? sentences.join(" ") : null;
+};

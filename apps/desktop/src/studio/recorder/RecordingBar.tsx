@@ -12,6 +12,8 @@ import {
 import {
   isMacPlatform,
   recorderHotkeyLabels,
+  recordingBarHotkeyLabels,
+  unavailableHotkeyNotice,
 } from "@/studio/recorder/recorder-hotkeys";
 import { showsRecordingBar } from "@/studio/recorder/recorder-phase";
 import {
@@ -50,6 +52,7 @@ export const RecordingBar = ({
   const microphoneStream = useRecorder((state) => state.microphoneStream);
   const dropped = useRecorder((state) => state.dropped);
   const actionError = useRecorder((state) => state.actionError);
+  const systemAudioNotice = useRecorder((state) => state.systemAudioNotice);
   const visible = showsRecordingBar(phase);
   const [now, setNow] = useState(() => Date.now());
 
@@ -105,6 +108,12 @@ export const RecordingBar = ({
     headMs,
   });
 
+  const inAppHotkeys = recorderHotkeyLabels(isMacPlatform());
+  const notices = [
+    systemAudioNotice,
+    unavailableHotkeyNotice(inAppHotkeys, session?.hotkeys),
+  ].filter((text): text is string => Boolean(text));
+
   return (
     <RecordingBarView
       actionError={actionError}
@@ -116,8 +125,9 @@ export const RecordingBar = ({
       droppedFrames={dropped.count}
       droppingFrames={isDroppingFrames(dropped, now)}
       elapsedMs={elapsedMs}
-      hotkeys={recorderHotkeyLabels(isMacPlatform())}
+      hotkeys={recordingBarHotkeyLabels(inAppHotkeys, session?.hotkeys)}
       microphoneStream={microphoneStream}
+      notice={notices.length > 0 ? notices.join(" ") : null}
       onDiscard={() => {
         discardRecordingWithFeedback().catch(logFailure("discard"));
       }}
