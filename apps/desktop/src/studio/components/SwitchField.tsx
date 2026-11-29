@@ -26,10 +26,7 @@ export const SwitchField = ({
           {label}
         </span>
         {description ? (
-          <span
-            className="text-[11px] text-muted-foreground"
-            id={descriptionId}
-          >
+          <span className="text-muted-foreground text-xs" id={descriptionId}>
             {description}
           </span>
         ) : null}

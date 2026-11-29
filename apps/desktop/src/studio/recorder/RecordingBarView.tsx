@@ -100,7 +100,6 @@ const LiveControls = ({
         />
       </span>
     ) : null}
-    <Divider />
     <Button
       aria-label={paused ? "Resume recording" : "Pause recording"}
       className="rounded-full"
@@ -149,47 +148,53 @@ export const RecordingBarView = ({
   const paused = phase === "paused";
   const finishing = phase === "finishing";
 
+  // The studio's "on air" light: red while live, amber when paused, off while saving.
+  let lightLabel = "On air";
+  let lightTone =
+    "bg-red-500/12 text-red-600 dark:bg-red-500/18 dark:text-red-400";
+  if (finishing) {
+    lightLabel = "Saving";
+    lightTone = "bg-foreground/8 text-muted-foreground";
+  } else if (paused) {
+    lightLabel = "Paused";
+    lightTone =
+      "bg-amber-500/15 text-amber-700 dark:bg-amber-500/18 dark:text-amber-300";
+  }
+
   return (
     <div
       aria-label="Recording controls"
       className={cn(
-        "flex h-12 select-none items-center gap-1 rounded-full bg-popover/90 py-1.5 pr-2 pl-1.5 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl",
+        "flex h-14 select-none items-center gap-1 rounded-full bg-popover py-2 pr-2 pl-2 text-popover-foreground shadow-[0_12px_32px_-8px_rgb(0_0_0/0.45)] ring-1 ring-foreground/10",
         className
       )}
       role="toolbar"
     >
-      <Button
-        aria-label="Stop recording and open it in the editor"
-        className="size-9 rounded-full bg-red-500 text-white hover:bg-red-600"
-        disabled={finishing}
-        onClick={onStop}
-        size="icon"
-        title="Stop and open in the editor"
-      >
-        {finishing ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <span aria-hidden="true" className="size-3 rounded-[3px] bg-white" />
-        )}
-      </Button>
-
-      <div className="flex min-w-[4.5rem] items-center gap-2 px-2">
+      <div className="flex items-center gap-2.5 pr-2 pl-1">
         <span
           aria-hidden="true"
           className={cn(
-            "size-2 shrink-0 rounded-full",
-            paused ? "bg-amber-500" : "animate-pulse bg-red-500",
-            finishing && "animate-none bg-muted-foreground"
+            "flex h-7 items-center gap-1.5 rounded-full px-2.5 font-semibold text-[11px] uppercase tracking-[0.08em]",
+            lightTone
           )}
-        />
+        >
+          <span
+            className={cn(
+              "size-2 shrink-0 rounded-full bg-current",
+              !(paused || finishing) &&
+                "animate-pulse shadow-[0_0_0_3px_rgb(239_68_68/0.25)]"
+            )}
+          />
+          {lightLabel}
+        </span>
         <span
           aria-label={
             finishing ? "Saving" : `Recorded ${formatElapsed(elapsedMs)}`
           }
-          className="font-medium text-sm tabular-nums"
+          className="min-w-[3.25rem] font-semibold text-[15px] tabular-nums tracking-tight"
           role="timer"
         >
-          {finishing ? "Saving" : formatElapsed(elapsedMs)}
+          {formatElapsed(elapsedMs)}
         </span>
       </div>
 
@@ -205,6 +210,25 @@ export const RecordingBarView = ({
           paused={paused}
         />
       )}
+
+      <Divider />
+      <Button
+        aria-label="Stop recording and open it in the editor"
+        className="size-10 rounded-full bg-red-600 text-white shadow-[0_0_0_4px_rgb(239_68_68/0.18)] hover:bg-red-700 focus-visible:shadow-[0_0_0_4px_rgb(239_68_68/0.35)]"
+        disabled={finishing}
+        onClick={onStop}
+        size="icon"
+        title="Stop and open in the editor"
+      >
+        {finishing ? (
+          <Loader2 className="animate-spin" />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="size-3.5 rounded-[3px] bg-white"
+          />
+        )}
+      </Button>
 
       <AlertDialog onOpenChange={setConfirmingDiscard} open={confirmingDiscard}>
         <AlertDialogContent size="sm">

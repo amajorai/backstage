@@ -35,7 +35,7 @@ export const CountdownView = ({ remaining, onCancel }: CountdownViewProps) => {
           />
           {counting ? (
             <circle
-              className="stroke-destructive"
+              className="stroke-red-500"
               cx="60"
               cy="60"
               fill="none"
@@ -56,7 +56,7 @@ export const CountdownView = ({ remaining, onCancel }: CountdownViewProps) => {
         {counting ? (
           <span
             aria-live="assertive"
-            className="fade-in zoom-in-75 animate-in font-semibold text-6xl tabular-nums duration-300"
+            className="fade-in slide-in-from-bottom-1 animate-in font-black text-7xl tabular-nums tracking-tighter duration-200"
             key={remaining}
           >
             {remaining}

@@ -1,6 +1,8 @@
 import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { cn } from "@/lib/utils";
 import { Inspector } from "@/studio/components/Inspector";
 import { PreviewCanvas } from "@/studio/components/PreviewCanvas";
+import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { Timeline } from "@/studio/components/Timeline";
 import { VideoEditorHeader } from "@/studio/components/VideoEditorHeader";
 import type { StudioProject } from "@/studio/types";
@@ -19,7 +21,12 @@ export const VideoEditorWorkspace = ({
   onClose,
   onExport,
 }: VideoEditorWorkspaceProps) => (
-  <div className="flex h-full w-full flex-col overflow-hidden bg-background">
+  <div
+    className={cn(
+      "flex h-full w-full flex-col overflow-hidden bg-background",
+      STUDIO_ACCENT
+    )}
+  >
     <VideoEditorHeader onClose={onClose} onExport={onExport} />
     <div className="flex min-h-0 flex-1">
       <div className="relative flex min-w-0 flex-1 flex-col">

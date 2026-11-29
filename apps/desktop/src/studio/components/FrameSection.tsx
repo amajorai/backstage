@@ -56,7 +56,7 @@ export const FrameSection = () => {
         </NativeSelect>
       </div>
       {!framed && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           Padding, corners and shadow need a background.
         </p>
       )}

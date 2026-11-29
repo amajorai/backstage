@@ -105,7 +105,7 @@ export const ZoomFocusPicker = ({
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-sky-500/70 shadow"
+        className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-amber-500/80 shadow"
         style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
       />
     </button>

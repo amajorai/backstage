@@ -237,7 +237,7 @@ export const DEFAULT_ZOOM_EASE_MS = 450;
 
 export const DEFAULT_FRAME_STYLE: FrameStyle = {
   aspect: "auto",
-  background: { type: "gradient", from: "#4f46e5", to: "#ec4899", angle: 135 },
+  background: { type: "gradient", from: "#5c0a1c", to: "#c21a34", angle: 160 },
   padding: 0.06,
   radius: 0.03,
   shadow: 0.6,

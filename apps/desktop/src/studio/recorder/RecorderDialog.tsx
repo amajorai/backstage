@@ -9,6 +9,8 @@ import {
 import { Circle, Loader2, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { logger } from "@/lib/logger";
+import { cn } from "@/lib/utils";
+import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { CaptureGate, captureBlocked } from "@/studio/recorder/CaptureGate";
 import { CountdownView } from "@/studio/recorder/CountdownView";
 import { FfmpegSetup } from "@/studio/recorder/FfmpegSetup";
@@ -225,7 +227,10 @@ export const RecorderDialog = ({
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent
-        className="gap-5 overflow-hidden px-0 pt-6 pb-0 sm:max-w-3xl"
+        className={cn(
+          "gap-5 overflow-hidden px-0 pt-6 pb-0 sm:max-w-3xl",
+          STUDIO_ACCENT
+        )}
         onKeyDown={handleKeyDown}
         showCloseButton={showSetupChrome}
       >

@@ -168,7 +168,7 @@ export const RecorderSetup = ({
           while you record. Nothing leaves your computer.
         </p>
         <Button
-          className="shrink-0 gap-2"
+          className="shrink-0 gap-2 rounded-full bg-red-600 pr-2.5 pl-4 text-white shadow-[0_0_0_4px_rgb(239_68_68/0.16)] hover:bg-red-700 disabled:shadow-none"
           disabled={!canStart}
           onClick={() => {
             sounds.click();
@@ -176,14 +176,9 @@ export const RecorderSetup = ({
           }}
           size="lg"
         >
-          <span
-            aria-hidden="true"
-            className="size-2.5 rounded-full bg-red-500 shadow-[0_0_0_3px_rgb(239_68_68/0.25)]"
-          />
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-white" />
           Start recording
-          <Kbd className="bg-primary-foreground/15 text-primary-foreground">
-            Enter
-          </Kbd>
+          <Kbd className="bg-white/20 text-white">Enter</Kbd>
         </Button>
       </footer>
     </>

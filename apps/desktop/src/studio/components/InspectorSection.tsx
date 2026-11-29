@@ -16,10 +16,10 @@ export const InspectorSection = ({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 border-border border-b px-4 py-4 last:border-b-0"
+      className="flex flex-col gap-3 border-border/70 border-b px-4 pt-5 pb-5 last:border-b-0"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium text-xs" id={headingId}>
+        <h3 className="font-semibold text-[13px] tracking-tight" id={headingId}>
           {title}
         </h3>
         {actions}

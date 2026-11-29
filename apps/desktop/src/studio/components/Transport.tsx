@@ -129,7 +129,7 @@ export const Transport = memo(() => {
         <ChevronLast />
       </Button>
 
-      <p className="ml-2 select-none font-mono text-xs tabular-nums">
+      <p className="ml-2 select-none font-medium text-[13px] tabular-nums tracking-tight">
         <PlayheadTime />
         <span className="text-muted-foreground"> / </span>
         <span className="text-muted-foreground" title="Duration">

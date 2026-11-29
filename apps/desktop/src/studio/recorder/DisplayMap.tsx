@@ -94,13 +94,15 @@ export const DisplayMap = ({
                 aria-hidden="true"
                 className={cn(
                   "size-5 shrink-0",
-                  selected ? "text-primary" : "text-muted-foreground"
+                  selected
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground"
                 )}
               />
               <span className="max-w-full truncate px-2 font-medium text-xs">
                 {display.name}
               </span>
-              <span className="max-w-full truncate px-2 text-[10px] text-muted-foreground tabular-nums">
+              <span className="max-w-full truncate px-2 text-[11px] text-muted-foreground tabular-nums">
                 {display.width} x {display.height}
                 {display.isPrimary ? " · Main" : ""}
               </span>

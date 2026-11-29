@@ -138,7 +138,7 @@ export const TimeRuler = memo(
                 }
               />
               {tick.major && (
-                <span className="absolute bottom-2.5 left-1 whitespace-nowrap font-mono text-[10px] text-muted-foreground tabular-nums">
+                <span className="absolute bottom-2.5 left-1 whitespace-nowrap text-[11px] text-muted-foreground tabular-nums">
                   {formatRulerLabel(tick.ms, majorMs)}
                 </span>
               )}

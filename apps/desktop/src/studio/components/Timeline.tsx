@@ -280,7 +280,7 @@ export const Timeline = () => {
               ref={hoverRef}
             >
               <span
-                className="absolute top-0.5 left-1.5 whitespace-nowrap rounded bg-foreground px-1 py-px font-mono text-[10px] text-background tabular-nums leading-4"
+                className="absolute top-0.5 left-1.5 whitespace-nowrap rounded bg-foreground px-1 py-px font-medium text-[11px] text-background tabular-nums leading-4"
                 ref={hoverLabelRef}
               />
             </div>

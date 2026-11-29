@@ -26,7 +26,7 @@ export const AudioSection = () => {
   if (!(hasMicrophone || hasSystemAudio)) {
     return (
       <InspectorSection title="Audio">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           This recording has no sound.
         </p>
       </InspectorSection>
@@ -71,7 +71,7 @@ export const AudioSection = () => {
           value={audio.systemGain}
         />
       )}
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-muted-foreground text-xs">
         Above 100% is applied in the export; the preview plays at most 100%.
       </p>
     </InspectorSection>
