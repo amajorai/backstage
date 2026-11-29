@@ -4,7 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Backstage",
     short_name: "Backstage",
-    description: "Record, edit and design in one place.",
+    description:
+      "Screen recorder, video editor and thumbnail maker in one desktop app.",
     start_url: "/new",
     display: "standalone",
     background_color: "#ffffff",
