@@ -175,7 +175,8 @@ export function GeminiImagePage({
   );
   const [gallerySearchInput, setGallerySearchInput] = useState("");
   const [gallerySearchQuery, setGallerySearchQuery] = useState("");
-  const [galleryFolderId, setGalleryFolderId] = useState<string | null>(null);
+  // No folder picker sets this yet; the filter below is ready for one.
+  const [galleryFolderId] = useState<string | null>(null);
 
   const [remixDataUrl, setRemixDataUrl] = useState<string | null>(null);
   const [isLoadingRemix, setIsLoadingRemix] = useState(false);

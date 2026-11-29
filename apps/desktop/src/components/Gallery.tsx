@@ -102,7 +102,6 @@ export function Gallery({
   viewMode,
   onThumbnailClick,
   onExportClick,
-  onAddVideoClick,
   onNewProjectClick,
   onNewFolderClick,
 }: GalleryProps) {
@@ -381,12 +380,9 @@ export function Gallery({
           .bgRemovalGeminiModel as import("@/lib/gemini-image").GeminiImageModel;
         const extra = extraPrompt.trim();
         const prompt = `Replace the background of this image with a solid flat ${color} color. Keep the subject exactly as-is. Output the full image with the new solid color background.${extra ? ` Additional instructions: ${extra}` : ""}`;
-        const result = await generateImageWithGemini(
-          apiKey,
-          model,
-          prompt,
-          fullImageUrl
-        );
+        const result = await generateImageWithGemini(apiKey, model, prompt, [
+          fullImageUrl,
+        ]);
         const dataUrl = base64ToDataUrl(result.imageBase64, result.mimeType);
         await addThumbnail(dataUrl, `${thumbnail.name} (${color} bg)`);
         sileo.success({ title: "Color background added", id: toastId } as any);

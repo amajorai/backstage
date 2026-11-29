@@ -166,7 +166,7 @@ export function ImageEditor({
     >
   >(new Map());
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const activeToastIdsRef = useRef<Set<string | number>>(new Set());
+  const activeToastIdsRef = useRef<Set<string>>(new Set());
   const [isDraggingFilesOnEditor, setIsDraggingFilesOnEditor] = useState(false);
   const editorDragCounterRef = useRef(0);
   const [projectId, setProjectId] = useState<string | null>(thumbnail.id);
