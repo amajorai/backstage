@@ -17,7 +17,8 @@
 //! - `export::studio_export_start`, `studio_export_write`, `studio_export_finish`,
 //!   `studio_export_cancel`, `studio_reveal_export`
 //!
-//! Events: `studio-ffmpeg-progress`, `studio-recording-status`, `studio-export-progress`.
+//! Events: `studio-ffmpeg-progress`, `studio-recording-status`, `studio-export-progress`,
+//! `studio-recorder-hotkey` (`global_hotkeys.rs`), `studio-system-audio-lost` (`system_audio.rs`).
 //!
 //! None of these commands is reachable from the HTTP MCP bridge
 //! (`http_bridge.rs`). The bridge only forwards tool calls to the webview.
@@ -27,8 +28,10 @@ pub mod chunks;
 pub mod cursor_tracker;
 pub mod export;
 pub mod ffmpeg;
+pub mod global_hotkeys;
 pub mod media;
 pub mod recorder;
+pub mod system_audio;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -102,6 +105,7 @@ pub struct StudioState {
     pub recorder: recorder::RecorderState,
     pub chunks: chunks::ChunkState,
     pub exports: export::ExportState,
+    pub hotkeys: global_hotkeys::HotkeyState,
 }
 
 impl StudioState {
@@ -112,6 +116,7 @@ impl StudioState {
             recorder: recorder::RecorderState::new(),
             chunks: chunks::ChunkState::new(),
             exports: export::ExportState::new(),
+            hotkeys: global_hotkeys::HotkeyState::new(),
         }
     }
 }
