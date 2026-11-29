@@ -15,7 +15,7 @@ import {
   trimClipEnd,
   trimClipStart,
 } from "@/studio/lib/timeline";
-import type { Clip } from "@/studio/types";
+import { type Clip, MAX_CLIP_SPEED, MIN_CLIP_SPEED } from "@/studio/types";
 
 // Property checks over random timelines. The generator has a fixed seed, so
 // every run checks the same 300 timelines and a failure is reproducible.
@@ -290,7 +290,9 @@ describe("timeline edge cases", () => {
     expect(trimClipEnd(clips, "missing", 10, 1000)).toEqual(clips);
   });
 
-  test.todo("bug: setClipSpeed with NaN keeps the old speed (it stores NaN, which makes the output duration NaN)", () => {
+  // Regression: NaN passed through clamp and was stored, so the output
+  // duration and the export frame count became NaN.
+  test("setClipSpeed with NaN keeps the old speed", () => {
     const clips: Clip[] = [
       { id: "a", sourceStart: 0, sourceEnd: 1000, speed: 2 },
     ];
@@ -299,11 +301,36 @@ describe("timeline edge cases", () => {
     expect(outputDuration(result)).toBe(500);
   });
 
-  test.todo("bug: trimClipStart and trimClipEnd with NaN keep the old edge (they store NaN)", () => {
+  test("setClipSpeed clamps an infinite speed to the legal range", () => {
+    const clips: Clip[] = [
+      { id: "a", sourceStart: 0, sourceEnd: 1000, speed: 1 },
+    ];
+    expect(setClipSpeed(clips, "a", Number.POSITIVE_INFINITY)[0].speed).toBe(
+      MAX_CLIP_SPEED
+    );
+    expect(setClipSpeed(clips, "a", Number.NEGATIVE_INFINITY)[0].speed).toBe(
+      MIN_CLIP_SPEED
+    );
+  });
+
+  test("trimClipStart and trimClipEnd with NaN keep the old edge", () => {
     const clips: Clip[] = [
       { id: "a", sourceStart: 100, sourceEnd: 1000, speed: 1 },
     ];
     expect(trimClipStart(clips, "a", Number.NaN)[0].sourceStart).toBe(100);
     expect(trimClipEnd(clips, "a", Number.NaN, 2000)[0].sourceEnd).toBe(1000);
+    expect(outputDuration(trimClipStart(clips, "a", Number.NaN))).toBe(900);
+  });
+
+  test("trimClipStart and trimClipEnd clamp an infinite edge", () => {
+    const clips: Clip[] = [
+      { id: "a", sourceStart: 100, sourceEnd: 1000, speed: 1 },
+    ];
+    expect(
+      trimClipStart(clips, "a", Number.NEGATIVE_INFINITY)[0].sourceStart
+    ).toBe(0);
+    expect(
+      trimClipEnd(clips, "a", Number.POSITIVE_INFINITY, 2000)[0].sourceEnd
+    ).toBe(2000);
   });
 });
