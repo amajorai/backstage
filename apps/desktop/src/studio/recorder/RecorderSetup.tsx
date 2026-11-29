@@ -1,6 +1,8 @@
 import { Button } from "@repo/ui/button";
 import { Kbd } from "@repo/ui/kbd";
-import { Mic, RotateCcw, TriangleAlert, Video } from "lucide-react";
+import { Switch } from "@repo/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { Mic, RotateCcw, TriangleAlert, Video, Volume2 } from "lucide-react";
 import * as sounds from "@/lib/sounds";
 import {
   SegmentedField,
@@ -42,6 +44,44 @@ const toCountdown = (value: string): CountdownSeconds => {
   }
   return value === "5" ? 5 : 3;
 };
+
+/**
+ * Why system audio cannot be switched on yet. The bundled ffmpeg has no
+ * WASAPI loopback input on Windows (only DirectShow, which needs a "Stereo
+ * Mix" device most PCs do not have), and the capture code has no other
+ * audio source. Recording what the computer plays needs a native loopback
+ * capture (a new Rust dependency), so the switch stays off and says so.
+ */
+const SYSTEM_AUDIO_UNAVAILABLE =
+  "Recording the sound your computer plays is not available yet. Your microphone is recorded.";
+
+interface SystemAudioRowProps {
+  available: boolean;
+}
+
+/** System audio: shown so the gap is visible, enabled only when Rust can capture it. */
+const SystemAudioRow = ({ available }: SystemAudioRowProps) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
+          <Volume2 aria-hidden="true" className="size-3.5" />
+          System audio
+        </span>
+        <Switch
+          aria-label="Record system audio"
+          checked={false}
+          disabled={!available}
+        />
+      </div>
+    </TooltipTrigger>
+    <TooltipContent className="max-w-64">
+      {available
+        ? "Records the sound your computer plays."
+        : SYSTEM_AUDIO_UNAVAILABLE}
+    </TooltipContent>
+  </Tooltip>
+);
 
 /** The setup surface: source, camera, microphone, options and Start. */
 export const RecorderSetup = ({
@@ -144,6 +184,8 @@ export const RecorderSetup = ({
               <LevelMeter stream={microphoneStream} />
             )}
           </DeviceSelect>
+
+          <SystemAudioRow available={false} />
 
           <SegmentedField
             label="Frame rate"

@@ -17,6 +17,7 @@ import { FfmpegSetup } from "@/studio/recorder/FfmpegSetup";
 import { RecorderSetup } from "@/studio/recorder/RecorderSetup";
 import { useRecorderReadiness } from "@/studio/recorder/use-recorder-readiness";
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
+import type { StudioProject } from "@/studio/types";
 
 export interface RecorderDialogProps {
   open: boolean;
@@ -26,7 +27,11 @@ export interface RecorderDialogProps {
    * recording was stopped from the recording bar after this dialog closed.
    * Keep the dialog MOUNTED (toggle `open`) so it can report.
    */
-  onRecorded: (projectId: string, projectDir: string) => void;
+  onRecorded: (
+    projectId: string,
+    projectDir: string,
+    project: StudioProject
+  ) => void;
 }
 
 /** Elements where Enter already means something else. */
@@ -68,7 +73,11 @@ export const RecorderDialog = ({
   useEffect(
     () =>
       recorderStore.getState().onRecorded((output) => {
-        onRecordedRef.current(output.projectId, output.projectDir);
+        onRecordedRef.current(
+          output.projectId,
+          output.projectDir,
+          output.project
+        );
       }),
     []
   );

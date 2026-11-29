@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
-import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { RecordingBarView } from "@/studio/recorder/RecordingBarView";
+import {
+  discardRecordingWithFeedback,
+  logRecorderFailure as logFailure,
+  restartRecordingWithFeedback,
+  stopRecordingWithFeedback,
+} from "@/studio/recorder/recorder-actions";
+import {
+  isMacPlatform,
+  recorderHotkeyLabels,
+} from "@/studio/recorder/recorder-hotkeys";
 import { showsRecordingBar } from "@/studio/recorder/recorder-phase";
 import {
   displayElapsedMs,
@@ -23,39 +32,6 @@ interface RecordingBarProps {
 
 /** How often the elapsed time and the dropped-frame warning refresh. */
 const TICK_MS = 250;
-
-const stopRecording = async (): Promise<void> => {
-  const output = await recorderStore.getState().stop();
-  if (!output) {
-    // The failure is reported by the phase watcher in `RecordingBar`.
-    return;
-  }
-  sounds.success();
-  sileo.success({ title: "Recording saved", description: output.project.name });
-  for (const warning of output.warnings) {
-    sileo.warning({
-      title: "Part of the recording is missing",
-      description: warning,
-    });
-  }
-};
-
-const discardRecording = async (): Promise<void> => {
-  await recorderStore.getState().discard();
-  const { error, phase } = recorderStore.getState();
-  if (phase === "error" && error) {
-    sileo.error({
-      title: "Recording discarded with a problem",
-      description: error,
-    });
-  } else {
-    sileo.info({ title: "Recording discarded" });
-  }
-};
-
-const logFailure = (action: string) => (error: unknown) => {
-  logger.error({ err: error }, `[Recorder] ${action} failed`);
-};
 
 /**
  * The control strip shown whenever a recording runs, is paused or is being
@@ -140,18 +116,22 @@ export const RecordingBar = ({
       droppedFrames={dropped.count}
       droppingFrames={isDroppingFrames(dropped, now)}
       elapsedMs={elapsedMs}
+      hotkeys={recorderHotkeyLabels(isMacPlatform())}
       microphoneStream={microphoneStream}
       onDiscard={() => {
-        discardRecording().catch(logFailure("discard"));
+        discardRecordingWithFeedback().catch(logFailure("discard"));
       }}
       onPause={() => {
         recorderStore.getState().pause().catch(logFailure("pause"));
+      }}
+      onRestart={() => {
+        restartRecordingWithFeedback().catch(logFailure("restart"));
       }}
       onResume={() => {
         recorderStore.getState().resume().catch(logFailure("resume"));
       }}
       onStop={() => {
-        stopRecording().catch(logFailure("stop"));
+        stopRecordingWithFeedback().catch(logFailure("stop"));
       }}
       phase={phase}
     />

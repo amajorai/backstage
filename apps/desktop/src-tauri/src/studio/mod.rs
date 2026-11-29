@@ -15,7 +15,7 @@
 //!   `studio_audio_peaks`
 //! - `chunks::studio_chunk_open`, `studio_chunk_append`, `studio_chunk_close`
 //! - `export::studio_export_start`, `studio_export_write`, `studio_export_finish`,
-//!   `studio_export_cancel`
+//!   `studio_export_cancel`, `studio_reveal_export`
 //!
 //! Events: `studio-ffmpeg-progress`, `studio-recording-status`, `studio-export-progress`.
 //!

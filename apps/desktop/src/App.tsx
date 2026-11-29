@@ -50,6 +50,9 @@ import { useLicenseStore } from "@/stores/use-license-store";
 import { useNavigationStore } from "@/stores/use-navigation-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
+import { StudioHost } from "@/studio/StudioHost";
+import { openRecorder } from "@/studio/stores/studio-ui-store";
+import { importVideoFromDisk } from "@/studio/studio-actions";
 
 // Pages and heavy dialogs load on first use so startup only parses the
 // gallery shell. Each one pulls large dependencies (Konva, recharts, the
@@ -105,6 +108,11 @@ const TrashPage = lazy(() =>
 const VideoExtractor = lazy(() =>
   import("@/components/VideoExtractor").then((m) => ({
     default: m.VideoExtractor,
+  }))
+);
+const VideoTabs = lazy(() =>
+  import("@/studio/components/VideoTabs").then((m) => ({
+    default: m.VideoTabs,
   }))
 );
 const ChatPanel = lazy(() =>
@@ -205,6 +213,8 @@ export default function App() {
   // `page === X && !editorVisible` guard below keeps working unchanged.
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const editorVisible = activeTab?.kind === "project";
+  const videoVisible = activeTab?.kind === "video";
+  const hasVideoTabs = tabs.some((t) => t.kind === "video");
   const page: Page = activeTab?.kind === "page" ? activeTab.page : "gallery";
 
   // Keep the editor mounted for the most recently active project tab even while
@@ -485,7 +495,7 @@ export default function App() {
     ? thumbnails.find((t) => t.id === editorTab.thumbnailId)
     : null;
 
-  const showGallery = page === "gallery" && !editorVisible;
+  const showGallery = page === "gallery" && !editorVisible && !videoVisible;
 
   return (
     <TooltipProvider>
@@ -588,6 +598,13 @@ export default function App() {
                     </ResizablePanel>
                   )}
                 </div>
+              )}
+
+              {/* Video editor tabs: each stays mounted while its tab is open */}
+              {hasVideoTabs && (
+                <Suspense fallback={videoVisible ? <PageFallback /> : null}>
+                  <VideoTabs />
+                </Suspense>
               )}
 
               <Suspense fallback={<PageFallback />}>
@@ -787,8 +804,12 @@ export default function App() {
           <CommandPalette
             onAddVideo={() => setShowExtractor(true)}
             onAiGenerate={handleOpenAiGenerateFromGallery}
+            onImportVideo={() => {
+              importVideoFromDisk().catch(() => undefined);
+            }}
             onNewFolder={() => setNewFolderOpen(true)}
             onNewProject={() => setNewProjectOpen(true)}
+            onNewRecording={openRecorder}
             onOpenChange={setCommandOpen}
             onPageChange={goToPage}
             open={commandOpen}
@@ -800,6 +821,7 @@ export default function App() {
           <VersionGateModal />
           <WindowBoundsManager />
           <AgentPermissionPrompt />
+          <StudioHost />
         </div>
         <Sidebar
           className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"

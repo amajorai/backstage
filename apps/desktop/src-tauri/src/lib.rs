@@ -242,6 +242,7 @@ pub fn run() {
             studio::export::studio_export_write,
             studio::export::studio_export_finish,
             studio::export::studio_export_cancel,
+            studio::export::studio_reveal_export,
         ])
         .on_window_event(|window, event| {
             // The main window is gone (closed, or its webview crashed and

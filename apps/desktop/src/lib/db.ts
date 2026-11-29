@@ -5,7 +5,7 @@ let db: Database | null = null;
 let dbInitPromise: Promise<Database> | null = null;
 
 // Bump this whenever you add a new migration below.
-const TARGET_SCHEMA_VERSION = 9;
+const TARGET_SCHEMA_VERSION = 10;
 
 type MigrationFn = (database: Database) => Promise<void>;
 
@@ -173,6 +173,30 @@ const migrations: Record<number, MigrationFn> = {
     `);
     await database.execute(
       "CREATE INDEX IF NOT EXISTS idx_yt_thumbnail_history_videoId ON yt_thumbnail_history(videoId, uploadedAt)"
+    );
+  },
+  10: async (database) => {
+    // Screen recordings and imported videos (studio). The project folder and
+    // its project.json stay the source of truth; this is the library index
+    // (listing, sorting, trash). See studio/lib/recording-library.ts.
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS recordings (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        projectDir TEXT NOT NULL,
+        kind TEXT,
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        durationMs INTEGER,
+        width INTEGER,
+        height INTEGER,
+        posterPath TEXT,
+        deletedAt INTEGER,
+        folderId TEXT
+      )
+    `);
+    await database.execute(
+      "CREATE INDEX IF NOT EXISTS idx_recordings_deletedAt ON recordings(deletedAt, createdAt)"
     );
   },
 };
