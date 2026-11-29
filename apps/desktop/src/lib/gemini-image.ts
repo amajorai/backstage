@@ -1,5 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
-
 export type GeminiImageModel =
   | "gemini-3.1-flash-image-preview"
   | "gemini-3-pro-image-preview"
@@ -60,48 +58,40 @@ export async function generateImageWithGemini(
   inputImages?: string[],
   inputMimeType = "image/png"
 ): Promise<GenerateImageResult> {
-  const ai = new GoogleGenAI({ apiKey });
+  // Through the AI SDK and Backstage's provider transport, like every other
+  // provider call. Used by the Gemini pre-processing of background removal.
+  const [{ createGoogleGenerativeAI }, { generateText }, { providerFetch }] =
+    await Promise.all([
+      import("@ai-sdk/google"),
+      import("ai"),
+      import("@/lib/ai-providers/provider-fetch"),
+    ]);
+  const google = createGoogleGenerativeAI({ apiKey, fetch: providerFetch });
 
-  const contentParts: {
-    inlineData?: { mimeType: string; data: string };
-    text?: string;
-  }[] = [];
+  const imageParts = (inputImages ?? []).map((img) => ({
+    type: "image" as const,
+    image: img.includes(",") ? img.slice(img.indexOf(",") + 1) : img,
+    mediaType: inputMimeType,
+  }));
 
-  if (inputImages && inputImages.length > 0) {
-    for (const img of inputImages) {
-      const base64Data = img.includes(",") ? img.split(",")[1] : img;
-      contentParts.push({
-        inlineData: { mimeType: inputMimeType, data: base64Data },
-      });
-    }
-  }
-
-  contentParts.push({ text: prompt });
-
-  const response = await ai.models.generateContent({
-    model,
-    contents: [{ role: "user", parts: contentParts }],
-    config: {
-      responseModalities: ["TEXT", "IMAGE"],
-    },
+  const result = await generateText({
+    model: google(model),
+    messages: [
+      {
+        role: "user",
+        content: [...imageParts, { type: "text" as const, text: prompt }],
+      },
+    ],
+    providerOptions: { google: { responseModalities: ["TEXT", "IMAGE"] } },
   });
 
-  // Find the image part in the response
-  const parts = response.candidates?.[0]?.content?.parts;
-  if (!parts) {
-    throw new Error("No response parts received from Gemini API");
+  const file = result.files.find((entry) =>
+    entry.mediaType.startsWith("image/")
+  );
+  if (!file) {
+    throw new Error("No image generated in response");
   }
-
-  for (const part of parts) {
-    if (part.inlineData?.data) {
-      return {
-        imageBase64: part.inlineData.data,
-        mimeType: part.inlineData.mimeType ?? "image/png",
-      };
-    }
-  }
-
-  throw new Error("No image generated in response");
+  return { imageBase64: file.base64, mimeType: file.mediaType };
 }
 
 export function base64ToDataUrl(base64: string, mimeType: string): string {

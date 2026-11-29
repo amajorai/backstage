@@ -31,8 +31,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sileo } from "sileo";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
-import { generateThumbnailName } from "@/lib/gemini-rename";
-import { getGeminiApiKey } from "@/lib/gemini-store";
+import { generateThumbnailName } from "@/lib/ai-providers/rename";
+import { textNotReadyReason } from "@/lib/ai-providers/text";
 import { getSpanEnd } from "@/lib/layer-stack";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -428,11 +428,9 @@ export function LayersPanel() {
       return;
     }
 
-    const apiKey = await getGeminiApiKey();
-    if (!apiKey) {
-      sileo.error({
-        title: "Gemini API key not set. Add it in Settings → API Keys.",
-      });
+    const notReady = await textNotReadyReason();
+    if (notReady) {
+      sileo.error({ title: notReady });
       return;
     }
 
@@ -447,7 +445,7 @@ export function LayersPanel() {
         activeLayer.type === "animated-image"
           ? activeLayer.frames[0]
           : activeLayer.dataUrl;
-      const name = await generateThumbnailName(apiKey, dataUrl);
+      const name = await generateThumbnailName(dataUrl);
       updateLayer(activeLayer.id, { name });
       sileo.success({ title: `Renamed to "${name}"`, id: toastId } as any);
     } catch {
@@ -478,11 +476,9 @@ export function LayersPanel() {
       return;
     }
 
-    const apiKey = await getGeminiApiKey();
-    if (!apiKey) {
-      sileo.error({
-        title: "Gemini API key not set. Add it in Settings → API Keys.",
-      });
+    const notReady = await textNotReadyReason();
+    if (notReady) {
+      sileo.error({ title: notReady });
       return;
     }
 
@@ -497,7 +493,7 @@ export function LayersPanel() {
         imageLayers.map(async (layer) => {
           const dataUrl =
             layer.type === "animated-image" ? layer.frames[0] : layer.dataUrl;
-          const name = await generateThumbnailName(apiKey, dataUrl);
+          const name = await generateThumbnailName(dataUrl);
           updateLayer(layer.id, { name });
         })
       );
