@@ -4,7 +4,7 @@
 // Pipeline for one frame:
 //   1. `layoutFrame`  - where the video and camera sit in the output (per size)
 //   2. `frameStateAt` - view, cursor and click rings at a source time (pure)
-//   3. `drawFrame`    - paint background, video, cursor, camera
+//   3. `drawFrame`    - paint background, video, cursor, camera, caption
 
 import type { CursorSampler } from "@/studio/lib/cursor";
 import { clamp, easeOutCubic, lerp, toEven } from "@/studio/lib/math";
@@ -13,6 +13,7 @@ import type {
   AspectRatio,
   BackgroundStyle,
   CameraSettings,
+  CaptionSettings,
   CaptureInfo,
   CursorStyle,
   FrameStyle,
@@ -744,17 +745,104 @@ const drawCamera = (
   ctx.restore();
 };
 
+// Captions: white text on a dark rounded plate, as wide as the text, at
+// most 88% of the frame. A line too wide for that wraps once more.
+const CAPTION_MAX_WIDTH = 0.88;
+const CAPTION_MARGIN = 0.06;
+const CAPTION_LINE_HEIGHT = 1.25;
+const WHITESPACE = /\s+/;
+const CAPTION_FONT =
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+/** Splits caption text into lines no wider than `maxWidth` (greedy, by word). */
+export const wrapCaptionText = (
+  text: string,
+  maxWidth: number,
+  measure: (line: string) => number
+): string[] => {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(WHITESPACE).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && measure(candidate) > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
+  return lines;
+};
+
+const drawCaption = (
+  ctx: Canvas2D,
+  layout: FrameLayout,
+  settings: CaptionSettings,
+  text: string
+): void => {
+  const { outputWidth: width, outputHeight: height } = layout;
+  const shortSide = Math.min(width, height);
+  const fontSize = Math.max(8, clamp(settings.size, 0.02, 0.12) * shortSide);
+  ctx.save();
+  ctx.font = `700 ${fontSize}px ${CAPTION_FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const paddingX = fontSize * 0.55;
+  const paddingY = fontSize * 0.3;
+  const lines = wrapCaptionText(
+    text,
+    width * CAPTION_MAX_WIDTH - paddingX * 2,
+    (line) => ctx.measureText(line).width
+  );
+  if (lines.length === 0) {
+    ctx.restore();
+    return;
+  }
+  const lineHeight = fontSize * CAPTION_LINE_HEIGHT;
+  const plateWidth =
+    Math.max(...lines.map((line) => ctx.measureText(line).width)) +
+    paddingX * 2;
+  const plateHeight = lines.length * lineHeight + paddingY * 2;
+  const margin = shortSide * CAPTION_MARGIN;
+  let top = height - margin - plateHeight;
+  if (settings.position === "top") {
+    top = margin;
+  } else if (settings.position === "middle") {
+    top = (height - plateHeight) / 2;
+  }
+  const plate: Rect = {
+    x: (width - plateWidth) / 2,
+    y: top,
+    width: plateWidth,
+    height: plateHeight,
+  };
+  ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+  roundedRectPath(ctx, plate, fontSize * 0.35);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  for (const [index, line] of lines.entries()) {
+    ctx.fillText(line, width / 2, top + paddingY + lineHeight * (index + 0.5));
+  }
+  ctx.restore();
+};
+
 /**
  * Paints one frame. The context is expected to be `layout.outputWidth` by
  * `layout.outputHeight` pixels; for a preview at a smaller size, build the
  * layout for that smaller size (every measure in it scales with the output).
+ * `caption` is the caption line showing at this moment, if any; it is drawn
+ * only while captions are switched on.
  */
 export const drawFrame = (
   ctx: Canvas2D,
   layout: FrameLayout,
   edit: VideoEdit,
   sources: FrameSources,
-  state: FrameState
+  state: FrameState,
+  caption: string | null = null
 ): void => {
   ctx.save();
   ctx.globalAlpha = 1;
@@ -763,5 +851,8 @@ export const drawFrame = (
   drawVideo(ctx, layout, sources, state.view);
   drawCursorLayer(ctx, layout, edit, state);
   drawCamera(ctx, layout, edit.camera, sources, state.view);
+  if (caption && edit.captions?.enabled) {
+    drawCaption(ctx, layout, edit.captions, caption);
+  }
   ctx.restore();
 };

@@ -1,6 +1,8 @@
 import { Spinner } from "@repo/ui/spinner";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AI_TEXT_CLASS } from "@/studio/ai/ai-text-class";
+import { projectCaptionCues } from "@/studio/ai/captions";
 import { VideoPlayer } from "@/studio/lib/player";
 import { mediaUrl } from "@/studio/lib/project-storage";
 import {
@@ -65,11 +67,19 @@ export const PreviewCanvas = () => {
       }
     );
     playerRef.current = player;
+    player.setCaptions(projectCaptionCues(initial.project, initial.edit));
     player.seek(initial.playheadMs);
 
     const unsubscribe = store.subscribe((state, previous) => {
       if (state.edit !== previous.edit) {
         player.setEdit(state.edit);
+      }
+      if (
+        state.project.transcripts !== previous.project.transcripts ||
+        state.edit.clips !== previous.edit.clips ||
+        state.edit.captions !== previous.edit.captions
+      ) {
+        player.setCaptions(projectCaptionCues(state.project, state.edit));
       }
       if (
         state.playheadMs !== previous.playheadMs &&
@@ -140,7 +150,7 @@ export const PreviewCanvas = () => {
         >
           <canvas
             aria-label="Video preview"
-            className="block rounded-sm"
+            className={`block rounded-sm ${AI_TEXT_CLASS}`}
             ref={canvasRef}
             role="img"
           />
