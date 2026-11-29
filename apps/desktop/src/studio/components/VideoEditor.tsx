@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { logger } from "@/lib/logger";
 import { useEditorShortcuts } from "@/studio/components/use-editor-shortcuts";
 import { VideoEditorWorkspace } from "@/studio/components/VideoEditorWorkspace";
+import { registerOpenEditor } from "@/studio/lib/open-editors";
 import {
   loadCursorTrack,
   loadProject,
@@ -170,6 +171,15 @@ export const VideoEditor = ({
   }, [projectDir, attempt]);
 
   useEditorShortcuts(store, isActive);
+
+  // Listed while open, so agent tools and a gallery rename reach this store.
+  useEffect(
+    () =>
+      store
+        ? registerOpenEditor(store.getState().project.id, store)
+        : undefined,
+    [store]
+  );
 
   // A hidden tab never keeps playing.
   useEffect(() => {

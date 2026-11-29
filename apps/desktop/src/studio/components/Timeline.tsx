@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AiMarksOverlay } from "@/studio/components/AiMarksOverlay";
 import { ClipTrack } from "@/studio/components/ClipTrack";
 import { Playhead } from "@/studio/components/Playhead";
 import { TimeRuler } from "@/studio/components/TimeRuler";
@@ -265,6 +266,7 @@ export const Timeline = () => {
               viewportWidth={windowWidth}
             />
             <ClipTrack pxPerSecond={pxPerSecond} />
+            <AiMarksOverlay pxPerSecond={pxPerSecond} />
             <ZoomTrack pxPerSecond={pxPerSecond} />
             {hasAudio && (
               <WaveformTrack
