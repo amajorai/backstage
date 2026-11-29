@@ -82,12 +82,13 @@ class FakeDecoder extends EventTarget {
       return;
     }
     this.scheduled = true;
-    setTimeout(() => {
+    // A microtask, not a timer: the decoder still answers asynchronously.
+    queueMicrotask(() => {
       this.scheduled = false;
       if (this.state === "configured") {
         this.pump();
       }
-    }, 0);
+    });
   }
 
   private pump(): void {
