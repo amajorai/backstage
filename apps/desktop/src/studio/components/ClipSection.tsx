@@ -30,7 +30,7 @@ export const ClipSection = () => {
   if (!clip) {
     return (
       <InspectorSection title="Clip">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           Select a clip on the timeline to change its speed or delete it. Press
           S to split at the playhead.
         </p>
@@ -75,7 +75,7 @@ export const ClipSection = () => {
       }
       title={`Clip ${index + 1}`}
     >
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-muted-foreground text-xs">
         {formatTime(clip.sourceStart)} to {formatTime(clip.sourceEnd)} of the
         recording, {formatTime(clipOutputDuration(clip))} in the video.
       </p>

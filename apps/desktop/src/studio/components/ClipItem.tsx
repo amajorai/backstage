@@ -104,8 +104,8 @@ export const ClipItem = ({
         className={cn(
           "flex h-full w-full select-none items-center overflow-hidden rounded-lg border px-3.5 text-left text-xs transition-colors",
           selected
-            ? "border-primary bg-primary/30 text-foreground ring-2 ring-primary/40"
-            : "border-primary/40 bg-primary/20 text-foreground/80 hover:bg-primary/25"
+            ? "border-foreground/60 bg-foreground/15 text-foreground ring-2 ring-foreground/15"
+            : "border-foreground/15 bg-foreground/[0.07] text-foreground/80 hover:bg-foreground/10"
         )}
         onClick={() => {
           sounds.select();
@@ -114,11 +114,11 @@ export const ClipItem = ({
         type="button"
       >
         <span className="truncate font-medium">{name}</span>
-        <span className="ml-2 shrink-0 font-mono text-[10px] tabular-nums opacity-60">
+        <span className="ml-2 shrink-0 text-[11px] tabular-nums opacity-60">
           {formatTime(durationMs)}
         </span>
         {clip.speed !== 1 && (
-          <span className="ml-2 shrink-0 rounded-full bg-amber-500/20 px-1.5 py-px font-medium text-[10px] text-amber-700 dark:text-amber-300">
+          <span className="ml-2 shrink-0 rounded-full bg-amber-500/20 px-1.5 py-px font-medium text-[11px] text-amber-700 dark:text-amber-300">
             {formatSpeed(clip.speed)}
           </span>
         )}
@@ -126,7 +126,7 @@ export const ClipItem = ({
       <button
         aria-label={`Trim start of ${name}`}
         className={cn(
-          "absolute top-0 bottom-0 left-0 flex w-2.5 cursor-ew-resize touch-none items-center justify-center rounded-l-lg bg-primary/70 transition-opacity focus-visible:opacity-100 group-hover:opacity-100",
+          "absolute top-0 bottom-0 left-0 flex w-2.5 cursor-ew-resize touch-none items-center justify-center rounded-l-lg bg-foreground/60 transition-opacity focus-visible:opacity-100 group-hover:opacity-100",
           selected ? "opacity-100" : "opacity-0"
         )}
         onKeyDown={(event) => onHandleKey(event, "start")}
@@ -134,12 +134,12 @@ export const ClipItem = ({
         type="button"
         {...trimStart}
       >
-        <span className="h-4 w-0.5 rounded-full bg-primary-foreground/90" />
+        <span className="h-4 w-0.5 rounded-full bg-background/90" />
       </button>
       <button
         aria-label={`Trim end of ${name}`}
         className={cn(
-          "absolute top-0 right-0 bottom-0 flex w-2.5 cursor-ew-resize touch-none items-center justify-center rounded-r-lg bg-primary/70 transition-opacity focus-visible:opacity-100 group-hover:opacity-100",
+          "absolute top-0 right-0 bottom-0 flex w-2.5 cursor-ew-resize touch-none items-center justify-center rounded-r-lg bg-foreground/60 transition-opacity focus-visible:opacity-100 group-hover:opacity-100",
           selected ? "opacity-100" : "opacity-0"
         )}
         onKeyDown={(event) => onHandleKey(event, "end")}
@@ -147,7 +147,7 @@ export const ClipItem = ({
         type="button"
         {...trimEnd}
       >
-        <span className="h-4 w-0.5 rounded-full bg-primary-foreground/90" />
+        <span className="h-4 w-0.5 rounded-full bg-background/90" />
       </button>
     </div>
   );

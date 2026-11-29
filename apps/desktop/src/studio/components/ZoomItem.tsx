@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { ZoomIn } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -128,11 +128,12 @@ export const ZoomItem = ({
               aria-label={`${name}, part ${index + 1} of ${ranges.length}. Drag to move, arrow keys nudge.`}
               aria-pressed={selected}
               className={cn(
-                "flex h-full w-full cursor-grab touch-none select-none items-center gap-1 overflow-hidden rounded-md border px-2.5 font-medium text-[11px] transition-colors active:cursor-grabbing",
+                "flex h-full w-full cursor-grab touch-none select-none items-center gap-1 overflow-hidden rounded-md border px-2.5 font-medium text-[11px] tabular-nums transition-colors active:cursor-grabbing",
                 isAuto
-                  ? "border-violet-500/70 border-dashed bg-violet-500/20 text-violet-700 hover:bg-violet-500/30 dark:text-violet-200"
-                  : "border-sky-500/70 bg-sky-500/25 text-sky-800 hover:bg-sky-500/35 dark:text-sky-100",
-                selected && "ring-2 ring-primary/60"
+                  ? "border-amber-500/60 border-dashed bg-amber-500/15 text-amber-900 hover:bg-amber-500/25 dark:text-amber-100"
+                  : "border-amber-500 bg-amber-500/35 text-amber-950 hover:bg-amber-500/45 dark:text-amber-50",
+                selected &&
+                  "ring-2 ring-amber-500 ring-offset-1 ring-offset-background"
               )}
               onClick={() => {
                 sounds.select();
@@ -142,9 +143,7 @@ export const ZoomItem = ({
               type="button"
               {...move}
             >
-              {isAuto && (
-                <Sparkles aria-hidden="true" className="size-3 shrink-0" />
-              )}
+              <ZoomIn aria-hidden="true" className="size-3 shrink-0" />
               <span className="truncate">{zoom.scale.toFixed(1)}x</span>
             </button>
             {isFirst && (

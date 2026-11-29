@@ -50,7 +50,7 @@ const NumberField = ({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label
-        className="text-[10px] text-muted-foreground uppercase"
+        className="text-[11px] text-muted-foreground uppercase"
         htmlFor={id}
       >
         {label}
@@ -147,7 +147,7 @@ export const RegionPicker = ({
         {displays.length > 1 ? (
           <div className="flex min-w-36 flex-col gap-1">
             <label
-              className="text-[10px] text-muted-foreground uppercase"
+              className="text-[11px] text-muted-foreground uppercase"
               htmlFor={selectId}
             >
               Display

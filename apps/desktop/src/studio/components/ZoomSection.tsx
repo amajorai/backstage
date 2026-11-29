@@ -1,5 +1,10 @@
 import { Button } from "@repo/ui/button";
-import { Crosshair, MousePointer2, Sparkles, Trash2 } from "lucide-react";
+import {
+  Crosshair,
+  MousePointer2,
+  MousePointerClick,
+  Trash2,
+} from "lucide-react";
 import * as sounds from "@/lib/sounds";
 import { InspectorSection } from "@/studio/components/InspectorSection";
 import { SegmentedField } from "@/studio/components/SegmentedField";
@@ -88,12 +93,19 @@ export const ZoomSection = () => {
           size="sm"
           variant="outline"
         >
-          <Sparkles />
+          <MousePointerClick />
           Generate from clicks
         </Button>
-        <p className="text-[11px] text-muted-foreground">
+        <p
+          className="text-muted-foreground text-xs tabular-nums"
+          title={
+            hasCursorData
+              ? "Zooms you placed or changed are kept when you generate again."
+              : undefined
+          }
+        >
           {hasCursorData
-            ? `${autoCount} automatic, ${zooms.length - autoCount} manual. Zooms you placed or changed are kept.`
+            ? `${autoCount} automatic, ${zooms.length - autoCount} manual. Yours are kept.`
             : "No cursor data in this recording, so zooms cannot be generated from clicks."}
         </p>
       </div>
@@ -181,9 +193,8 @@ export const ZoomSection = () => {
           />
         </div>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
-          Select a zoom on the timeline to change it, or press Z to add one at
-          the playhead.
+        <p className="text-muted-foreground text-xs">
+          Select a zoom on the timeline, or press Z to add one.
         </p>
       )}
     </InspectorSection>

@@ -36,7 +36,7 @@ export const CursorSection = () => {
   return (
     <InspectorSection title="Cursor">
       {!hasData && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           This recording has no cursor data, so the editor cannot draw a cursor
           or click effects.
         </p>
