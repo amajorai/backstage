@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Backstage uses the camera when you add yourself to a screen recording.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Backstage uses the microphone when you record your voice with a screen recording.</string>
+</dict>
+</plist>

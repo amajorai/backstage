@@ -14,6 +14,7 @@ pub mod secure_storage;
 mod storage_key;
 mod data_migration;
 pub mod security;
+pub mod studio;
 pub mod upscale;
 mod upscaler_integrity;
 mod logo_fetch;
@@ -129,6 +130,11 @@ pub fn run() {
             app.manage(acp::AcpState::new());
 
             http_bridge::initialize_token().map_err(std::io::Error::other)?;
+
+            // Studio (recording, media tools, export): one state for all
+            // `studio_*` commands. Nothing runs until a command asks for it.
+            app.manage(studio::StudioState::new());
+
             // Start local HTTP bridge for MCP clients
             let pending = app.state::<acp::AcpState>().pending.clone();
             let app_handle = app.handle().clone();
@@ -202,7 +208,48 @@ pub fn run() {
             background_removal::download_bria_v2_model,
             #[cfg(feature = "bria")]
             background_removal::remove_background_bria_v2,
+            studio::ffmpeg::studio_ffmpeg_status,
+            studio::ffmpeg::studio_ffmpeg_install,
+            studio::ffmpeg::studio_ffmpeg_set_custom_path,
+            studio::capture::studio_capture_capabilities,
+            studio::capture::studio_list_displays,
+            studio::capture::studio_list_windows,
+            studio::capture::studio_open_capture_permission_settings,
+            studio::recorder::studio_start_recording,
+            studio::recorder::studio_pause_recording,
+            studio::recorder::studio_resume_recording,
+            studio::recorder::studio_stop_recording,
+            studio::recorder::studio_cancel_recording,
+            studio::recorder::studio_recording_status,
+            studio::media::studio_probe_media,
+            studio::media::studio_finalize_webview_track,
+            studio::media::studio_import_video,
+            studio::media::studio_audio_peaks,
+            studio::chunks::studio_chunk_open,
+            studio::chunks::studio_chunk_append,
+            studio::chunks::studio_chunk_close,
+            studio::export::studio_export_start,
+            studio::export::studio_export_write,
+            studio::export::studio_export_finish,
+            studio::export::studio_export_cancel,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .on_window_event(|window, event| {
+            // The main window is gone (closed, or its webview crashed and
+            // the window was torn down): a recording or an export must not
+            // go on without it.
+            if let tauri::WindowEvent::Destroyed = event {
+                if window.label() == "main" {
+                    studio::shutdown_blocking(window.app_handle());
+                }
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            // App exit: stop a running recording properly and kill export
+            // jobs, so no ffmpeg process outlives Backstage.
+            if let tauri::RunEvent::Exit = event {
+                studio::shutdown_blocking(app_handle);
+            }
+        });
 }
