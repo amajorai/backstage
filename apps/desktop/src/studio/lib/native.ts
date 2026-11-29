@@ -324,6 +324,10 @@ export const exportFinish = (jobId: string): Promise<void> =>
 export const exportCancel = (jobId: string): Promise<void> =>
   invoke("studio_export_cancel", { jobId });
 
+/** Opens the system file manager with a finished export selected. */
+export const revealExport = (path: string): Promise<void> =>
+  invoke("studio_reveal_export", { path });
+
 export const onExportProgress = (
   handler: (progress: ExportProgress) => void
 ): Promise<UnlistenFn> =>

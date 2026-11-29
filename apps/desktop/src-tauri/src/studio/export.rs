@@ -1578,6 +1578,69 @@ pub async fn studio_export_cancel(
     Ok(())
 }
 
+/// The file types `studio_reveal_export` shows: what an export writes.
+const REVEALABLE_EXTENSIONS: [&str; 3] = ["mp4", "webm", "gif"];
+
+/// True for a path the "Show in folder" button may hand to the file manager:
+/// absolute, no `..`, no control characters, and an export file type.
+fn is_revealable_path(path: &Path) -> bool {
+    if !path.is_absolute() || path.components().any(|part| matches!(part, Component::ParentDir)) {
+        return false;
+    }
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    if name.chars().any(|c| c.is_control()) {
+        return false;
+    }
+    let extension = Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    REVEALABLE_EXTENSIONS.contains(&extension.as_str())
+}
+
+/// "Show in folder" after an export: opens the system file manager with the
+/// exported file selected. Only existing export files (mp4, webm, gif) are
+/// accepted; the path is one argument, never a shell string.
+#[tauri::command]
+pub async fn studio_reveal_export(path: String) -> StudioResult<()> {
+    let refused = || StudioError::new("Only an exported video can be shown in its folder.");
+    if path.is_empty() || path.len() > 4096 || path.contains('\0') {
+        return Err(refused());
+    }
+    let file = PathBuf::from(&path);
+    if !is_revealable_path(&file) {
+        return Err(refused());
+    }
+    let meta = std::fs::symlink_metadata(&file)
+        .map_err(|_| StudioError::new("The exported file is no longer there."))?;
+    if !meta.is_file() {
+        return Err(refused());
+    }
+    spawn_file_manager(&file)
+        .map_err(|e| StudioError::new(format!("The folder could not be opened: {e}")))
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
+    let mut select = std::ffi::OsString::from("/select,");
+    select.push(file.as_os_str());
+    std::process::Command::new("explorer.exe").arg(select).spawn().map(|_| ())
+}
+
+#[cfg(target_os = "macos")]
+fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
+    std::process::Command::new("open").arg("-R").arg(file).spawn().map(|_| ())
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
+    let folder = file.parent().unwrap_or(file);
+    std::process::Command::new("xdg-open").arg(folder).spawn().map(|_| ())
+}
+
 /// Called at app exit (see `studio::shutdown_blocking`): every job is
 /// cancelled, its ffmpeg killed and its partial file deleted.
 pub(crate) async fn shutdown(shared: SharedExports) {
@@ -1598,5 +1661,28 @@ pub(crate) async fn shutdown(shared: SharedExports) {
         while !job.released.load(Ordering::SeqCst) && Instant::now() < deadline {
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
+    }
+}
+
+#[cfg(test)]
+mod reveal_tests {
+    use super::is_revealable_path;
+    use std::path::PathBuf;
+
+    #[cfg(windows)]
+    const ROOT: &str = "C:\\Videos";
+    #[cfg(not(windows))]
+    const ROOT: &str = "/home/user/Videos";
+
+    #[test]
+    fn accepts_export_files_only() {
+        let root = PathBuf::from(ROOT);
+        assert!(is_revealable_path(&root.join("clip.mp4")));
+        assert!(is_revealable_path(&root.join("clip.WEBM")));
+        assert!(is_revealable_path(&root.join("clip.gif")));
+        assert!(!is_revealable_path(&root.join("tool.exe")));
+        assert!(!is_revealable_path(&root.join("notes")));
+        assert!(!is_revealable_path(&root.join("..").join("clip.mp4")));
+        assert!(!is_revealable_path(&PathBuf::from("clip.mp4")));
     }
 }
