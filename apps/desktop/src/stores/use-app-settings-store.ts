@@ -29,6 +29,30 @@ const SOUNDS_ENABLED_FIELD = "sounds_enabled";
 const MCP_PORT_FIELD = "mcp_port";
 
 export type AppTheme = "light" | "dark" | "system";
+
+/** Read by the inline script in index.html so the right theme is painted on
+ * the very first frame, before settings have loaded. Keep the key in sync. */
+const THEME_CACHE_KEY = "backstage:theme";
+const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+let currentTheme: AppTheme = "dark";
+
+function applyTheme(theme: AppTheme) {
+  currentTheme = theme;
+  const isDark = theme === "system" ? systemDark.matches : theme === "dark";
+  document.documentElement.classList.toggle("dark", isDark);
+  try {
+    localStorage.setItem(THEME_CACHE_KEY, theme);
+  } catch {
+    // Storage can be unavailable; the theme still applies for this session.
+  }
+}
+
+// "System" follows the OS live, not only at launch.
+systemDark.addEventListener("change", () => {
+  if (currentTheme === "system") {
+    applyTheme("system");
+  }
+});
 export type BgRemovalQuality = "fast" | "balanced" | "best";
 export type BgRemovalProvider = "imgly" | "briaai" | "briaai2";
 
@@ -165,15 +189,7 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
       await store.save();
       set({ theme });
 
-      // Update DOM immediately
-      if (theme === "system") {
-        const isDark = window.matchMedia(
-          "(prefers-color-scheme: dark)"
-        ).matches;
-        document.documentElement.classList.toggle("dark", isDark);
-      } else {
-        document.documentElement.classList.toggle("dark", theme === "dark");
-      }
+      applyTheme(theme);
     } catch (error) {
       logger.error({ err: error }, "[Settings] Failed to save setting: theme");
     }
@@ -572,66 +588,51 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
         defaults: {},
         autoSave: false,
       });
-      const seasonalEffectsEnabled = await store.get<boolean>(
+      // One round trip for every setting instead of one per key: this runs
+      // before the first screen, so 24 sequential native calls were all
+      // startup delay.
+      const all = new Map<string, unknown>(await store.entries<unknown>());
+      const pick = <T>(key: string) => all.get(key) as T | undefined;
+      const seasonalEffectsEnabled = pick<boolean>(
         SEASONAL_EFFECTS_ENABLED_FIELD
       );
-      const theme = await store.get<AppTheme>(THEME_FIELD);
-      const bgRemovalQuality = await store.get<BgRemovalQuality>(
-        BG_REMOVAL_QUALITY_FIELD
-      );
-      const bgRemovalProvider = await store.get<BgRemovalProvider>(
+      const theme = pick<AppTheme>(THEME_FIELD);
+      const bgRemovalQuality = pick<BgRemovalQuality>(BG_REMOVAL_QUALITY_FIELD);
+      const bgRemovalProvider = pick<BgRemovalProvider>(
         BG_REMOVAL_PROVIDER_FIELD
       );
-      const bgRemovalGeminiEnabled = await store.get<boolean>(
+      const bgRemovalGeminiEnabled = pick<boolean>(
         BG_REMOVAL_GEMINI_ENABLED_FIELD
       );
-      const bgRemovalGeminiModel = await store.get<string>(
-        BG_REMOVAL_GEMINI_MODEL_FIELD
-      );
-      const bgRemovalGeminiColor = await store.get<string>(
-        BG_REMOVAL_GEMINI_COLOR_FIELD
-      );
-      const bgRemovalGeminiAutoRemove = await store.get<boolean>(
+      const bgRemovalGeminiModel = pick<string>(BG_REMOVAL_GEMINI_MODEL_FIELD);
+      const bgRemovalGeminiColor = pick<string>(BG_REMOVAL_GEMINI_COLOR_FIELD);
+      const bgRemovalGeminiAutoRemove = pick<boolean>(
         BG_REMOVAL_GEMINI_AUTO_REMOVE_FIELD
       );
-      const autoCheckForUpdates = await store.get<boolean>(
-        AUTO_CHECK_FOR_UPDATES_FIELD
-      );
-      const betaUpdatesEnabled = await store.get<boolean>(
-        BETA_UPDATES_ENABLED_FIELD
-      );
-      const persistTabs = await store.get<boolean>(PERSIST_TABS_FIELD);
-      const analyticsEnabled = await store.get<boolean>(
-        ANALYTICS_ENABLED_FIELD
-      );
-      const loggingEnabled = await store.get<boolean>(LOGGING_ENABLED_FIELD);
-      const semanticSearchEnabled = await store.get<boolean>(
+      const autoCheckForUpdates = pick<boolean>(AUTO_CHECK_FOR_UPDATES_FIELD);
+      const betaUpdatesEnabled = pick<boolean>(BETA_UPDATES_ENABLED_FIELD);
+      const persistTabs = pick<boolean>(PERSIST_TABS_FIELD);
+      const analyticsEnabled = pick<boolean>(ANALYTICS_ENABLED_FIELD);
+      const loggingEnabled = pick<boolean>(LOGGING_ENABLED_FIELD);
+      const semanticSearchEnabled = pick<boolean>(
         SEMANTIC_SEARCH_ENABLED_FIELD
       );
-      const embeddingIdleTimeoutSecs = await store.get<number>(
+      const embeddingIdleTimeoutSecs = pick<number>(
         EMBEDDING_IDLE_TIMEOUT_FIELD
       );
-      const acpAgents = await store.get<AcpAgent[]>(ACP_AGENTS_FIELD);
-      const acpTextGenAgentId = await store.get<string | null>(
+      const acpAgents = pick<AcpAgent[]>(ACP_AGENTS_FIELD);
+      const acpTextGenAgentId = pick<string | null>(
         ACP_TEXT_GEN_AGENT_ID_FIELD
       );
-      const rememberWindowBounds = await store.get<boolean>(
-        REMEMBER_WINDOW_BOUNDS_FIELD
-      );
-      const saveSearchHistory = await store.get<boolean>(
-        SAVE_SEARCH_HISTORY_FIELD
-      );
-      const showFolderBadges = await store.get<boolean>(
-        SHOW_FOLDER_BADGES_FIELD
-      );
-      const onboardingCompleted = await store.get<boolean>(
-        ONBOARDING_COMPLETED_FIELD
-      );
-      const experimentalFeaturesEnabled = await store.get<boolean>(
+      const rememberWindowBounds = pick<boolean>(REMEMBER_WINDOW_BOUNDS_FIELD);
+      const saveSearchHistory = pick<boolean>(SAVE_SEARCH_HISTORY_FIELD);
+      const showFolderBadges = pick<boolean>(SHOW_FOLDER_BADGES_FIELD);
+      const onboardingCompleted = pick<boolean>(ONBOARDING_COMPLETED_FIELD);
+      const experimentalFeaturesEnabled = pick<boolean>(
         EXPERIMENTAL_FEATURES_FIELD
       );
-      const soundsEnabled = await store.get<boolean>(SOUNDS_ENABLED_FIELD);
-      const mcpPort = await store.get<number>(MCP_PORT_FIELD);
+      const soundsEnabled = pick<boolean>(SOUNDS_ENABLED_FIELD);
+      const mcpPort = pick<number>(MCP_PORT_FIELD);
 
       const finalTheme = theme ?? "dark";
 
@@ -663,18 +664,7 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
         isInitialLoadDone: true,
       });
 
-      // Apply theme to DOM
-      if (finalTheme === "system") {
-        const isDark = window.matchMedia(
-          "(prefers-color-scheme: dark)"
-        ).matches;
-        document.documentElement.classList.toggle("dark", isDark);
-      } else {
-        document.documentElement.classList.toggle(
-          "dark",
-          finalTheme === "dark"
-        );
-      }
+      applyTheme(finalTheme);
 
       logger.info("[Settings] App settings loaded successfully");
     } catch (error) {

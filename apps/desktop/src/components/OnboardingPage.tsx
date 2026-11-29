@@ -22,7 +22,7 @@ import {
   Sun,
   WifiOff,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AiMockup } from "@/components/onboarding/AiMockup";
 import { EditorMockup } from "@/components/onboarding/EditorMockup";
 import { ExploreMockup } from "@/components/onboarding/ExploreMockup";
@@ -975,17 +975,6 @@ function FeedbackStep() {
 }
 
 const STEPS = [
-  { id: "update", title: "", subtitle: "" },
-  {
-    id: "preferences",
-    title: "Make it yours",
-    subtitle: "Set up Backstage to match how you work",
-  },
-  {
-    id: "startup",
-    title: "Start your way",
-    subtitle: "Control how Backstage behaves when your computer starts",
-  },
   {
     id: "welcome",
     title: "This is your Backstage",
@@ -1019,6 +1008,16 @@ const STEPS = [
       "Browse YouTube for creative fuel. Extract frames and make them yours",
   },
   {
+    id: "preferences",
+    title: "Make it yours",
+    subtitle: "Set up Backstage to match how you work",
+  },
+  {
+    id: "startup",
+    title: "Start your way",
+    subtitle: "Control how Backstage behaves when your computer starts",
+  },
+  {
     id: "gemini",
     title: "Supercharge with AI",
     subtitle:
@@ -1046,6 +1045,7 @@ const STEPS = [
     title: "Your data, your rules",
     subtitle: "Choose what Backstage remembers and shares",
   },
+  { id: "update", title: "", subtitle: "" },
   {
     id: "feedback",
     title: "We're listening",
@@ -1053,40 +1053,105 @@ const STEPS = [
   },
 ] as const;
 
-function WelcomeIllustration() {
-  const tiles = [
-    {
-      bg: "radial-gradient(ellipse at 20% 80%, #7c3aed 0%, transparent 60%), radial-gradient(ellipse at 80% 20%, #2563eb 0%, transparent 55%), #0d0a1e",
-      h: "h-28",
-    },
-    {
-      bg: "radial-gradient(ellipse at 10% 90%, #dc2626 0%, transparent 55%), radial-gradient(ellipse at 90% 10%, #ea580c 0%, transparent 60%), #1a0a00",
-      h: "h-28",
-    },
-    {
-      bg: "radial-gradient(ellipse at 80% 80%, #059669 0%, transparent 55%), radial-gradient(ellipse at 20% 20%, #0891b2 0%, transparent 60%), #001a12",
-      h: "h-20",
-    },
-    {
-      bg: "radial-gradient(ellipse at 0% 100%, #9333ea 0%, transparent 60%), radial-gradient(ellipse at 100% 0%, #ec4899 0%, transparent 55%), #1a0018",
-      h: "h-20",
-    },
-  ];
+// Velvet folds, shared by both curtains and the valance above them.
+const CURTAIN_FOLDS =
+  "repeating-linear-gradient(90deg, #2a070c 0px, #5b121b 7px, #9a2330 13px, #6a1620 19px, #32090e 27px, #2a070c 32px)";
+
+// The 2026 accent gradient. It is stretched to four times the card and
+// drifts slowly, so only two or three of its colours show at any moment.
+const ACCENT_GRADIENT =
+  "linear-gradient(90deg in oklch, oklch(0.831 0.139 72) 0%, oklch(0.699 0.226 351.9) 14%, oklch(0.674 0.289 320.6) 29%, oklch(0.649 0.189 276) 43%, oklch(0.878 0.138 202.9) 57%, oklch(0.896 0.184 152.9) 71%, oklch(0.938 0.2 122.8) 86%, oklch(0.831 0.139 72) 100%)";
+
+/** A blank project, drawn as a few shapes: a subject and two lines of title. */
+function StageCard({ accent = false }: { accent?: boolean }) {
   return (
-    <div className="flex h-full w-full items-center justify-center">
-      <div className="grid w-full max-w-md grid-cols-2 gap-3">
-        {tiles.map((t, i) => (
-          <div
-            className={`${t.h} w-full rounded-xl`}
-            // biome-ignore lint/suspicious/noArrayIndexKey: static list
-            key={i}
-            style={{
-              background: t.bg,
-              animation: `fade-slide-up 0.42s ease-out ${120 + i * 80}ms both`,
-            }}
-          />
-        ))}
+    <div
+      className={`relative aspect-video w-full overflow-hidden rounded-lg shadow-[0_18px_40px_rgb(0_0_0/0.6)] ring-1 ring-white/15 ${accent ? "bs-welcome-drift" : ""}`}
+      style={
+        accent
+          ? {
+              backgroundImage: ACCENT_GRADIENT,
+              backgroundSize: "400% 100%",
+              // Opens on the indigo-to-cyan stretch, which sits best
+              // against the red velvet.
+              backgroundPosition: "53.333% 0",
+            }
+          : { background: "#1b1b1f" }
+      }
+    >
+      <div
+        className={`absolute top-[18%] right-[9%] aspect-square w-[30%] rounded-full ${accent ? "bg-white/90" : "bg-white/15"}`}
+      />
+      <div
+        className={`absolute bottom-[34%] left-[9%] h-[13%] w-[46%] rounded-full ${accent ? "bg-white/95" : "bg-white/20"}`}
+      />
+      <div
+        className={`absolute bottom-[16%] left-[9%] h-[9%] w-[30%] rounded-full ${accent ? "bg-white/60" : "bg-white/10"}`}
+      />
+    </div>
+  );
+}
+
+/**
+ * First screen of onboarding: the curtains part and your work is on stage.
+ * Styles describe the finished scene and the keyframes only describe where
+ * it starts, so with reduced motion it simply appears already open.
+ */
+function WelcomeIllustration() {
+  return (
+    <div className="bs-welcome relative h-full w-full overflow-hidden rounded-2xl bg-[#08080a] ring-1 ring-white/10">
+      {/* Spotlight from above and its pool on the floor */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(46% 96% at 50% -8%, rgb(255 232 196 / 0.5), rgb(255 232 196 / 0.12) 48%, transparent 74%)",
+        }}
+      />
+      {/* Stage floor */}
+      <div className="absolute inset-x-0 bottom-0 h-[24%] border-white/[0.07] border-t bg-linear-to-b from-[#19191c] to-[#0b0b0d]" />
+      <div className="absolute bottom-[7%] left-1/2 h-8 w-[50%] -translate-x-1/2 rounded-[50%] bg-[rgb(255_236_205/0.2)] blur-xl" />
+
+      {/* The work on stage */}
+      <div className="absolute top-[47%] left-1/2 w-[28%] -translate-x-[120%] -translate-y-1/2 -rotate-6">
+        <div className="bs-welcome-rise" style={{ animationDelay: "620ms" }}>
+          <StageCard />
+        </div>
       </div>
+      <div className="absolute top-[47%] left-1/2 w-[28%] translate-x-[20%] -translate-y-1/2 rotate-6">
+        <div className="bs-welcome-rise" style={{ animationDelay: "700ms" }}>
+          <StageCard />
+        </div>
+      </div>
+      <div className="absolute top-[45%] left-1/2 w-[38%] -translate-x-1/2 -translate-y-1/2">
+        <div className="bs-welcome-rise" style={{ animationDelay: "520ms" }}>
+          <StageCard accent />
+        </div>
+      </div>
+
+      {/* Curtains: drawn gathered at the sides, and they start closed */}
+      {(["left", "right"] as const).map((side) => (
+        <div
+          className={`bs-welcome-curtain absolute inset-y-0 w-[51%] ${side === "left" ? "left-0 origin-left" : "right-0 origin-right"}`}
+          key={side}
+          style={{
+            backgroundImage: `linear-gradient(180deg, rgb(0 0 0 / 0.55), transparent 26%, transparent 70%, rgb(0 0 0 / 0.6)), ${CURTAIN_FOLDS}`,
+            boxShadow:
+              side === "left"
+                ? "14px 0 34px rgb(0 0 0 / 0.7)"
+                : "-14px 0 34px rgb(0 0 0 / 0.7)",
+          }}
+        />
+      ))}
+
+      {/* Valance across the top */}
+      <div
+        className="absolute inset-x-0 top-0 h-6 shadow-[0_10px_24px_rgb(0_0_0/0.75)]"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.1)), ${CURTAIN_FOLDS}`,
+          backgroundSize: "auto, 22px 100%",
+        }}
+      />
     </div>
   );
 }
@@ -1169,6 +1234,29 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
     if (!isFirst) go("backward", stepIndex - 1);
   };
 
+  // Arrow keys move between steps, except while typing in a field (API keys).
+  const keyNavRef = useRef({ handleNext, handleBack });
+  keyNavRef.current = { handleNext, handleBack };
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        keyNavRef.current.handleNext();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        keyNavRef.current.handleBack();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const animStyle: React.CSSProperties = {
     animation:
       animDir === "forward"
@@ -1192,13 +1280,35 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
           from { opacity: 0; transform: translateY(14px); }
           to   { opacity: 1; transform: translateY(0); }
         }
+        .bs-welcome-curtain {
+          transform: scaleX(0.3);
+          animation: bs-curtain-open 1.3s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+        }
+        @keyframes bs-curtain-open {
+          from { transform: scaleX(1); }
+        }
+        .bs-welcome-rise {
+          animation: bs-stage-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes bs-stage-rise {
+          from { opacity: 0; transform: translateY(18px) scale(0.95); }
+        }
+        .bs-welcome-drift {
+          animation: bs-accent-drift 120s linear infinite;
+        }
+        @keyframes bs-accent-drift {
+          to { background-position: 186.667% 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .bs-welcome * { animation: none !important; }
+        }
       `}</style>
 
       {/* Titlebar drag region */}
       <div
         className="relative flex h-10 shrink-0 items-center pr-[148px] pl-[96px]"
         data-tauri-drag-region=""
-      ></div>
+      />
 
       {/* Content card */}
       <div className="mx-1 flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background">
@@ -1216,14 +1326,30 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
               <div
                 style={{ animation: "fade-slide-up 0.38s ease-out 0ms both" }}
               >
-                <h1 className="font-medium text-xl">{step.title}</h1>
-                <p className="font-medium text-muted-foreground text-xl">
+                {/* The first screen gets a real headline; later steps keep the
+                    quieter title-and-continuation pair. */}
+                <h1
+                  className={
+                    isWelcomeStep
+                      ? "font-semibold text-4xl tracking-tight"
+                      : "font-medium text-xl"
+                  }
+                >
+                  {step.title}
+                </h1>
+                <p
+                  className={
+                    isWelcomeStep
+                      ? "mt-2 text-lg text-muted-foreground"
+                      : "font-medium text-muted-foreground text-xl"
+                  }
+                >
                   {step.subtitle}
                 </p>
               </div>
 
               {isWelcomeStep && (
-                <div className="h-64">
+                <div className="h-72">
                   <WelcomeIllustration />
                 </div>
               )}
@@ -1308,18 +1434,29 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
               </Button>
             </div>
           ) : (
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-1">
               <button
-                className="flex items-center gap-1 rounded-md px-3 py-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
+                className="rounded-md px-3 py-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
+                onClick={() => {
+                  sounds.click();
+                  onComplete();
+                }}
+                type="button"
+              >
+                Skip setup
+              </button>
+              <Button
+                className="gap-1 pr-2"
                 onClick={() => {
                   sounds.click();
                   handleNext();
                 }}
-                type="button"
+                size="sm"
+                variant="contrast"
               >
                 Next
                 <ChevronRight className="size-4" />
-              </button>
+              </Button>
             </div>
           )}
         </div>

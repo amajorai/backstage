@@ -12,6 +12,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import * as sounds from "@/lib/sounds";
 
 interface SelectionToolbarProps {
@@ -28,6 +29,59 @@ interface SelectionToolbarProps {
   onArchive?: () => void;
 }
 
+// The bar needs about 1160px to show every label. Below that the labels
+// collapse to icons (the tooltip then names the action) so nothing is pushed
+// off the edge of a smaller window. `@[73rem]` is a container query on the
+// toolbar itself, so it also adapts when the assistant panel is open.
+const LABEL = "hidden @[73rem]:inline";
+const ICON = "size-4 @[73rem]:mr-2";
+
+interface ActionProps {
+  label: string;
+  hint?: string;
+  icon: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+  children?: ReactNode;
+}
+
+function Action({
+  label,
+  hint,
+  icon,
+  onClick,
+  disabled,
+  destructive,
+  children,
+}: ActionProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={label}
+          className={
+            destructive ? "text-destructive hover:text-destructive" : undefined
+          }
+          disabled={disabled}
+          onClick={onClick}
+          size="sm"
+          variant="ghost"
+        >
+          {icon}
+          <span className={LABEL}>{children ?? label}</span>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <span>
+          {label}
+          {hint && <span className="ml-2 opacity-60">{hint}</span>}
+        </span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function SelectionToolbar({
   selectedCount,
   isDuplicating,
@@ -42,9 +96,10 @@ export function SelectionToolbar({
   onArchive,
 }: SelectionToolbarProps) {
   return (
-    <div className="flex flex-1 items-center justify-center gap-4">
-      <div className="flex items-center gap-2">
+    <div className="@container flex min-w-0 flex-1 items-center justify-center @[73rem]:gap-4 gap-1">
+      <div className="flex shrink-0 items-center gap-2">
         <Button
+          aria-label="Clear selection"
           onClick={() => {
             sounds.click();
             onClearSelection();
@@ -55,164 +110,101 @@ export function SelectionToolbar({
         >
           <X className="size-4" />
         </Button>
-        <span className="font-medium text-sm">{selectedCount} selected</span>
+        <span className="whitespace-nowrap font-medium text-sm tabular-nums">
+          {selectedCount} selected
+        </span>
       </div>
-      <div className="h-4 w-px bg-border" />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            disabled={isDuplicating}
-            onClick={() => {
-              sounds.click();
-              onDuplicate();
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            {isDuplicating ? (
-              <Loader2 className="mr-2 size-4 animate-spin" />
-            ) : (
-              <Copy className="mr-2 size-4" />
-            )}
-            {isDuplicating ? "Duplicating..." : "Duplicate"}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <span>Ctrl+D or Ctrl+J</span>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            onClick={() => {
-              sounds.click();
-              onAutoRename();
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            <Sparkles className="mr-2 size-4" />
-            Auto Rename
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <span>AI rename selected thumbnails</span>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            className="text-destructive hover:text-destructive"
-            onClick={() => {
-              sounds.delete_();
-              onDelete();
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            <Trash2 className="mr-2 size-4" />
-            Delete
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <span>Delete or Backspace</span>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            onClick={() => {
-              sounds.click();
-              onRemoveBackground();
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            <Wand2 className="mr-2 size-4" />
-            Remove BG
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <span>Ctrl+B</span>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            onClick={() => {
-              sounds.click();
-              onAddColorBackground();
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            <PaintBucket className="mr-2 size-4" />
-            Add Color BG
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <span>Replace background with a solid color</span>
-        </TooltipContent>
-      </Tooltip>
+      <div className="@[73rem]:mx-0 mx-2 h-4 w-px shrink-0 bg-border" />
+      <Action
+        disabled={isDuplicating}
+        hint="Ctrl+D"
+        icon={
+          isDuplicating ? (
+            <Loader2 className={`${ICON} animate-spin`} />
+          ) : (
+            <Copy className={ICON} />
+          )
+        }
+        label="Duplicate"
+        onClick={() => {
+          sounds.click();
+          onDuplicate();
+        }}
+      >
+        {isDuplicating ? "Duplicating..." : "Duplicate"}
+      </Action>
+      <Action
+        hint="Names them with AI"
+        icon={<Sparkles className={ICON} />}
+        label="Auto Rename"
+        onClick={() => {
+          sounds.click();
+          onAutoRename();
+        }}
+      />
+      <Action
+        destructive
+        hint="Delete"
+        icon={<Trash2 className={ICON} />}
+        label="Move to Trash"
+        onClick={() => {
+          sounds.delete_();
+          onDelete();
+        }}
+      >
+        Delete
+      </Action>
+      <Action
+        hint="Ctrl+B"
+        icon={<Wand2 className={ICON} />}
+        label="Remove Background"
+        onClick={() => {
+          sounds.click();
+          onRemoveBackground();
+        }}
+      >
+        Remove BG
+      </Action>
+      <Action
+        hint="Solid color behind the subject"
+        icon={<PaintBucket className={ICON} />}
+        label="Add Color Background"
+        onClick={() => {
+          sounds.click();
+          onAddColorBackground();
+        }}
+      >
+        Add Color BG
+      </Action>
       {onMoveToFolder && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              onClick={() => {
-                sounds.click();
-                onMoveToFolder!();
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              <FolderOpen className="mr-2 size-4" />
-              Move to Folder
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <span>Move selected items to a folder</span>
-          </TooltipContent>
-        </Tooltip>
+        <Action
+          icon={<FolderOpen className={ICON} />}
+          label="Move to Folder"
+          onClick={() => {
+            sounds.click();
+            onMoveToFolder();
+          }}
+        />
       )}
       {onExport && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              onClick={() => {
-                sounds.download();
-                onExport!();
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              <Download className="mr-2 size-4" />
-              Export
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <span>Export selected thumbnails</span>
-          </TooltipContent>
-        </Tooltip>
+        <Action
+          icon={<Download className={ICON} />}
+          label="Export"
+          onClick={() => {
+            sounds.download();
+            onExport();
+          }}
+        />
       )}
       {onArchive && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              onClick={() => {
-                sounds.click();
-                onArchive!();
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              <Archive className="mr-2 size-4" />
-              Archive
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <span>Archive selected items</span>
-          </TooltipContent>
-        </Tooltip>
+        <Action
+          icon={<Archive className={ICON} />}
+          label="Archive"
+          onClick={() => {
+            sounds.click();
+            onArchive();
+          }}
+        />
       )}
     </div>
   );
