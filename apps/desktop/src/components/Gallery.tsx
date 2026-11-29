@@ -106,8 +106,6 @@ export function Gallery({
   viewMode,
   onThumbnailClick,
   onExportClick,
-  // The empty state opens the frame extractor itself (local state below).
-  onAddVideoClick: _onAddVideoClick,
   onNewProjectClick,
   onNewFolderClick,
 }: GalleryProps) {

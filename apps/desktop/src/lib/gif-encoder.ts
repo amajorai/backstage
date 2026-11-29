@@ -24,25 +24,21 @@ export function createGifEncoder(options: GifExportOptions) {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const imageData = ctx.getImageData(0, 0, width, height);
-      const { data } = imageData;
-
-      // Convert RGBA to RGB for quantization
-      const rgb = new Uint8Array(width * height * 3);
-      for (let i = 0, j = 0; i < data.length; i += 4, j += 3) {
-        rgb[j] = data[i]; // R
-        rgb[j + 1] = data[i + 1]; // G
-        rgb[j + 2] = data[i + 2]; // B
-      }
+      // gifenc reads pixels as RGBA (4 bytes each, viewed as a Uint32Array),
+      // so the canvas data goes in as it is. Packing it to RGB first gave
+      // wrong colours and a short index array, and threw a RangeError when
+      // width * height * 3 was not a multiple of 4.
+      const { data } = ctx.getImageData(0, 0, width, height);
 
       // Quantize to 256 colors
-      const palette = quantize(rgb, 256);
-      const index = applyPalette(rgb, palette);
+      const palette = quantize(data, 256);
+      const index = applyPalette(data, palette);
 
-      // Write frame with delay in centiseconds (GIF uses 1/100th seconds)
+      // gifenc takes the delay in milliseconds and writes delay / 10
+      // centiseconds itself; dividing here as well made GIFs play 10x fast.
       gif.writeFrame(index, width, height, {
         palette,
-        delay: Math.round(delay / 10), // Convert ms to centiseconds
+        delay,
         transparent: false,
       });
     },

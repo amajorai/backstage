@@ -167,6 +167,7 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
   setSeasonalEffectsEnabled: async (enabled: boolean) => {
     try {
       const store = await load(SETTINGS_STORE_NAME, {
+        defaults: {},
         autoSave: true,
       });
       await store.set(SEASONAL_EFFECTS_ENABLED_FIELD, enabled);
@@ -183,6 +184,7 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
   setTheme: async (theme: AppTheme) => {
     try {
       const store = await load(SETTINGS_STORE_NAME, {
+        defaults: {},
         autoSave: true,
       });
       await store.set(THEME_FIELD, theme);

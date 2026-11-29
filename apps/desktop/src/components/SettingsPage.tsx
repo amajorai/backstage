@@ -108,7 +108,13 @@ import {
   removeYoutubeApiKey,
   setYoutubeApiKey,
 } from "@/lib/youtube-store";
-import { useAppSettingsStore } from "@/stores/use-app-settings-store";
+import {
+  type AcpAgent,
+  type AcpAgentEnvVar,
+  type BgRemovalProvider,
+  type BgRemovalQuality,
+  useAppSettingsStore,
+} from "@/stores/use-app-settings-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
