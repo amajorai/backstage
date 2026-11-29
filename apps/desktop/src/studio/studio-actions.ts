@@ -55,17 +55,24 @@ export const trashRecording = async (item: RecordingItem): Promise<void> => {
   sileo.info({ title: `Moved "${item.name}" to the trash` });
 };
 
-/** "Import video": pick a file, import it and open it in a video tab. */
-export const importVideoFromDisk = async (): Promise<void> => {
+type ImportModule = typeof import("@/studio/lib/import-video");
+type ImportedVideo = Awaited<ReturnType<ImportModule["pickAndImportVideo"]>>;
+
+/**
+ * Runs one import with the shared feedback: a busy flag, the success toast
+ * and the video tab, or a clear error. Video tools missing opens the record
+ * dialog, which walks the user through the one-time download.
+ */
+const runImport = async (
+  task: (
+    module: ImportModule,
+    onStart: (name: string) => void
+  ) => Promise<ImportedVideo>
+): Promise<void> => {
   const ui = useStudioUiStore.getState();
-  if (ui.importing) {
-    return;
-  }
-  const { pickAndImportVideo, VideoToolsMissingError } = await import(
-    "@/studio/lib/import-video"
-  );
+  const module = await import("@/studio/lib/import-video");
   try {
-    const imported = await pickAndImportVideo((name) => {
+    const imported = await task(module, (name) => {
       ui.setImporting(true);
       sileo.info({
         title: "Importing video",
@@ -82,8 +89,7 @@ export const importVideoFromDisk = async (): Promise<void> => {
       description: imported.project.name,
     });
   } catch (error) {
-    if (error instanceof VideoToolsMissingError) {
-      // The record dialog walks the user through the one-time download.
+    if (error instanceof module.VideoToolsMissingError) {
       sileo.info({
         title: "Set up the video tools first",
         description:
@@ -100,5 +106,28 @@ export const importVideoFromDisk = async (): Promise<void> => {
     });
   } finally {
     useStudioUiStore.getState().setImporting(false);
+  }
+};
+
+/** "Import video": pick a file, import it and open it in a video tab. */
+export const importVideoFromDisk = async (): Promise<void> => {
+  if (useStudioUiStore.getState().importing) {
+    return;
+  }
+  await runImport((module, onStart) => module.pickAndImportVideo(onStart));
+};
+
+/**
+ * Video files dropped on the gallery: each one is imported in turn and
+ * opens in its own video tab.
+ */
+export const importDroppedVideos = async (
+  files: readonly File[]
+): Promise<void> => {
+  for (const file of files) {
+    await runImport(async (module, onStart) => {
+      onStart(module.projectNameFromPath(file.name));
+      return await module.importDroppedVideo(file);
+    });
   }
 };
