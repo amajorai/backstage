@@ -15,7 +15,6 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
 } from "react";
@@ -133,19 +132,16 @@ export function GitHubIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-const CURTAIN_PANEL =
-  "M140 96 H218 Q244 96 244 122 C244 198 206 262 158 292 C150 298 150 314 158 320 C184 340 198 368 198 392 Q198 416 174 416 H140 Q96 416 96 372 V140 Q96 96 140 96 Z";
-const CURTAIN_FOLD = "M178 126 C178 190 162 242 134 274";
+// The Backstage mark is one shape: the stage frame with the opening between
+// two tied-back curtains cut out. The small cut parts the curtains a little
+// at the top, so the gap survives at a few pixels.
+const CURTAIN_MARK =
+  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M256 96 C250 206 202 288 132 296 C162 322 180 360 186 416 H326 C332 360 350 322 380 296 C310 288 262 206 256 96 Z";
+const CURTAIN_MARK_SMALL =
+  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M229 96 C223 206 198 284 128 292 C158 318 170 356 176 416 H336 C342 356 354 318 384 292 C314 284 289 206 283 96 Z";
 
-/** The Backstage mark: a pair of stage curtains, tied back. */
-export function CurtainMark({
-  size = 18,
-  fold = true,
-}: {
-  size?: number;
-  fold?: boolean;
-}) {
-  const maskId = useId();
+/** The Backstage mark: a stage seen through its curtains. */
+export function CurtainMark({ size = 18 }: { size?: number }) {
   return (
     <svg
       aria-hidden="true"
@@ -154,37 +150,11 @@ export function CurtainMark({
       viewBox="88 88 336 336"
       width={size}
     >
-      {fold ? (
-        <mask
-          height="512"
-          id={maskId}
-          maskUnits="userSpaceOnUse"
-          width="512"
-          x="0"
-          y="0"
-        >
-          <rect fill="#fff" height="512" width="512" />
-          <path
-            d={CURTAIN_FOLD}
-            fill="none"
-            stroke="#000"
-            strokeLinecap="round"
-            strokeWidth="12"
-          />
-          <path
-            d={CURTAIN_FOLD}
-            fill="none"
-            stroke="#000"
-            strokeLinecap="round"
-            strokeWidth="12"
-            transform="translate(512 0) scale(-1 1)"
-          />
-        </mask>
-      ) : null}
-      <g mask={fold ? `url(#${maskId})` : undefined}>
-        <path d={CURTAIN_PANEL} />
-        <path d={CURTAIN_PANEL} transform="translate(512 0) scale(-1 1)" />
-      </g>
+      <path
+        clipRule="evenodd"
+        d={size <= 20 ? CURTAIN_MARK_SMALL : CURTAIN_MARK}
+        fillRule="evenodd"
+      />
     </svg>
   );
 }
@@ -193,7 +163,7 @@ export function Brand() {
   return (
     <a className="bs-brand" href="/">
       <span className="bs-brand-tile">
-        <CurtainMark fold={false} size={17} />
+        <CurtainMark size={17} />
       </span>
       Backstage
     </a>

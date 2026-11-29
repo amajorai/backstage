@@ -752,7 +752,7 @@ html:has(.bs-root) {
     min-height: max(100svh, 800px);
   }
   .bs-hero-copy {
-    width: min(100% - 92px, 520px);
+    width: min(100% - 124px, 520px);
     padding-top: calc(var(--valance-h) + clamp(96px, 17svh, 150px));
   }
   .bs-hero h1 {

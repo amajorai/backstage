@@ -1,26 +1,30 @@
-import { type SVGProps, useId } from "react";
+import type { SVGProps } from "react";
 
 // Written by the Backstage icon generator from the logo source.
 // Change the logo there and generate again instead of editing these paths.
-const DRAPE =
-  "M140 96 H218 Q244 96 244 122 C244 198 206 262 158 292 C150 298 150 314 158 320 C184 340 198 368 198 392 Q198 416 174 416 H140 Q96 416 96 372 V140 Q96 96 140 96 Z";
-const PLEAT = "M178 126 C178 190 162 242 134 274";
-const MIRROR = "translate(512 0) scale(-1 1)";
+// One shape: the stage frame with the opening between two tied-back curtains
+// cut out. The smaller cuts part the curtains a little at the top, so the gap
+// survives at a few pixels.
+const MARK =
+  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M256 96 C250 206 202 288 132 296 C162 322 180 360 186 416 H326 C332 360 350 322 380 296 C310 288 262 206 256 96 Z";
+const MARK_SMALL =
+  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M242 96 C236 206 196 284 126 292 C156 318 170 356 176 416 H336 C342 356 356 318 386 292 C316 284 276 206 270 96 Z";
+const MARK_TINY =
+  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M229 96 C223 206 198 284 128 292 C158 318 170 356 176 416 H336 C342 356 354 318 384 292 C314 284 289 206 283 96 Z";
 
 interface BackstageMarkProps extends SVGProps<SVGSVGElement> {
   /** Width and height in pixels. */
   size?: number;
-  /** Draw the fold in each curtain. Off by default at small sizes, where it blurs. */
-  pleat?: boolean;
 }
 
 /** The Backstage logo without its tile, in the current text colour. */
-export function BackstageMark({
-  size = 16,
-  pleat = size >= 40,
-  ...props
-}: BackstageMarkProps) {
-  const maskId = useId();
+export function BackstageMark({ size = 16, ...props }: BackstageMarkProps) {
+  let d = MARK;
+  if (size <= 20) {
+    d = MARK_TINY;
+  } else if (size <= 32) {
+    d = MARK_SMALL;
+  }
   return (
     <svg
       aria-hidden="true"
@@ -31,26 +35,7 @@ export function BackstageMark({
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
-      {pleat && (
-        <mask
-          height="512"
-          id={maskId}
-          maskUnits="userSpaceOnUse"
-          width="512"
-          x="0"
-          y="0"
-        >
-          <rect fill="#fff" height="512" width="512" />
-          <g fill="none" stroke="#000" strokeLinecap="round" strokeWidth="12">
-            <path d={PLEAT} />
-            <path d={PLEAT} transform={MIRROR} />
-          </g>
-        </mask>
-      )}
-      <g mask={pleat ? `url(#${maskId})` : undefined}>
-        <path d={DRAPE} />
-        <path d={DRAPE} transform={MIRROR} />
-      </g>
+      <path clipRule="evenodd" d={d} fillRule="evenodd" />
     </svg>
   );
 }

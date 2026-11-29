@@ -32,7 +32,6 @@ import {
   File,
   FileVideo,
   GalleryHorizontal,
-  GalleryThumbnails,
   GitBranch,
   MessageCircle,
   Plus,
@@ -46,6 +45,7 @@ import {
 } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { BackstageMark } from "@/components/backstage-mark";
 import {
   getCurrentSeason,
   SEASONS,
@@ -426,11 +426,10 @@ export function TabBar({
               style={noDrag}
               type="button"
             >
-              <GalleryThumbnails
-                className={`fill-foreground opacity-60 transition-opacity hover:opacity-90 active:opacity-50 ${bounceKey > 0 ? "tab-logo-bounce" : ""}`}
+              <BackstageMark
+                className={`text-foreground opacity-70 transition-opacity hover:opacity-100 active:opacity-50 ${bounceKey > 0 ? "tab-logo-bounce" : ""}`}
                 key={bounceKey}
-                size={14}
-                strokeWidth={3}
+                size={16}
               />
             </button>
 
