@@ -1600,3 +1600,4 @@ pub(crate) async fn shutdown(shared: SharedExports) {
         }
     }
 }
+#[cfg(test)] #[path = "export_tests.rs"] mod tests;

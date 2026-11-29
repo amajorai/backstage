@@ -323,3 +323,4 @@ pub(crate) fn last_lines(text: &str, count: usize) -> String {
     lines.reverse();
     lines.join("\n")
 }
+#[cfg(test)] #[path = "mod_tests.rs"] mod tests;

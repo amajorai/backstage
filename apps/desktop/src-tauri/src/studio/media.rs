@@ -858,3 +858,4 @@ pub async fn studio_audio_peaks(
     }
     Ok(peaks)
 }
+#[cfg(test)] #[path = "media_tests.rs"] mod tests;

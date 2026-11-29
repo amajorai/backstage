@@ -1464,3 +1464,4 @@ mod mac {
         None
     }
 }
+#[cfg(test)] #[path = "capture_tests.rs"] mod tests;

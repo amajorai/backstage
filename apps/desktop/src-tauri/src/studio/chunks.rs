@@ -246,3 +246,4 @@ pub async fn studio_chunk_close(
         ))),
     }
 }
+#[cfg(test)] #[path = "chunks_tests.rs"] mod tests;
