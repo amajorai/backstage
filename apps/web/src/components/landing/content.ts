@@ -11,6 +11,11 @@ export const X_HANDLE = "@amajor_ai";
 export const PRICE = 29;
 export const LIST_PRICE = 59;
 
+/** Where "Buy" goes. Without the env var it is the Polar sandbox checkout. */
+export const CHECKOUT_URL =
+  process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL ??
+  "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_aGUui9yb3Gb4ebQMX2FFj13h4kBHGKrVW29fM0Nqp2m/redirect";
+
 export const SEO_TITLE =
   "Backstage: Screen Recorder, Video Editor & Thumbnail Maker";
 export const SEO_DESCRIPTION = `Record your screen, edit the video and design thumbnails in one open-source desktop app for Mac, Windows and Linux. AI agents built in. Pay $${PRICE} once.`;
@@ -50,7 +55,7 @@ export const FEATURES = [
 export const FAQ_ITEMS = [
   {
     q: "Wasn't Backstage a thumbnail app?",
-    a: "It started as one. The thumbnail studio is still here, as Act III. Around it there is now a screen recorder, a video editor and a stage door for AI agents, so the whole production happens in one app.",
+    a: "It started as one, and the thumbnail maker is still here. Around it there is now a screen recorder, a video editor and a way in for AI agents, so the whole video gets made in one app.",
   },
   {
     q: "What does lifetime mean?",

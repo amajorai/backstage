@@ -1,0 +1,182 @@
+/* ── Agents demo: a run that ticks through its steps ──────────────────── */
+.bh-ag {
+  font-size: 13.5px;
+}
+.bh-ag-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 99px;
+  background: #1b1a19;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.bh-ag-who i {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: #d97757;
+}
+.bh-ag-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  min-height: 396px;
+}
+.bh-ag-ask {
+  align-self: flex-end;
+  max-width: 86%;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px 16px 4px 16px;
+  background: #2a2213;
+  color: #f6e7c8;
+  line-height: 1.45;
+}
+.bh-ag-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bh-ag-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--app-line);
+  transition: opacity 0.3s ease;
+}
+.bh-ag-steps li[data-state="wait"] {
+  opacity: 0.32;
+}
+.bh-ag-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #3a3837;
+  color: #1b1204;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease;
+}
+[data-state="run"] > .bh-ag-mark {
+  border-color: var(--app-brass);
+  border-right-color: transparent;
+  animation: bh-spin 0.8s linear infinite;
+}
+[data-state="done"] > .bh-ag-mark {
+  border-color: var(--app-brass);
+  background: var(--app-brass);
+  animation: bh-pop 0.35s var(--ease);
+}
+.bh-ag-label {
+  flex: 1;
+  font-weight: 550;
+}
+.bh-ag-detail {
+  color: var(--app-dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.bh-ag-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.5s var(--ease);
+}
+.bh-ag-result[data-show] {
+  opacity: 1;
+  transform: none;
+}
+.bh-ag-result p {
+  margin: 0 0 0 6px;
+  color: var(--app-dim);
+}
+.bh-ag-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+}
+.bh-ag-video {
+  background: linear-gradient(160deg, #5c0a1c, #c21a34);
+}
+.bh-ag-video i {
+  width: 0;
+  height: 0;
+  border-left: 11px solid #fff;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  margin-left: 3px;
+}
+.bh-ag-thumb {
+  background: #ff5a36;
+  color: #fff6ea;
+  font-size: 15px;
+  text-align: center;
+}
+.bh-ag-foot {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--app-line);
+}
+.bh-ag-foot .bh-app-pill {
+  flex: 1;
+  padding: 9px 14px;
+  color: var(--app-dim);
+  font-weight: 400;
+}
+.bh-ag-again {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--app-brass);
+  color: #1b1204;
+}
+.bh-ag-again:disabled {
+  background: #1b1a19;
+  color: var(--app-dim);
+  cursor: default;
+}
+@keyframes bh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes bh-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-state] > .bh-ag-mark {
+    animation: none;
+  }
+}
+@media (max-width: 560px) {
+  .bh-ag-body {
+    padding: 16px;
+    min-height: 0;
+  }
+  .bh-ag-detail {
+    display: none;
+  }
+}

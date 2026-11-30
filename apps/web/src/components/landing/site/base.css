@@ -1,0 +1,154 @@
+/* Layout, type, the reveal and the buttons every page of the site shares. */
+/* These rules sit in the "site" layer, above Tailwind's layers and below
+   every page part, which is not layered. A part can then restyle a shared
+   class with a plain selector, whatever order the stylesheets load in. */
+@layer theme, base, components, utilities, site, app;
+
+@layer site {
+  .bh-wrap {
+    width: var(--wrap);
+    margin-inline: auto;
+  }
+  .bh-section {
+    padding: clamp(88px, 11vw, 160px) 0;
+  }
+  .bh-section + .bh-section {
+    border-top: 1px solid var(--line);
+  }
+
+  /* ── Type ─────────────────────────────────────────────────────────────── */
+  .bh-display {
+    margin: 0;
+    font-family: var(--font-bs-display), Georgia, serif;
+    font-weight: 760;
+    font-variation-settings:
+      "SOFT" 60,
+      "WONK" 0,
+      "opsz" 144;
+    letter-spacing: -0.035em;
+    line-height: 0.92;
+    text-wrap: balance;
+  }
+  .bh-display em {
+    font-style: italic;
+    font-weight: 620;
+    color: var(--accent);
+  }
+  .bh-h2 {
+    font-size: clamp(2.6rem, 6.2vw, 5.4rem);
+  }
+  .bh-h3 {
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+  }
+  .bh-lead {
+    margin: 0;
+    max-width: 32em;
+    font-size: clamp(1.08rem, 1.5vw, 1.25rem);
+    line-height: 1.5;
+    color: var(--fg-2);
+    text-wrap: pretty;
+  }
+  .bh-eyebrow {
+    display: inline-block;
+    margin: 0 0 18px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  /* Condensed capitals, for things that are signs: door plaques, thumbnails. */
+  .bh-sign {
+    font-family: var(--font-bs-label), "Arial Narrow", sans-serif;
+    font-weight: 700;
+    line-height: 0.92;
+    text-transform: uppercase;
+  }
+
+  /* ── Reveal: a short rise, no blur ────────────────────────────────────── */
+  .bh-reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 0.7s ease var(--d, 0ms),
+      transform 0.9s var(--ease) var(--d, 0ms);
+  }
+  .bh-reveal[data-in] {
+    opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bh-reveal {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+  }
+
+  /* ── Buttons ──────────────────────────────────────────────────────────── */
+  .bh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 52px;
+    padding: 0 1.6rem;
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    font: inherit;
+    font-weight: 650;
+    font-size: 1rem;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform 0.25s var(--ease),
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease;
+  }
+  .bh-btn:hover {
+    transform: translateY(-1px);
+  }
+  .bh-btn:active {
+    transform: translateY(1px);
+  }
+  .bh-btn:focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 3px;
+  }
+  .bh-btn[data-look="cream"] {
+    background: var(--cream);
+    color: #2a0710;
+  }
+  .bh-btn[data-look="cream"]:hover {
+    background: #fff;
+  }
+  .bh-btn[data-look="velvet"] {
+    background: var(--velvet);
+    color: #fff6ea;
+  }
+  .bh-btn[data-look="velvet"]:hover {
+    background: var(--velvet-hi);
+  }
+  .bh-btn[data-look="line"] {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--fg);
+  }
+  .bh-btn[data-look="line"]:hover {
+    border-color: var(--fg-3);
+  }
+  .bh-btn[data-size="sm"] {
+    min-height: 38px;
+    padding: 0 1rem;
+    font-size: 0.9rem;
+  }
+  /* A primary button and its quieter partner, side by side. */
+  .bh-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}

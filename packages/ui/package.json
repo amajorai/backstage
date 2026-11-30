@@ -7,8 +7,8 @@
     ".": {
       "default": "./src/index.ts"
     },
-    "./globals.css": {
-      "default": "./src/globals.css"
+    "./theme.css": {
+      "default": "./src/theme.css"
     },
     "./tailwind.css": {
       "default": "./src/tailwind.css"
@@ -18,6 +18,9 @@
     },
     "./sounds": {
       "default": "./src/lib/sounds.ts"
+    },
+    "./dialog-container": {
+      "default": "./src/lib/dialog-container.ts"
     },
     "./hooks/*": {
       "default": "./src/hooks/*.ts"

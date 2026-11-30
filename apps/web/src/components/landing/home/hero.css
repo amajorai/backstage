@@ -1,0 +1,77 @@
+/* ── Hero: a velvet curtain with the app standing in front of it ──────── */
+.bh-hero {
+  position: relative;
+  padding-top: 132px;
+  isolation: isolate;
+}
+.bh-hero-velvet {
+  position: absolute;
+  inset: 0 0 clamp(120px, 22vw, 300px);
+  z-index: -1;
+}
+/* A brass rail where the curtain meets the floor. */
+.bh-hero-velvet::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: linear-gradient(180deg, #f3cd7a, #a8771f);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.25);
+}
+.bh-hero-copy {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  grid-template-areas:
+    "eyebrow eyebrow"
+    "title side";
+  column-gap: clamp(32px, 5vw, 72px);
+  align-items: end;
+}
+.bh-hero-copy .bh-eyebrow {
+  grid-area: eyebrow;
+}
+.bh-hero-title {
+  grid-area: title;
+  font-size: clamp(3.4rem, 8.6vw, 8.4rem);
+  text-wrap: balance;
+}
+.bh-hero-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 0.6rem;
+}
+.bh-hero-meta {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: 0.92rem;
+}
+.bh-hero-stage {
+  margin-top: clamp(48px, 6vw, 80px);
+}
+.bh-hero-stage .bh-app {
+  animation: bh-rise 1.1s var(--ease) 0.15s both;
+}
+@keyframes bh-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bh-hero-stage .bh-app {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .bh-hero {
+    padding-top: 104px;
+  }
+  .bh-hero-copy {
+    grid-template-columns: 1fr;
+    grid-template-areas: "eyebrow" "title" "side";
+    row-gap: 24px;
+  }
+}

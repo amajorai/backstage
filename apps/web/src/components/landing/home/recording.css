@@ -1,0 +1,136 @@
+/* ── The sample recording ─────────────────────────────────────────────── */
+.bh-rec {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #fbfbfa;
+  color: #1c2230;
+  font-family: var(--font-bs-body), ui-sans-serif, system-ui, sans-serif;
+}
+.bh-rec-bar {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  height: 6.4cqw;
+  padding: 0 2cqw;
+  background: #eceae6;
+  border-bottom: 1px solid #dedad3;
+}
+.bh-rec-bar i {
+  width: 1.3cqw;
+  height: 1.3cqw;
+  border-radius: 50%;
+  background: #cfcac2;
+}
+.bh-rec-url {
+  margin-left: 2cqw;
+  flex: 0 1 46cqw;
+  padding: 0.7cqw 2cqw;
+  border-radius: 99px;
+  background: #fff;
+  color: #6b6f78;
+  font-size: 1.7cqw;
+}
+.bh-rec-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.bh-rec-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6cqw;
+  width: 21cqw;
+  padding: 2.6cqw 1.8cqw;
+  border-right: 1px solid #ebe8e2;
+  font-size: 1.75cqw;
+  color: #5d6370;
+}
+.bh-rec-side span {
+  padding: 0.9cqw 1.4cqw;
+  border-radius: 1cqw;
+}
+.bh-rec-side span[data-on] {
+  background: #f0ede7;
+  color: #1c2230;
+  font-weight: 600;
+}
+.bh-rec-logo {
+  display: grid;
+  place-items: center;
+  width: 4.4cqw;
+  height: 4.4cqw;
+  margin-bottom: 1.6cqw;
+  padding: 0 !important;
+  border-radius: 1.2cqw !important;
+  background: #14806e;
+  color: #fff;
+  font-weight: 700;
+}
+.bh-rec-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4cqw;
+  flex: 1;
+  padding: 3cqw 3.4cqw;
+}
+.bh-rec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bh-rec-head b {
+  display: block;
+  font-size: 3cqw;
+  letter-spacing: -0.02em;
+}
+.bh-rec-head small,
+.bh-rec-stats small {
+  color: #7a7f89;
+  font-size: 1.6cqw;
+}
+.bh-rec-btn {
+  padding: 1.1cqw 2.2cqw;
+  border-radius: 1cqw;
+  background: #1c2230;
+  color: #fff;
+  font-size: 1.7cqw;
+  font-weight: 600;
+}
+.bh-rec-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.6cqw;
+}
+.bh-rec-stats div {
+  padding: 1.8cqw 2cqw;
+  border: 1px solid #ebe8e2;
+  border-radius: 1.4cqw;
+  background: #fff;
+}
+.bh-rec-stats b {
+  display: block;
+  font-size: 3.2cqw;
+  letter-spacing: -0.02em;
+}
+.bh-rec-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.2cqw;
+  flex: 1;
+  padding: 2cqw;
+  border: 1px solid #ebe8e2;
+  border-radius: 1.4cqw;
+  background: #fff;
+}
+.bh-rec-chart span {
+  flex: 1;
+  border-radius: 0.6cqw 0.6cqw 0 0;
+  background: #d7dde6;
+}
+.bh-rec-chart span[data-hi] {
+  background: #14806e;
+}
