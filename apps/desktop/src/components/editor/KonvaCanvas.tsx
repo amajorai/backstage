@@ -19,6 +19,7 @@ import {
   renderSvgLayer,
   renderTextLayer,
 } from "@/components/editor/layer-renderers";
+import { dragEndPositions } from "@/lib/drag-commit";
 import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
 import type { SelectionSegments } from "@/lib/magic-select";
 import { registerTextMeasurer } from "@/lib/text-measure";
@@ -2523,15 +2524,23 @@ export function KonvaCanvas({
   );
 
   const handleDragEnd = useCallback(
-    (_e: Konva.KonvaEventObject<DragEvent>, _layerId: string) => {
+    (e: Konva.KonvaEventObject<DragEvent>, layerId: string) => {
       setSnapGuides({ vertical: [], horizontal: [] });
       const nodes = transformerRef.current?.nodes() || [];
-      nodes.forEach((node) => {
-        updateLayer(node.id(), { x: node.x(), y: node.y() });
-      });
+      // Shapes can be dragged before they are selected, so the dragged node
+      // is saved even when the transformer holds other nodes (B39)
+      const dragged =
+        e.target.id() === layerId
+          ? e.target
+          : (stageRef.current?.findOne(`#${layerId}`) ?? e.target);
+      const updates = dragEndPositions(
+        { id: layerId, x: dragged.x(), y: dragged.y() },
+        nodes.map((node) => ({ id: node.id(), x: node.x(), y: node.y() }))
+      );
+      useEditorStore.getState().updateLayersMap(updates);
       selectedNodesInitialPos.current = [];
     },
-    [updateLayer]
+    []
   );
 
   // Live reflow while a single text layer's transformer handle is dragged.
