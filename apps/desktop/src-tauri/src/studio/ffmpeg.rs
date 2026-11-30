@@ -1187,3 +1187,4 @@ mod job_object {
         }
     }
 }
+#[cfg(test)] #[path = "ffmpeg_tests.rs"] mod tests;

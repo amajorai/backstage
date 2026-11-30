@@ -610,3 +610,4 @@ mod platform {
         }
     }
 }
+#[cfg(test)] #[path = "cursor_tracker_tests.rs"] mod tests;

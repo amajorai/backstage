@@ -1686,3 +1686,5 @@ mod reveal_tests {
         assert!(!is_revealable_path(&PathBuf::from("clip.mp4")));
     }
 }
+
+#[cfg(test)] #[path = "export_tests.rs"] mod tests;

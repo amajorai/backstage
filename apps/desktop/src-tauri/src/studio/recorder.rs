@@ -1230,3 +1230,4 @@ pub(crate) async fn shutdown(shared: SharedRecorder) {
     shared.generation.fetch_add(1, Ordering::SeqCst);
     publish(&shared, Phase::Idle, None);
 }
+#[cfg(test)] #[path = "recorder_tests.rs"] mod tests;
