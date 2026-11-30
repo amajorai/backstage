@@ -14,12 +14,11 @@ import { DeviceSelect } from "@/studio/recorder/DeviceSelect";
 import { LevelMeter } from "@/studio/recorder/LevelMeter";
 import { SourcePicker } from "@/studio/recorder/SourcePicker";
 import { useMediaDevices } from "@/studio/recorder/use-media-devices";
-import {
-  type CountdownSeconds,
-  type RecorderFps,
-  recorderStore,
-  useRecorder,
-} from "@/studio/stores/recorder-store";
+import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
+import type {
+  CountdownSeconds,
+  RecorderFps,
+} from "@/studio/stores/recorder-store/types";
 
 interface RecorderSetupProps {
   capabilities: CaptureCapabilities;

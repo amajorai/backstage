@@ -11,14 +11,8 @@ import type {
   FinishRecordingOutput,
 } from "@/studio/recorder/finish-recording";
 import type { WebviewTracks } from "@/studio/recorder/use-webview-tracks";
-import {
-  createRecorderStore,
-  type RecorderDeps,
-} from "@/studio/stores/recorder-store";
-
-// ---------------------------------------------------------------------------
-// Fakes
-// ---------------------------------------------------------------------------
+import { createRecorderStore } from "@/studio/stores/recorder-store";
+import type { RecorderDeps } from "@/studio/stores/recorder-store/types";
 
 export interface FakeTrack {
   stopped: boolean;
@@ -91,6 +85,14 @@ export const status = (
   elapsedMs: 1000,
   droppedFrames,
 });
+
+/** Choices for `startTake`; unset ones keep the store default. */
+interface TakeOptions {
+  camera?: string;
+  fps?: 30 | 60;
+  systemAudio?: boolean;
+  session?: RecordingSession;
+}
 
 export const setup = (overrides: Partial<RecorderDeps> = {}) => {
   const log: string[] = [];
@@ -180,8 +182,28 @@ export const setup = (overrides: Partial<RecorderDeps> = {}) => {
     ...overrides,
   };
   const store = createRecorderStore(deps);
+  const state = () => store.getState();
   return {
-    store,
+    state,
+    /** Opens the dialog and starts a take with no countdown; resolves when recording. */
+    startTake: async (options: TakeOptions = {}) => {
+      state().openSetup();
+      if (options.camera) {
+        state().setCameraDeviceId(options.camera);
+        await flush();
+      }
+      state().setTarget(TARGET);
+      if (options.fps) {
+        state().setFps(options.fps);
+      }
+      state().setCountdownSeconds(0);
+      if (options.systemAudio !== undefined) {
+        state().setSystemAudio(options.systemAudio);
+      }
+      const started = state().start();
+      session.resolve(options.session ?? SESSION);
+      await started;
+    },
     log,
     opened,
     startCalls,
