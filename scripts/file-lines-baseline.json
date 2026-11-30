@@ -50,8 +50,5 @@
   "apps/desktop/src/studio/stores/recorder-store.ts": 813,
   "apps/desktop/src/studio/stores/video-editor-store.ts": 698,
   "apps/server/src/routes/polar.ts": 560,
-  "apps/web/src/components/landing/acts.tsx": 1024,
-  "apps/web/src/styles/landing.css": 2663,
-  "apps/web/src/styles/stage-pages.css": 623,
   "packages/ui/src/components/ui/sidebar.tsx": 721
 }
