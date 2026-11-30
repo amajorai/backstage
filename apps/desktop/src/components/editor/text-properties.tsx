@@ -8,7 +8,10 @@ import {
   Strikethrough,
   Underline,
 } from "lucide-react";
-import { ColorField } from "@/components/editor/fields/color-field";
+import {
+  ColorField,
+  FillStrokeFields,
+} from "@/components/editor/fields/color-field";
 import {
   Field,
   FieldHeader,
@@ -138,22 +141,13 @@ export function TextProperties({
         </Field>
       </div>
 
-      {/* Color + Stroke */}
-      <div className="flex gap-2">
-        <Field className="flex-1" label="Color">
-          <ColorField
-            onChange={(fill) => onUpdate({ fill })}
-            value={layer.fill}
-          />
-        </Field>
-        <Field className="flex-1" label="Border">
-          <ColorField
-            emptyValue="#00000000"
-            onChange={(stroke) => onUpdate({ stroke })}
-            value={layer.stroke}
-          />
-        </Field>
-      </div>
+      <FillStrokeFields
+        fill={layer.fill}
+        fillLabel="Color"
+        onUpdate={onUpdate}
+        stroke={layer.stroke}
+        strokeLabel="Border"
+      />
 
       <SliderRow
         label="Border Width"

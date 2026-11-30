@@ -5,6 +5,7 @@ import {
   swatchStyle,
 } from "@/components/ui/color-picker/swatch-style";
 import { cn } from "@/lib/utils";
+import { Field } from "./field-rows";
 
 interface ColorSwatchProps {
   color: string;
@@ -65,5 +66,40 @@ export function ColorField({
       </ColorPickerTrigger>
       <ColorPickerPanel />
     </ColorPicker>
+  );
+}
+
+interface FillStrokeFieldsProps {
+  fill: string;
+  stroke: string | undefined;
+  fillLabel: string;
+  strokeLabel: string;
+  onUpdate: (updates: { fill: string } | { stroke: string }) => void;
+}
+
+/** Fill and stroke colors side by side; an unset stroke shows "None". */
+export function FillStrokeFields({
+  fill,
+  stroke,
+  fillLabel,
+  strokeLabel,
+  onUpdate,
+}: FillStrokeFieldsProps) {
+  return (
+    <div className="flex gap-2">
+      <Field className="flex-1" label={fillLabel}>
+        <ColorField
+          onChange={(next) => onUpdate({ fill: next })}
+          value={fill}
+        />
+      </Field>
+      <Field className="flex-1" label={strokeLabel}>
+        <ColorField
+          emptyValue="#00000000"
+          onChange={(next) => onUpdate({ stroke: next })}
+          value={stroke}
+        />
+      </Field>
+    </div>
   );
 }

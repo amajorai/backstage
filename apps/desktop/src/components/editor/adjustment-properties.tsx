@@ -3,6 +3,7 @@ import { Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { SliderRow } from "@/components/editor/fields/field-rows";
 import { PillToggle } from "@/components/editor/fields/toggle-buttons";
+import { hasNoAdjustments } from "@/lib/adjustments";
 import * as sounds from "@/lib/sounds";
 import {
   DEFAULT_ADJUSTMENTS,
@@ -41,20 +42,6 @@ const TOGGLES: {
   { key: "sepia", label: "Sepia" },
   { key: "invert", label: "Invert" },
 ];
-
-function isDefault(adj: LayerAdjustments): boolean {
-  return (
-    adj.brightness === 0 &&
-    adj.contrast === 0 &&
-    adj.hue === 0 &&
-    adj.saturation === 0 &&
-    adj.blur === 0 &&
-    (adj.sharpen ?? 0) === 0 &&
-    !adj.invert &&
-    !adj.sepia &&
-    !adj.grayscale
-  );
-}
 
 export function AdjustmentProperties({
   adjustments,
@@ -102,7 +89,7 @@ export function AdjustmentProperties({
               Auto
             </Button>
           )}
-          {!isDefault(adjustments) && (
+          {!hasNoAdjustments(adjustments) && (
             <Button
               className="h-6 gap-1 px-2 text-xs"
               onClick={() => {

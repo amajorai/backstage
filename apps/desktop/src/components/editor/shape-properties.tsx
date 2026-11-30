@@ -1,6 +1,6 @@
-﻿import { ColorField } from "@/components/editor/fields/color-field";
+﻿import { FillStrokeFields } from "@/components/editor/fields/color-field";
 import { CornerRadiusField } from "@/components/editor/fields/corner-radius-field";
-import { Field, SliderRow } from "@/components/editor/fields/field-rows";
+import { SliderRow } from "@/components/editor/fields/field-rows";
 import type { Layer, ShapeLayer } from "@/stores/use-editor-store";
 
 interface ShapePropertiesProps {
@@ -12,21 +12,13 @@ export function ShapeProperties({ layer, onUpdate }: ShapePropertiesProps) {
   const innerRadius = Math.round((layer.innerRadiusRatio ?? 0.5) * 100);
   return (
     <>
-      <div className="flex gap-2">
-        <Field className="flex-1" label="Fill">
-          <ColorField
-            onChange={(fill) => onUpdate({ fill })}
-            value={layer.fill}
-          />
-        </Field>
-        <Field className="flex-1" label="Stroke">
-          <ColorField
-            emptyValue="#00000000"
-            onChange={(stroke) => onUpdate({ stroke })}
-            value={layer.stroke}
-          />
-        </Field>
-      </div>
+      <FillStrokeFields
+        fill={layer.fill}
+        fillLabel="Fill"
+        onUpdate={onUpdate}
+        stroke={layer.stroke}
+        strokeLabel="Stroke"
+      />
       <SliderRow
         label="Stroke Width"
         max={20}
