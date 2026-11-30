@@ -1,7 +1,13 @@
 "use client";
 
 import Lottie, { type LottieRefCurrentProps } from "lottie-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { spiralFastData, spiralSlowData } from "./spiral-loader-data";
 import { cn } from "./utils/cn";
 
@@ -69,38 +75,60 @@ export function SpiralLoader({ size = 16, className }: SpiralLoaderProps) {
       className={cn("relative shrink-0", className)}
       style={{ width: size, height: size }}
     >
-      <div
-        className={cn(
-          "absolute inset-0 transition-opacity duration-75",
-          needsInvert && "invert",
-          phase === "fast" ? "opacity-100" : "opacity-0"
-        )}
-      >
-        <Lottie
-          animationData={spiralFastData}
-          autoplay={true}
-          loop={false}
-          lottieRef={fastRef}
-          onComplete={handleFastComplete}
-          style={{ width: "100%", height: "100%" }}
-        />
-      </div>
-      <div
-        className={cn(
-          "absolute inset-0 transition-opacity duration-75",
-          needsInvert && "invert",
-          phase === "slow" ? "opacity-100" : "opacity-0"
-        )}
-      >
-        <Lottie
-          animationData={spiralSlowData}
-          autoplay={false}
-          loop={false}
-          lottieRef={slowRef}
-          onComplete={handleSlowComplete}
-          style={{ width: "100%", height: "100%" }}
-        />
-      </div>
+      <SpiralPhaseLayer
+        animationData={spiralFastData}
+        autoplay={true}
+        invert={needsInvert}
+        lottieRef={fastRef}
+        onComplete={handleFastComplete}
+        visible={phase === "fast"}
+      />
+      <SpiralPhaseLayer
+        animationData={spiralSlowData}
+        autoplay={false}
+        invert={needsInvert}
+        lottieRef={slowRef}
+        onComplete={handleSlowComplete}
+        visible={phase === "slow"}
+      />
+    </div>
+  );
+}
+
+interface SpiralPhaseLayerProps {
+  animationData: typeof spiralFastData;
+  autoplay: boolean;
+  invert: boolean;
+  lottieRef: RefObject<LottieRefCurrentProps | null>;
+  onComplete: () => void;
+  visible: boolean;
+}
+
+/** One phase of the spiral, stacked over the other and faded in when active. */
+function SpiralPhaseLayer({
+  animationData,
+  autoplay,
+  invert,
+  lottieRef,
+  onComplete,
+  visible,
+}: SpiralPhaseLayerProps) {
+  return (
+    <div
+      className={cn(
+        "absolute inset-0 transition-opacity duration-75",
+        invert && "invert",
+        visible ? "opacity-100" : "opacity-0"
+      )}
+    >
+      <Lottie
+        animationData={animationData}
+        autoplay={autoplay}
+        loop={false}
+        lottieRef={lottieRef}
+        onComplete={onComplete}
+        style={{ width: "100%", height: "100%" }}
+      />
     </div>
   );
 }
