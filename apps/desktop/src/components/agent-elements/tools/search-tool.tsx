@@ -2,18 +2,19 @@ import { IconFileText } from "@tabler/icons-react";
 import { memo } from "react";
 import { useToolComplete } from "../hooks/use-tool-complete";
 import type { SourceType } from "../icons/source-icons";
-import type { StepState, TimelineStep } from "../types/timeline";
+import type { StepState, ToolCallStep } from "../types/timeline";
 import { cn } from "../utils/cn";
 import {
-  mapToolInvocationToStep,
-  mapToolStateToStepState,
+  mapToolPartToStep,
+  type StreamedToolPart,
+  toolNameFromPart,
 } from "../utils/tool-adapters";
 import { ToolRowBase } from "./tool-row-base";
 
 export type SearchResult = { source: SourceType; title: string; date: string };
 
 export type SearchGroupRichProps = {
-  toolSteps: Extract<TimelineStep, { type: "tool-call" }>[];
+  toolSteps: ToolCallStep[];
   stepStates: Record<string, StepState>;
   onStepComplete: (id: string) => void;
   results?: SearchResult[];
@@ -37,11 +38,7 @@ export function SearchGroupRich({
   // label. Once results arrive the panel becomes meaningful.
   const hasExpandableContent = totalResults > 0;
 
-  function CompleteTracker({
-    step,
-  }: {
-    step: Extract<TimelineStep, { type: "tool-call" }>;
-  }) {
+  function CompleteTracker({ step }: { step: ToolCallStep }) {
     useToolComplete(stepStates[step.id] === "animating", step.duration, () =>
       onStepComplete(step.id)
     );
@@ -97,16 +94,7 @@ export function SearchGroupRich({
 }
 
 export type SearchToolProps = {
-  part: {
-    id?: string;
-    toolCallId?: string;
-    type?: string;
-    state?: string;
-    input?: Record<string, unknown>;
-    args?: Record<string, unknown>;
-    output?: Record<string, unknown>;
-    result?: Record<string, unknown>;
-  };
+  part: StreamedToolPart;
   results?: SearchResult[];
   defaultOpen?: boolean;
 };
@@ -137,23 +125,10 @@ export const SearchTool = memo(function SearchTool({
   results,
   defaultOpen,
 }: SearchToolProps) {
-  const step = mapToolInvocationToStep(part.toolCallId ?? part.id ?? "search", {
-    toolName: part.type?.replace("tool-", "") || "WebSearch",
-    args: part.input ?? part.args ?? {},
-    state:
-      part.state === "output-available"
-        ? "result"
-        : part.state === "input-streaming"
-          ? "partial-call"
-          : "call",
-    result: part.output ?? part.result,
-  });
-  const stepState = mapToolStateToStepState(
-    part.state === "output-available"
-      ? "result"
-      : part.state === "input-streaming"
-        ? "partial-call"
-        : "call"
+  const { step, stepState } = mapToolPartToStep(
+    part,
+    toolNameFromPart(part, "WebSearch"),
+    "search"
   );
   const stepStates = { [step.id]: stepState };
   const noop = () => {};

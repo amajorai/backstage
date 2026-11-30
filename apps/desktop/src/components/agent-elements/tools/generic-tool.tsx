@@ -1,11 +1,11 @@
 import type React from "react";
 import { memo } from "react";
 import { useToolComplete } from "../hooks/use-tool-complete";
-import type { StepState, TimelineStep } from "../types/timeline";
+import type { StepState, ToolCallStep } from "../types/timeline";
 import { ToolRowBase } from "./tool-row-base";
 
 export type GenericToolRowProps = {
-  step: Extract<TimelineStep, { type: "tool-call" }>;
+  step: ToolCallStep;
   state: StepState;
   onComplete: () => void;
 };
