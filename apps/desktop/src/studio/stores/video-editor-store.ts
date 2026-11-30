@@ -2,8 +2,10 @@
 // handed down through `VideoEditorProvider`, never a global singleton: two
 // video tabs each have their own store, history and autosave timer.
 //
-// Every change to the edit goes through the undo history (`lib/history.ts`).
-// A drag wraps its updates in `begin()` / `end(label)` so it is one undo step.
+// Every change to the edit goes through an edit engine (`lib/edit-engine.ts`):
+// solo, the undo history (`lib/history.ts`); in a collaboration session, the
+// shared document (`collab/`), set with `setEditEngine`. A drag wraps its
+// updates in `begin()` / `end(label)` so it is one undo step.
 
 import {
   createContext,
@@ -13,9 +15,14 @@ import {
   useEffect,
 } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
+import type { RemotePeer, SessionStatus } from "@/collab/session";
 import { logger } from "@/lib/logger";
 import { type CursorSampler, createCursorSampler } from "@/studio/lib/cursor";
-import { UndoHistory } from "@/studio/lib/history";
+import {
+  createLocalEditEngine,
+  type EditEngine,
+} from "@/studio/lib/edit-engine";
+import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
 import { saveProject } from "@/studio/lib/project-storage";
 import {
@@ -70,6 +77,19 @@ export interface EditorMediaUrls {
   systemAudio: string | null;
 }
 
+/**
+ * What the UI shows of a collaboration session: who is here and where they
+ * are. Ephemeral, never saved. Null when there is no session (always, solo).
+ */
+export interface EditorCollabView {
+  role: "host" | "guest";
+  status: SessionStatus;
+  /** The other people in the session, with their presence. */
+  peers: readonly RemotePeer[];
+  /** Why the session failed (an incompatible app version), or null. */
+  error: string | null;
+}
+
 /** Which part of a zoom segment a drag moves. */
 export type ZoomDragMode = "move" | "start" | "end";
 
@@ -104,6 +124,8 @@ export interface VideoEditorState {
   canRedo: boolean;
   undoLabel: string | null;
   redoLabel: string | null;
+  /** The collaboration session, or null (solo). */
+  collab: EditorCollabView | null;
 
   // Transport and view
   setPlayhead: (outputMs: number) => void;
@@ -122,6 +144,14 @@ export interface VideoEditorState {
   redo: () => void;
   /** Applies any change to the edit as one history entry (or part of a transaction). */
   applyEdit: (recipe: (edit: VideoEdit) => VideoEdit, label: string) => void;
+
+  // Collaboration (see `collab/video-editor-collab.ts`)
+  /**
+   * Moves editing onto `engine` (a collaboration session's shared edit), or
+   * back to a fresh solo history of the current edit with null.
+   */
+  setEditEngine: (engine: EditEngine | null) => void;
+  setCollabView: (view: EditorCollabView | null) => void;
 
   // Settings
   updateFrame: (patch: Partial<FrameStyle>, label?: string) => void;
@@ -239,7 +269,8 @@ export const createVideoEditorStore = (
   const saveFn = options.saveFn ?? saveProject;
   const autosaveDelayMs = options.autosaveDelayMs ?? AUTOSAVE_DELAY_MS;
   const sourceDurationMs = options.project.sources.display.durationMs;
-  const history = new UndoHistory<VideoEdit>(options.project.edit);
+  let engine: EditEngine = createLocalEditEngine(options.project.edit);
+  let unsubscribeEngine: () => void = () => undefined;
   const sampler = createCursorSampler(cursorTrack, sourceDurationMs);
 
   let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -248,10 +279,10 @@ export const createVideoEditorStore = (
 
   return createStore<VideoEditorState>()((set, get) => {
     const historyFlags = () => ({
-      canUndo: history.canUndo,
-      canRedo: history.canRedo,
-      undoLabel: history.undoLabel,
-      redoLabel: history.redoLabel,
+      canUndo: engine.canUndo,
+      canRedo: engine.canRedo,
+      undoLabel: engine.undoLabel,
+      redoLabel: engine.redoLabel,
     });
 
     const clearAutosave = (): void => {
@@ -313,9 +344,9 @@ export const createVideoEditorStore = (
       }, autosaveDelayMs);
     };
 
-    /** Mirrors the history into the state after any change of the present. */
-    const syncFromHistory = (changed: boolean): void => {
-      const edit = history.present;
+    /** Mirrors the engine into the state after any change of the present. */
+    const syncFromEngine = (changed: boolean): void => {
+      const edit = engine.present;
       const duration = outputDuration(edit.clips);
       const { playheadMs, selection } = get();
       set({
@@ -325,16 +356,9 @@ export const createVideoEditorStore = (
         ...historyFlags(),
       });
       // Inside a drag the autosave waits for `end()`.
-      if (changed && !history.inTransaction) {
+      if (changed && !engine.inTransaction) {
         set({ dirty: true, saveState: "pending" });
         scheduleAutosave();
-      }
-    };
-
-    const commit = (next: VideoEdit, label: string): void => {
-      const changed = history.commit(next, label);
-      if (changed) {
-        syncFromHistory(true);
       }
     };
 
@@ -342,13 +366,27 @@ export const createVideoEditorStore = (
       recipe: (edit: VideoEdit) => VideoEdit,
       label: string
     ): void => {
-      commit(recipe(history.present), label);
+      if (engine.apply(recipe, label)) {
+        syncFromEngine(true);
+      }
+    };
+
+    const setEditEngine = (next: EditEngine | null): void => {
+      // A drag that is still open ends here, on the engine it began on.
+      while (engine.inTransaction) {
+        engine.end("Edit");
+      }
+      unsubscribeEngine();
+      const before = get().edit;
+      engine = next ?? createLocalEditEngine(before);
+      unsubscribeEngine = engine.subscribe(() => syncFromEngine(true));
+      syncFromEngine(!deepEqual(before, engine.present));
     };
 
     return {
       projectDir,
       project: options.project,
-      edit: history.present,
+      edit: engine.present,
       cursorTrack,
       media: options.media,
       sampler,
@@ -362,6 +400,7 @@ export const createVideoEditorStore = (
       saveState: "saved",
       saveError: null,
       ...historyFlags(),
+      collab: null,
 
       setPlayhead: (outputMs) => {
         const duration = outputDuration(get().edit.clips);
@@ -421,11 +460,11 @@ export const createVideoEditorStore = (
       },
 
       begin: () => {
-        history.begin();
+        engine.begin();
         set(historyFlags());
       },
       end: (label) => {
-        const added = history.end(label);
+        const added = engine.end(label);
         set(historyFlags());
         if (added) {
           set({ dirty: true, saveState: "pending" });
@@ -433,18 +472,18 @@ export const createVideoEditorStore = (
         }
       },
       undo: () => {
-        const next = history.undo();
-        if (next) {
-          syncFromHistory(true);
+        if (engine.undo()) {
+          syncFromEngine(true);
         }
       },
       redo: () => {
-        const next = history.redo();
-        if (next) {
-          syncFromHistory(true);
+        if (engine.redo()) {
+          syncFromEngine(true);
         }
       },
       applyEdit,
+      setEditEngine,
+      setCollabView: (view) => set({ collab: view }),
 
       updateFrame: (patch, label = "Change frame") =>
         applyEdit(
