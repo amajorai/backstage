@@ -1,5 +1,6 @@
 import { sileo } from "sileo";
 import { create } from "zustand";
+import { generateColorBackground } from "@/lib/color-background";
 import { useGalleryStore } from "./use-gallery-store";
 
 export type QueueItemStatus = "pending" | "processing" | "done" | "error";
@@ -90,33 +91,8 @@ export const useBackgroundRemovalQueue = create<BackgroundRemovalQueueState>()(
         let outputName: string;
 
         if (pendingItem.operation === "add-color-bg") {
-          const { getGeminiApiKey } = await import("@/lib/gemini-store");
-          const apiKey = await getGeminiApiKey();
-          if (!apiKey) {
-            throw new Error(
-              "Gemini API key not set. Add it in Settings → API Keys."
-            );
-          }
-          const { generateImageWithGemini, base64ToDataUrl } = await import(
-            "@/lib/gemini-image"
-          );
-          const { useAppSettingsStore } = await import(
-            "@/stores/use-app-settings-store"
-          );
-          const model = useAppSettingsStore.getState()
-            .bgRemovalGeminiModel as import("@/lib/gemini-image").GeminiImageModel;
           const color = pendingItem.color ?? "#ffffff";
-          const prompt = `Replace the background of this image with a solid flat ${color} color. Keep the subject exactly as-is. Output the full image with the new solid color background.`;
-          const geminiResult = await generateImageWithGemini(
-            apiKey,
-            model,
-            prompt,
-            [fullImageUrl]
-          );
-          resultDataUrl = base64ToDataUrl(
-            geminiResult.imageBase64,
-            geminiResult.mimeType
-          );
+          resultDataUrl = await generateColorBackground(fullImageUrl, color);
           outputName = `${pendingItem.name} (${color} bg)`;
         } else {
           const { runBgRemovalPipeline } = await import(

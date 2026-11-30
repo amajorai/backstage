@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
+import { encodeGalleryDrag } from "@/components/gallery/folder-moves";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
 import { ThumbnailActionButtons } from "@/components/gallery/ThumbnailActionButtons";
 import { setDragPreview } from "@/lib/drag-preview";
@@ -196,7 +197,10 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
               isSelectionMode && selectedIds.has(thumbnail.id)
                 ? Array.from(selectedIds)
                 : [thumbnail.id];
-            e.dataTransfer.setData("text/plain", `t:${JSON.stringify(ids)}`);
+            e.dataTransfer.setData(
+              "text/plain",
+              encodeGalleryDrag({ kind: "thumbnails", ids })
+            );
             e.dataTransfer.effectAllowed = "move";
             setDragPreview(e.dataTransfer, {
               label:
