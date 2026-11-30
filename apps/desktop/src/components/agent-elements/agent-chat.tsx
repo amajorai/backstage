@@ -1,10 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { type SuggestionItem, Suggestions } from "./input/suggestions";
+import {
+  resolveSuggestions,
+  type SuggestionItem,
+  Suggestions,
+} from "./input/suggestions";
 import { InputBar } from "./input-bar";
 import { MessageList } from "./message-list";
-import type { AgentChatProps } from "./types";
+import type { QuestionConfig } from "./question/question-prompt";
+import type { QuestionToolPart } from "./question/question-tool";
+import type { AgentChatProps, QuestionBarConfig } from "./types";
 import { cn } from "./utils/cn";
 
 export function AgentChat({
@@ -84,24 +90,13 @@ export function AgentChat({
       questionBar={
         pendingQuestion
           ? {
-              id: pendingQuestion.id,
-              questions: pendingQuestion.questions,
-              questionIndex: pendingQuestion.questionIndex,
-              totalQuestions: pendingQuestion.totalQuestions,
-              onPreviousQuestion: pendingQuestion.onPreviousQuestion,
-              onNextQuestion: pendingQuestion.onNextQuestion,
-              submitLabel: pendingQuestion.submitLabel,
-              skipLabel: pendingQuestion.skipLabel,
-              allowSkip: pendingQuestion.allowSkip,
+              ...pendingQuestion,
               onSubmit: (answer) => {
+                const { questions, questionIndex, toolCallId } =
+                  pendingQuestion;
                 questionTool?.onAnswer?.({
-                  toolCallId: pendingQuestion.toolCallId,
-                  question:
-                    pendingQuestion.questions[
-                      pendingQuestion.questionIndex
-                        ? pendingQuestion.questionIndex - 1
-                        : 0
-                    ],
+                  toolCallId,
+                  question: questions[questionIndex ? questionIndex - 1 : 0],
                   answer,
                 });
               },
@@ -184,59 +179,35 @@ export function AgentChat({
   );
 }
 
-function resolveSuggestions(suggestions: AgentChatProps["suggestions"]) {
-  if (Array.isArray(suggestions)) {
-    return {
-      items: suggestions,
-      className: undefined,
-      itemClassName: undefined,
-    };
-  }
-  return {
-    items: suggestions?.items ?? [],
-    className: suggestions?.className,
-    itemClassName: suggestions?.itemClassName,
-  };
-}
+/** A Question tool part as streamed; older agents send one `question`. */
+type StreamedQuestionPart = QuestionToolPart & {
+  input?: { question?: QuestionConfig };
+};
 
+type PendingQuestion = Omit<QuestionBarConfig, "onSubmit"> & {
+  toolCallId?: string;
+};
+
+/** The latest unanswered Question tool call, answered from the input bar. */
 function findPendingQuestion(
   messages: AgentChatProps["messages"],
   questionTool: AgentChatProps["questionTool"]
-) {
+): PendingQuestion | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
     if (message?.role !== "assistant") continue;
     const parts = message.parts ?? [];
     for (let p = parts.length - 1; p >= 0; p -= 1) {
-      const part = parts[p] as {
-        type?: string;
-        toolCallId?: string;
-        input?: {
-          questions?: import("./question/question-prompt").QuestionConfig[];
-          question?: import("./question/question-prompt").QuestionConfig;
-          questionIndex?: number;
-          totalQuestions?: number;
-          onPreviousQuestion?: () => void;
-          onNextQuestion?: () => void;
-          submitLabel?: string;
-          skipLabel?: string;
-          allowSkip?: boolean;
-        };
-        output?: {
-          answer?: import("./question/question-prompt").QuestionAnswer;
-        };
-      };
+      const part = parts[p] as StreamedQuestionPart;
       if (part?.type !== "tool-Question") continue;
       const input = part.input;
       const questions = input?.questions ?? [];
-      const firstQuestion = questions[0] ?? input?.question;
-      if (!firstQuestion) continue;
+      if (!(questions[0] ?? input?.question)) continue;
       if (part.output?.answer) return null;
       return {
         id: part.toolCallId ?? `question-${i}-${p}`,
         toolCallId: part.toolCallId,
         questions,
-        question: firstQuestion,
         questionIndex: input?.questionIndex,
         totalQuestions:
           input?.totalQuestions ??

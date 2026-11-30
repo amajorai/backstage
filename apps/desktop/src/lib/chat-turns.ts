@@ -20,7 +20,7 @@ export interface ChatTurnsState {
 }
 
 const UNEXPECTED_ERROR = "An unexpected error occurred. Please try again.";
-export const STOPPED_REPLY = "Stopped.";
+const STOPPED_REPLY = "Stopped.";
 
 /**
  * Transcript and turn state of an in-app assistant chat. Each send starts a
