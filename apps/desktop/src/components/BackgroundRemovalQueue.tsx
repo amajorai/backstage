@@ -20,6 +20,7 @@ export function BackgroundRemovalQueue() {
   return (
     <JobQueuePanel
       describe={describeOperation}
+      inlineDetail
       title="Processing Queue"
       useQueue={useBackgroundRemovalQueue}
     />

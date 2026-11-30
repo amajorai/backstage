@@ -23,6 +23,12 @@ type JobQueuePanelProps<Item extends JobItem> = {
   /** The queue store hook, for example useBackgroundRemovalQueue. */
   useQueue: <T>(selector: (state: JobQueueSlice<Item>) => T) => T;
   describe: (item: Item) => JobRowText;
+  /**
+   * Render the detail as an inline span on the panel's line height (taller
+   * rows, long text wraps) instead of a truncated text-xs line. The
+   * background removal queue has always looked this way.
+   */
+  inlineDetail?: boolean;
 };
 
 const statusIcons: Record<JobStatus, ReactNode> = {
@@ -67,6 +73,7 @@ export function JobQueuePanel<Item extends JobItem>({
   icon,
   useQueue,
   describe,
+  inlineDetail = false,
 }: JobQueuePanelProps<Item>) {
   const queue = useQueue((s) => s.queue);
   const removeFromQueue = useQueue((s) => s.removeFromQueue);
@@ -136,18 +143,21 @@ export function JobQueuePanel<Item extends JobItem>({
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     {statusIcons[item.status]}
                     <div className="min-w-0">
-                      <p className="truncate text-sm">{text.label}</p>
+                      <span className="block truncate text-sm">
+                        {text.label}
+                      </span>
                       {text.detail && (
-                        <p
+                        <span
                           className={cn(
-                            "truncate text-xs",
+                            "text-xs",
+                            !inlineDetail && "block truncate",
                             text.detailTone === "error"
                               ? "text-destructive"
                               : "text-muted-foreground"
                           )}
                         >
                           {text.detail}
-                        </p>
+                        </span>
                       )}
                     </div>
                   </div>
