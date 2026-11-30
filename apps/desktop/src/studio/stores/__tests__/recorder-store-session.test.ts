@@ -7,10 +7,13 @@ import {
   TARGET,
 } from "@/studio/stores/__tests__/recorder-store-fixtures";
 
+const cancelCount = (log: string[]): number =>
+  log.filter((entry) => entry === "cancelRecording").length;
+
 describe("recorder store: session", () => {
   test("start runs ffmpeg with the countdown, then records and trims the head", async () => {
     const t = setup();
-    const state = () => t.store.getState();
+    const { state } = t;
     state().openSetup();
     state().setCameraDeviceId("cam1");
     state().setMicrophoneDeviceId("mic1");
@@ -59,29 +62,24 @@ describe("recorder store: session", () => {
 
   test("no countdown trims nothing", async () => {
     const t = setup();
-    t.store.getState().openSetup();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
-    expect(t.store.getState().phase).toBe("recording");
-    expect(t.store.getState().countdownEndEpochMs).toBeNull();
-    await t.store.getState().stop();
+    await t.startTake();
+    expect(t.state().phase).toBe("recording");
+    expect(t.state().countdownEndEpochMs).toBeNull();
+    await t.state().stop();
     expect(t.finishInputs[0].headMs).toBe(0);
   });
 
   test("start needs a target", async () => {
     const t = setup();
-    t.store.getState().openSetup();
-    await t.store.getState().start();
+    t.state().openSetup();
+    await t.state().start();
     expect(t.startCalls).toHaveLength(0);
-    expect(t.store.getState().phase).toBe("setup");
+    expect(t.state().phase).toBe("setup");
   });
 
   test("cancel during the countdown cancels ffmpeg once it is up and keeps setup", async () => {
     const t = setup();
-    const state = () => t.store.getState();
+    const { state } = t;
     state().openSetup();
     state().setCameraDeviceId("cam1");
     await flush();
@@ -92,9 +90,7 @@ describe("recorder store: session", () => {
     expect(state().phase).toBe("setup");
     t.resolveSession();
     await Promise.all([started, cancelled]);
-    expect(t.log.filter((entry) => entry === "cancelRecording")).toHaveLength(
-      1
-    );
+    expect(cancelCount(t.log)).toBe(1);
     expect(t.log.some((entry) => entry.startsWith("tracks:"))).toBe(false);
     expect(state().phase).toBe("setup");
     // The dialog is still open, so the preview stream stays.
@@ -103,108 +99,86 @@ describe("recorder store: session", () => {
 
   test("cancel after the session exists stops the webview tracks first", async () => {
     const t = setup({ sleep: () => new Promise(() => undefined) });
-    t.store.getState().openSetup();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().start();
+    t.state().openSetup();
+    t.state().setTarget(TARGET);
+    t.state().start();
     t.resolveSession();
     await flush();
-    expect(t.store.getState().session).not.toBeNull();
-    await t.store.getState().cancelCountdown();
+    expect(t.state().session).not.toBeNull();
+    await t.state().cancelCountdown();
     expect(t.trackEvents).toEqual(["stop"]);
     expect(t.log.at(-1)).toBe("cancelRecording");
-    expect(t.store.getState().phase).toBe("setup");
+    expect(t.state().phase).toBe("setup");
   });
 
   test("a start that fails ends in error with a sentence and releases devices", async () => {
     const t = setup();
-    t.store.getState().openSetup();
-    t.store.getState().setMicrophoneDeviceId("mic1");
+    t.state().openSetup();
+    t.state().setMicrophoneDeviceId("mic1");
     await flush();
-    t.store.getState().setTarget(TARGET);
-    const started = t.store.getState().start();
+    t.state().setTarget(TARGET);
+    const started = t.state().start();
     t.rejectSession("ffmpeg is not installed");
     await started;
-    expect(t.store.getState().phase).toBe("error");
-    expect(t.store.getState().error).toBe(
+    expect(t.state().phase).toBe("error");
+    expect(t.state().error).toBe(
       "The recording could not start. ffmpeg is not installed"
     );
     expect(t.opened[0].tracks[0].stopped).toBe(true);
-    t.store.getState().openSetup();
-    expect(t.store.getState().phase).toBe("setup");
+    t.state().openSetup();
+    expect(t.state().phase).toBe("setup");
   });
 
   test("pause and resume follow the session, also when Rust changes it", async () => {
     const t = setup();
-    await t.store.getState().connect();
-    t.store.getState().openSetup();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
-    await t.store.getState().pause();
-    expect(t.store.getState().phase).toBe("paused");
-    await t.store.getState().resume();
-    expect(t.store.getState().phase).toBe("recording");
+    await t.state().connect();
+    await t.startTake();
+    await t.state().pause();
+    expect(t.state().phase).toBe("paused");
+    await t.state().resume();
+    expect(t.state().phase).toBe("recording");
     t.emit(status("paused"));
-    expect(t.store.getState().phase).toBe("paused");
+    expect(t.state().phase).toBe("paused");
     expect(t.trackEvents).toEqual(["pause", "resume", "pause"]);
   });
 
   test("discard cancels the session and releases everything", async () => {
     const t = setup();
-    t.store.getState().openSetup();
-    t.store.getState().setCameraDeviceId("cam1");
-    await flush();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
-    await t.store.getState().discard();
-    expect(t.store.getState().phase).toBe("idle");
+    await t.startTake({ camera: "cam1" });
+    await t.state().discard();
+    expect(t.state().phase).toBe("idle");
     expect(t.log.at(-1)).toBe("cancelRecording");
     expect(t.opened[0].tracks[0].stopped).toBe(true);
   });
 
   test("restart cancels the take and records again with the same setup and devices", async () => {
     const t = setup();
-    t.store.getState().openSetup();
-    t.store.getState().setCameraDeviceId("cam1");
-    await flush();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setFps(30);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
-    await t.store.getState().pause();
+    await t.startTake({ camera: "cam1", fps: 30 });
+    await t.state().pause();
     t.resetSession();
-    const restarted = t.store.getState().restart();
+    const restarted = t.state().restart();
     await flush();
     t.resolveSession({ ...SESSION, sessionId: "s2" });
     await restarted;
-    expect(t.store.getState().phase).toBe("recording");
-    expect(t.store.getState().session?.sessionId).toBe("s2");
-    expect(t.log.filter((entry) => entry === "cancelRecording")).toHaveLength(
-      1
-    );
+    expect(t.state().phase).toBe("recording");
+    expect(t.state().session?.sessionId).toBe("s2");
+    expect(cancelCount(t.log)).toBe(1);
     expect(t.startCalls).toHaveLength(2);
     expect(t.startCalls[1].target).toEqual(TARGET);
     expect(t.startCalls[1].fps).toBe(30);
     // The camera was not closed and opened again.
     expect(t.opened).toHaveLength(1);
     expect(t.opened[0].tracks[0].stopped).toBe(false);
-    expect(t.store.getState().cameraStream).toBe(t.opened[0].stream);
+    expect(t.state().cameraStream).toBe(t.opened[0].stream);
     expect(t.trackEvents).toContain("stop");
   });
 
   test("restart is ignored outside a running take", async () => {
     const t = setup();
-    t.store.getState().openSetup();
-    t.store.getState().setTarget(TARGET);
-    await t.store.getState().restart();
-    expect(t.store.getState().phase).toBe("setup");
+    t.state().openSetup();
+    t.state().setTarget(TARGET);
+    await t.state().restart();
+    expect(t.state().phase).toBe("setup");
     expect(t.log).not.toContain("cancelRecording");
   });
 
@@ -214,37 +188,25 @@ describe("recorder store: session", () => {
         throw new Error("busy");
       },
     });
-    t.store.getState().openSetup();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
-    await t.store.getState().restart();
-    expect(t.store.getState().phase).toBe("error");
-    expect(t.store.getState().error).toContain("could not be restarted");
+    await t.startTake();
+    await t.state().restart();
+    expect(t.state().phase).toBe("error");
+    expect(t.state().error).toContain("could not be restarted");
     expect(t.startCalls).toHaveLength(1);
   });
 
   test("a session that dies in Rust becomes an error and stops the devices", async () => {
     const t = setup();
-    await t.store.getState().connect();
-    await t.store.getState().connect();
+    await t.state().connect();
+    await t.state().connect();
     expect(t.hasListener()).toBe(true);
-    t.store.getState().openSetup();
-    t.store.getState().setCameraDeviceId("cam1");
-    await flush();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
+    await t.startTake({ camera: "cam1" });
     t.emit(status("idle"));
     await flush();
-    expect(t.store.getState().phase).toBe("error");
-    expect(t.store.getState().error).toContain("stopped unexpectedly");
+    expect(t.state().phase).toBe("error");
+    expect(t.state().error).toContain("stopped unexpectedly");
     expect(t.opened[0].tracks[0].stopped).toBe(true);
-    t.store.getState().teardown();
+    t.state().teardown();
     expect(t.hasListener()).toBe(false);
   });
 
@@ -254,29 +216,16 @@ describe("recorder store: session", () => {
         throw new Error("The recording is on disk in C:/rec/p1, but ...");
       },
     });
-    t.store.getState().openSetup();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
-    expect(await t.store.getState().stop()).toBeNull();
-    expect(t.store.getState().phase).toBe("error");
-    expect(t.store.getState().error).toContain("C:/rec/p1");
+    await t.startTake();
+    expect(await t.state().stop()).toBeNull();
+    expect(t.state().phase).toBe("error");
+    expect(t.state().error).toContain("C:/rec/p1");
   });
 
   test("a double stop writes one project", async () => {
     const t = setup();
-    t.store.getState().openSetup();
-    t.store.getState().setTarget(TARGET);
-    t.store.getState().setCountdownSeconds(0);
-    const started = t.store.getState().start();
-    t.resolveSession();
-    await started;
-    const [a, b] = await Promise.all([
-      t.store.getState().stop(),
-      t.store.getState().stop(),
-    ]);
+    await t.startTake();
+    const [a, b] = await Promise.all([t.state().stop(), t.state().stop()]);
     expect([a, b].filter(Boolean)).toHaveLength(1);
     expect(t.finishInputs).toHaveLength(1);
   });
@@ -284,11 +233,11 @@ describe("recorder store: session", () => {
   test("dropped frames are tracked from the status", () => {
     const t = setup();
     t.setClock(50_000);
-    t.store.getState().applyStatus(status("recording", 3));
-    expect(t.store.getState().dropped).toEqual({
+    t.state().applyStatus(status("recording", 3));
+    expect(t.state().dropped).toEqual({
       count: 3,
       lastIncreaseAtMs: 50_000,
     });
-    expect(t.store.getState().statusReceivedAtMs).toBe(50_000);
+    expect(t.state().statusReceivedAtMs).toBe(50_000);
   });
 });

@@ -12,6 +12,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { CircleCheck, FolderOpen, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
+import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -56,9 +57,6 @@ const QUALITY_OPTIONS = [
   { value: "standard", label: "Standard" },
   { value: "high", label: "High" },
 ] as const;
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 /** Runs the export with the project's cursor track; resolves with the plan. */
 const runExport = async (

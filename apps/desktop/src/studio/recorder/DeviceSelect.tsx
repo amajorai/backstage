@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useId } from "react";
 import * as sounds from "@/lib/sounds";
 import type { DeviceOption } from "@/studio/recorder/use-media-devices";
-import { SYSTEM_DEFAULT_DEVICE } from "@/studio/stores/recorder-store";
+import { SYSTEM_DEFAULT_DEVICE } from "@/studio/stores/recorder-store/setup";
 
 /** Select value of "none"; device ids are never this string. */
 const NONE_VALUE = "__none__";

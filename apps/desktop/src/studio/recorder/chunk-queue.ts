@@ -6,6 +6,8 @@
 // append is retried, and when it still fails the queue stops and reports the
 // error (a file with a hole would not play), it does not skip ahead.
 
+import { messageOf } from "@/lib/error-message";
+
 export interface ChunkSink {
   /** Opens the file and returns its handle id. */
   open: () => Promise<string>;
@@ -28,9 +30,6 @@ export interface ChunkQueue {
 
 /** Attempts per chunk before the queue gives up. */
 export const CHUNK_WRITE_ATTEMPTS = 2;
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 const toBytes = async (chunk: Blob): Promise<Uint8Array> =>
   new Uint8Array(await chunk.arrayBuffer());

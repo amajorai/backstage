@@ -3,14 +3,13 @@
 
 import { createHttpSource } from "@/studio/lib/frame-reader/http-source";
 import type { FrameReader, ReaderFrame } from "@/studio/lib/frame-reader/types";
+import { type ByteSource, readVideoTrack } from "@/studio/lib/mp4-demux";
 import {
-  type ByteSource,
   frameIndexAt,
   keyframeBefore,
-  type Mp4VideoTrack,
   presentationOrder,
-  readVideoTrack,
-} from "@/studio/lib/mp4-demux";
+} from "@/studio/lib/mp4-demux/sample-lookup";
+import type { Mp4VideoTrack } from "@/studio/lib/mp4-demux/track";
 
 /** Chunks allowed to wait inside the decoder before feeding pauses. */
 const MAX_DECODE_QUEUE = 4;

@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { sileo } from "sileo";
+import { messageOf } from "@/lib/error-message";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
@@ -144,9 +145,6 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
     </ContextMenu>
   );
 };
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 interface RecordingsShelfProps {
   /** The gallery search; recordings whose name does not match are hidden. */

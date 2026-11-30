@@ -8,6 +8,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
 import {
@@ -34,9 +35,6 @@ const STAGE_LABELS: Record<FfmpegProgress["stage"], string> = {
   verify: "Checking the fingerprint",
   extract: "Unpacking",
 };
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 const formatMegabytes = (bytes: number): string =>
   `${(bytes / 1_000_000).toFixed(1)} MB`;

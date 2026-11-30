@@ -1,6 +1,6 @@
 // Looking up samples by presentation time.
 
-import type { Mp4Sample } from "@/studio/lib/mp4-demux/types";
+import type { Mp4Sample } from "@/studio/lib/mp4-demux/track";
 
 /**
  * Index into `samples` of the frame on screen at `timeUs`: the one with the

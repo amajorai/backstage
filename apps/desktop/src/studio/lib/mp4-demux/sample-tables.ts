@@ -6,22 +6,20 @@ import { type Box, tableCount } from "@/studio/lib/mp4-demux/boxes";
 /** About nine hours at 60 frames per second. */
 const MAX_SAMPLES = 2_000_000;
 
-export interface SampleTables {
-  view: DataView;
-  stts: Box;
-  ctts: Box | null;
-  stsc: Box;
+/** The boxes that say where each sample's bytes are. */
+export interface SampleLayoutBoxes {
   stsz: Box;
+  stsc: Box;
+  /** `stco`, or `co64` with `largeOffsets`. */
   chunkOffsets: Box;
   largeOffsets: boolean;
-  stss: Box | null;
 }
 
 /** File offset and size of every sample, in decode order. */
 export const readSampleLayout = (
-  tables: SampleTables
+  view: DataView,
+  { stsz, stsc, chunkOffsets, largeOffsets }: SampleLayoutBoxes
 ): { offsets: Float64Array; sizes: Uint32Array } | null => {
-  const { view, stsz, stsc, chunkOffsets, largeOffsets } = tables;
   if (stsz.body + 12 > stsz.end) {
     return null;
   }
@@ -73,32 +71,49 @@ export const readSampleLayout = (
   return sample === sampleCount ? { offsets, sizes } : null;
 };
 
+/**
+ * Expands a run-length table of (sample count, value) entries such as `stts`
+ * and `ctts` into one value per sample, for the first `sampleCount` samples.
+ * `covered` is how many samples the table reached; null when it is cut short.
+ */
+export const expandRuns = (
+  view: DataView,
+  table: Box,
+  sampleCount: number,
+  signed: boolean
+): { values: Float64Array; covered: number } | null => {
+  const count = tableCount(view, table, 8);
+  if (count === null) {
+    return null;
+  }
+  const values = new Float64Array(sampleCount);
+  let sample = 0;
+  for (let index = 0; index < count && sample < sampleCount; index++) {
+    const at = table.body + 8 + index * 8;
+    const repeat = view.getUint32(at);
+    const value = signed ? view.getInt32(at + 4) : view.getUint32(at + 4);
+    const end = Math.min(sample + repeat, sampleCount);
+    values.fill(value, sample, end);
+    sample = end;
+  }
+  return { values, covered: sample };
+};
+
 /** Decode time and duration of every sample in media ticks. */
 export const readDecodeTimes = (
   view: DataView,
   stts: Box,
   sampleCount: number
 ): { times: Float64Array; durations: Float64Array } | null => {
-  const count = tableCount(view, stts, 8);
-  if (count === null) {
+  const runs = expandRuns(view, stts, sampleCount, false);
+  if (runs?.covered !== sampleCount) {
     return null;
   }
   const times = new Float64Array(sampleCount);
-  const durations = new Float64Array(sampleCount);
-  let sample = 0;
-  let time = 0;
-  for (let index = 0; index < count && sample < sampleCount; index++) {
-    const at = stts.body + 8 + index * 8;
-    const repeat = view.getUint32(at);
-    const delta = view.getUint32(at + 4);
-    for (let n = 0; n < repeat && sample < sampleCount; n++) {
-      times[sample] = time;
-      durations[sample] = delta;
-      time += delta;
-      sample += 1;
-    }
+  for (let sample = 1; sample < sampleCount; sample++) {
+    times[sample] = (times[sample - 1] ?? 0) + (runs.values[sample - 1] ?? 0);
   }
-  return sample === sampleCount ? { times, durations } : null;
+  return { times, durations: runs.values };
 };
 
 /** Presentation offset of every sample in media ticks (all zero without `ctts`). */
@@ -106,28 +121,11 @@ export const readCompositionOffsets = (
   view: DataView,
   ctts: Box | null,
   sampleCount: number
-): Float64Array | null => {
-  const result = new Float64Array(sampleCount);
-  if (!ctts) {
-    return result;
-  }
-  const count = tableCount(view, ctts, 8);
-  if (count === null) {
-    return null;
-  }
-  let sample = 0;
-  for (let index = 0; index < count && sample < sampleCount; index++) {
-    const at = ctts.body + 8 + index * 8;
-    const repeat = view.getUint32(at);
-    // Version 0 says unsigned, but writers store negative offsets there too.
-    const offset = view.getInt32(at + 4);
-    for (let n = 0; n < repeat && sample < sampleCount; n++) {
-      result[sample] = offset;
-      sample += 1;
-    }
-  }
-  return result;
-};
+): Float64Array | null =>
+  ctts
+    ? // Version 0 says unsigned, but writers store negative offsets there too.
+      (expandRuns(view, ctts, sampleCount, true)?.values ?? null)
+    : new Float64Array(sampleCount);
 
 /** Which samples are key frames. Without `stss` every sample is one. */
 export const readKeyframes = (

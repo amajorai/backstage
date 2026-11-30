@@ -4,8 +4,8 @@
 import { eventFromNativePhase } from "@/studio/recorder/recorder-phase";
 import { trackDroppedFrames } from "@/studio/recorder/recording-math";
 import type { RecorderContext } from "@/studio/stores/recorder-store/context";
-import type { DeviceControl } from "@/studio/stores/recorder-store/devices";
-import type { SessionControl } from "@/studio/stores/recorder-store/session-control";
+import type { RecorderSession } from "@/studio/stores/recorder-store/session";
+import type { RecorderSetup } from "@/studio/stores/recorder-store/setup";
 import type { RecorderState } from "@/studio/stores/recorder-store/types";
 
 export type StatusActions = Pick<
@@ -14,9 +14,9 @@ export type StatusActions = Pick<
 >;
 
 export const createStatusActions = (
-  { set, get, deps, runtime, move }: RecorderContext,
-  { releaseDevices }: DeviceControl,
-  { fail }: SessionControl
+  { set, get, deps, runtime, follow }: RecorderContext,
+  { releaseDevices }: RecorderSetup,
+  { fail }: RecorderSession
 ): StatusActions => ({
   applyStatus: (status) => {
     const now = deps.now();
@@ -26,12 +26,8 @@ export const createStatusActions = (
       dropped: trackDroppedFrames(get().dropped, status.droppedFrames, now),
     });
     const event = eventFromNativePhase(get().phase, status.phase);
-    if (event === "pause") {
-      runtime.tracks?.pause();
-      move("pause");
-    } else if (event === "resume") {
-      runtime.tracks?.resume();
-      move("resume");
+    if (event === "pause" || event === "resume") {
+      follow(event);
     } else if (event === "fail") {
       fail(
         "The recording stopped unexpectedly. The screen capture ended on its own, for example because the display was disconnected."

@@ -3,15 +3,13 @@
 // listing them is slower and the list goes stale quickly.
 
 import { useCallback, useEffect, useState } from "react";
+import { messageOf } from "@/lib/error-message";
 import {
   type CaptureDisplay,
   type CaptureWindow,
   listDisplays,
   listWindows,
 } from "@/studio/lib/native";
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export interface CaptureSources {
   displays: CaptureDisplay[];

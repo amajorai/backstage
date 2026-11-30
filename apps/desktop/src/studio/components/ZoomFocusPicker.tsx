@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useEffect, useRef } from "react";
 import { clamp } from "@/studio/lib/math";
+import { releaseVideo } from "@/studio/lib/media-element";
 import { useVideoEditor } from "@/studio/stores/video-editor-store";
 
 /** Arrow keys move the point by this fraction of the frame. */
@@ -49,8 +50,7 @@ export const ZoomFocusPicker = ({
     const video = videoRef.current;
     return () => {
       if (video) {
-        video.removeAttribute("src");
-        video.load();
+        releaseVideo(video);
       }
     };
   }, []);

@@ -1,9 +1,11 @@
 // One `trak` box: the codec of its sample entry, the edit list shift and the
-// samples with their times in microseconds.
+// samples with their times in microseconds. Also declares the track and sample
+// shapes the reader hands out.
 
 import {
   type Box,
   child,
+  descend,
   fourcc,
   readBoxes,
   readTimescale,
@@ -14,22 +16,39 @@ import {
   readDecodeTimes,
   readKeyframes,
   readSampleLayout,
-  type SampleTables,
 } from "@/studio/lib/mp4-demux/sample-tables";
-import type { Mp4Sample, Mp4VideoTrack } from "@/studio/lib/mp4-demux/types";
+
+export interface Mp4Sample {
+  /** Position of the frame's bytes in the file. */
+  offset: number;
+  size: number;
+  /** Decode time in microseconds. */
+  dtsUs: number;
+  /** Presentation time in microseconds, edit list applied. */
+  ptsUs: number;
+  durationUs: number;
+  keyframe: boolean;
+}
+
+interface CodecInfo {
+  /** WebCodecs codec string, for example `avc1.64002a`. */
+  codec: string;
+  /** The `avcC` record: `VideoDecoderConfig.description`. */
+  description: Uint8Array;
+  width: number;
+  height: number;
+}
+
+export interface Mp4VideoTrack extends CodecInfo {
+  /** In decode order, the order a decoder must be fed. */
+  samples: Mp4Sample[];
+}
 
 /** Bytes of a visual sample entry before its child boxes. */
 const VISUAL_SAMPLE_ENTRY_BYTES = 78;
 const MICROSECONDS = 1_000_000;
 
 const hexByte = (value: number): string => value.toString(16).padStart(2, "0");
-
-interface CodecInfo {
-  codec: string;
-  description: Uint8Array;
-  width: number;
-  height: number;
-}
 
 const readCodec = (view: DataView, stsd: Box): CodecInfo | null => {
   // version and flags (4), entry count (4), then the first sample entry.
@@ -69,8 +88,7 @@ const readEditShift = (
   mediaTimescale: number,
   movieTimescale: number
 ): number => {
-  const edts = child(view, trak, "edts");
-  const elst = edts ? child(view, edts, "elst") : null;
+  const elst = descend(view, trak, "edts", "elst");
   if (!elst) {
     return 0;
   }
@@ -104,11 +122,9 @@ export const readTrack = (
   trak: Box,
   movieTimescale: number
 ): Mp4VideoTrack | null => {
-  const mdia = child(view, trak, "mdia");
-  const hdlr = mdia ? child(view, mdia, "hdlr") : null;
-  const mdhd = mdia ? child(view, mdia, "mdhd") : null;
-  const minf = mdia ? child(view, mdia, "minf") : null;
-  const stbl = minf ? child(view, minf, "stbl") : null;
+  const hdlr = descend(view, trak, "mdia", "hdlr");
+  const mdhd = descend(view, trak, "mdia", "mdhd");
+  const stbl = descend(view, trak, "mdia", "minf", "stbl");
   if (!(hdlr && mdhd && stbl) || hdlr.body + 12 > hdlr.end) {
     return null;
   }
@@ -121,8 +137,7 @@ export const readTrack = (
   const stsc = child(view, stbl, "stsc");
   const stsz = child(view, stbl, "stsz");
   const stco = child(view, stbl, "stco");
-  const co64 = child(view, stbl, "co64");
-  const chunkOffsets = stco ?? co64;
+  const chunkOffsets = stco ?? child(view, stbl, "co64");
   if (!(timescale > 0 && stsd && stts && stsc && stsz && chunkOffsets)) {
     return null;
   }
@@ -130,24 +145,23 @@ export const readTrack = (
   if (!codec) {
     return null;
   }
-  const tables: SampleTables = {
-    view,
-    stts,
-    ctts: child(view, stbl, "ctts"),
-    stsc,
+  const layout = readSampleLayout(view, {
     stsz,
+    stsc,
     chunkOffsets,
     largeOffsets: stco === null,
-    stss: child(view, stbl, "stss"),
-  };
-  const layout = readSampleLayout(tables);
+  });
   if (!layout) {
     return null;
   }
   const count = layout.sizes.length;
   const decode = readDecodeTimes(view, stts, count);
-  const composition = readCompositionOffsets(view, tables.ctts, count);
-  const keyframes = readKeyframes(view, tables.stss, count);
+  const composition = readCompositionOffsets(
+    view,
+    child(view, stbl, "ctts"),
+    count
+  );
+  const keyframes = readKeyframes(view, child(view, stbl, "stss"), count);
   if (!(decode && composition && keyframes && keyframes[0] === 1)) {
     return null;
   }
