@@ -2,48 +2,26 @@
 
 import { PolarEmbedCheckout } from "@polar-sh/checkout/embed";
 import { useEffect, useState } from "react";
-import "@/styles/landing.css";
-import {
-  download as playDownload,
-  switchOff as playSwitchOff,
-  switchOn as playSwitchOn,
-} from "@/lib/sounds";
-import { Acts } from "./acts";
-import { Footer, Nav } from "./chrome";
-import { CurtainCall, Faq, HouseRules, Tickets } from "./closing";
-import { stageFonts } from "./fonts";
-import { Hero, Programme } from "./hero";
-import { DownloadEmailDialog, useGitHubStars, useMediaQuery } from "./kit";
+import { download as playDownload } from "@/lib/sounds";
+import { AgentsSection } from "./home/agents";
+import { DesignSection } from "./home/design";
+import { EditSection } from "./home/edit";
+import { Faq } from "./home/faq";
+import { Hero } from "./home/hero";
+import { LastCall } from "./home/last-call";
+import { Pricing } from "./home/pricing";
+import { Promises } from "./home/promises";
+import { RecordSection } from "./home/record";
+import { DownloadEmailDialog } from "./site/download-dialog";
+import { SiteFrame } from "./site/site-frame";
 
-type Theme = "dark" | "light";
-const THEME_KEY = "bs-house-lights";
-
+/** The home page: the product in four sections, then the price. */
 export default function LandingPage() {
-  const stars = useGitHubStars();
-  const systemLight = useMediaQuery("(prefers-color-scheme: light)");
-  const [theme, setTheme] = useState<Theme | null>(null);
   const [showDownload, setShowDownload] = useState(false);
 
   useEffect(() => {
     PolarEmbedCheckout.init();
-    const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === "dark" || saved === "light") {
-      setTheme(saved);
-    }
   }, []);
-
-  const lightsUp = (theme ?? (systemLight ? "light" : "dark")) === "light";
-
-  const toggleLights = () => {
-    const next: Theme = lightsUp ? "dark" : "light";
-    if (next === "light") {
-      playSwitchOn();
-    } else {
-      playSwitchOff();
-    }
-    setTheme(next);
-    window.localStorage.setItem(THEME_KEY, next);
-  };
 
   const openDownload = () => {
     playDownload();
@@ -51,24 +29,19 @@ export default function LandingPage() {
   };
 
   return (
-    <div className={`${stageFonts} bs-root`} data-theme={theme ?? undefined}>
-      <Nav
-        lightsUp={lightsUp}
-        onDownload={openDownload}
-        onToggleLights={toggleLights}
-        stars={stars}
-      />
-      <main>
+    <>
+      <SiteFrame cta={{ label: "Download", onClick: openDownload }}>
         <Hero onDownload={openDownload} />
-        <Programme />
-        <Acts />
-        <HouseRules />
-        <Tickets onDownload={openDownload} />
+        <RecordSection />
+        <EditSection />
+        <DesignSection />
+        <AgentsSection />
+        <Promises />
+        <Pricing onDownload={openDownload} />
         <Faq />
-        <CurtainCall onDownload={openDownload} />
-      </main>
-      <Footer lightsUp={lightsUp} onToggleLights={toggleLights} />
+        <LastCall onDownload={openDownload} />
+      </SiteFrame>
       <DownloadEmailDialog onOpenChange={setShowDownload} open={showDownload} />
-    </div>
+    </>
   );
 }

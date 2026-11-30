@@ -1,0 +1,84 @@
+/* ── A product section: words beside a working demo ───────────────────── */
+.bh-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: center;
+}
+.bh-feature[data-flip] .bh-feature-copy {
+  order: 2;
+}
+.bh-feature-copy .bh-h2 {
+  margin-bottom: 28px;
+}
+.bh-feature-text {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.bh-feature[data-wide] {
+  grid-template-columns: 1fr;
+  gap: 56px;
+}
+.bh-feature[data-wide] .bh-feature-copy {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  column-gap: clamp(32px, 5vw, 80px);
+  align-items: end;
+}
+.bh-feature[data-wide] .bh-feature-copy .bh-eyebrow {
+  grid-column: 1 / -1;
+}
+.bh-feature[data-wide] .bh-feature-copy .bh-h2 {
+  margin-bottom: 0;
+}
+.bh-points {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.bh-points li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 550;
+}
+.bh-points li::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--velvet);
+  transform: translateY(-1px) rotate(45deg);
+}
+/* A demo standing on one of the editor's own backgrounds. */
+.bh-feature-set {
+  padding: clamp(16px, 3.4vw, 48px);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.bh-try {
+  margin: 14px 0 0;
+  color: var(--fg-3);
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .bh-feature,
+  .bh-feature[data-wide] .bh-feature-copy {
+    grid-template-columns: 1fr;
+  }
+  .bh-feature[data-flip] .bh-feature-copy {
+    order: 0;
+  }
+  .bh-feature[data-wide] .bh-feature-copy .bh-h2 {
+    margin-bottom: 28px;
+  }
+}

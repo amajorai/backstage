@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { GITHUB_URL } from "@/components/landing/content";
-import { StagePage } from "@/components/landing/stage-page";
-import { type DoorFile, type DoorPlatform, StageDoor } from "./download-links";
+import { GITHUB_URL, PRICE } from "@/components/landing/content";
+import { SiteFrame } from "@/components/landing/site/site-frame";
+import type { DoorFile, DoorPlatform } from "./platforms";
+import { StageDoor } from "./stage-door";
 
 const TITLE = "Download for Mac, Windows and Linux";
 const DESCRIPTION =
@@ -127,13 +128,13 @@ export default async function DownloadPage() {
   }));
 
   return (
-    <StagePage action={{ href: "/#tickets", label: "Tickets" }}>
+    <SiteFrame cta={{ href: "/#pricing", label: `Buy for $${PRICE}` }}>
       <StageDoor
         githubUrl={GITHUB_URL}
         platforms={platforms}
         released={formatDate(release?.published_at)}
         version={release?.tag_name ?? ""}
       />
-    </StagePage>
+    </SiteFrame>
   );
 }

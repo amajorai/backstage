@@ -62,7 +62,7 @@ const jsonLd = {
           name: "Backstage Lifetime",
           price: String(PRICE),
           priceCurrency: "USD",
-          url: `${SITE_URL}/#tickets`,
+          url: `${SITE_URL}/#pricing`,
           availability: "https://schema.org/InStock",
         },
       ],

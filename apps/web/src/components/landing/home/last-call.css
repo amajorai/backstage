@@ -1,0 +1,14 @@
+/* ── Last call ────────────────────────────────────────────────────────── */
+.bh-last {
+  padding: clamp(96px, 12vw, 168px) 0;
+}
+.bh-last-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 36px;
+}
+.bh-last-title {
+  max-width: 10em;
+  font-size: clamp(3.2rem, 8vw, 7.6rem);
+}
