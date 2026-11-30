@@ -20,7 +20,9 @@
   "type": "module",
   "scripts": {
     "check": "biome check --write .",
-    "prepare": "lefthook install",
+    "prepare": "husky",
+    "lines": "bun scripts/check-file-lines.ts --all",
+    "lines:baseline": "bun scripts/check-file-lines.ts --update-baseline",
     "ruler:apply": "bunx @intellectronica/ruler@latest apply --local-only",
     "dev": "turbo dev",
     "build": "turbo build",
@@ -41,17 +43,13 @@
     "@types/bun": "catalog:",
     "@backstage/config": "workspace:*",
     "husky": "^9.1.7",
-    "lefthook": "^2.0.13",
     "lint-staged": "^16.2.7",
     "turbo": "^2.6.3",
     "typescript": "^5",
     "ultracite": "7.0.8"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx,json,jsonc,css,scss,md,mdx}": [
-      "bun x ultracite fix",
-      "bun x ultracite fix"
-    ]
+    "*.{js,jsx,ts,tsx,json,jsonc,css}": "bun x ultracite fix"
   },
   "packageManager": "bun@1.3.5"
 }
