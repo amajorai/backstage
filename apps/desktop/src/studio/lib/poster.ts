@@ -3,6 +3,12 @@
 // instead of opening every video file.
 
 import { writeFile } from "@tauri-apps/plugin-fs";
+import {
+  createVideoElement,
+  loadVideo,
+  releaseVideo,
+  seekVideo,
+} from "@/studio/lib/media-element";
 import { mediaUrl, projectPath } from "@/studio/lib/project-storage";
 import { POSTER_FILE_NAME } from "@/studio/lib/recording-library";
 import type { StudioProject } from "@/studio/types";
@@ -13,31 +19,11 @@ const LOAD_TIMEOUT_MS = 15_000;
 /** A little after the first kept frame: the very first one is often black. */
 const POSTER_LEAD_MS = 150;
 
-const waitFor = (
-  target: HTMLMediaElement,
-  event: "loadeddata" | "seeked"
-): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const cleanup = (): void => {
-      clearTimeout(timer);
-      target.removeEventListener(event, onDone);
-      target.removeEventListener("error", onError);
-    };
-    const onDone = (): void => {
-      cleanup();
-      resolve();
-    };
-    const onError = (): void => {
-      cleanup();
-      reject(new Error("The screen recording could not be read"));
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error("Reading the screen recording took too long"));
-    }, LOAD_TIMEOUT_MS);
-    target.addEventListener(event, onDone, { once: true });
-    target.addEventListener("error", onError, { once: true });
-  });
+/** One wording for every step of reading the screen file. */
+const READ_ERRORS = {
+  failed: "The screen recording could not be read",
+  timedOut: "Reading the screen recording took too long",
+};
 
 export interface PosterPlan {
   /** Where to seek in the screen file, in ms. */
@@ -85,15 +71,9 @@ export const savePoster = async (
   projectDir: string,
   project: StudioProject
 ): Promise<string> => {
-  const { display } = project.sources;
-  const video = document.createElement("video");
-  video.muted = true;
-  video.preload = "auto";
-  video.crossOrigin = "anonymous";
-  try {
-    const loaded = waitFor(video, "loadeddata");
-    video.src = await mediaUrl(projectDir, display.path);
-    await loaded;
+  const video = createVideoElement();
+  /** The plan for the video as it reports itself now. */
+  const planNow = (): PosterPlan => {
     const plan = posterPlan(project, {
       durationMs: video.duration * 1000,
       width: video.videoWidth,
@@ -102,20 +82,23 @@ export const savePoster = async (
     if (!plan) {
       throw new Error("The screen recording has no picture");
     }
-    const seeked = waitFor(video, "seeked");
-    video.currentTime = plan.seekMs / 1000;
-    await seeked;
-
+    return plan;
+  };
+  try {
+    await loadVideo(
+      video,
+      await mediaUrl(projectDir, project.sources.display.path),
+      READ_ERRORS,
+      LOAD_TIMEOUT_MS
+    );
+    await seekVideo(
+      video,
+      planNow().seekMs / 1000,
+      READ_ERRORS,
+      LOAD_TIMEOUT_MS
+    );
     // The size is read again after the seek: some files report it late.
-    const final = posterPlan(project, {
-      durationMs: video.duration * 1000,
-      width: video.videoWidth,
-      height: video.videoHeight,
-    });
-    if (!final) {
-      throw new Error("The screen recording has no picture");
-    }
-    const { width, height } = final;
+    const { width, height } = planNow();
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -136,7 +119,6 @@ export const savePoster = async (
     );
     return POSTER_FILE_NAME;
   } finally {
-    video.removeAttribute("src");
-    video.load();
+    releaseVideo(video);
   }
 };

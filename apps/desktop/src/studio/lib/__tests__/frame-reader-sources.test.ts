@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { installFakeVideos } from "@/studio/lib/__tests__/fake-video";
+import { openFrameReader } from "@/studio/lib/frame-reader";
+import { createHttpSource } from "@/studio/lib/frame-reader/http-source";
 import {
-  createHttpSource,
   createSeekFrameReader,
-  openFrameReader,
   sourceFrameNumber,
-} from "@/studio/lib/frame-reader";
+} from "@/studio/lib/frame-reader/seek-reader";
 
 // The byte source behind the decoder reader and the <video> seek reader, with
 // fetch and the DOM replaced by in-memory fakes: no network, no timers that
@@ -210,76 +211,9 @@ describe("source frame numbers", () => {
 // Seek reader with a fake <video>
 // ---------------------------------------------------------------------------
 
-class FakeVideo extends EventTarget {
-  crossOrigin = "";
-  muted = false;
-  preload = "";
-  playsInline = false;
-  videoWidth = 1280;
-  videoHeight = 720;
-  seeks: number[] = [];
-  paused = false;
-  loads = 0;
-  failLoad = false;
-  answerSeeks = true;
-  private source = "";
-  private time = 0;
-
-  get src(): string {
-    return this.source;
-  }
-
-  set src(value: string) {
-    this.source = value;
-    queueMicrotask(() => {
-      this.dispatchEvent(new Event(this.failLoad ? "error" : "loadeddata"));
-    });
-  }
-
-  get currentTime(): number {
-    return this.time;
-  }
-
-  set currentTime(value: number) {
-    this.time = value;
-    this.seeks.push(value);
-    if (this.answerSeeks) {
-      queueMicrotask(() => this.dispatchEvent(new Event("seeked")));
-    }
-  }
-
-  pause(): void {
-    this.paused = true;
-  }
-
-  removeAttribute(name: string): void {
-    if (name === "src") {
-      this.source = "";
-    }
-  }
-
-  load(): void {
-    this.loads += 1;
-  }
-}
-
-const installVideo = (setup: (video: FakeVideo) => void = () => undefined) => {
-  const videos: FakeVideo[] = [];
-  globals.document = {
-    createElement: (tag: string) => {
-      expect(tag).toBe("video");
-      const video = new FakeVideo();
-      setup(video);
-      videos.push(video);
-      return video;
-    },
-  };
-  return videos;
-};
-
 describe("seek frame reader", () => {
   test("seeks once per source frame, to the middle of the frame", async () => {
-    const videos = installVideo();
+    const videos = installFakeVideos();
     const reader = await createSeekFrameReader("asset://cam.mp4", {
       fps: 30,
       durationMs: 1000,
@@ -300,7 +234,7 @@ describe("seek frame reader", () => {
   });
 
   test("times before the start and after the end hold the first and last frame", async () => {
-    const videos = installVideo();
+    const videos = installFakeVideos();
     const reader = await createSeekFrameReader("asset://cam.mp4", {
       fps: 30,
       durationMs: 1000,
@@ -313,7 +247,7 @@ describe("seek frame reader", () => {
 
   test("a track without a usable frame rate is read at 60 fps", async () => {
     for (const fps of [0, Number.NaN, 0.5]) {
-      const videos = installVideo();
+      const videos = installFakeVideos();
       const reader = await createSeekFrameReader("asset://a.mp4", {
         fps,
         durationMs: 1000,
@@ -324,7 +258,7 @@ describe("seek frame reader", () => {
   });
 
   test("a recording that does not load is reported", async () => {
-    installVideo((video) => {
+    installFakeVideos((video) => {
       video.failLoad = true;
     });
     await expect(
@@ -339,7 +273,7 @@ describe("seek frame reader", () => {
       return timers.length;
     };
     globals.clearTimeout = () => undefined;
-    installVideo((video) => {
+    installFakeVideos((video) => {
       video.answerSeeks = false;
     });
     const reader = await createSeekFrameReader("asset://a.mp4", {
@@ -354,7 +288,7 @@ describe("seek frame reader", () => {
   });
 
   test("close stops the video and frees its source", async () => {
-    const videos = installVideo();
+    const videos = installFakeVideos();
     const reader = await createSeekFrameReader("asset://a.mp4", {
       fps: 30,
       durationMs: 1000,
@@ -370,7 +304,7 @@ describe("choosing a reader", () => {
   test("without WebCodecs the seek reader is used", async () => {
     globals.VideoDecoder = undefined;
     globals.EncodedVideoChunk = undefined;
-    const videos = installVideo();
+    const videos = installFakeVideos();
     const reader = await openFrameReader("asset://a.mp4", {
       fps: 30,
       durationMs: 1000,
@@ -391,7 +325,7 @@ describe("choosing a reader", () => {
     globals.EncodedVideoChunk = class {};
     // Not an MP4: the demuxer finds no video track.
     serve(new Uint8Array(4096).fill(7));
-    installVideo();
+    installFakeVideos();
     const reader = await openFrameReader("asset://a.webm", {
       fps: 30,
       durationMs: 1000,

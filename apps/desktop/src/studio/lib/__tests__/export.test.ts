@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  FakeVideo,
+  installFakeVideos,
+} from "@/studio/lib/__tests__/fake-video";
 import type { ExportProgressInfo } from "@/studio/lib/export";
 import type { ExportSettings } from "@/studio/lib/export-plan";
 import { createDefaultEdit, type StudioProject } from "@/studio/types";
@@ -61,57 +65,11 @@ let calls: Call[] = [];
 let failWriteAt = -1;
 let draws: unknown[] = [];
 
-class FakeVideo extends EventTarget {
-  crossOrigin = "";
-  muted = false;
-  preload = "";
-  playsInline = false;
-  videoWidth = 1280;
-  videoHeight = 720;
-  released = false;
-  private source = "";
-  private time = 0;
-
-  get src(): string {
-    return this.source;
-  }
-
-  set src(value: string) {
-    this.source = value;
-    queueMicrotask(() => this.dispatchEvent(new Event("loadeddata")));
-  }
-
-  get currentTime(): number {
-    return this.time;
-  }
-
-  set currentTime(value: number) {
-    this.time = value;
-    queueMicrotask(() => this.dispatchEvent(new Event("seeked")));
-  }
-
-  /** The source frame this video shows (the reader seeks to its middle). */
-  get frame(): number {
-    return Math.floor(this.time * FPS);
-  }
-
-  pause(): void {
-    // Nothing plays in the fake.
-  }
-
-  removeAttribute(name: string): void {
-    if (name === "src") {
-      this.source = "";
-      this.released = true;
-    }
-  }
-
-  load(): void {
-    // Nothing to load in the fake.
-  }
-}
-
 let videos: FakeVideo[] = [];
+
+/** The source frame a video shows (the reader seeks to its middle). */
+const frameShown = (video: FakeVideo): number =>
+  Math.floor(video.currentTime * FPS);
 
 const noop = (): undefined => undefined;
 
@@ -158,8 +116,8 @@ class FakeCanvas {
     const display = drawn.find((video) => video.src.includes("display"));
     const camera = drawn.find((video) => video.src.includes("camera"));
     const bytes = new Uint8Array([
-      display ? display.frame : NO_CAMERA,
-      camera ? camera.frame : NO_CAMERA,
+      display ? frameShown(display) : NO_CAMERA,
+      camera ? frameShown(camera) : NO_CAMERA,
     ]);
     return Promise.resolve(new Blob([bytes]));
   }
@@ -189,7 +147,6 @@ beforeEach(() => {
   }
   calls = [];
   draws = [];
-  videos = [];
   failWriteAt = -1;
   globals.window = {
     __TAURI_INTERNALS__: {
@@ -197,16 +154,7 @@ beforeEach(() => {
       convertFileSrc: (path: string) => `asset://localhost/${path}`,
     },
   };
-  globals.document = {
-    createElement: (tag: string) => {
-      if (tag !== "video") {
-        throw new Error(`unexpected element ${tag}`);
-      }
-      const video = new FakeVideo();
-      videos.push(video);
-      return video;
-    },
-  };
+  videos = installFakeVideos();
   globals.OffscreenCanvas = FakeCanvas;
 });
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createDecoderReader } from "@/studio/lib/frame-reader";
+import { createDecoderReader } from "@/studio/lib/frame-reader/decoder-reader";
 import type { ByteSource, Mp4VideoTrack } from "@/studio/lib/mp4-demux";
 
 // A stand-in for the WebCodecs decoder that behaves like a hardware decoder:
