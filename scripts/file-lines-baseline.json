@@ -42,12 +42,8 @@
   "apps/desktop/src/stores/use-tabs-store.ts": 844,
   "apps/desktop/src/studio/lib/__tests__/player.test.ts": 533,
   "apps/desktop/src/studio/lib/compositor.ts": 767,
-  "apps/desktop/src/studio/lib/frame-reader.ts": 555,
-  "apps/desktop/src/studio/lib/mp4-demux.ts": 535,
   "apps/desktop/src/studio/lib/player.ts": 601,
-  "apps/desktop/src/studio/stores/__tests__/recorder-store.test.ts": 650,
   "apps/desktop/src/studio/stores/__tests__/video-editor-store.test.ts": 631,
-  "apps/desktop/src/studio/stores/recorder-store.ts": 813,
   "apps/desktop/src/studio/stores/video-editor-store.ts": 698,
   "apps/server/src/routes/polar.ts": 560,
   "packages/ui/src/components/ui/sidebar.tsx": 721
