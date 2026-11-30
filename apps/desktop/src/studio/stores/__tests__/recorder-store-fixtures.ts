@@ -12,7 +12,10 @@ import type {
 } from "@/studio/recorder/finish-recording";
 import type { WebviewTracks } from "@/studio/recorder/use-webview-tracks";
 import { createRecorderStore } from "@/studio/stores/recorder-store";
-import type { RecorderDeps } from "@/studio/stores/recorder-store/types";
+import type {
+  RecorderDeps,
+  RecorderFps,
+} from "@/studio/stores/recorder-store/types";
 
 export interface FakeTrack {
   stopped: boolean;
@@ -89,7 +92,7 @@ export const status = (
 /** Choices for `startTake`; unset ones keep the store default. */
 interface TakeOptions {
   camera?: string;
-  fps?: 30 | 60;
+  fps?: RecorderFps;
   systemAudio?: boolean;
   session?: RecordingSession;
 }
