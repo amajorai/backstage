@@ -166,6 +166,11 @@
     transform: scale(0.6);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  [data-state] > .bh-ag-mark {
+    animation: none;
+  }
+}
 @media (max-width: 560px) {
   .bh-ag-body {
     padding: 16px;
