@@ -1,0 +1,182 @@
+/* Act IV: the crew */
+.bs-notes {
+  display: grid;
+  gap: 9px;
+  margin-top: 24px;
+}
+.bs-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.35s var(--ease-fly),
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.bs-note:hover {
+  transform: translateX(6px);
+  border-color: var(--act-ink);
+}
+.bs-note[aria-pressed="true"] {
+  border-color: var(--act-ink);
+  background: color-mix(in oklab, var(--act-ink) 13%, var(--bg-raised));
+}
+.bs-note:focus-visible {
+  outline: 2px solid var(--act-ink);
+  outline-offset: 2px;
+}
+.bs-note-quote {
+  flex: none;
+  color: var(--act-ink);
+  font-size: 1.9rem;
+  line-height: 0.6;
+  translate: 0 0.22em;
+}
+.bs-book {
+  --margin-x: 39px;
+  position: relative;
+  padding: 26px 28px 22px 56px;
+  border-radius: 6px 16px 16px 6px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent var(--margin-x),
+      rgb(179 20 45 / 0.4) var(--margin-x) calc(var(--margin-x) + 1px),
+      transparent calc(var(--margin-x) + 1px)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 37px,
+      rgb(29 18 20 / 0.1) 37px 38px
+    ),
+    var(--paper);
+  color: var(--paper-ink);
+  box-shadow: var(--paper-shadow);
+  rotate: 0.6deg;
+}
+.bs-book::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  bottom: 30px;
+  width: 12px;
+  background:
+    radial-gradient(circle, rgb(29 18 20 / 0.5) 0 4px, transparent 4.6px) 0 0 /
+    12px 76px;
+}
+.bs-book-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgb(29 18 20 / 0.55);
+}
+.bs-book-note {
+  margin: 12px 0 14px;
+  min-height: 2.4em;
+  font-family: var(--font-bs-display), Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-variation-settings: "SOFT" 100;
+  font-size: clamp(1.2rem, 2.2vw, 1.6rem);
+  line-height: 1.2;
+  color: #1d1214;
+}
+.bs-cues {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bs-cue {
+  display: grid;
+  grid-template-columns: 3.6rem 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  font-size: 0.96rem;
+  line-height: 1.2;
+  opacity: 0.38;
+  transition: opacity 0.3s ease;
+}
+.bs-cue[data-state="go"],
+.bs-cue[data-state="done"] {
+  opacity: 1;
+}
+.bs-cue-no {
+  font-size: 0.74rem;
+  color: rgb(29 18 20 / 0.6);
+}
+.bs-cue-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 5.4rem;
+  font-size: 0.72rem;
+  color: rgb(29 18 20 / 0.6);
+}
+.bs-cue-state::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c9bda5;
+}
+.bs-cue[data-state="go"] .bs-cue-state {
+  color: #8a5a00;
+}
+.bs-cue[data-state="go"] .bs-cue-state::before {
+  background: #f0a81c;
+  box-shadow: 0 0 0 4px rgb(240 168 28 / 0.28);
+  animation: bs-blink 0.7s steps(2) infinite;
+}
+.bs-cue[data-state="done"] .bs-cue-state {
+  color: #1f6b3a;
+}
+.bs-cue[data-state="done"] .bs-cue-state::before {
+  background: #2f9d57;
+}
+.bs-book-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  color: rgb(29 18 20 / 0.6);
+}
+.bs-book-foot b {
+  padding: 5px 10px 4px;
+  border-radius: 999px;
+  background: #1d1214;
+  color: #fff6ea;
+  font-weight: 600;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+}
+@media (max-width: 560px) {
+  .bs-book {
+    --margin-x: 31px;
+    padding: 22px 16px 18px 44px;
+    rotate: 0deg;
+  }
+  .bs-book::before {
+    left: 9px;
+  }
+  .bs-cue {
+    grid-template-columns: 1fr auto;
+  }
+  .bs-cue-no {
+    display: none;
+  }
+}

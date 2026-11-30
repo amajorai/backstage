@@ -1,0 +1,179 @@
+/* ── Tokens ───────────────────────────────────────────────────────────── */
+.bs-root {
+  --velvet: #b3142d;
+  --velvet-hi: #de3049;
+  --velvet-deep: #5c0817;
+  --stage: #120c0d;
+  --cream: #f4ead8;
+  --brass-lit: #ecbc60;
+
+  --gel-amber: oklch(0.831 0.139 72);
+  --gel-pink: oklch(0.699 0.226 351.9);
+  --gel-violet: oklch(0.72 0.17 276);
+  --gel-cyan: oklch(0.878 0.138 202.9);
+  --gel-lime: oklch(0.938 0.2 122.8);
+  --gels: linear-gradient(
+    90deg in oklch,
+    oklch(0.831 0.139 72) 0%,
+    oklch(0.699 0.226 351.9) 14%,
+    oklch(0.674 0.289 320.6) 29%,
+    oklch(0.649 0.189 276) 43%,
+    oklch(0.878 0.138 202.9) 57%,
+    oklch(0.896 0.184 152.9) 71%,
+    oklch(0.938 0.2 122.8) 86%,
+    oklch(0.831 0.139 72) 100%
+  );
+  --gels-down: linear-gradient(
+    180deg in oklch,
+    oklch(0.831 0.139 72) 0%,
+    oklch(0.699 0.226 351.9) 14%,
+    oklch(0.674 0.289 320.6) 29%,
+    oklch(0.649 0.189 276) 43%,
+    oklch(0.878 0.138 202.9) 57%,
+    oklch(0.896 0.184 152.9) 71%,
+    oklch(0.938 0.2 122.8) 86%,
+    oklch(0.831 0.139 72) 100%
+  );
+
+  --bg: #120c0d;
+  --bg-raised: #1d1416;
+  --bg-sunk: #0b0708;
+  --fg: #f4ead8;
+  --fg-2: rgb(244 234 216 / 0.7);
+  --fg-3: rgb(244 234 216 / 0.46);
+  --line: rgb(244 234 216 / 0.15);
+  --brass: #ecbc60;
+  --red-ink: #ff5c72;
+  --paper: #f4ead8;
+  --paper-ink: #1d1214;
+  --paper-shadow: 0 30px 60px -24px rgb(0 0 0 / 0.8);
+
+  --ease-fly: cubic-bezier(0.2, 0.9, 0.25, 1.12);
+  --wrap: min(1200px, 100% - 48px);
+
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-bs-body), ui-sans-serif, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  transition:
+    background-color 0.6s ease,
+    color 0.6s ease;
+}
+
+.bs-root[data-theme="light"] {
+  --bg: #f4ead8;
+  --bg-raised: #fbf6ea;
+  --bg-sunk: #eadfc8;
+  --fg: #1d1214;
+  --fg-2: rgb(29 18 20 / 0.74);
+  --fg-3: rgb(29 18 20 / 0.52);
+  --line: rgb(29 18 20 / 0.17);
+  --brass: #8f6114;
+  --red-ink: #b3142d;
+  --paper: #fffaf0;
+  --paper-shadow: 0 30px 50px -28px rgb(60 30 10 / 0.45);
+}
+
+@media (prefers-color-scheme: light) {
+  .bs-root:not([data-theme="dark"]) {
+    --bg: #f4ead8;
+    --bg-raised: #fbf6ea;
+    --bg-sunk: #eadfc8;
+    --fg: #1d1214;
+    --fg-2: rgb(29 18 20 / 0.74);
+    --fg-3: rgb(29 18 20 / 0.52);
+    --line: rgb(29 18 20 / 0.17);
+    --brass: #8f6114;
+    --red-ink: #b3142d;
+    --paper: #fffaf0;
+    --paper-shadow: 0 30px 50px -28px rgb(60 30 10 / 0.45);
+  }
+}
+
+/* Anything that sits on the stage keeps the dark palette in both themes. */
+.bs-root .bs-on-stage {
+  --bg: #120c0d;
+  --bg-raised: #1d1416;
+  --bg-sunk: #0b0708;
+  --fg: #f4ead8;
+  --fg-2: rgb(244 234 216 / 0.7);
+  --fg-3: rgb(244 234 216 / 0.46);
+  --line: rgb(244 234 216 / 0.15);
+  --brass: #ecbc60;
+  --red-ink: #ff5c72;
+  color: var(--fg);
+}
+
+/* One gel per act. --act lights things, --act-ink is safe for text. */
+.bs-act-1 {
+  --act: var(--gel-pink);
+  --act-ink: var(--gel-pink);
+}
+.bs-act-2 {
+  --act: var(--gel-cyan);
+  --act-ink: var(--gel-cyan);
+}
+.bs-act-3 {
+  --act: var(--gel-lime);
+  --act-ink: var(--gel-lime);
+}
+.bs-act-4 {
+  --act: var(--gel-violet);
+  --act-ink: oklch(0.78 0.14 276);
+}
+.bs-root[data-theme="light"] .bs-act-1 {
+  --act-ink: oklch(0.5 0.21 356);
+}
+.bs-root[data-theme="light"] .bs-act-2 {
+  --act-ink: oklch(0.47 0.1 215);
+}
+.bs-root[data-theme="light"] .bs-act-3 {
+  --act-ink: oklch(0.47 0.13 132);
+}
+.bs-root[data-theme="light"] .bs-act-4 {
+  --act-ink: oklch(0.46 0.19 276);
+}
+@media (prefers-color-scheme: light) {
+  .bs-root:not([data-theme="dark"]) .bs-act-1 {
+    --act-ink: oklch(0.5 0.21 356);
+  }
+  .bs-root:not([data-theme="dark"]) .bs-act-2 {
+    --act-ink: oklch(0.47 0.1 215);
+  }
+  .bs-root:not([data-theme="dark"]) .bs-act-3 {
+    --act-ink: oklch(0.47 0.13 132);
+  }
+  .bs-root:not([data-theme="dark"]) .bs-act-4 {
+    --act-ink: oklch(0.46 0.19 276);
+  }
+}
+
+.bs-root ::selection {
+  background: var(--velvet);
+  color: #fff;
+}
+
+.bs-root :where(a) {
+  color: inherit;
+}
+
+html:has(.bs-root) {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.bs-root) {
+    scroll-behavior: auto;
+  }
+}
+
+.bs-root [id] {
+  scroll-margin-top: 70px;
+}
+
+.bs-wrap {
+  width: var(--wrap);
+  margin-inline: auto;
+}

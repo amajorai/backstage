@@ -1,0 +1,140 @@
+/* ── Call sheets ──────────────────────────────────────────────────────── */
+.sd-sheets {
+  padding: clamp(64px, 10vw, 112px) 0 clamp(48px, 7vw, 80px);
+}
+.sd-sheets-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 28px;
+}
+.sd-sheets-head p {
+  margin: 0;
+  color: var(--fg-2);
+}
+.sd-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.sd-sheet {
+  --gel: var(--gel-cyan);
+  position: relative;
+  padding: 26px 24px 20px;
+  border-radius: 4px;
+  color: var(--paper-ink);
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 31px,
+      rgb(29 18 20 / 0.06) 31px 32px
+    ),
+    var(--paper);
+  box-shadow: var(--paper-shadow);
+  border-top: 6px solid var(--gel);
+}
+.sd-sheet:nth-child(2) {
+  --gel: var(--gel-pink);
+}
+.sd-sheet:nth-child(3) {
+  --gel: var(--gel-lime);
+}
+.sd-sheet[data-yours] {
+  outline: 2px solid var(--brass);
+  outline-offset: 4px;
+}
+.sd-sheet-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.sd-sheet-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: #fff6ea;
+  background: #1d1214;
+}
+.sd-sheet-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.sd-sheet h2 {
+  margin: 0;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+.sd-sheet-top p {
+  margin: 4px 0 0;
+  color: rgb(29 18 20 / 0.6);
+  font-size: 0.9rem;
+}
+.sd-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-files a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  color: inherit;
+  font-size: 0.96rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.sd-files a:hover {
+  color: var(--velvet);
+}
+.sd-files a:focus-visible {
+  outline: 2px solid var(--velvet);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.sd-file-dots {
+  flex: 1;
+  min-width: 12px;
+  border-bottom: 2px dotted rgb(29 18 20 / 0.25);
+  translate: 0 -4px;
+}
+.sd-file-size {
+  flex: none;
+  white-space: nowrap;
+  color: rgb(29 18 20 / 0.6);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.sd-file-glyph {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  transition: transform 0.3s var(--ease-fly);
+}
+.sd-files a:hover .sd-file-glyph {
+  transform: translateY(2px);
+}
+.sd-sheet-none {
+  margin: 0;
+  padding: 9px 0;
+  color: rgb(29 18 20 / 0.55);
+  font-style: italic;
+}
+.sd-note {
+  margin: 26px 0 0;
+  color: var(--fg-3);
+  font-size: 0.92rem;
+}
+.sd-note a {
+  color: var(--fg-2);
+}
+.sd-note a:hover {
+  color: var(--fg);
+}
