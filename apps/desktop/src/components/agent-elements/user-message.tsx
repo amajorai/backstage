@@ -3,6 +3,7 @@ import { memo, useState } from "react";
 import { ImageLightbox } from "./image-lightbox";
 import { FileAttachment } from "./input/file-attachment";
 import { cn } from "./utils/cn";
+import { getTextFromParts, isRecord } from "./utils/message-parts";
 
 export type UserMessageProps = {
   message: UIMessage;
@@ -13,19 +14,6 @@ export type UserMessageProps = {
    */
   enableImagePreview?: boolean;
 };
-
-type MessagePart = UIMessage["parts"][number];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isTextPart(part: MessagePart): part is { type: "text"; text: string } {
-  return (
-    part.type === "text" &&
-    typeof (part as { text?: unknown }).text === "string"
-  );
-}
 
 function getImageUrlFromPart(part: unknown): string | null {
   if (!isRecord(part)) return null;
@@ -85,8 +73,7 @@ export const UserMessage = memo(function UserMessage({
   enableImagePreview = true,
 }: UserMessageProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const textParts = message.parts?.filter(isTextPart) ?? [];
-  const text = textParts.map((p) => p.text).join("");
+  const text = getTextFromParts(message.parts ?? [], "");
 
   const images: string[] = [];
   const files: Array<{ filename: string; size?: number }> = [];

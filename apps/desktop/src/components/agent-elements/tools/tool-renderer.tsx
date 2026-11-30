@@ -1,7 +1,6 @@
-import type React from "react";
 import { memo } from "react";
 import { QuestionTool } from "../question/question-tool";
-import type { CustomToolRendererProps } from "../types";
+import type { CustomToolRendererProps, ToolRendererMap } from "../types";
 import { getToolStatus } from "../utils/format-tool";
 import { BashTool } from "./bash-tool";
 import { EditTool } from "./edit-tool";
@@ -18,7 +17,7 @@ export type ToolRendererProps = {
   part: any;
   nestedTools?: any[];
   chatStatus?: string;
-  toolRenderers?: Record<string, React.ComponentType<CustomToolRendererProps>>;
+  toolRenderers?: ToolRendererMap;
 };
 
 function deriveToolStatus(

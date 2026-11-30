@@ -5,10 +5,19 @@ const SCROLL_THRESHOLD = 80;
 
 /**
  * Scroll container wiring for MessageList: container height CSS variable,
- * stick-to-bottom tracking, settled scroll-to-bottom and the initial scroll
- * position with content-resize compensation.
+ * stick-to-bottom tracking, the initial scroll position with content-resize
+ * compensation, and a jump to the bottom when the user sends a message
+ * (again once the "Processing..." row for it appears).
  */
-export function useMessageListScroll(initialScrollBehavior: "bottom" | "top") {
+export function useMessageListScroll({
+  initialScrollBehavior,
+  lastUserMessageId,
+  showPlanning,
+}: {
+  initialScrollBehavior: "bottom" | "top";
+  lastUserMessageId: string | null;
+  showPlanning: boolean;
+}) {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const contentWrapperRef = useRef<HTMLDivElement>(null);
   const chatContainerObserverRef = useRef<ResizeObserver | null>(null);
@@ -123,11 +132,28 @@ export function useMessageListScroll(initialScrollBehavior: "bottom" | "top") {
     return () => resizeObserver.disconnect();
   }, []);
 
-  return {
-    containerRefCallback,
-    contentWrapperRef,
-    handleScroll,
-    scrollToBottomSettled,
-    shouldAutoScrollRef,
-  };
+  const lastUserMessageIdRef = useRef(lastUserMessageId);
+  const pendingPlanningScrollUserIdRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (
+      lastUserMessageId &&
+      lastUserMessageId !== lastUserMessageIdRef.current
+    ) {
+      shouldAutoScrollRef.current = true;
+      pendingPlanningScrollUserIdRef.current = lastUserMessageId;
+      const cancel = scrollToBottomSettled();
+      lastUserMessageIdRef.current = lastUserMessageId;
+      return cancel;
+    }
+  }, [lastUserMessageId, scrollToBottomSettled]);
+
+  useLayoutEffect(() => {
+    if (!(showPlanning && lastUserMessageId)) return;
+    if (pendingPlanningScrollUserIdRef.current !== lastUserMessageId) return;
+    const cancel = scrollToBottomSettled();
+    pendingPlanningScrollUserIdRef.current = null;
+    return cancel;
+  }, [lastUserMessageId, showPlanning, scrollToBottomSettled]);
+
+  return { containerRefCallback, contentWrapperRef, handleScroll };
 }

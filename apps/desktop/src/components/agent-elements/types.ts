@@ -92,6 +92,31 @@ export type CustomToolRendererProps = {
   status: "pending" | "streaming" | "success" | "error";
 };
 
+/** Custom renderers by tool name, used instead of the built-in tool views. */
+export type ToolRendererMap = Record<
+  string,
+  React.ComponentType<CustomToolRendererProps>
+>;
+
+/** A tool call part of an assistant message, as handed to tool renderers. */
+export type ToolPart = {
+  type: string;
+  toolCallId?: string;
+  state?: string;
+  input?: unknown;
+  output?: unknown;
+  result?: unknown;
+};
+
+/** Props of the component that renders one tool call. */
+export type ToolRendererProps = {
+  part: ToolPart;
+  /** Tool calls made inside a Task/Agent call. */
+  nestedTools?: ToolPart[];
+  chatStatus?: string;
+  toolRenderers?: ToolRendererMap;
+};
+
 /** Component slot overrides */
 export type ChatSlots = {
   InputBar: React.ComponentType<{
@@ -103,30 +128,9 @@ export type ChatSlots = {
   UserMessage: React.ComponentType<{
     message: UIMessage;
     className?: string;
+    enableImagePreview?: boolean;
   }>;
-  ToolRenderer: React.ComponentType<{
-    part: {
-      type: string;
-      toolCallId?: string;
-      state?: string;
-      input?: unknown;
-      output?: unknown;
-      result?: unknown;
-    };
-    nestedTools?: {
-      type: string;
-      toolCallId?: string;
-      state?: string;
-      input?: unknown;
-      output?: unknown;
-      result?: unknown;
-    }[];
-    chatStatus?: string;
-    toolRenderers?: Record<
-      string,
-      React.ComponentType<CustomToolRendererProps>
-    >;
-  }>;
+  ToolRenderer: React.ComponentType<ToolRendererProps>;
 };
 
 /** A model option for the model selector */
@@ -146,7 +150,7 @@ export type AgentChatProps = {
 
   classNames?: Partial<ChatClassNames>;
   slots?: Partial<ChatSlots>;
-  toolRenderers?: Record<string, React.ComponentType<CustomToolRendererProps>>;
+  toolRenderers?: ToolRendererMap;
 
   /** Attachment configuration */
   attachments?: {
