@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { ModalBackdrop } from "@/components/shared/ModalBackdrop";
+import { withClickSound } from "@/lib/click-sound";
 import * as sounds from "@/lib/sounds";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 
@@ -124,11 +125,6 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
 
   const togglePreview = (frame: SelectedFrame) =>
     setPreviewFrame(previewFrame?.id === frame.id ? null : frame);
-
-  const withClickSound = (action: () => void) => () => {
-    sounds.click();
-    action();
-  };
 
   const progress = duration ? (currentTime / duration) * 100 : 0;
 

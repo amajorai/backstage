@@ -108,6 +108,15 @@ export type ToolPart = {
   result?: unknown;
 };
 
+/**
+ * A tool part while it streams in: any field may still be missing, and older
+ * parts carry `id` and `args` instead of `toolCallId` and `input`.
+ */
+export type StreamedToolPart = Partial<ToolPart> & {
+  id?: string;
+  args?: unknown;
+};
+
 /** Props of the component that renders one tool call. */
 export type ToolRendererProps = {
   part: ToolPart;

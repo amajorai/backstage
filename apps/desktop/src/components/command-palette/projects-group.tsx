@@ -27,6 +27,10 @@ export function ProjectsGroup({
   const thumbnails = useGalleryStore((s) => s.thumbnails);
   const openTab = useTabsStore((s) => s.openTab);
   const [paging, setPaging] = useState({ search, page: 1 });
+  if (paging.search !== search) {
+    // Any query change, including back to an earlier one, starts at page 1.
+    setPaging({ search, page: 1 });
+  }
   const page = paging.search === search ? paging.page : 1;
 
   if (thumbnails.length === 0) return null;

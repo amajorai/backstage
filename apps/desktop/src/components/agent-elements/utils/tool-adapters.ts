@@ -1,3 +1,4 @@
+import type { StreamedToolPart } from "../types";
 import type { StepState, ToolCallStep } from "../types/timeline";
 
 function calculateDiffStatsFromPatch(
@@ -205,18 +206,6 @@ export function mapToolInvocationToStep(
 
 type InvocationState = "partial-call" | "call" | "result";
 
-/** A tool part as streamed by the AI SDK (v5 `input`/`output` or legacy `args`/`result`). */
-export type StreamedToolPart = {
-  id?: string;
-  toolCallId?: string;
-  type?: string;
-  state?: string;
-  input?: Record<string, any>;
-  args?: Record<string, any>;
-  output?: any;
-  result?: any;
-};
-
 function toInvocationState(partState: string | undefined): InvocationState {
   if (partState === "output-available") return "result";
   if (partState === "input-streaming") return "partial-call";
@@ -238,7 +227,7 @@ export function mapToolPartToStep(
   return {
     step: mapToolInvocationToStep(part.toolCallId ?? part.id ?? fallbackId, {
       toolName,
-      args: part.input ?? part.args ?? {},
+      args: (part.input ?? part.args ?? {}) as Record<string, any>,
       state,
       result: part.output ?? part.result,
     }),

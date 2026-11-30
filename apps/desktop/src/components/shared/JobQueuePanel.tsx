@@ -2,7 +2,7 @@ import { Button } from "@repo/ui/button";
 import { ScrollArea } from "@repo/ui/scroll-area";
 import { CheckCircle2, ChevronDown, Loader2, X, XCircle } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import * as sounds from "@/lib/sounds";
+import { withClickSound } from "@/lib/click-sound";
 import { cn } from "@/lib/utils";
 import type {
   JobItem,
@@ -60,13 +60,6 @@ function usePanelVisibility(queue: JobItem[]) {
   return { isVisible, isExpanded, setIsExpanded };
 }
 
-function withClick(action: () => void) {
-  return () => {
-    sounds.click();
-    action();
-  };
-}
-
 /** Floating panel listing a job queue's items with their status. */
 export function JobQueuePanel<Item extends JobItem>({
   title,
@@ -105,7 +98,7 @@ export function JobQueuePanel<Item extends JobItem>({
           {hasFinished && (
             <Button
               className="h-6 w-6"
-              onClick={withClick(clearCompleted)}
+              onClick={withClickSound(clearCompleted)}
               size="icon-sm"
               title="Clear finished"
               variant="ghost"
@@ -115,7 +108,7 @@ export function JobQueuePanel<Item extends JobItem>({
           )}
           <Button
             className="h-6 w-6"
-            onClick={withClick(() => setIsExpanded(!isExpanded))}
+            onClick={withClickSound(() => setIsExpanded(!isExpanded))}
             size="icon-sm"
             title={isExpanded ? "Collapse" : "Expand"}
             variant="ghost"
@@ -164,7 +157,7 @@ export function JobQueuePanel<Item extends JobItem>({
                   {item.status !== "processing" && (
                     <Button
                       className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-                      onClick={withClick(() => removeFromQueue(item.id))}
+                      onClick={withClickSound(() => removeFromQueue(item.id))}
                       size="icon-sm"
                       variant="ghost"
                     >

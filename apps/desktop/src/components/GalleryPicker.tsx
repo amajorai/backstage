@@ -3,6 +3,7 @@ import { Input } from "@repo/ui/input";
 import { FolderOpen, Image, Loader2, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ModalBackdrop } from "@/components/shared/ModalBackdrop";
+import { withClickSound } from "@/lib/click-sound";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useFolderStore } from "@/stores/use-folder-store";
@@ -125,10 +126,7 @@ function FolderFilterButton({
           ? "bg-accent font-medium text-accent-foreground"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
       )}
-      onClick={() => {
-        sounds.click();
-        onClick();
-      }}
+      onClick={withClickSound(onClick)}
       type="button"
     >
       {withIcon && <FolderOpen className="size-3.5 shrink-0" />}
@@ -169,10 +167,7 @@ export function GalleryPicker({ onSelect, onClose }: GalleryPickerProps) {
     return filtered.filter((t) => t.name.toLowerCase().includes(q));
   }, [thumbnails, searchQuery, selectedFolderId]);
 
-  const closeWithSound = () => {
-    sounds.click();
-    onClose();
-  };
+  const closeWithSound = withClickSound(onClose);
 
   if (thumbnails.length === 0) {
     return (

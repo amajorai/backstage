@@ -1,27 +1,24 @@
 import { memo } from "react";
-import { QuestionTool } from "../question/question-tool";
-import type { CustomToolRendererProps, ToolRendererMap } from "../types";
+import { QuestionTool, type QuestionToolPart } from "../question/question-tool";
+import type {
+  CustomToolRendererProps,
+  ToolPart,
+  ToolRendererProps,
+} from "../types";
 import { getToolStatus } from "../utils/format-tool";
 import { BashTool } from "./bash-tool";
 import { EditTool } from "./edit-tool";
 import { GenericTool } from "./generic-tool";
 import { McpTool, unwrapMcpOutput } from "./mcp-tool";
-import { PlanTool } from "./plan-tool";
+import { PlanTool, type PlanToolProps } from "./plan-tool";
 import { SearchTool } from "./search-tool";
 import { ThinkingTool } from "./thinking-tool";
 import { TodoTool } from "./todo-tool";
 import { ToolGroup } from "./tool-group";
 import { parseMcpToolType, toolRegistry } from "./tool-registry";
 
-export type ToolRendererProps = {
-  part: any;
-  nestedTools?: any[];
-  chatStatus?: string;
-  toolRenderers?: ToolRendererMap;
-};
-
 function deriveToolStatus(
-  part: any,
+  part: ToolPart,
   chatStatus?: string
 ): CustomToolRendererProps["status"] {
   if (part.state === "input-streaming") return "streaming";
@@ -51,11 +48,18 @@ export const ToolRenderer = memo(function ToolRenderer({
     case "tool-Glob":
       return <SearchTool part={part} />;
     case "tool-PlanWrite":
-      return <PlanTool chatStatus={chatStatus} part={part} />;
+      return (
+        <PlanTool
+          chatStatus={chatStatus}
+          part={part as PlanToolProps["part"]}
+        />
+      );
     case "tool-TodoWrite":
       return <TodoTool chatStatus={chatStatus} part={part} />;
     case "tool-Question":
-      return <QuestionTool chatStatus={chatStatus} part={part} />;
+      return (
+        <QuestionTool chatStatus={chatStatus} part={part as QuestionToolPart} />
+      );
     case "tool-Task":
     case "tool-Agent": {
       const labelBase = part.type === "tool-Agent" ? "Agent" : "Task";

@@ -2,13 +2,10 @@ import { IconFileText } from "@tabler/icons-react";
 import { memo } from "react";
 import { useToolComplete } from "../hooks/use-tool-complete";
 import type { SourceType } from "../icons/source-icons";
+import type { StreamedToolPart } from "../types";
 import type { StepState, ToolCallStep } from "../types/timeline";
 import { cn } from "../utils/cn";
-import {
-  mapToolPartToStep,
-  type StreamedToolPart,
-  toolNameFromPart,
-} from "../utils/tool-adapters";
+import { mapToolPartToStep, toolNameFromPart } from "../utils/tool-adapters";
 import { ToolRowBase } from "./tool-row-base";
 
 export type SearchResult = { source: SourceType; title: string; date: string };
@@ -99,6 +96,13 @@ export type SearchToolProps = {
   defaultOpen?: boolean;
 };
 
+/** The `results` field of a tool output object, if it has one. */
+function resultsOf(output: unknown): unknown {
+  return output && typeof output === "object"
+    ? (output as { results?: unknown }).results
+    : undefined;
+}
+
 function normalizeResults(value: unknown): SearchResult[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const parsed = value
@@ -139,8 +143,8 @@ export const SearchTool = memo(function SearchTool({
       onStepComplete={noop}
       results={
         results ??
-        normalizeResults(part.output?.results) ??
-        normalizeResults(part.result?.results)
+        normalizeResults(resultsOf(part.output)) ??
+        normalizeResults(resultsOf(part.result))
       }
       stepStates={stepStates}
       toolSteps={[step]}
