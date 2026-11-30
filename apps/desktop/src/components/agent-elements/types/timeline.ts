@@ -42,4 +42,6 @@ export type TimelineStep =
       duration: number;
     };
 
+export type ToolCallStep = Extract<TimelineStep, { type: "tool-call" }>;
+
 export type Turn = { userStep?: TimelineStep; steps: TimelineStep[] };

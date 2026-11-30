@@ -1,4 +1,5 @@
-import type { StepState, TimelineStep } from "../types/timeline";
+import type { StreamedToolPart } from "../types";
+import type { StepState, ToolCallStep } from "../types/timeline";
 
 function calculateDiffStatsFromPatch(
   patches: Array<{ lines?: string[] }>
@@ -102,7 +103,7 @@ export function mapToolInvocationToStep(
     state: "partial-call" | "call" | "result";
     result?: any;
   }
-): Extract<TimelineStep, { type: "tool-call" }> {
+): ToolCallStep {
   const { toolName, args = {}, result } = toolInvocation;
   const displayToolName =
     toolName === "PlanWrite"
@@ -112,7 +113,7 @@ export function mapToolInvocationToStep(
         : toolName;
   const detail = extractToolDetail(toolName, args);
 
-  const step: Extract<TimelineStep, { type: "tool-call" }> = {
+  const step: ToolCallStep = {
     id: toolCallId,
     type: "tool-call",
     toolName: displayToolName,
@@ -201,4 +202,35 @@ export function mapToolInvocationToStep(
   }
 
   return step;
+}
+
+type InvocationState = "partial-call" | "call" | "result";
+
+function toInvocationState(partState: string | undefined): InvocationState {
+  if (partState === "output-available") return "result";
+  if (partState === "input-streaming") return "partial-call";
+  return "call";
+}
+
+/** The tool name carried by a part type such as "tool-Edit", or the fallback. */
+export function toolNameFromPart(part: StreamedToolPart, fallback: string) {
+  return part.type?.replace("tool-", "") || fallback;
+}
+
+/** Maps a streamed tool part to a timeline step and its animation state. */
+export function mapToolPartToStep(
+  part: StreamedToolPart,
+  toolName: string,
+  fallbackId: string
+): { step: ToolCallStep; stepState: StepState } {
+  const state = toInvocationState(part.state);
+  return {
+    step: mapToolInvocationToStep(part.toolCallId ?? part.id ?? fallbackId, {
+      toolName,
+      args: (part.input ?? part.args ?? {}) as Record<string, any>,
+      state,
+      result: part.output ?? part.result,
+    }),
+    stepState: mapToolStateToStepState(state),
+  };
 }

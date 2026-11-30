@@ -1,14 +1,11 @@
 import { memo } from "react";
 import { useToolComplete } from "../hooks/use-tool-complete";
-import type { StepState, TimelineStep } from "../types/timeline";
-import {
-  mapToolInvocationToStep,
-  mapToolStateToStepState,
-} from "../utils/tool-adapters";
+import type { StepState, ToolCallStep } from "../types/timeline";
+import { mapToolPartToStep } from "../utils/tool-adapters";
 import { ToolRowBase } from "./tool-row-base";
 
 export type ThinkingCollapsedProps = {
-  step: Extract<TimelineStep, { type: "tool-call" }>;
+  step: ToolCallStep;
   state: StepState;
   onComplete: () => void;
   defaultOpen?: boolean;
@@ -47,7 +44,7 @@ export function ThinkingCollapsed({
 
 export type ThinkingToolProps = {
   part?: any;
-  step?: Extract<TimelineStep, { type: "tool-call" }>;
+  step?: ToolCallStep;
   state?: StepState;
   onComplete?: () => void;
   defaultOpen?: boolean;
@@ -64,7 +61,7 @@ export const ThinkingTool = memo(function ThinkingTool({
   expanded,
   onToggleExpand,
 }: ThinkingToolProps) {
-  let step: Extract<TimelineStep, { type: "tool-call" }>;
+  let step: ToolCallStep;
   let stepState: StepState;
   let onComplete: () => void;
 
@@ -73,24 +70,7 @@ export const ThinkingTool = memo(function ThinkingTool({
     stepState = externalState;
     onComplete = externalOnComplete;
   } else if (part) {
-    step = mapToolInvocationToStep(part.toolCallId ?? part.id ?? "thinking", {
-      toolName: "Thinking",
-      args: part.input ?? part.args ?? {},
-      state:
-        part.state === "output-available"
-          ? "result"
-          : part.state === "input-streaming"
-            ? "partial-call"
-            : "call",
-      result: part.output ?? part.result,
-    });
-    stepState = mapToolStateToStepState(
-      part.state === "output-available"
-        ? "result"
-        : part.state === "input-streaming"
-          ? "partial-call"
-          : "call"
-    );
+    ({ step, stepState } = mapToolPartToStep(part, "Thinking", "thinking"));
     onComplete = () => {};
   } else {
     return null;

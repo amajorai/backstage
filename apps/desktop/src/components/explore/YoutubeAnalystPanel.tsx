@@ -7,14 +7,9 @@ import {
   DrawerTitle,
 } from "@repo/ui/drawer";
 import { Bot, X } from "lucide-react";
-import { useRef, useState } from "react";
 import { AgentChat } from "@/components/agent-elements/agent-chat";
+import { useChatTurns } from "@/hooks/use-chat-turns";
 import { acpPrompt } from "@/lib/acp-client";
-import {
-  chatStatusFor,
-  type SimpleChatMessage,
-  toUIMessages,
-} from "@/lib/agent-chat-adapter";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useYtMyChannelStore } from "@/stores/use-yt-my-channel-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
@@ -30,11 +25,6 @@ export function YoutubeAnalystPanel({
   open,
   onClose,
 }: YoutubeAnalystPanelProps) {
-  const [messages, setMessages] = useState<SimpleChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  // Each send bumps this; a stopped or superseded turn is discarded on resolve.
-  const turnIdRef = useRef(0);
-
   const acpAgents = useAppSettingsStore((s) => s.acpAgents);
   const acpTextGenAgentId = useAppSettingsStore((s) => s.acpTextGenAgentId);
 
@@ -42,99 +32,41 @@ export function YoutubeAnalystPanel({
   const channelId = useYtOAuthStore((s) => s.channelId);
   const videos = useYtMyChannelStore((s) => s.videos);
 
-  const handleSend = async (userMessage: string) => {
-    const trimmed = userMessage.trim();
-    if (!trimmed || isLoading) {
-      return;
+  const chat = useChatTurns(async (question) => {
+    const agent = acpTextGenAgentId
+      ? acpAgents.find((a) => a.id === acpTextGenAgentId)
+      : null;
+    if (!agent) {
+      return "No AI agent configured. Go to Settings → AI Agents to set one up.";
     }
 
-    const turnId = turnIdRef.current + 1;
-    turnIdRef.current = turnId;
+    const topVideos = videos
+      .slice()
+      .sort((a, b) => b.viewCount - a.viewCount)
+      .slice(0, TOP_VIDEO_LIMIT)
+      .map((v) => ({
+        id: v.id,
+        title: v.title,
+        viewCount: v.viewCount,
+        likeCount: v.likeCount,
+        commentCount: v.commentCount,
+        publishedAt: v.publishedAt,
+        durationSeconds: v.durationSeconds,
+      }));
 
-    setMessages((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), role: "user", content: trimmed },
-    ]);
-    setIsLoading(true);
+    const context = { channelName, channelId, topVideos };
 
-    const appendAssistant = (content: string) => {
-      if (turnIdRef.current !== turnId) {
-        return;
-      }
-      setMessages((prev) => [
-        ...prev,
-        { id: crypto.randomUUID(), role: "assistant", content },
-      ]);
-    };
-
-    try {
-      const agent = acpTextGenAgentId
-        ? acpAgents.find((a) => a.id === acpTextGenAgentId)
-        : null;
-
-      if (!agent) {
-        appendAssistant(
-          "No AI agent configured. Go to Settings → AI Agents to set one up."
-        );
-        return;
-      }
-
-      const topVideos = videos
-        .slice()
-        .sort((a, b) => b.viewCount - a.viewCount)
-        .slice(0, TOP_VIDEO_LIMIT)
-        .map((v) => ({
-          id: v.id,
-          title: v.title,
-          viewCount: v.viewCount,
-          likeCount: v.likeCount,
-          commentCount: v.commentCount,
-          publishedAt: v.publishedAt,
-          durationSeconds: v.durationSeconds,
-        }));
-
-      const context = {
-        channelName,
-        channelId,
-        topVideos,
-      };
-
-      const prompt = `You are a YouTube analytics expert and creative strategist helping a content creator improve their channel.
+    const prompt = `You are a YouTube analytics expert and creative strategist helping a content creator improve their channel.
 
 Channel data:
 ${JSON.stringify(context, null, 2)}
 
-User question: ${trimmed}
+User question: ${question}
 
 Provide specific, actionable insights based on the data.`;
 
-      const response = await acpPrompt(agent, prompt);
-      appendAssistant(response);
-    } catch (err) {
-      appendAssistant(
-        err instanceof Error
-          ? `Error: ${err.message}`
-          : "An unexpected error occurred. Please try again."
-      );
-    } finally {
-      if (turnIdRef.current === turnId) {
-        setIsLoading(false);
-      }
-    }
-  };
-
-  const handleStop = () => {
-    // ACP turns can't truly be cancelled. Invalidate the in-flight turn so its
-    // eventual response is dropped, and close the turn with a marker so the feed
-    // stops showing the processing indicator (which keys off a trailing user
-    // turn with no reply).
-    turnIdRef.current += 1;
-    setIsLoading(false);
-    setMessages((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), role: "assistant", content: "Stopped." },
-    ]);
-  };
+    return await acpPrompt(agent, prompt);
+  });
 
   return (
     <Drawer direction="right" onClose={onClose} open={open}>
@@ -167,10 +99,7 @@ Provide specific, actionable insights based on the data.`;
         <AgentChat
           className="min-h-0 flex-1"
           emptyStatePosition="center"
-          messages={toUIMessages(messages)}
-          onSend={({ content }) => handleSend(content)}
-          onStop={handleStop}
-          status={chatStatusFor(isLoading)}
+          {...chat}
           suggestions={[
             {
               id: "top-videos",

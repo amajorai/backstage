@@ -1,9 +1,5 @@
-import {
-  IconChevronDown,
-  IconChevronUp,
-  IconMessageCircleQuestion,
-} from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
+import { clampQuestionIndex, QuestionHeader } from "./question-header";
 import type { QuestionAnswer, QuestionConfig } from "./question-prompt";
 import { QuestionPrompt } from "./question-prompt";
 
@@ -51,7 +47,7 @@ export function QuestionTool({ part }: QuestionToolProps) {
     : questions.length > 0
       ? localIndex
       : (part.input?.questionIndex ?? 1);
-  const clampedIndex = Math.max(1, Math.min(questionIndex, totalQuestions));
+  const clampedIndex = clampQuestionIndex(questionIndex, totalQuestions);
   const question = questions[clampedIndex - 1];
   const [localAnswers, setLocalAnswers] = useState<
     Record<number, QuestionAnswer>
@@ -120,37 +116,13 @@ export function QuestionTool({ part }: QuestionToolProps) {
 
   return (
     <div className="overflow-hidden rounded-an-tool-border-radius border border-border bg-an-tool-background">
-      <div className="flex h-7 items-center justify-between border-border border-b px-3 text-an-tool-color-muted text-xs">
-        <div className="inline-flex items-center gap-1.5">
-          <IconMessageCircleQuestion className="h-3.5 w-3.5" />
-          Question
-        </div>
-        {showNavigation && (
-          <div className="inline-flex items-center gap-1">
-            <button
-              aria-label="Previous question"
-              className="inline-flex size-5 items-center justify-center rounded-[4px] hover:bg-an-background-secondary disabled:opacity-40"
-              disabled={!canGoPrev}
-              onClick={goPrev}
-              type="button"
-            >
-              <IconChevronUp className="h-3.5 w-3.5" />
-            </button>
-            <span>
-              {clampedIndex} of {totalQuestions}
-            </span>
-            <button
-              aria-label="Next question"
-              className="inline-flex size-5 items-center justify-center rounded-[4px] hover:bg-an-background-secondary disabled:opacity-40"
-              disabled={!canGoNext}
-              onClick={goNext}
-              type="button"
-            >
-              <IconChevronDown className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
+      <QuestionHeader
+        index={clampedIndex}
+        onNext={goNext}
+        onPrevious={goPrev}
+        showNavigation={showNavigation}
+        total={totalQuestions}
+      />
 
       {isComplete ? (
         <div className="bg-background px-3 py-2 text-an-tool-color-muted text-xs">
