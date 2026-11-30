@@ -1,17 +1,12 @@
-import {
-  BarChart2,
-  Eye,
-  Loader2,
-  ThumbsUp,
-  Tv2,
-  Upload,
-  Wand2,
-  X,
-} from "lucide-react";
+import { BarChart2, Loader2, Tv2, Upload, Wand2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
+import {
+  type CardVideo,
+  OverlayButton,
+  VideoCardFrame,
+} from "@/components/explore/VideoCardFrame";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
-import { formatCount } from "@/lib/youtube-api";
 import { useYtMyChannelStore } from "@/stores/use-yt-my-channel-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
 import { ThumbnailUploadModal } from "./ThumbnailUploadModal";
@@ -203,13 +198,7 @@ export function MyChannelTab({
 }
 
 interface MyChannelVideoCardProps {
-  video: {
-    id: string;
-    title: string;
-    thumbnailUrl: string;
-    viewCount: number;
-    likeCount: number;
-  };
+  video: CardVideo & { id: string };
   onUpload: () => void;
   onRemix: () => void;
   onAnalytics: () => void;
@@ -221,85 +210,31 @@ function MyChannelVideoCard({
   onRemix,
   onAnalytics,
 }: MyChannelVideoCardProps) {
-  const [hovered, setHovered] = useState(false);
-
   return (
-    <div
-      className="flex cursor-default flex-col gap-2 transition-transform hover:scale-[1.02]"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted">
-        <img
-          alt={video.title}
-          className="h-full w-full object-cover"
-          loading="lazy"
-          src={video.thumbnailUrl}
-        />
-        {hovered && (
-          <div className="absolute inset-0 flex items-end justify-between gap-1 p-2">
+    <VideoCardFrame
+      overlay={(hovered) =>
+        hovered && (
+          <>
             <div className="flex items-center gap-1">
-              <button
-                className="rounded-full bg-black/40 p-1.5 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/60"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onUpload();
-                }}
-                title="Upload Thumbnail"
-                type="button"
-              >
+              <OverlayButton onClick={onUpload} title="Upload Thumbnail">
                 <Upload className="size-3.5" />
-              </button>
-              <button
-                className="rounded-full bg-black/40 p-1.5 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/60"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAnalytics();
-                }}
-                title="Analytics"
-                type="button"
-              >
+              </OverlayButton>
+              <OverlayButton onClick={onAnalytics} title="Analytics">
                 <BarChart2 className="size-3.5" />
-              </button>
+              </OverlayButton>
             </div>
-            <button
-              className="flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1.5 text-primary-foreground text-xs shadow-lg transition-colors hover:bg-primary/90"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemix();
-              }}
+            <OverlayButton
+              className="flex items-center gap-1.5 bg-primary px-2.5 py-1.5 text-primary-foreground text-xs hover:bg-primary/90"
+              onClick={onRemix}
               title="Remix"
-              type="button"
             >
               <Wand2 className="size-3.5" />
               Remix
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <p
-          className="line-clamp-2 font-medium text-xs leading-snug"
-          title={video.title}
-        >
-          {video.title}
-        </p>
-        <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-          {video.viewCount > 0 && (
-            <span className="flex items-center gap-1">
-              <Eye className="size-3" />
-              {formatCount(video.viewCount)}
-            </span>
-          )}
-          {video.likeCount > 0 && (
-            <span className="flex items-center gap-1">
-              <ThumbsUp className="size-3" />
-              {formatCount(video.likeCount)}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
+            </OverlayButton>
+          </>
+        )
+      }
+      video={video}
+    />
   );
 }
