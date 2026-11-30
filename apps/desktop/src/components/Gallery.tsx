@@ -75,7 +75,11 @@ import {
   useGalleryStore,
 } from "@/stores/use-gallery-store";
 import { useGalleryUIStore } from "@/stores/use-gallery-ui-store";
+import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
+import { RecordingsShelf } from "@/studio/components/RecordingsShelf";
+import { splitDroppedFiles } from "@/studio/lib/import-video";
+import { importDroppedVideos } from "@/studio/studio-actions";
 
 // Loaded the first time "Upload Video" is opened. A static import here kept
 // the whole video extractor in the startup bundle even though App.tsx
@@ -102,7 +106,6 @@ export function Gallery({
   viewMode,
   onThumbnailClick,
   onExportClick,
-  onAddVideoClick,
   onNewProjectClick,
   onNewFolderClick,
 }: GalleryProps) {
@@ -147,6 +150,10 @@ export function Gallery({
   const isLoaded = useGalleryStore((s) => s.isLoaded);
 
   const folders = useFolderStore((s) => s.folders);
+  // The recordings row pushes the grid below the folder bar by itself.
+  const hasRecordings = useRecordingsStore((s) =>
+    s.items.some((item) => item.deletedAt === null)
+  );
   const deleteFolder = useFolderStore((s) => s.deleteFolder);
   const reorderFolders = useFolderStore((s) => s.reorderFolders);
   const renameFolder = useFolderStore((s) => s.renameFolder);
@@ -285,7 +292,15 @@ export function Gallery({
       dragCounterRef.current = 0;
       setIsDraggingFiles(false);
       if (!e.dataTransfer.files.length) return;
-      const images = await loadDroppedImageFiles(e.dataTransfer.files);
+      // Video files become video projects; the rest goes to the image loader.
+      const { videos, others } = splitDroppedFiles(
+        Array.from(e.dataTransfer.files)
+      );
+      if (videos.length > 0) {
+        importDroppedVideos(videos).catch(() => undefined);
+      }
+      if (others.length === 0) return;
+      const images = await loadDroppedImageFiles(others);
       for (const { dataUrl, fileName } of images) {
         await addThumbnail(dataUrl, fileName);
       }
@@ -381,12 +396,9 @@ export function Gallery({
           .bgRemovalGeminiModel as import("@/lib/gemini-image").GeminiImageModel;
         const extra = extraPrompt.trim();
         const prompt = `Replace the background of this image with a solid flat ${color} color. Keep the subject exactly as-is. Output the full image with the new solid color background.${extra ? ` Additional instructions: ${extra}` : ""}`;
-        const result = await generateImageWithGemini(
-          apiKey,
-          model,
-          prompt,
-          fullImageUrl
-        );
+        const result = await generateImageWithGemini(apiKey, model, prompt, [
+          fullImageUrl,
+        ]);
         const dataUrl = base64ToDataUrl(result.imageBase64, result.mimeType);
         await addThumbnail(dataUrl, `${thumbnail.name} (${color} bg)`);
         sileo.success({ title: "Color background added", id: toastId } as any);
@@ -561,7 +573,7 @@ export function Gallery({
         <div className="pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-primary border-dashed bg-background/80 backdrop-blur-sm">
           <ImagePlus className="size-10 text-primary" />
           <p className="font-medium text-primary text-sm">
-            Drop images to add to gallery
+            Drop images or videos to add to the gallery
           </p>
         </div>
       )}
@@ -865,8 +877,13 @@ export function Gallery({
         </div>
       )}
 
+      <RecordingsShelf
+        className={folders.length > 0 ? "mt-12" : undefined}
+        query={searchQuery}
+      />
+
       <div className="relative flex-1 select-none overflow-hidden">
-        <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 h-16 bg-gradient-to-b from-background to-transparent" />
+        <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 h-4 bg-gradient-to-b from-background to-transparent" />
         <div className="pointer-events-none absolute right-0 bottom-0 left-0 z-10 h-16 bg-gradient-to-t from-background to-transparent" />
         <ContextMenu>
           <ContextMenuTrigger className="h-full">
@@ -957,7 +974,7 @@ export function Gallery({
                 ) : (
                   <VirtuosoGrid
                     components={
-                      folders.length > 0
+                      folders.length > 0 && !hasRecordings
                         ? gridComponentsWithFolderBar
                         : gridComponents
                     }

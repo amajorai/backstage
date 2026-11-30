@@ -98,6 +98,7 @@ const setup = (overrides: Partial<RecorderDeps> = {}) => {
   const startCalls: StartRecordingOptions[] = [];
   const finishInputs: FinishRecordingInput[] = [];
   let statusHandler: ((s: RecordingStatus) => void) | null = null;
+  let systemAudioLostHandler: ((message: string) => void) | null = null;
   let session = deferred<RecordingSession>();
   const trackEvents: string[] = [];
 
@@ -127,6 +128,12 @@ const setup = (overrides: Partial<RecorderDeps> = {}) => {
       return () => {
         statusHandler = null;
       };
+    },
+    onSystemAudioLost: (handler) => {
+      systemAudioLostHandler = handler;
+      return Promise.resolve(() => {
+        systemAudioLostHandler = null;
+      });
     },
     getUserMedia: async (constraints) => {
       const opened_ = fakeStream();
@@ -181,6 +188,8 @@ const setup = (overrides: Partial<RecorderDeps> = {}) => {
     trackEvents,
     emit: (s: RecordingStatus) => statusHandler?.(s),
     hasListener: () => statusHandler !== null,
+    loseSystemAudio: (message: string) => systemAudioLostHandler?.(message),
+    hasSystemAudioListener: () => systemAudioLostHandler !== null,
     resolveSession: (value: RecordingSession = SESSION) =>
       session.resolve(value),
     rejectSession: (error: unknown) => session.reject(error),
@@ -434,6 +443,65 @@ describe("recorder store: session", () => {
     expect(t.opened[0].tracks[0].stopped).toBe(true);
   });
 
+  test("restart cancels the take and records again with the same setup and devices", async () => {
+    const t = setup();
+    t.store.getState().openSetup();
+    t.store.getState().setCameraDeviceId("cam1");
+    await flush();
+    t.store.getState().setTarget(TARGET);
+    t.store.getState().setFps(30);
+    t.store.getState().setCountdownSeconds(0);
+    const started = t.store.getState().start();
+    t.resolveSession();
+    await started;
+    await t.store.getState().pause();
+    t.resetSession();
+    const restarted = t.store.getState().restart();
+    await flush();
+    t.resolveSession({ ...SESSION, sessionId: "s2" });
+    await restarted;
+    expect(t.store.getState().phase).toBe("recording");
+    expect(t.store.getState().session?.sessionId).toBe("s2");
+    expect(t.log.filter((entry) => entry === "cancelRecording")).toHaveLength(
+      1
+    );
+    expect(t.startCalls).toHaveLength(2);
+    expect(t.startCalls[1].target).toEqual(TARGET);
+    expect(t.startCalls[1].fps).toBe(30);
+    // The camera was not closed and opened again.
+    expect(t.opened).toHaveLength(1);
+    expect(t.opened[0].tracks[0].stopped).toBe(false);
+    expect(t.store.getState().cameraStream).toBe(t.opened[0].stream);
+    expect(t.trackEvents).toContain("stop");
+  });
+
+  test("restart is ignored outside a running take", async () => {
+    const t = setup();
+    t.store.getState().openSetup();
+    t.store.getState().setTarget(TARGET);
+    await t.store.getState().restart();
+    expect(t.store.getState().phase).toBe("setup");
+    expect(t.log).not.toContain("cancelRecording");
+  });
+
+  test("a restart whose cancel fails ends in error", async () => {
+    const t = setup({
+      cancelRecording: async () => {
+        throw new Error("busy");
+      },
+    });
+    t.store.getState().openSetup();
+    t.store.getState().setTarget(TARGET);
+    t.store.getState().setCountdownSeconds(0);
+    const started = t.store.getState().start();
+    t.resolveSession();
+    await started;
+    await t.store.getState().restart();
+    expect(t.store.getState().phase).toBe("error");
+    expect(t.store.getState().error).toContain("could not be restarted");
+    expect(t.startCalls).toHaveLength(1);
+  });
+
   test("a session that dies in Rust becomes an error and stops the devices", async () => {
     const t = setup();
     await t.store.getState().connect();
@@ -498,5 +566,85 @@ describe("recorder store: session", () => {
       lastIncreaseAtMs: 50_000,
     });
     expect(t.store.getState().statusReceivedAtMs).toBe(50_000);
+  });
+});
+
+describe("recorder store: system audio", () => {
+  const startTake = async (
+    t: ReturnType<typeof setup>,
+    systemAudio: boolean,
+    session: RecordingSession = SESSION
+  ) => {
+    t.store.getState().openSetup();
+    t.store.getState().setTarget(TARGET);
+    t.store.getState().setCountdownSeconds(0);
+    t.store.getState().setSystemAudio(systemAudio);
+    const started = t.store.getState().start();
+    t.resolveSession(session);
+    await started;
+  };
+
+  test("is off by default and not sent to Rust when off", async () => {
+    const t = setup();
+    expect(t.store.getState().systemAudio).toBe(false);
+    await startTake(t, false);
+    expect(t.startCalls[0]).not.toHaveProperty("systemAudio");
+    expect(t.store.getState().systemAudioNotice).toBeNull();
+  });
+
+  test("the switch asks Rust for system audio", async () => {
+    const t = setup();
+    await startTake(t, true, { ...SESSION, systemAudio: true });
+    expect(t.startCalls[0].systemAudio).toBe(true);
+    expect(t.store.getState().phase).toBe("recording");
+    expect(t.store.getState().systemAudioNotice).toBeNull();
+  });
+
+  test("a system audio start failure is a notice, and the take records", async () => {
+    const t = setup();
+    await startTake(t, true, {
+      ...SESSION,
+      systemAudio: false,
+      systemAudioError: "No playback device was found.",
+    });
+    expect(t.store.getState().phase).toBe("recording");
+    expect(t.store.getState().systemAudioNotice).toBe(
+      "No playback device was found."
+    );
+    // The notice belongs to the take: it is gone after stop.
+    await t.store.getState().stop();
+    expect(t.store.getState().systemAudioNotice).toBeNull();
+    // The choice itself is kept for the next take.
+    expect(t.store.getState().systemAudio).toBe(true);
+  });
+
+  test("a device lost mid-take is shown and the take goes on", async () => {
+    const t = setup();
+    await t.store.getState().connect();
+    expect(t.hasSystemAudioListener()).toBe(true);
+    await startTake(t, true, { ...SESSION, systemAudio: true });
+    t.loseSystemAudio("System audio stopped.");
+    expect(t.store.getState().systemAudioNotice).toBe("System audio stopped.");
+    expect(t.store.getState().phase).toBe("recording");
+    await t.store.getState().pause();
+    expect(t.store.getState().systemAudioNotice).toBe("System audio stopped.");
+  });
+
+  test("a late loss event without a session is ignored", async () => {
+    const t = setup();
+    await t.store.getState().connect();
+    t.loseSystemAudio("System audio stopped.");
+    expect(t.store.getState().systemAudioNotice).toBeNull();
+    await startTake(t, true);
+    await t.store.getState().discard();
+    t.loseSystemAudio("System audio stopped.");
+    expect(t.store.getState().systemAudioNotice).toBeNull();
+  });
+
+  test("teardown stops listening for system audio events", async () => {
+    const t = setup();
+    await t.store.getState().connect();
+    t.store.getState().teardown();
+    expect(t.hasSystemAudioListener()).toBe(false);
   });
 });

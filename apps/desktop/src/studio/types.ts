@@ -300,7 +300,8 @@ type Migration = (data: Versioned) => Versioned;
 const PROJECT_MIGRATIONS: Record<number, Migration> = {};
 const CURSOR_MIGRATIONS: Record<number, Migration> = {};
 
-const runMigrations = (
+/** Exported for tests; the app goes through `migrateStudioProject`. */
+export const runMigrations = (
   data: Versioned,
   migrations: Record<number, Migration>
 ): Versioned => {

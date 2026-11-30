@@ -360,8 +360,8 @@ export function BottomToolbar({
     <header
       className={
         showDefaultToolbar
-          ? "grid h-12 grid-cols-[1fr_minmax(7rem,auto)_1fr] items-center gap-3 bg-muted px-4"
-          : "flex h-12 items-center justify-between bg-muted px-4"
+          ? "@container/toolbar grid h-12 grid-cols-[1fr_minmax(7rem,auto)_1fr] items-center gap-3 bg-muted px-4"
+          : "@container/toolbar flex h-12 items-center justify-between bg-muted px-4"
       }
     >
       {isSelectionMode && selectedIds.size > 0 ? (
@@ -386,11 +386,16 @@ export function BottomToolbar({
             onViewModeChange={onViewModeChange}
             viewMode={viewMode}
           />
-          <SortMenu />
+          {/* Sort and badges give way first when a split pane is narrow. */}
+          <div className="flex @max-[40rem]/toolbar:hidden items-center gap-2">
+            <SortMenu />
+          </div>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                className={showFolderBadges ? "bg-muted-foreground/15" : ""}
+                className={`@max-[40rem]/toolbar:hidden ${
+                  showFolderBadges ? "bg-muted-foreground/15" : ""
+                }`}
                 onClick={() => {
                   sounds.click();
                   setShowFolderBadges(!showFolderBadges);
@@ -536,6 +541,8 @@ export function BottomToolbar({
             <TooltipTrigger asChild>
               <Button
                 aria-label="Archive"
+                // Archive and Trash are also in the tab bar's + menu.
+                className="@max-[40rem]/toolbar:hidden"
                 onClick={() => {
                   sounds.click();
                   onArchiveClick!();
@@ -555,7 +562,7 @@ export function BottomToolbar({
             <TooltipTrigger asChild>
               <Button
                 aria-label="Trash"
-                className="relative"
+                className="relative @max-[40rem]/toolbar:hidden"
                 onClick={() => {
                   sounds.click();
                   onTrashClick();

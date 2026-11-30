@@ -4,8 +4,10 @@ import {
   ArchiveIcon,
   BellIcon,
   ChevronDownIcon,
+  CircleDotIcon,
   DownloadIcon,
   FileImageIcon,
+  FileVideoIcon,
   FlaskConicalIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -39,6 +41,10 @@ import {
   useGalleryStore,
 } from "@/stores/use-gallery-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
+import {
+  isMacPlatform,
+  recorderHotkeyLabels,
+} from "@/studio/recorder/recorder-hotkeys";
 
 const PROJECTS_PAGE_SIZE = 8;
 
@@ -58,6 +64,10 @@ interface CommandPaletteProps {
   onNewFolder: () => void;
   onAddVideo: () => void;
   onAiGenerate: () => void;
+  /** Opens the record dialog. */
+  onNewRecording?: () => void;
+  /** Imports a video file into a new video project. */
+  onImportVideo?: () => void;
 }
 
 export function CommandPalette({
@@ -68,6 +78,8 @@ export function CommandPalette({
   onNewFolder,
   onAddVideo,
   onAiGenerate,
+  onNewRecording,
+  onImportVideo,
 }: CommandPaletteProps) {
   const thumbnails = useGalleryStore((s) => s.thumbnails);
   const setTheme = useAppSettingsStore((s) => s.setTheme);
@@ -320,6 +332,27 @@ export function CommandPalette({
 
             {/* Actions */}
             <Group heading="Actions">
+              {onNewRecording && (
+                <Item
+                  icon={<CircleDotIcon />}
+                  keywords={["record", "screen", "capture", "video", "cap"]}
+                  onSelect={() => run(onNewRecording)}
+                  shortcut={recorderHotkeyLabels(isMacPlatform()).record}
+                  value="new-recording"
+                >
+                  New Recording
+                </Item>
+              )}
+              {onImportVideo && (
+                <Item
+                  icon={<FileVideoIcon />}
+                  keywords={["import", "video", "edit", "open", "file"]}
+                  onSelect={() => run(onImportVideo)}
+                  value="import-video"
+                >
+                  Import Video to Edit
+                </Item>
+              )}
               <Item
                 icon={<PlusIcon />}
                 keywords={["new", "create", "project", "canvas", "design"]}

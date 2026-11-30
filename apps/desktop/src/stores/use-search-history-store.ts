@@ -20,7 +20,7 @@ interface SearchHistoryState {
 const EMPTY: Histories = { gallery: [], explore: [], trash: [] };
 
 async function saveHistories(histories: Histories): Promise<void> {
-  const store = await load(STORE_NAME, { autoSave: true });
+  const store = await load(STORE_NAME, { defaults: {}, autoSave: true });
   await store.set(SEARCH_HISTORIES_FIELD, histories);
   await store.save();
 }
@@ -61,7 +61,7 @@ export const useSearchHistoryStore = create<SearchHistoryState>()(
 
     loadHistories: async () => {
       try {
-        const store = await load(STORE_NAME, { autoSave: false });
+        const store = await load(STORE_NAME, { defaults: {}, autoSave: false });
         const saved = await store.get<Histories>(SEARCH_HISTORIES_FIELD);
         if (saved) {
           set({

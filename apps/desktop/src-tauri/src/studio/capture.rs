@@ -218,7 +218,8 @@ fn platform_capabilities(_app: &AppHandle) -> CaptureCapabilities {
         screen: true,
         window: true,
         region: true,
-        system_audio: false,
+        // WASAPI loopback (`system_audio.rs`). macOS and Linux have none here.
+        system_audio: true,
         reason: None,
         permission: "granted",
     }
@@ -1464,3 +1465,4 @@ mod mac {
         None
     }
 }
+#[cfg(test)] #[path = "capture_tests.rs"] mod tests;

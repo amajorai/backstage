@@ -1,4 +1,4 @@
-﻿import { buttonVariants } from "@repo/ui/button";
+import { buttonVariants } from "@repo/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -6,12 +6,22 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import { FolderPlus, Image, LayoutTemplate, Plus, Video } from "lucide-react";
+import {
+  CircleDot,
+  FileVideo,
+  FolderPlus,
+  Image,
+  LayoutTemplate,
+  Plus,
+  Video,
+} from "lucide-react";
 import { useCallback, useState } from "react";
 import { openAndLoadImages } from "@/lib/image-file-utils";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useGalleryStore } from "@/stores/use-gallery-store";
+import { openRecorder } from "@/studio/stores/studio-ui-store";
+import { importVideoFromDisk } from "@/studio/studio-actions";
 
 interface AddMenuProps {
   onAddVideoClick: () => void;
@@ -104,6 +114,26 @@ export function AddMenu({
           <DropdownMenuItem onClick={handleAddVideo}>
             <Video className="size-4" />
             Upload Video
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => {
+              sounds.click();
+              setOpen(false);
+              openRecorder();
+            }}
+          >
+            <CircleDot className="size-4 text-red-600 dark:text-red-400" />
+            New Recording
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => {
+              sounds.click();
+              setOpen(false);
+              importVideoFromDisk().catch(() => undefined);
+            }}
+          >
+            <FileVideo className="size-4" />
+            Import Video to Edit
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

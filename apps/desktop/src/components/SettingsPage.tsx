@@ -108,7 +108,13 @@ import {
   removeYoutubeApiKey,
   setYoutubeApiKey,
 } from "@/lib/youtube-store";
-import { useAppSettingsStore } from "@/stores/use-app-settings-store";
+import {
+  type AcpAgent,
+  type AcpAgentEnvVar,
+  type BgRemovalProvider,
+  type BgRemovalQuality,
+  useAppSettingsStore,
+} from "@/stores/use-app-settings-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
@@ -162,7 +168,9 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
 
       {/* Bottom bar */}
       <div className="mx-1 mb-1 shrink-0">
-        <div className="relative flex h-12 items-center bg-muted px-4">
+        {/* Sized by its own width, not the window's: in a split pane the
+            tabs tighten, Feedback drops its label, and the tabs scroll last. */}
+        <div className="@container/settingsbar relative flex h-12 items-center bg-muted px-4">
           <Button
             aria-label="Close settings"
             disabled={isTransferring}
@@ -178,10 +186,10 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
             <ArrowLeft className="size-4" />
           </Button>
           {/* Centered tabs */}
-          <div className="absolute left-1/2 flex -translate-x-1/2 gap-1">
+          <div className="@max-[34rem]/settingsbar:static absolute left-1/2 @max-[34rem]/settingsbar:mx-1 flex @max-[34rem]/settingsbar:min-w-0 @max-[34rem]/settingsbar:flex-1 -translate-x-1/2 @max-[34rem]/settingsbar:translate-x-0 gap-1 @max-[34rem]/settingsbar:overflow-x-auto [scrollbar-width:none]">
             {TABS.map((tab) => (
               <button
-                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                className={`shrink-0 rounded-md @max-[46rem]/settingsbar:px-2 px-3 py-1.5 text-sm transition-colors ${
                   activeTab === tab.value
                     ? "bg-muted-foreground/15 font-medium text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -203,7 +211,8 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                className="ml-auto gap-1.5 text-muted-foreground hover:text-foreground"
+                aria-label="Feedback"
+                className="ml-auto shrink-0 gap-1.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   sounds.click();
                   // biome-ignore lint/suspicious/noExplicitAny: userjot sdk
@@ -223,7 +232,9 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
                 variant="ghost"
               >
                 <MessageSquareText className="size-4" />
-                Feedback
+                <span className="@max-[46rem]/settingsbar:hidden">
+                  Feedback
+                </span>
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top">

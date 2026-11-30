@@ -86,6 +86,10 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_deep_link::init())
+        // System-wide recorder hotkeys. Registered from Rust only while a
+        // recording runs (`studio::global_hotkeys`); no capability grants the
+        // webview the plugin's own commands.
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             {
@@ -242,6 +246,7 @@ pub fn run() {
             studio::export::studio_export_write,
             studio::export::studio_export_finish,
             studio::export::studio_export_cancel,
+            studio::export::studio_reveal_export,
         ])
         .on_window_event(|window, event| {
             // The main window is gone (closed, or its webview crashed and

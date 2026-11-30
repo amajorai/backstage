@@ -616,7 +616,6 @@ export function ExportDialog({
 
     const isGif = format === "gif";
     const extension = isGif ? "gif" : "mp4";
-    const mimeType = isGif ? "image/gif" : "video/mp4";
 
     // For animated export, we export each page as a separate animated file
     const isSingleFile = indicesToExport.length === 1;
@@ -665,7 +664,7 @@ export function ExportDialog({
         // We need to capture frames for the animation duration
         // Find max duration or default
         const animatedLayer = page.layers.find(
-          (l) => l.type === "animated-image"
+          (l: { type: string }) => l.type === "animated-image"
         ) as any;
         const totalDuration = animatedLayer
           ? animatedLayer.delays.reduce((a: number, b: number) => a + b, 0)
@@ -674,7 +673,6 @@ export function ExportDialog({
         // If totalDuration is 0 (no animation), default to 1 sec?
         // But logic below handles frames.
 
-        const frameCount = animatedLayer?.frames?.length || Math.floor(fps * 2); // default 2 sec if no explicit animation?
         const durationMs = totalDuration || 2000;
 
         const frameInterval = 1000 / fps;

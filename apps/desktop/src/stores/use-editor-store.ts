@@ -1578,8 +1578,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return;
 
     const target = allEntries[panelIndex];
-    const newPast = allEntries.slice(0, panelIndex);
-    const newFuture = allEntries.slice(panelIndex + 1);
+    // Labels follow the same rule as undo/redo: a past entry is labelled with
+    // the action that FOLLOWS its state, a future entry with the action that
+    // LEADS to it. Slicing the raw entries kept past labels on future entries
+    // (each row showed the previous action's name) and put "_current" in the
+    // History panel.
+    const leadingLabel = (pos: number): string =>
+      pos <= currentPos
+        ? historyPast[pos - 1].label
+        : historyFuture[pos - currentPos - 1].label;
+    const newPast = allEntries
+      .slice(0, panelIndex)
+      .map((entry, pos) => ({ ...entry, label: leadingLabel(pos + 1) }));
+    const newFuture = allEntries.slice(panelIndex + 1).map((entry, i) => ({
+      ...entry,
+      label: leadingLabel(panelIndex + 1 + i),
+    }));
     const validIndex = Math.min(activePageIndex, target.pages.length - 1);
 
     set({

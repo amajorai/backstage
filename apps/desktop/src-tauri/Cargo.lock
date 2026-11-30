@@ -478,6 +478,7 @@ dependencies = [
  "base64 0.22.1",
  "cap-std",
  "fastembed",
+ "flate2",
  "futures-util",
  "image",
  "keyring",
@@ -505,6 +506,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "tokio",
+ "tower",
  "zip 2.4.2",
 ]
 
