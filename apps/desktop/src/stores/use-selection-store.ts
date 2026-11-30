@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { toggleId } from "@/lib/id-set";
 
 interface SelectionState {
   isSelectionMode: boolean;
@@ -21,15 +22,7 @@ export const useSelectionStore = create<SelectionState>()((set) => ({
     })),
 
   toggleSelection: (id) =>
-    set((state) => {
-      const newSelected = new Set(state.selectedIds);
-      if (newSelected.has(id)) {
-        newSelected.delete(id);
-      } else {
-        newSelected.add(id);
-      }
-      return { selectedIds: newSelected };
-    }),
+    set((state) => ({ selectedIds: toggleId(state.selectedIds, id) })),
 
   selectAll: (ids) => set({ selectedIds: new Set(ids) }),
 

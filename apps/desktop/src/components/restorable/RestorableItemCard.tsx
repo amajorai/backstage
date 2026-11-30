@@ -1,50 +1,55 @@
-﻿import { Button } from "@repo/ui/button";
-import { Archive, Loader2, RotateCcw } from "lucide-react";
+import { Button } from "@repo/ui/button";
+import { Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
+import type {
+  RestorableItem,
+  RestorableMode,
+} from "@/components/restorable/restorable-mode";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
-import { type ArchiveItem, useArchiveStore } from "@/stores/use-archive-store";
 
-function getTimeAgo(archivedAt: number): string {
-  const days = Math.floor((Date.now() - archivedAt) / (24 * 60 * 60 * 1000));
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return `${days} days ago`;
-}
-
-interface ArchiveItemCardProps {
-  item: ArchiveItem;
+interface RestorableItemCardProps<T extends RestorableItem> {
+  mode: RestorableMode<T>;
+  item: T;
   isSelected: boolean;
   isSelectionMode: boolean;
-  onRestore: (item: ArchiveItem) => void;
-  onClick: (item: ArchiveItem) => void;
+  onClick: (item: T) => void;
+  onRestore: (item: T) => void;
+  /** Adds a Delete button next to Restore. */
+  onDelete?: (item: T) => void;
 }
 
-export function ArchiveItemCard({
-  item,
-  isSelected,
-  isSelectionMode,
-  onRestore,
-  onClick,
-}: ArchiveItemCardProps) {
-  const loadPreviewForId = useArchiveStore((s) => s.loadPreviewForId);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isLoadingPreview, setIsLoadingPreview] = useState(true);
-
+/** Loads a stored preview image; `undefined` while it is loading. */
+function usePreview(id: string, load: (id: string) => Promise<string | null>) {
+  const [preview, setPreview] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let mounted = true;
-    setIsLoadingPreview(true);
-    loadPreviewForId(item.id).then((url) => {
+    setPreview(undefined);
+    load(id).then((url) => {
       if (mounted) {
-        setPreviewUrl(url);
-        setIsLoadingPreview(false);
+        setPreview(url);
       }
     });
     return () => {
       mounted = false;
     };
-  }, [item.id, loadPreviewForId]);
+  }, [id, load]);
+  return preview;
+}
+
+/** A card in the Archive or Trash grid: preview, name, subtitle and hover actions. */
+export function RestorableItemCard<T extends RestorableItem>({
+  mode,
+  item,
+  isSelected,
+  isSelectionMode,
+  onClick,
+  onRestore,
+  onDelete,
+}: RestorableItemCardProps<T>) {
+  const preview = usePreview(item.id, mode.loadPreview);
+  const Icon = mode.icon;
 
   return (
     <div
@@ -52,24 +57,25 @@ export function ArchiveItemCard({
         "group relative overflow-hidden rounded-lg border bg-card transition-all",
         isSelected ? "border-primary ring-2 ring-primary" : "border-border"
       )}
-      data-archive-id={item.id}
       onClick={() => onClick(item)}
-      onKeyDown={() => {}}
+      {...{ [mode.idAttribute]: item.id }}
     >
       <div className="relative aspect-video w-full bg-muted">
-        {isLoadingPreview ? (
+        {preview === undefined && (
           <div className="flex h-full items-center justify-center">
             <Loader2 className="size-6 animate-spin text-muted-foreground/50" />
           </div>
-        ) : previewUrl ? (
+        )}
+        {preview && (
           <img
             alt={item.name}
             className="h-full w-full object-cover"
-            src={previewUrl}
+            src={preview}
           />
-        ) : (
+        )}
+        {preview === null && (
           <div className="flex h-full items-center justify-center">
-            <Archive className="size-8 text-muted-foreground/30" />
+            <Icon className="size-8 text-muted-foreground/30" />
           </div>
         )}
         <SelectionCheckbox
@@ -80,7 +86,7 @@ export function ArchiveItemCard({
       <div className="p-2">
         <p className="truncate font-medium text-sm">{item.name}</p>
         <p className="mt-0.5 text-muted-foreground text-xs">
-          Archived {getTimeAgo(item.archivedAt)}
+          {mode.subtitle(item)}
         </p>
       </div>
       {!isSelectionMode && (
@@ -97,6 +103,21 @@ export function ArchiveItemCard({
             <RotateCcw className="mr-1 size-3" />
             Restore
           </Button>
+          {onDelete && (
+            <Button
+              className="text-destructive"
+              onClick={(e) => {
+                e.stopPropagation();
+                sounds.delete_();
+                onDelete(item);
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              <Trash2 className="mr-1 size-3" />
+              Delete
+            </Button>
+          )}
         </div>
       )}
     </div>

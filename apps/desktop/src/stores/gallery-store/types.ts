@@ -1,0 +1,88 @@
+import type { StoreApi } from "zustand";
+import type { PreviewCache } from "@/stores/preview-cache";
+import type { ProjectMeta } from "@/stores/project-meta";
+
+// ThumbnailItem no longer stores dataUrl - images are loaded on demand
+export interface ThumbnailItem extends ProjectMeta {
+  folderId?: string | null;
+  // Lazy loaded fields (not in DB)
+  previewUrl?: string;
+}
+
+// Layer type for projects
+export interface Layer {
+  id: string;
+  name: string;
+  dataUrl: string;
+  visible: boolean;
+  opacity: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  locked: boolean;
+  flipX: boolean;
+  flipY: boolean;
+  filters?: {
+    brightness: number;
+    contrast: number;
+    saturation: number;
+  };
+}
+
+export type SortField = "updatedAt" | "createdAt" | "name";
+export type SortOrder = "desc" | "asc";
+
+/** A trash record as the gallery needs it to put the project back. */
+export interface TrashedProject {
+  id: string;
+  name: string;
+  originalCreatedAt: number;
+  originalUpdatedAt: number;
+  canvasWidth?: number;
+  canvasHeight?: number;
+}
+
+export interface GalleryState {
+  thumbnails: ThumbnailItem[];
+  isLoaded: boolean;
+  dbError: string | null;
+  sortField: SortField;
+  sortOrder: SortOrder;
+  previewCache: PreviewCache;
+
+  // Actions
+  setSortField: (field: SortField) => void;
+  setSortOrder: (order: SortOrder) => void;
+  addThumbnail: (dataUrl: string, name?: string) => Promise<string>;
+  duplicateThumbnail: (id: string) => Promise<void>;
+  duplicateThumbnailsBatch: (ids: string[]) => Promise<void>;
+  deleteThumbnailsBatch: (ids: string[]) => Promise<void>;
+  saveProject: (
+    id: string | null,
+    name: string,
+    previewDataUrl: string,
+    layers: Layer[],
+    canvasWidth: number,
+    canvasHeight: number,
+    options?: { pages?: any[] }
+  ) => Promise<string>;
+  updateThumbnailName: (id: string, name: string) => Promise<void>;
+  updateThumbnail: (id: string, dataUrl: string) => Promise<void>;
+  setThumbnailFolder: (id: string, folderId: string | null) => Promise<void>;
+  deleteThumbnail: (id: string) => Promise<void>;
+  restoreThumbnail: (trashItem: TrashedProject) => Promise<void>;
+  archiveThumbnail: (id: string) => Promise<void>;
+  archiveThumbnailsBatch: (ids: string[]) => Promise<void>;
+  restoreFromArchive: (archiveItem: ProjectMeta) => Promise<void>;
+  loadFromDb: () => Promise<void>;
+
+  // Lazy loading
+  loadPreviewForId: (id: string) => Promise<string | null>;
+  loadFullImageForId: (id: string) => Promise<string | null>;
+  loadLayerDataForId: (id: string) => Promise<any[] | null>;
+}
+
+export type GallerySet = StoreApi<GalleryState>["setState"];
+export type GalleryGet = StoreApi<GalleryState>["getState"];

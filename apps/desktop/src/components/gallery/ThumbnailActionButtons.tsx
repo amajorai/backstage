@@ -13,22 +13,14 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { sileo } from "sileo";
+import { loadProjectSize, ProjectInfo } from "@/components/gallery/ProjectInfo";
+import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
 import * as sounds from "@/lib/sounds";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 
-interface ThumbnailActionButtonsProps {
+interface ThumbnailActionButtonsProps extends ThumbnailActions {
   thumbnail: ThumbnailItem;
-  onExportClick: (thumbnail: ThumbnailItem) => void;
-  onRemoveBackground: (
-    e: React.MouseEvent,
-    thumbnail: ThumbnailItem
-  ) => Promise<void>;
-  onRename: (thumbnail: ThumbnailItem) => void;
-  onDelete: (thumbnail: ThumbnailItem) => void;
-  onArchive: (thumbnail: ThumbnailItem) => void;
-  onAutoRename: (thumbnail: ThumbnailItem) => Promise<void>;
-  onAddColorBackground: (thumbnail: ThumbnailItem) => void;
 }
 
 export function ThumbnailActionButtons({
@@ -47,9 +39,7 @@ export function ThumbnailActionButtons({
 
   useEffect(() => {
     if (menuOpenId !== thumbnail.id) return;
-    import("@/lib/revision-storage").then(({ getProjectStorageSize }) => {
-      getProjectStorageSize(thumbnail.id).then(setProjectSize);
-    });
+    loadProjectSize(thumbnail.id).then(setProjectSize);
   }, [menuOpenId, thumbnail.id]);
 
   return (
@@ -139,27 +129,11 @@ export function ThumbnailActionButtons({
               onKeyDown={() => {}}
             />
             <div className="absolute right-0 bottom-full z-50 mb-2 w-48 rounded-lg border border-border bg-card p-1 shadow-lg">
-              <div className="px-2 py-1.5">
-                <p className="truncate font-medium text-sm">{thumbnail.name}</p>
-                {thumbnail.canvasWidth && thumbnail.canvasHeight && (
-                  <p className="text-muted-foreground text-xs">
-                    {thumbnail.canvasWidth} × {thumbnail.canvasHeight}
-                  </p>
-                )}
-                <p className="text-muted-foreground text-xs">
-                  Updated {new Date(thumbnail.updatedAt).toLocaleDateString()}
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  Created {new Date(thumbnail.createdAt).toLocaleDateString()}
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  {projectSize === null
-                    ? "Calculating size…"
-                    : projectSize === 0
-                      ? "No data stored"
-                      : `${(projectSize / (1024 * 1024)).toFixed(1)} MB on disk`}
-                </p>
-              </div>
+              <ProjectInfo
+                nameClassName="truncate"
+                project={thumbnail}
+                sizeBytes={projectSize}
+              />
               <div className="my-1 h-px bg-border" />
               <Button
                 className="w-full justify-start"
