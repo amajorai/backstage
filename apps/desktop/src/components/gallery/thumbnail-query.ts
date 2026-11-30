@@ -32,16 +32,16 @@ export function inFolderFilter(
 }
 
 /** A thumbnail as the background, color and rename queues take it. */
-export interface QueueItem {
+export interface QueueInput {
   thumbnailId: string;
   name: string;
 }
 
 /** The selected thumbnails as queue items, in gallery order (unknown ids are skipped). */
-export function selectedQueueItems(
+export function selectedQueueInputs(
   thumbnails: ThumbnailItem[],
   selectedIds: ReadonlySet<string>
-): QueueItem[] {
+): QueueInput[] {
   return thumbnails
     .filter((t) => selectedIds.has(t.id))
     .map((t) => ({ thumbnailId: t.id, name: t.name }));

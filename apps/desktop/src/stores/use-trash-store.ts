@@ -8,6 +8,7 @@ import {
   moveFilesToTrash,
   restoreFilesFromTrash,
 } from "@/lib/thumbnail-storage";
+import type { TrashedProject } from "@/stores/gallery-store/types";
 import {
   createPreviewLoader,
   type PreviewCache,
@@ -15,14 +16,8 @@ import {
 } from "@/stores/preview-cache";
 import type { ProjectMeta } from "@/stores/project-meta";
 
-export interface TrashItem {
-  id: string;
-  name: string;
+export interface TrashItem extends TrashedProject {
   deletedAt: number;
-  originalCreatedAt: number;
-  originalUpdatedAt: number;
-  canvasWidth?: number;
-  canvasHeight?: number;
   // Lazy loaded
   previewUrl?: string;
 }

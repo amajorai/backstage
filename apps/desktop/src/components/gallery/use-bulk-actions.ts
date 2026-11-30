@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { sileo } from "sileo";
 import {
-  type QueueItem,
-  selectedQueueItems,
+  type QueueInput,
+  selectedQueueInputs,
 } from "@/components/gallery/thumbnail-query";
 import { useAutoRenameQueue } from "@/stores/use-auto-rename-queue";
 import { useBackgroundRemovalQueue } from "@/stores/use-background-removal-queue";
@@ -10,11 +10,11 @@ import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
 
 /** The selection as ids (selection order) and as queue items (gallery order). */
-function readSelection(): { ids: string[]; items: QueueItem[] } {
+function readSelection(): { ids: string[]; items: QueueInput[] } {
   const { selectedIds } = useSelectionStore.getState();
   return {
     ids: Array.from(selectedIds),
-    items: selectedQueueItems(
+    items: selectedQueueInputs(
       useGalleryStore.getState().thumbnails,
       selectedIds
     ),

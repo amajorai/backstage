@@ -10,15 +10,10 @@ import {
 } from "@/stores/preview-cache";
 import type { ProjectMeta } from "@/stores/project-meta";
 
-export interface ArchiveItem {
-  id: string;
-  name: string;
+export interface ArchiveItem extends ProjectMeta {
   archivedAt: number;
-  createdAt: number;
-  updatedAt: number;
-  canvasWidth?: number;
-  canvasHeight?: number;
   archiveFolderId?: string | null;
+  // Lazy loaded
   previewUrl?: string;
 }
 
@@ -30,7 +25,7 @@ export interface ArchiveFolder {
   color: string | null;
 }
 
-type ArchiveInput = ProjectMeta & { archiveFolderId?: string | null };
+type ArchiveInput = Omit<ArchiveItem, "archivedAt" | "previewUrl">;
 
 interface ArchiveState {
   archiveItems: ArchiveItem[];

@@ -21,8 +21,10 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
 import { encodeGalleryDrag } from "@/components/gallery/folder-moves";
+import { loadProjectSize, ProjectInfo } from "@/components/gallery/ProjectInfo";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
 import { ThumbnailActionButtons } from "@/components/gallery/ThumbnailActionButtons";
+import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
 import { setDragPreview } from "@/lib/drag-preview";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -34,21 +36,11 @@ import {
 } from "@/stores/use-gallery-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
 
-interface ThumbnailGridItemProps {
+interface ThumbnailGridItemProps extends ThumbnailActions {
   thumbnail: ThumbnailItem;
   itemIndex: number;
   onThumbnailClick: (thumbnail: ThumbnailItem) => void;
-  onExportClick: (thumbnail: ThumbnailItem) => void;
   isProcessing: boolean;
-  onRemoveBackground: (
-    e: React.MouseEvent,
-    thumbnail: ThumbnailItem
-  ) => Promise<void>;
-  onRename: (thumbnail: ThumbnailItem) => void;
-  onDelete: (thumbnail: ThumbnailItem) => void;
-  onArchive: (thumbnail: ThumbnailItem) => void;
-  onAutoRename: (thumbnail: ThumbnailItem) => Promise<void>;
-  onAddColorBackground: (thumbnail: ThumbnailItem) => void;
   onMoveToFolder: (thumbnail: ThumbnailItem) => void;
   onNewFolderClick: () => void;
   folders: Folder[];
@@ -101,9 +93,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
 
   const handleContextMenuOpen = useCallback(() => {
     setContextMenuSize(null);
-    import("@/lib/revision-storage").then(({ getProjectStorageSize }) => {
-      getProjectStorageSize(thumbnail.id).then(setContextMenuSize);
-    });
+    loadProjectSize(thumbnail.id).then(setContextMenuSize);
   }, [thumbnail.id]);
 
   useEffect(() => {
@@ -336,27 +326,11 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">
-        <div className="px-2 py-1.5">
-          <p className="break-words font-medium text-sm">{thumbnail.name}</p>
-          {thumbnail.canvasWidth && thumbnail.canvasHeight && (
-            <p className="text-muted-foreground text-xs">
-              {thumbnail.canvasWidth} × {thumbnail.canvasHeight}
-            </p>
-          )}
-          <p className="text-muted-foreground text-xs">
-            Updated {new Date(thumbnail.updatedAt).toLocaleDateString()}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Created {new Date(thumbnail.createdAt).toLocaleDateString()}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            {contextMenuSize === null
-              ? "Calculating size…"
-              : contextMenuSize === 0
-                ? "No data stored"
-                : `${(contextMenuSize / (1024 * 1024)).toFixed(1)} MB on disk`}
-          </p>
-        </div>
+        <ProjectInfo
+          nameClassName="break-words"
+          project={thumbnail}
+          sizeBytes={contextMenuSize}
+        />
         <ContextMenuSeparator />
         <ContextMenuItem
           onClick={async () => {

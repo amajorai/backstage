@@ -11,7 +11,7 @@ import {
   inFolderFilter,
   NO_FOLDER_ID,
   queryThumbnails,
-  selectedQueueItems,
+  selectedQueueInputs,
 } from "@/components/gallery/thumbnail-query";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
 
@@ -46,13 +46,13 @@ const query = (overrides: Partial<GalleryQuery>): GalleryQuery => ({
   ...overrides,
 });
 
-describe("selectedQueueItems", () => {
+describe("selectedQueueInputs", () => {
   test("keeps gallery order and skips ids that are not thumbnails", () => {
-    expect(selectedQueueItems(THUMBS, new Set(["d", "zzz", "a"]))).toEqual([
+    expect(selectedQueueInputs(THUMBS, new Set(["d", "zzz", "a"]))).toEqual([
       { thumbnailId: "a", name: "Beta" },
       { thumbnailId: "d", name: "beta two" },
     ]);
-    expect(selectedQueueItems(THUMBS, new Set())).toEqual([]);
+    expect(selectedQueueInputs(THUMBS, new Set())).toEqual([]);
   });
 });
 
