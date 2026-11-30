@@ -1,6 +1,6 @@
-import { applySvgColorMap } from "@/components/editor/svg-properties";
 import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
 import { regularPolygonPoints, starShapePoints } from "@/lib/layer-geometry";
+import { applySvgColorMap } from "@/lib/svg-color-map";
 import type { Layer, LayerAdjustments } from "@/stores/use-editor-store";
 
 function wordWrapLines(

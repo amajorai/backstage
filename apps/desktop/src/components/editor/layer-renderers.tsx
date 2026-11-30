@@ -18,7 +18,7 @@ import {
   Star,
   Text,
 } from "react-konva";
-import { applySvgColorMap } from "@/components/editor/svg-properties";
+import { applySvgColorMap } from "@/lib/svg-color-map";
 import type {
   AnimatedImageLayer as AnimatedImageLayerType,
   DrawLayer as DrawLayerType,

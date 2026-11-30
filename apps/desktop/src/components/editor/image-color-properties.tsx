@@ -1,16 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ColorPicker,
-  ColorPickerContent,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
-import { ColorPickerArea } from "@/components/ui/color-picker/area";
-import { ColorPickerEyeDropper } from "@/components/ui/color-picker/eye-dropper";
-import { ColorPickerFormatSelect } from "@/components/ui/color-picker/format-select";
-import { ColorPickerInput } from "@/components/ui/color-picker/input";
-import { ColorPickerHueSlider } from "@/components/ui/color-picker/sliders";
+import { ColorSwapGrid } from "@/components/editor/fields/color-swap-grid";
 import { applyRasterColorMap, extractRasterColors } from "@/lib/raster-color";
-import * as sounds from "@/lib/sounds";
 import type { ImageLayer } from "@/stores/use-editor-store";
 
 interface ImageColorPropertiesProps {
@@ -24,7 +14,6 @@ export function ImageColorProperties({
 }: ImageColorPropertiesProps) {
   const [colors, setColors] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [openColor, setOpenColor] = useState<string | null>(null);
   // Optimistic local color map (updates immediately for swatch preview)
   const [localColorMap, setLocalColorMap] = useState<Record<string, string>>(
     () => layer.imageColorMap ?? {}
@@ -45,10 +34,6 @@ export function ImageColorProperties({
   useEffect(() => {
     setLocalColorMap(layer.imageColorMap ?? {});
   }, [layer.imageColorMap]);
-
-  const getDisplayColor = (original: string): string => {
-    return localColorMap[original] ?? original;
-  };
 
   const applyToCanvas = useCallback(
     async (newMap: Record<string, string>) => {
@@ -97,46 +82,12 @@ export function ImageColorProperties({
   }
 
   return (
-    <div>
-      <label className="mb-2 block text-muted-foreground text-xs">
-        Image Colors
-      </label>
-      <div className="flex flex-wrap gap-2">
-        {colors.map((originalColor) => {
-          const displayColor = getDisplayColor(originalColor);
-          return (
-            <ColorPicker
-              key={originalColor}
-              onOpenChange={(open) => {
-                if (open) sounds.click();
-                setOpenColor(open ? originalColor : null);
-              }}
-              onValueChange={(value) => handleColorChange(originalColor, value)}
-              open={openColor === originalColor}
-              value={displayColor}
-            >
-              <ColorPickerTrigger
-                className="size-7 rounded border border-border p-0 shadow-sm transition-transform hover:scale-110"
-                title={`Change color: ${displayColor}`}
-              >
-                <div
-                  className="size-full rounded"
-                  style={{ backgroundColor: displayColor }}
-                />
-              </ColorPickerTrigger>
-              <ColorPickerContent>
-                <ColorPickerArea />
-                <ColorPickerHueSlider />
-                <div className="flex items-center gap-2">
-                  <ColorPickerEyeDropper />
-                  <ColorPickerInput className="flex-1" withoutAlpha />
-                  <ColorPickerFormatSelect />
-                </div>
-              </ColorPickerContent>
-            </ColorPicker>
-          );
-        })}
-      </div>
-    </div>
+    <ColorSwapGrid
+      colorMap={localColorMap}
+      colors={colors}
+      onColorChange={handleColorChange}
+      openSound
+      title="Image Colors"
+    />
   );
 }
