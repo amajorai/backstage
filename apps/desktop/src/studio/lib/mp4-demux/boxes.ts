@@ -8,7 +8,16 @@ export interface Box {
   end: number;
 }
 
+interface BoxHeader {
+  type: string;
+  /** Declared size including the header; 0 means "to the end of the file". */
+  size: number;
+  /** Header length: 8 bytes, or 16 with a 64-bit size. */
+  header: number;
+}
+
 export const BOX_HEADER_BYTES = 8;
+/** Enough bytes to read any box header. */
 export const LARGE_BOX_HEADER_BYTES = 16;
 
 export const fourcc = (view: DataView, at: number): string =>
@@ -19,31 +28,43 @@ export const fourcc = (view: DataView, at: number): string =>
     view.getUint8(at + 3)
   );
 
+/** The header of the box at `at`, or null when it does not fit before `to`. */
+export const readBoxHeader = (
+  view: DataView,
+  at: number,
+  to: number
+): BoxHeader | null => {
+  if (at + BOX_HEADER_BYTES > to) {
+    return null;
+  }
+  const size = view.getUint32(at);
+  const type = fourcc(view, at + 4);
+  if (size !== 1) {
+    return { type, size, header: BOX_HEADER_BYTES };
+  }
+  if (at + LARGE_BOX_HEADER_BYTES > to) {
+    return null;
+  }
+  return {
+    type,
+    size: Number(view.getBigUint64(at + BOX_HEADER_BYTES)),
+    header: LARGE_BOX_HEADER_BYTES,
+  };
+};
+
 /** Child boxes in `[from, to)`. Stops quietly at the first malformed header. */
 export const readBoxes = (view: DataView, from: number, to: number): Box[] => {
   const boxes: Box[] = [];
   let at = from;
-  while (at + BOX_HEADER_BYTES <= to) {
-    let size = view.getUint32(at);
-    let header = BOX_HEADER_BYTES;
-    if (size === 1) {
-      if (at + LARGE_BOX_HEADER_BYTES > to) {
-        break;
-      }
-      size = Number(view.getBigUint64(at + BOX_HEADER_BYTES));
-      header = LARGE_BOX_HEADER_BYTES;
-    } else if (size === 0) {
-      size = to - at;
-    }
-    if (size < header || at + size > to) {
+  let found = readBoxHeader(view, at, to);
+  while (found) {
+    const size = found.size === 0 ? to - at : found.size;
+    if (size < found.header || at + size > to) {
       break;
     }
-    boxes.push({
-      type: fourcc(view, at + 4),
-      body: at + header,
-      end: at + size,
-    });
+    boxes.push({ type: found.type, body: at + found.header, end: at + size });
     at += size;
+    found = readBoxHeader(view, at, to);
   }
   return boxes;
 };
@@ -51,6 +72,19 @@ export const readBoxes = (view: DataView, from: number, to: number): Box[] => {
 export const child = (view: DataView, parent: Box, type: string): Box | null =>
   readBoxes(view, parent.body, parent.end).find((box) => box.type === type) ??
   null;
+
+/** The box at the end of `path`, following the first child of each type. */
+export const descend = (
+  view: DataView,
+  from: Box,
+  ...path: string[]
+): Box | null => {
+  let box: Box | null = from;
+  for (const type of path) {
+    box = box && child(view, box, type);
+  }
+  return box;
+};
 
 /** Entry count of a "full box" table, or null when the table is cut short. */
 export const tableCount = (

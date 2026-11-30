@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { type ByteSource, readVideoTrack } from "@/studio/lib/mp4-demux";
 import {
-  type ByteSource,
   frameIndexAt,
   keyframeBefore,
-  type Mp4Sample,
   presentationOrder,
-  readVideoTrack,
-} from "@/studio/lib/mp4-demux";
+} from "@/studio/lib/mp4-demux/sample-lookup";
+import type { Mp4Sample } from "@/studio/lib/mp4-demux/track";
 
 // A hand-built MP4 with five frames in decode order I P B B P, the layout an
 // encoder with B-frames writes: the P frame is stored before the two B frames
