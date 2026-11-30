@@ -8,17 +8,17 @@
  * part of the page, and load in the order below. Keep the order: where two
  * rules have the same weight, the later file wins.
  */
-@import "./landing/tokens.css";
-@import "./landing/base.css";
-@import "./landing/nav.css";
-@import "./landing/hero.css";
-@import "./landing/programme.css";
-@import "./landing/acts.css";
-@import "./landing/act-recorder.css";
-@import "./landing/act-cut.css";
-@import "./landing/act-poster.css";
-@import "./landing/act-crew.css";
-@import "./landing/house-rules.css";
-@import "./landing/tickets.css";
-@import "./landing/closing.css";
-@import "./landing/success-check.css";
+@import url("./landing/tokens.css");
+@import url("./landing/base.css");
+@import url("./landing/nav.css");
+@import url("./landing/hero.css");
+@import url("./landing/programme.css");
+@import url("./landing/acts.css");
+@import url("./landing/act-recorder.css");
+@import url("./landing/act-cut.css");
+@import url("./landing/act-poster.css");
+@import url("./landing/act-crew.css");
+@import url("./landing/house-rules.css");
+@import url("./landing/tickets.css");
+@import url("./landing/closing.css");
+@import url("./landing/success-check.css");

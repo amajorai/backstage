@@ -9,7 +9,7 @@
  * in the order below. Keep the order: where two rules have the same
  * weight, the later file wins.
  */
-@import "./stage-pages/alley.css";
-@import "./stage-pages/doors.css";
-@import "./stage-pages/call-sheets.css";
-@import "./stage-pages/closing.css";
+@import url("./stage-pages/alley.css");
+@import url("./stage-pages/doors.css");
+@import url("./stage-pages/call-sheets.css");
+@import url("./stage-pages/closing.css");
