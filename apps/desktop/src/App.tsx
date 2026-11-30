@@ -1,14 +1,4 @@
-﻿import { Button } from "@repo/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
-import { Input } from "@repo/ui/input";
-import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
+﻿import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
 import { TooltipProvider } from "@repo/ui/tooltip";
 import {
   type CSSProperties,
@@ -19,16 +9,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { sileo } from "sileo";
 import { AgentPermissionPrompt } from "@/components/AgentPermissionPrompt";
 import { AutoRenameQueue } from "@/components/AutoRenameQueue";
 import { BackgroundRemovalQueue } from "@/components/BackgroundRemovalQueue";
 import { BottomToolbar } from "@/components/BottomToolbar";
 import { CommandPalette } from "@/components/CommandPalette";
 import { TabBar } from "@/components/editor/TabBar";
-import { FolderColorPicker } from "@/components/FolderColorPicker";
 import { Gallery } from "@/components/Gallery";
 import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";
+import { NewFolderDialog } from "@/components/shared/NewFolderDialog";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Toaster } from "@/components/ui/sonner";
 import { VersionGateModal } from "@/components/VersionGateModal";
@@ -175,8 +164,6 @@ export default function App() {
   const [showExtractor, setShowExtractor] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [newFolderColor, setNewFolderColor] = useState<string | null>(null);
   const [exportingThumbnail, setExportingThumbnail] =
     useState<ThumbnailItem | null>(null);
   const [exportingThumbnails, setExportingThumbnails] = useState<
@@ -761,73 +748,17 @@ export default function App() {
             onOpenChange={setNewProjectOpen}
             open={newProjectOpen}
           />
-          <Dialog
+          <NewFolderDialog
+            onCreate={(name, color) =>
+              useFolderStore.getState().createFolder(name, color)
+            }
             onOpenChange={(open) => {
               open ? sounds.dialogOpen() : sounds.dialogClose();
               setNewFolderOpen(open);
-              if (!open) {
-                setNewFolderName("");
-                setNewFolderColor(null);
-              }
             }}
             open={newFolderOpen}
-          >
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>New Folder</DialogTitle>
-              </DialogHeader>
-              <Input
-                autoFocus
-                onChange={(e) => setNewFolderName(e.target.value)}
-                onKeyDown={async (e) => {
-                  if (e.key === "Enter" && newFolderName.trim()) {
-                    await useFolderStore
-                      .getState()
-                      .createFolder(newFolderName.trim(), newFolderColor);
-                    sileo.success({
-                      title: `Folder "${newFolderName.trim()}" created`,
-                    });
-                    setNewFolderName("");
-                    setNewFolderColor(null);
-                    setNewFolderOpen(false);
-                  }
-                }}
-                placeholder="Folder name"
-                value={newFolderName}
-              />
-              <FolderColorPicker
-                onChange={setNewFolderColor}
-                value={newFolderColor}
-              />
-              <DialogFooter>
-                <DialogClose
-                  render={<Button onClick={sounds.click} variant="ghost" />}
-                >
-                  Cancel
-                </DialogClose>
-                <Button
-                  disabled={!newFolderName.trim()}
-                  onClick={async () => {
-                    if (!newFolderName.trim()) {
-                      return;
-                    }
-                    sounds.success();
-                    await useFolderStore
-                      .getState()
-                      .createFolder(newFolderName.trim(), newFolderColor);
-                    sileo.success({
-                      title: `Folder "${newFolderName.trim()}" created`,
-                    });
-                    setNewFolderName("");
-                    setNewFolderColor(null);
-                    setNewFolderOpen(false);
-                  }}
-                >
-                  Create
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+            title="New Folder"
+          />
           <CommandPalette
             onAddVideo={() => setShowExtractor(true)}
             onAiGenerate={handleOpenAiGenerateFromGallery}
