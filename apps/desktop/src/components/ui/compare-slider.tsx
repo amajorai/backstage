@@ -8,7 +8,6 @@ import {
   ChevronUpIcon,
 } from "lucide-react";
 import {
-  type ComponentProps,
   type ComponentRef,
   createContext,
   type KeyboardEvent,
@@ -24,6 +23,7 @@ import {
   type Orientation,
   pointerToPercent,
 } from "@/components/ui/compare-slider/slider-math";
+import type { DivProps } from "@/components/ui/primitive-props";
 import { useAsRef } from "@/hooks/use-as-ref";
 import {
   type ExternalStore,
@@ -38,10 +38,6 @@ import { clamp } from "@/studio/lib/math";
 const ROOT_NAME = "CompareSlider";
 
 type Interaction = "hover" | "drag";
-
-interface DivProps extends ComponentProps<"div"> {
-  asChild?: boolean;
-}
 
 type RootElement = ComponentRef<typeof CompareSlider>;
 

@@ -2,6 +2,7 @@
 
 import { Slot as SlotPrimitive } from "radix-ui";
 import { type PointerEvent, useCallback, useRef } from "react";
+import type { DivProps } from "@/components/ui/primitive-props";
 import { useAsRef } from "@/hooks/use-as-ref";
 import { useComposedRefs } from "@/lib/compose-refs";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,6 @@ import { clamp } from "@/studio/lib/math";
 import { hsvToRgb } from "./color-convert";
 import {
   commitHsv,
-  type DivProps,
   selectHsv,
   useColorPickerContext,
   useColorPickerState,

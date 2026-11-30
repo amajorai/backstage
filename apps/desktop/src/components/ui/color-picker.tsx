@@ -24,10 +24,9 @@ import {
   type ColorPickerContextValue,
   type ColorPickerState,
   createColorPickerStore,
-  type Direction,
-  type DivProps,
   useColorPickerContext,
 } from "@/components/ui/color-picker/store";
+import type { Direction, DivProps } from "@/components/ui/primitive-props";
 import { VisuallyHiddenInput } from "@/components/visually-hidden-input";
 import { useAsRef } from "@/hooks/use-as-ref";
 import { useExternalStoreSelector } from "@/hooks/use-external-store";

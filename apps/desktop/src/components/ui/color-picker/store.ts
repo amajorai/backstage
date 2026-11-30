@@ -1,4 +1,5 @@
-import { type ComponentProps, createContext, useContext } from "react";
+import { createContext, useContext } from "react";
+import type { Direction } from "@/components/ui/primitive-props";
 import {
   createExternalStore,
   type ExternalStore,
@@ -12,12 +13,6 @@ import {
   hsvToRgb,
   rgbToHsv,
 } from "./color-convert";
-
-export interface DivProps extends ComponentProps<"div"> {
-  asChild?: boolean;
-}
-
-export type Direction = "ltr" | "rtl";
 
 export interface ColorPickerState {
   color: ColorValue;

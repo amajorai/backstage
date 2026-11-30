@@ -2,10 +2,10 @@
 
 import { Slot as SlotPrimitive } from "radix-ui";
 import type { CSSProperties } from "react";
+import type { DivProps } from "@/components/ui/primitive-props";
 import { cn } from "@/lib/utils";
 import { type ColorValue, colorToString } from "./color-convert";
 import {
-  type DivProps,
   selectColor,
   selectFormat,
   useColorPickerContext,
