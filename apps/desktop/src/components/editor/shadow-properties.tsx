@@ -1,14 +1,7 @@
 ﻿import { Slider } from "@repo/ui/slider";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import type { ReactNode } from "react";
+import { ColorField } from "@/components/editor/fields/color-field";
+import { Field } from "@/components/editor/fields/field-rows";
 import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
 interface ShadowPropertiesProps {
@@ -16,144 +9,113 @@ interface ShadowPropertiesProps {
   onUpdate: (updates: Partial<Layer>) => void;
 }
 
+const DEFAULT_SHADOW_COLOR = "rgba(0,0,0,0.5)";
+
+interface LabeledSliderProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+}
+
+/** Half-width field: "Label (4px)" above a slider. */
+function LabeledSlider({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: LabeledSliderProps) {
+  return (
+    <Field className="flex-1" label={`${label} (${value}px)`}>
+      <Slider
+        max={max}
+        min={min}
+        onValueChange={(next) => onChange(next[0])}
+        step={1}
+        value={[value]}
+      />
+    </Field>
+  );
+}
+
+function EffectSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="border-border border-t pt-4">
+      <span className="mb-2 block text-muted-foreground text-xs">{title}</span>
+      {children}
+    </div>
+  );
+}
+
 export function ShadowProperties({ layer, onUpdate }: ShadowPropertiesProps) {
   return (
     <>
-      {/* Shadow */}
-      <div className="border-border border-t pt-4">
-        <span className="mb-2 block text-muted-foreground text-xs">Shadow</span>
+      <EffectSection title="Shadow">
         <div className="flex gap-2">
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Color
-            </label>
-            <ColorPicker
-              onValueChange={(shadowColor) => onUpdate({ shadowColor })}
+          <Field className="flex-1" label="Color">
+            <ColorField
+              onChange={(shadowColor) => onUpdate({ shadowColor })}
+              swatchMode="any-rgba"
+              text={
+                layer.shadowColor === DEFAULT_SHADOW_COLOR
+                  ? "Default Shadow"
+                  : layer.shadowColor
+              }
               value={layer.shadowColor}
-            >
-              <ColorPickerTrigger className="w-full justify-start gap-2 px-2 text-left font-normal">
-                <div
-                  className="size-4 rounded border border-border"
-                  style={{
-                    backgroundColor: layer.shadowColor.startsWith("rgba")
-                      ? "transparent"
-                      : layer.shadowColor,
-                    backgroundImage:
-                      layer.shadowColor.startsWith("rgba") &&
-                      layer.shadowColor.endsWith("0)")
-                        ? "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)"
-                        : "none",
-                    backgroundSize: "8px 8px",
-                  }}
-                />
-                <span className="truncate">
-                  {layer.shadowColor === "rgba(0,0,0,0.5)"
-                    ? "Default Shadow"
-                    : layer.shadowColor}
-                </span>
-              </ColorPickerTrigger>
-              <ColorPickerContent>
-                <ColorPickerArea className="h-40 w-full rounded-md border" />
-                <div className="mt-4 flex flex-col gap-2">
-                  <ColorPickerHueSlider />
-                  <ColorPickerAlphaSlider />
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <ColorPickerInput />
-                  <ColorPickerEyeDropper />
-                </div>
-              </ColorPickerContent>
-            </ColorPicker>
-          </div>
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Blur ({layer.shadowBlur}px)
-            </label>
-            <Slider
-              max={50}
-              min={0}
-              onValueChange={(value) => onUpdate({ shadowBlur: value[0] })}
-              step={1}
-              value={[layer.shadowBlur]}
             />
-          </div>
+          </Field>
+          <LabeledSlider
+            label="Blur"
+            max={50}
+            min={0}
+            onChange={(shadowBlur) => onUpdate({ shadowBlur })}
+            value={layer.shadowBlur}
+          />
         </div>
         <div className="mt-2 flex gap-2">
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Offset X ({layer.shadowOffsetX}px)
-            </label>
-            <Slider
-              max={50}
-              min={-50}
-              onValueChange={(value) => onUpdate({ shadowOffsetX: value[0] })}
-              step={1}
-              value={[layer.shadowOffsetX]}
-            />
-          </div>
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Offset Y ({layer.shadowOffsetY}px)
-            </label>
-            <Slider
-              max={50}
-              min={-50}
-              onValueChange={(value) => onUpdate({ shadowOffsetY: value[0] })}
-              step={1}
-              value={[layer.shadowOffsetY]}
-            />
-          </div>
+          <LabeledSlider
+            label="Offset X"
+            max={50}
+            min={-50}
+            onChange={(shadowOffsetX) => onUpdate({ shadowOffsetX })}
+            value={layer.shadowOffsetX}
+          />
+          <LabeledSlider
+            label="Offset Y"
+            max={50}
+            min={-50}
+            onChange={(shadowOffsetY) => onUpdate({ shadowOffsetY })}
+            value={layer.shadowOffsetY}
+          />
         </div>
-      </div>
+      </EffectSection>
 
-      {/* Glow */}
-      <div className="border-border border-t pt-4">
-        <span className="mb-2 block text-muted-foreground text-xs">Glow</span>
+      <EffectSection title="Glow">
         <div className="flex gap-2">
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Color
-            </label>
-            <ColorPicker
-              onValueChange={(glowColor) => onUpdate({ glowColor })}
-              value={layer.glowColor || "#ffffff00"}
-            >
-              <ColorPickerTrigger className="w-full justify-start gap-2 px-2 text-left font-normal">
-                <div
-                  className="size-4 rounded border border-border"
-                  style={{
-                    backgroundColor: layer.glowColor || "transparent",
-                  }}
-                />
-                <span className="truncate">{layer.glowColor || "None"}</span>
-              </ColorPickerTrigger>
-              <ColorPickerContent>
-                <ColorPickerArea className="h-40 w-full rounded-md border" />
-                <div className="mt-4 flex flex-col gap-2">
-                  <ColorPickerHueSlider />
-                  <ColorPickerAlphaSlider />
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <ColorPickerInput />
-                  <ColorPickerEyeDropper />
-                </div>
-              </ColorPickerContent>
-            </ColorPicker>
-          </div>
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Size ({layer.glowSize ?? 0}px)
-            </label>
-            <Slider
-              max={30}
-              min={0}
-              onValueChange={(value) => onUpdate({ glowSize: value[0] })}
-              step={1}
-              value={[layer.glowSize ?? 0]}
+          <Field className="flex-1" label="Color">
+            <ColorField
+              emptyValue="#ffffff00"
+              onChange={(glowColor) => onUpdate({ glowColor })}
+              value={layer.glowColor}
             />
-          </div>
+          </Field>
+          <LabeledSlider
+            label="Size"
+            max={30}
+            min={0}
+            onChange={(glowSize) => onUpdate({ glowSize })}
+            value={layer.glowSize ?? 0}
+          />
         </div>
-      </div>
+      </EffectSection>
     </>
   );
 }

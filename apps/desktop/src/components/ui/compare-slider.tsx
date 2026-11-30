@@ -7,83 +7,69 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
 } from "lucide-react";
-import * as React from "react";
+import {
+  type ComponentRef,
+  createContext,
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useContext,
+  useId,
+  useMemo,
+  useRef,
+} from "react";
+import {
+  nextSliderValue,
+  type Orientation,
+  pointerToPercent,
+} from "@/components/ui/compare-slider/slider-math";
+import type { DivProps } from "@/components/ui/primitive-props";
 import { useAsRef } from "@/hooks/use-as-ref";
+import {
+  type ExternalStore,
+  useCreateExternalStore,
+  useExternalStoreSelector,
+} from "@/hooks/use-external-store";
 import { useIsomorphicLayoutEffect } from "@/hooks/use-isomorphic-layout-effect";
-import { useLazyRef } from "@/hooks/use-lazy-ref";
 import { useComposedRefs } from "@/lib/compose-refs";
 import { cn } from "@/lib/utils";
+import { clamp } from "@/studio/lib/math";
 
 const ROOT_NAME = "CompareSlider";
-const BEFORE_NAME = "CompareSliderBefore";
-const AFTER_NAME = "CompareSliderAfter";
-const LABEL_NAME = "CompareSliderLabel";
-const HANDLE_NAME = "CompareSliderHandle";
-
-const PAGE_KEYS = ["PageUp", "PageDown"];
-const ARROW_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 
 type Interaction = "hover" | "drag";
-type Orientation = "horizontal" | "vertical";
 
-interface DivProps extends React.ComponentProps<"div"> {
-  asChild?: boolean;
-}
+type RootElement = ComponentRef<typeof CompareSlider>;
 
-type RootElement = React.ComponentRef<typeof CompareSlider>;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
-interface StoreState {
+interface SliderState {
   value: number;
-  isDragging: boolean;
-}
-
-interface Store {
-  subscribe: (callback: () => void) => () => void;
-  getState: () => StoreState;
-  setState: <K extends keyof StoreState>(key: K, value: StoreState[K]) => void;
-  notify: () => void;
-}
-
-const StoreContext = React.createContext<Store | null>(null);
-
-function useStore<T>(
-  selector: (state: StoreState) => T,
-  ogStore?: Store | null
-): T {
-  const contextStore = React.useContext(StoreContext);
-
-  const store = ogStore ?? contextStore;
-
-  if (!store) {
-    throw new Error(`\`useStore\` must be used within \`${ROOT_NAME}\``);
-  }
-
-  const getSnapshot = React.useCallback(
-    () => selector(store.getState()),
-    [store, selector]
-  );
-
-  return React.useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot);
 }
 
 interface CompareSliderContextValue {
+  store: ExternalStore<SliderState>;
   interaction: Interaction;
   orientation: Orientation;
 }
 
-const CompareSliderContext =
-  React.createContext<CompareSliderContextValue | null>(null);
+const CompareSliderContext = createContext<CompareSliderContextValue | null>(
+  null
+);
 
 function useCompareSliderContext(consumerName: string) {
-  const context = React.useContext(CompareSliderContext);
+  const context = useContext(CompareSliderContext);
   if (!context) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``);
   }
   return context;
+}
+
+const selectValue = (state: SliderState) => state.value;
+
+/** The context plus the current slider value (0 to 100). */
+function useSliderValue(consumerName: string) {
+  const context = useCompareSliderContext(consumerName);
+  const value = useExternalStoreSelector(context.store, selectValue);
+  return { ...context, value };
 }
 
 interface CompareSliderProps extends DivProps {
@@ -114,43 +100,19 @@ function CompareSlider(props: CompareSliderProps) {
     ...rootProps
   } = props;
 
-  const stateRef = useLazyRef<StoreState>(() => ({
-    value: clamp(valueProp ?? defaultValue, 0, 100),
-    isDragging: false,
-  }));
-  const listenersRef = useLazyRef(() => new Set<() => void>());
   const onValueChangeRef = useAsRef(onValueChange);
+  const store = useCreateExternalStore<SliderState>(
+    () => ({ value: clamp(valueProp ?? defaultValue, 0, 100) }),
+    (key, value) => {
+      if (key === "value") {
+        onValueChangeRef.current?.(value);
+      }
+    }
+  );
 
-  const store = React.useMemo<Store>(() => {
-    return {
-      subscribe: (cb) => {
-        listenersRef.current.add(cb);
-        return () => listenersRef.current.delete(cb);
-      },
-      getState: () => stateRef.current,
-      setState: <K extends keyof StoreState>(key: K, value: StoreState[K]) => {
-        if (Object.is(stateRef.current[key], value)) {
-          return;
-        }
-        stateRef.current[key] = value;
-
-        if (key === "value") {
-          onValueChangeRef.current?.(value as number);
-        }
-
-        store.notify();
-      },
-      notify: () => {
-        for (const cb of listenersRef.current) {
-          cb();
-        }
-      },
-    };
-  }, [listenersRef, stateRef, onValueChangeRef]);
-
-  const rootRef = React.useRef<RootElement | null>(null);
+  const rootRef = useRef<RootElement | null>(null);
   const composedRef = useComposedRefs(ref, rootRef);
-  const isDraggingRef = React.useRef(false);
+  const isDraggingRef = useRef(false);
 
   const propsRef = useAsRef({
     onPointerMove: onPointerMoveProp,
@@ -162,7 +124,7 @@ function CompareSlider(props: CompareSliderProps) {
     step,
   });
 
-  const value = useStore((state) => state.value, store);
+  const value = useExternalStoreSelector(store, selectValue);
 
   useIsomorphicLayoutEffect(() => {
     if (valueProp !== undefined) {
@@ -170,8 +132,8 @@ function CompareSlider(props: CompareSliderProps) {
     }
   }, [valueProp]);
 
-  const onPointerMove = React.useCallback(
-    (event: React.PointerEvent<RootElement>) => {
+  const onPointerMove = useCallback(
+    (event: PointerEvent<RootElement>) => {
       if (!isDraggingRef.current && propsRef.current.interaction === "drag") {
         return;
       }
@@ -184,236 +146,205 @@ function CompareSlider(props: CompareSliderProps) {
         return;
       }
 
-      const rootRect = rootRef.current.getBoundingClientRect();
-      const isVertical = propsRef.current.orientation === "vertical";
-      const position = isVertical
-        ? event.clientY - rootRect.top
-        : event.clientX - rootRect.left;
-      const size = isVertical ? rootRect.height : rootRect.width;
-      const percentage = clamp((position / size) * 100, 0, 100);
-
-      store.setState("value", percentage);
+      store.setState(
+        "value",
+        pointerToPercent(
+          event,
+          rootRef.current.getBoundingClientRect(),
+          propsRef.current.orientation
+        )
+      );
     },
     [propsRef, store]
   );
 
-  const onPointerDown = React.useCallback(
-    (event: React.PointerEvent<RootElement>) => {
+  // Pointer down starts a drag and captures the pointer; up and cancel end it.
+  const onDragEdge = useCallback(
+    (dragging: boolean) => (event: PointerEvent<RootElement>) => {
       if (propsRef.current.interaction !== "drag") {
         return;
       }
 
-      propsRef.current.onPointerDown?.(event);
+      const handler = dragging
+        ? propsRef.current.onPointerDown
+        : propsRef.current.onPointerUp;
+      handler?.(event);
       if (event.defaultPrevented) {
         return;
       }
 
-      event.currentTarget.setPointerCapture(event.pointerId);
-      isDraggingRef.current = true;
-      store.setState("isDragging", true);
-    },
-    [store, propsRef]
-  );
-
-  const onPointerUp = React.useCallback(
-    (event: React.PointerEvent<RootElement>) => {
-      if (propsRef.current.interaction !== "drag") {
-        return;
+      if (dragging) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } else {
+        event.currentTarget.releasePointerCapture(event.pointerId);
       }
-
-      propsRef.current.onPointerUp?.(event);
-      if (event.defaultPrevented) {
-        return;
-      }
-
-      event.currentTarget.releasePointerCapture(event.pointerId);
-      isDraggingRef.current = false;
-      store.setState("isDragging", false);
+      isDraggingRef.current = dragging;
     },
-    [store, propsRef]
+    [propsRef]
   );
+  const onPointerDown = useMemo(() => onDragEdge(true), [onDragEdge]);
+  const onPointerUp = useMemo(() => onDragEdge(false), [onDragEdge]);
 
-  const onKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<RootElement>) => {
+  const onKeyDown = useCallback(
+    (event: KeyboardEvent<RootElement>) => {
       propsRef.current.onKeyDown?.(event);
       if (event.defaultPrevented) {
         return;
       }
 
-      const currentValue = store.getState().value;
-      const isVertical = propsRef.current.orientation === "vertical";
-
-      if (event.key === "Home") {
+      const next = nextSliderValue(
+        event,
+        store.getState().value,
+        propsRef.current.step,
+        propsRef.current.orientation
+      );
+      if (next !== null) {
         event.preventDefault();
-        store.setState("value", 0);
-      } else if (event.key === "End") {
-        event.preventDefault();
-        store.setState("value", 100);
-      } else if (PAGE_KEYS.concat(ARROW_KEYS).includes(event.key)) {
-        event.preventDefault();
-
-        const isPageKey = PAGE_KEYS.includes(event.key);
-        const isSkipKey =
-          isPageKey || (event.shiftKey && ARROW_KEYS.includes(event.key));
-        const multiplier = isSkipKey ? 10 : 1;
-
-        let direction = 0;
-        if (isVertical) {
-          const isDecreaseKey = ["ArrowUp", "PageUp"].includes(event.key);
-          direction = isDecreaseKey ? -1 : 1;
-        } else {
-          const isDecreaseKey = ["ArrowLeft", "PageUp"].includes(event.key);
-          direction = isDecreaseKey ? -1 : 1;
-        }
-
-        const stepInDirection = propsRef.current.step * multiplier * direction;
-        const newValue = clamp(currentValue + stepInDirection, 0, 100);
-        store.setState("value", newValue);
+        store.setState("value", next);
       }
     },
     [store, propsRef]
   );
 
-  const contextValue = React.useMemo<CompareSliderContextValue>(
-    () => ({
-      interaction,
-      orientation,
-    }),
-    [interaction, orientation]
+  const contextValue = useMemo<CompareSliderContextValue>(
+    () => ({ store, interaction, orientation }),
+    [store, interaction, orientation]
   );
 
   const RootPrimitive = asChild ? Slot : "div";
 
   return (
-    <StoreContext.Provider value={store}>
-      <CompareSliderContext.Provider value={contextValue}>
-        <RootPrimitive
-          aria-orientation={orientation}
-          aria-valuemax={100}
-          aria-valuemin={0}
-          aria-valuenow={value}
-          data-orientation={orientation}
-          data-slot="compare-slider"
-          role="slider"
-          {...rootProps}
-          className={cn(
-            "relative isolate touch-none select-none overflow-hidden outline-none transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            orientation === "horizontal" ? "w-full" : "h-full",
-            className
-          )}
-          onKeyDown={onKeyDown}
-          onPointerCancel={onPointerUp}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          ref={composedRef}
-          tabIndex={0}
-        >
-          {children}
-        </RootPrimitive>
-      </CompareSliderContext.Provider>
-    </StoreContext.Provider>
+    <CompareSliderContext.Provider value={contextValue}>
+      <RootPrimitive
+        aria-orientation={orientation}
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={value}
+        data-orientation={orientation}
+        data-slot="compare-slider"
+        role="slider"
+        {...rootProps}
+        className={cn(
+          "relative isolate touch-none select-none overflow-hidden outline-none transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          orientation === "horizontal" ? "w-full" : "h-full",
+          className
+        )}
+        onKeyDown={onKeyDown}
+        onPointerCancel={onPointerUp}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        ref={composedRef}
+        tabIndex={0}
+      >
+        {children}
+      </RootPrimitive>
+    </CompareSliderContext.Provider>
   );
 }
 
-interface CompareSliderBeforeProps extends DivProps {
+type Side = "before" | "after";
+
+/** CSS clip that shows one side of the divider at `value` percent. */
+function sideClipPath(side: Side, value: number, orientation: Orientation) {
+  const vertical = orientation === "vertical";
+  if (side === "before") {
+    return vertical ? `inset(${value}% 0 0 0)` : `inset(0 0 0 ${value}%)`;
+  }
+  const rest = 100 - value;
+  return vertical ? `inset(0 0 ${rest}% 0)` : `inset(0 ${rest}% 0 0)`;
+}
+
+interface CompareSliderSideProps extends DivProps {
   label?: string;
 }
 
-function CompareSliderBefore(props: CompareSliderBeforeProps) {
-  const { className, children, style, label, asChild, ref, ...beforeProps } =
-    props;
-
-  const value = useStore((state) => state.value);
-  const { orientation } = useCompareSliderContext(BEFORE_NAME);
-
-  const labelId = React.useId();
-
-  const isVertical = orientation === "vertical";
-  const clipPath = isVertical
-    ? `inset(${value}% 0 0 0)`
-    : `inset(0 0 0 ${value}%)`;
-
-  const BeforePrimitive = asChild ? Slot : "div";
+/** One image layer of the comparison, clipped at the divider. */
+function CompareSliderSide({
+  side,
+  consumerName,
+  className,
+  children,
+  style,
+  label,
+  asChild,
+  ref,
+  ...sideProps
+}: CompareSliderSideProps & { side: Side; consumerName: string }) {
+  const { value, orientation } = useSliderValue(consumerName);
+  const labelId = useId();
+  const SidePrimitive = asChild ? Slot : "div";
 
   return (
-    <BeforePrimitive
+    <SidePrimitive
       aria-hidden={label ? undefined : "true"}
       aria-labelledby={label ? labelId : undefined}
       data-orientation={orientation}
-      data-slot="compare-slider-before"
+      data-slot={`compare-slider-${side}`}
       role="img"
-      {...beforeProps}
+      {...sideProps}
       className={cn("absolute inset-0 h-full w-full object-cover", className)}
       ref={ref}
       style={{
-        clipPath,
+        clipPath: sideClipPath(side, value, orientation),
         ...style,
       }}
     >
       {children}
       {label && (
-        <CompareSliderLabel id={labelId} side="before">
+        <CompareSliderLabel id={labelId} side={side}>
           {label}
         </CompareSliderLabel>
       )}
-    </BeforePrimitive>
+    </SidePrimitive>
   );
 }
 
-interface CompareSliderAfterProps extends DivProps {
-  label?: string;
+function CompareSliderBefore(props: CompareSliderSideProps) {
+  return (
+    <CompareSliderSide
+      consumerName="CompareSliderBefore"
+      side="before"
+      {...props}
+    />
+  );
 }
 
-function CompareSliderAfter(props: CompareSliderAfterProps) {
-  const { className, children, style, label, asChild, ref, ...afterProps } =
-    props;
-
-  const value = useStore((state) => state.value);
-  const { orientation } = useCompareSliderContext(AFTER_NAME);
-
-  const labelId = React.useId();
-
-  const isVertical = orientation === "vertical";
-  const clipPath = isVertical
-    ? `inset(0 0 ${100 - value}% 0)`
-    : `inset(0 ${100 - value}% 0 0)`;
-
-  const AfterPrimitive = asChild ? Slot : "div";
-
+function CompareSliderAfter(props: CompareSliderSideProps) {
   return (
-    <AfterPrimitive
-      aria-hidden={label ? undefined : "true"}
-      aria-labelledby={label ? labelId : undefined}
-      data-orientation={orientation}
-      data-slot="compare-slider-after"
-      role="img"
-      {...afterProps}
-      className={cn("absolute inset-0 h-full w-full object-cover", className)}
-      ref={ref}
-      style={{
-        clipPath,
-        ...style,
-      }}
-    >
-      {children}
-      {label && (
-        <CompareSliderLabel id={labelId} side="after">
-          {label}
-        </CompareSliderLabel>
+    <CompareSliderSide
+      consumerName="CompareSliderAfter"
+      side="after"
+      {...props}
+    />
+  );
+}
+
+function HandleGrip({ vertical }: { vertical: boolean }) {
+  return (
+    <div className="z-50 flex aspect-square size-11 shrink-0 items-center justify-center rounded-full bg-background p-2 [&_svg]:size-4 [&_svg]:select-none [&_svg]:stroke-3 [&_svg]:text-muted-foreground">
+      {vertical ? (
+        <div className="flex flex-col items-center">
+          <ChevronUpIcon />
+          <ChevronDownIcon />
+        </div>
+      ) : (
+        <div className="flex items-center">
+          <ChevronLeftIcon />
+          <ChevronRightIcon />
+        </div>
       )}
-    </AfterPrimitive>
+    </div>
   );
 }
 
 function CompareSliderHandle(props: DivProps) {
   const { className, children, style, asChild, ref, ...handleProps } = props;
 
-  const value = useStore((state) => state.value);
-  const { interaction, orientation } = useCompareSliderContext(HANDLE_NAME);
-
+  const { value, interaction, orientation } = useSliderValue(
+    "CompareSliderHandle"
+  );
   const isVertical = orientation === "vertical";
-
   const HandlePrimitive = asChild ? Slot : "div";
 
   return (
@@ -447,50 +378,36 @@ function CompareSliderHandle(props: DivProps) {
                 : "left-1/2 h-full w-1 -translate-x-1/2"
             )}
           />
-          {interaction === "drag" && (
-            <div className="z-50 flex aspect-square size-11 shrink-0 items-center justify-center rounded-full bg-background p-2 [&_svg]:size-4 [&_svg]:select-none [&_svg]:stroke-3 [&_svg]:text-muted-foreground">
-              {isVertical ? (
-                <div className="flex flex-col items-center">
-                  <ChevronUpIcon />
-                  <ChevronDownIcon />
-                </div>
-              ) : (
-                <div className="flex items-center">
-                  <ChevronLeftIcon />
-                  <ChevronRightIcon />
-                </div>
-              )}
-            </div>
-          )}
+          {interaction === "drag" && <HandleGrip vertical={isVertical} />}
         </>
       )}
     </HandlePrimitive>
   );
 }
 
+/** Label corner: before is top left; after is bottom left (vertical) or top right. */
+function labelPositionClass(side: Side | undefined, orientation: Orientation) {
+  if (side === "before") {
+    return "top-2 left-2";
+  }
+  return orientation === "vertical" ? "bottom-2 left-2" : "top-2 right-2";
+}
+
 interface CompareSliderLabelProps extends DivProps {
-  side?: "before" | "after";
+  side?: Side;
 }
 
 function CompareSliderLabel(props: CompareSliderLabelProps) {
   const { className, children, side, asChild, ref, ...labelProps } = props;
 
-  const { orientation } = useCompareSliderContext(LABEL_NAME);
-  const isVertical = orientation === "vertical";
-
+  const { orientation } = useCompareSliderContext("CompareSliderLabel");
   const LabelPrimitive = asChild ? Slot : "div";
 
   return (
     <LabelPrimitive
       className={cn(
         "absolute z-20 rounded-md border border-border bg-background/80 px-3 py-1.5 font-medium text-sm backdrop-blur-sm",
-        isVertical
-          ? side === "before"
-            ? "top-2 left-2"
-            : "bottom-2 left-2"
-          : side === "before"
-            ? "top-2 left-2"
-            : "top-2 right-2",
+        labelPositionClass(side, orientation),
         className
       )}
       data-slot="compare-slider-label"
@@ -508,6 +425,5 @@ export {
   CompareSliderBefore,
   CompareSliderHandle,
   CompareSliderLabel,
-  //
   type CompareSliderProps,
 };

@@ -1,34 +1,29 @@
-﻿import { Button } from "@repo/ui/button";
-import { Command, CommandInput, CommandList } from "@repo/ui/command";
-import { Input } from "@repo/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
-import { Slider } from "@repo/ui/slider";
+﻿import { Input } from "@repo/ui/input";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   Bold,
-  Check,
-  ChevronsUpDown,
   Italic,
-  RefreshCw,
   Strikethrough,
   Underline,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Virtuoso } from "react-virtuoso";
 import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+  ColorField,
+  FillStrokeFields,
+} from "@/components/editor/fields/color-field";
+import {
+  Field,
+  FieldHeader,
+  SliderRow,
+} from "@/components/editor/fields/field-rows";
+import { ToggleButton } from "@/components/editor/fields/toggle-buttons";
+import { FontFamilyField } from "@/components/editor/text-properties/font-family-field";
+import {
+  hasTextStyle,
+  toggleTextStyle,
+} from "@/components/editor/text-properties/font-style";
 import * as sounds from "@/lib/sounds";
-import { cn } from "@/lib/utils";
 import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
 interface TextPropertiesProps {
@@ -40,6 +35,26 @@ interface TextPropertiesProps {
   multi?: boolean;
 }
 
+const STYLE_TOGGLES = [
+  { flag: "bold", Icon: Bold },
+  { flag: "italic", Icon: Italic },
+  { flag: "underline", Icon: Underline },
+  { flag: "line-through", Icon: Strikethrough },
+] as const;
+
+const ALIGNS = [
+  { value: "left", Icon: AlignLeft },
+  { value: "center", Icon: AlignCenter },
+  { value: "right", Icon: AlignRight },
+] as const;
+
+const CASES = [
+  { value: "none", label: "Aa" },
+  { value: "uppercase", label: "AA" },
+  { value: "lowercase", label: "aa" },
+  { value: "capitalize", label: "A_" },
+] as const;
+
 export function TextProperties({
   layer,
   fontFamilies,
@@ -47,79 +62,6 @@ export function TextProperties({
   onRefreshFonts,
   multi = false,
 }: TextPropertiesProps) {
-  const [openFont, setOpenFont] = useState(false);
-  const [searchFont, setSearchFont] = useState("");
-
-  const filteredFonts = useMemo(() => {
-    if (!searchFont) return fontFamilies;
-    const lower = searchFont.toLowerCase();
-    return fontFamilies.filter((f) => f.toLowerCase().includes(lower));
-  }, [fontFamilies, searchFont]);
-
-  const toggleBold = () => {
-    const current = layer.fontStyle;
-    const isBold = current.includes("bold");
-    const isItalic = current.includes("italic");
-    let newStyle: TextLayer["fontStyle"] = "normal";
-    if (!isBold && isItalic) newStyle = "bold italic";
-    else if (!isBold) newStyle = "bold";
-    else if (isItalic) newStyle = "italic";
-    onUpdate({ fontStyle: newStyle });
-  };
-
-  const toggleItalic = () => {
-    const current = layer.fontStyle;
-    const isBold = current.includes("bold");
-    const isItalic = current.includes("italic");
-    let newStyle: TextLayer["fontStyle"] = "normal";
-    if (isBold && !isItalic) newStyle = "bold italic";
-    else if (!isItalic) newStyle = "italic";
-    else if (isBold) newStyle = "bold";
-    onUpdate({ fontStyle: newStyle });
-  };
-
-  const toggleDecoration = (val: "underline" | "line-through") => {
-    const current = layer.textDecoration ?? "";
-    const hasUnderline = current.includes("underline");
-    const hasStrike = current.includes("line-through");
-    if (val === "underline") {
-      const next = hasUnderline
-        ? hasStrike
-          ? "line-through"
-          : ""
-        : hasStrike
-          ? "underline line-through"
-          : "underline";
-      onUpdate({ textDecoration: next as TextLayer["textDecoration"] });
-    } else {
-      const next = hasStrike
-        ? hasUnderline
-          ? "underline"
-          : ""
-        : hasUnderline
-          ? "underline line-through"
-          : "line-through";
-      onUpdate({ textDecoration: next as TextLayer["textDecoration"] });
-    }
-  };
-
-  const cases: { value: TextLayer["textTransform"]; label: string }[] = [
-    { value: "none", label: "Aa" },
-    { value: "uppercase", label: "AA" },
-    { value: "lowercase", label: "aa" },
-    { value: "capitalize", label: "A_" },
-  ];
-
-  const aligns: {
-    value: "left" | "center" | "right";
-    icon: React.ReactNode;
-  }[] = [
-    { value: "left", icon: <AlignLeft className="size-3.5" /> },
-    { value: "center", icon: <AlignCenter className="size-3.5" /> },
-    { value: "right", icon: <AlignRight className="size-3.5" /> },
-  ];
-
-  const currentDecoration = layer.textDecoration ?? "";
   const currentTransform = layer.textTransform ?? "none";
   const currentAlign = layer.align ?? "left";
 
@@ -127,460 +69,163 @@ export function TextProperties({
     <>
       {/* Text content (one layer only: each text keeps its own words) */}
       {!multi && (
-        <div>
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Text
-          </label>
+        <Field label="Text">
           <Input
             className="h-8"
             onChange={(e) => onUpdate({ text: e.target.value })}
             value={layer.text}
           />
-        </div>
+        </Field>
       )}
 
-      {/* Font family */}
-      <div>
-        <div className="flex items-center justify-between">
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Font Family
-          </label>
-          <button
-            className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-            onClick={() => {
-              sounds.click();
-              onRefreshFonts();
-            }}
-            title="Refresh fonts"
-          >
-            <RefreshCw className="size-3" />
-          </button>
-        </div>
-        <Popover
-          onOpenChange={(isOpen) => {
-            isOpen ? sounds.dialogOpen() : sounds.dialogClose();
-            setOpenFont(isOpen);
-          }}
-          open={openFont}
-        >
-          <PopoverTrigger asChild>
-            <Button
-              aria-expanded={openFont}
-              className="w-full justify-between px-2 text-left font-normal"
-              role="combobox"
-              variant="outline"
-            >
-              <span className="truncate">
-                {layer.fontFamily || "Select font..."}
-              </span>
-              <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="p-0">
-            <Command shouldFilter={false}>
-              <CommandInput
-                onValueChange={setSearchFont}
-                placeholder="Search font..."
-                value={searchFont}
-              />
-              <CommandList>
-                {filteredFonts.length === 0 ? (
-                  <div className="p-2">
-                    <p className="text-muted-foreground text-sm">
-                      Font not found.
-                    </p>
-                    {searchFont && (
-                      <button
-                        className="mt-1 w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                        onClick={() => {
-                          sounds.click();
-                          onUpdate({ fontFamily: searchFont });
-                          setOpenFont(false);
-                        }}
-                        type="button"
-                      >
-                        Use &quot;{searchFont}&quot;
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <Virtuoso
-                    itemContent={(index) => {
-                      const font = filteredFonts[index];
-                      return (
-                        <div
-                          aria-selected={layer.fontFamily === font}
-                          className={cn(
-                            "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
-                            layer.fontFamily === font &&
-                              "bg-accent text-accent-foreground"
-                          )}
-                          onClick={() => {
-                            sounds.click();
-                            onUpdate({ fontFamily: font });
-                            setOpenFont(false);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              sounds.click();
-                              onUpdate({ fontFamily: font });
-                              setOpenFont(false);
-                            }
-                          }}
-                          role="option"
-                          tabIndex={0}
-                        >
-                          <Check
-                            className={cn(
-                              "mr-2 size-4 shrink-0",
-                              layer.fontFamily === font
-                                ? "opacity-100"
-                                : "opacity-0"
-                            )}
-                          />
-                          <span
-                            className="truncate"
-                            style={{ fontFamily: `"${font}"` }}
-                          >
-                            {font}
-                          </span>
-                        </div>
-                      );
-                    }}
-                    style={{ height: "300px" }}
-                    totalCount={filteredFonts.length}
-                  />
-                )}
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-      </div>
+      <FontFamilyField
+        fontFamilies={fontFamilies}
+        onChange={(fontFamily) => onUpdate({ fontFamily })}
+        onRefreshFonts={onRefreshFonts}
+        value={layer.fontFamily}
+      />
 
       {/* Size + style toggles */}
       <div className="flex gap-2">
-        <div className="flex-1">
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Size
-          </label>
+        <Field className="flex-1" label="Size">
           <Input
             className="h-8"
             onChange={(e) => onUpdate({ fontSize: Number(e.target.value) })}
             type="number"
             value={layer.fontSize}
           />
-        </div>
+        </Field>
         <div className="flex gap-1 pt-5">
-          <Button
-            className="h-8 w-8 p-0"
-            onClick={() => {
-              sounds.click();
-              toggleBold();
-            }}
-            variant={layer.fontStyle.includes("bold") ? "secondary" : "ghost"}
-          >
-            <Bold className="size-4" />
-          </Button>
-          <Button
-            className="h-8 w-8 p-0"
-            onClick={() => {
-              sounds.click();
-              toggleItalic();
-            }}
-            variant={layer.fontStyle.includes("italic") ? "secondary" : "ghost"}
-          >
-            <Italic className="size-4" />
-          </Button>
-          <Button
-            className="h-8 w-8 p-0"
-            onClick={() => {
-              sounds.click();
-              toggleDecoration("underline");
-            }}
-            variant={
-              currentDecoration.includes("underline") ? "secondary" : "ghost"
-            }
-          >
-            <Underline className="size-4" />
-          </Button>
-          <Button
-            className="h-8 w-8 p-0"
-            onClick={() => {
-              sounds.click();
-              toggleDecoration("line-through");
-            }}
-            variant={
-              currentDecoration.includes("line-through") ? "secondary" : "ghost"
-            }
-          >
-            <Strikethrough className="size-4" />
-          </Button>
+          {STYLE_TOGGLES.map(({ flag, Icon }) => (
+            <ToggleButton
+              active={hasTextStyle(layer, flag)}
+              className="h-8 w-8 p-0"
+              key={flag}
+              onClick={() => onUpdate(toggleTextStyle(layer, flag))}
+            >
+              <Icon className="size-4" />
+            </ToggleButton>
+          ))}
         </div>
       </div>
 
       {/* Alignment + Case */}
       <div className="flex gap-2">
-        <div className="flex-1">
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Align
-          </label>
+        <Field className="flex-1" label="Align">
           <div className="flex gap-1">
-            {aligns.map(({ value, icon }) => (
-              <Button
+            {ALIGNS.map(({ value, Icon }) => (
+              <ToggleButton
+                active={currentAlign === value}
                 className="h-8 flex-1 p-0"
                 key={value}
-                onClick={() => {
-                  sounds.click();
-                  onUpdate({ align: value });
-                }}
-                variant={currentAlign === value ? "secondary" : "ghost"}
+                onClick={() => onUpdate({ align: value })}
               >
-                {icon}
-              </Button>
+                <Icon className="size-3.5" />
+              </ToggleButton>
             ))}
           </div>
-        </div>
-        <div className="flex-1">
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Case
-          </label>
+        </Field>
+        <Field className="flex-1" label="Case">
           <div className="flex gap-1">
-            {cases.map(({ value, label }) => (
-              <Button
+            {CASES.map(({ value, label }) => (
+              <ToggleButton
+                active={currentTransform === value}
                 className="h-8 flex-1 p-0 text-xs"
                 key={value}
-                onClick={() => {
-                  sounds.click();
-                  onUpdate({ textTransform: value });
-                }}
-                variant={currentTransform === value ? "secondary" : "ghost"}
+                onClick={() => onUpdate({ textTransform: value })}
               >
                 {label}
-              </Button>
+              </ToggleButton>
             ))}
           </div>
-        </div>
+        </Field>
       </div>
 
-      {/* Color + Stroke */}
-      <div className="flex gap-2">
-        <div className="flex-1">
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Color
-          </label>
-          <ColorPicker
-            onValueChange={(fill) => onUpdate({ fill })}
-            value={layer.fill}
-          >
-            <ColorPickerTrigger
-              className="w-full justify-start gap-2 px-2 text-left font-normal"
-              variant="muted"
-            >
-              <div
-                className="size-4 rounded border border-border"
-                style={{ backgroundColor: layer.fill }}
-              />
-              <span className="truncate">{layer.fill}</span>
-            </ColorPickerTrigger>
-            <ColorPickerContent>
-              <ColorPickerArea className="h-40 w-full rounded-md border" />
-              <div className="mt-4 flex flex-col gap-2">
-                <ColorPickerHueSlider />
-                <ColorPickerAlphaSlider />
-              </div>
-              <div className="mt-4 flex items-center gap-2">
-                <ColorPickerInput />
-                <ColorPickerEyeDropper />
-              </div>
-            </ColorPickerContent>
-          </ColorPicker>
-        </div>
-        <div className="flex-1">
-          <label className="mb-1 block text-muted-foreground text-xs">
-            Border
-          </label>
-          <ColorPicker
-            onValueChange={(stroke) => onUpdate({ stroke })}
-            value={layer.stroke || "#00000000"}
-          >
-            <ColorPickerTrigger
-              className="w-full justify-start gap-2 px-2 text-left font-normal"
-              variant="muted"
-            >
-              <div
-                className="size-4 rounded border border-border"
-                style={{ backgroundColor: layer.stroke || "transparent" }}
-              />
-              <span className="truncate">{layer.stroke || "None"}</span>
-            </ColorPickerTrigger>
-            <ColorPickerContent>
-              <ColorPickerArea className="h-40 w-full rounded-md border" />
-              <div className="mt-4 flex flex-col gap-2">
-                <ColorPickerHueSlider />
-                <ColorPickerAlphaSlider />
-              </div>
-              <div className="mt-4 flex items-center gap-2">
-                <ColorPickerInput />
-                <ColorPickerEyeDropper />
-              </div>
-            </ColorPickerContent>
-          </ColorPicker>
-        </div>
-      </div>
+      <FillStrokeFields
+        fill={layer.fill}
+        fillLabel="Color"
+        onUpdate={onUpdate}
+        stroke={layer.stroke}
+        strokeLabel="Border"
+      />
 
-      {/* Border width */}
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <label className="text-muted-foreground text-xs">Border Width</label>
-          <span className="text-muted-foreground text-xs">
-            {layer.strokeWidth}px
-          </span>
-        </div>
-        <Slider
-          max={20}
-          min={0}
-          onValueChange={(value) => onUpdate({ strokeWidth: value[0] })}
-          step={1}
-          value={[layer.strokeWidth || 0]}
-        />
-      </div>
-
-      {/* Letter spacing */}
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <label className="text-muted-foreground text-xs">
-            Letter Spacing
-          </label>
-          <span className="text-muted-foreground text-xs">
-            {layer.letterSpacing ?? 0}px
-          </span>
-        </div>
-        <Slider
-          max={200}
-          min={-50}
-          onValueChange={(value) => onUpdate({ letterSpacing: value[0] })}
-          step={0.5}
-          value={[layer.letterSpacing ?? 0]}
-        />
-      </div>
-
-      {/* Line spacing */}
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <label className="text-muted-foreground text-xs">Line Spacing</label>
-          <span className="text-muted-foreground text-xs">
-            {layer.lineHeight ?? 1}×
-          </span>
-        </div>
-        <Slider
-          max={10}
-          min={0}
-          onValueChange={(value) => onUpdate({ lineHeight: value[0] })}
-          step={0.05}
-          value={[layer.lineHeight ?? 1]}
-        />
-      </div>
+      <SliderRow
+        label="Border Width"
+        max={20}
+        min={0}
+        onChange={(strokeWidth) => onUpdate({ strokeWidth })}
+        value={layer.strokeWidth || 0}
+        valueText={`${layer.strokeWidth ?? ""}px`}
+      />
+      <SliderRow
+        label="Letter Spacing"
+        max={200}
+        min={-50}
+        onChange={(letterSpacing) => onUpdate({ letterSpacing })}
+        step={0.5}
+        value={layer.letterSpacing ?? 0}
+        valueText={`${layer.letterSpacing ?? 0}px`}
+      />
+      <SliderRow
+        label="Line Spacing"
+        max={10}
+        min={0}
+        onChange={(lineHeight) => onUpdate({ lineHeight })}
+        step={0.05}
+        value={layer.lineHeight ?? 1}
+        valueText={`${layer.lineHeight ?? 1}×`}
+      />
 
       {/* Background */}
       <div>
-        <div className="mb-2 flex items-center justify-between">
-          <label className="text-muted-foreground text-xs">Background</label>
-          {layer.backgroundColor ? (
-            <button
-              className="text-muted-foreground text-xs hover:text-foreground"
-              onClick={() => {
-                sounds.click();
-                onUpdate({ backgroundColor: "" });
-              }}
-              type="button"
-            >
-              Remove
-            </button>
-          ) : (
-            <button
-              className="text-muted-foreground text-xs hover:text-foreground"
-              onClick={() => {
-                sounds.click();
-                onUpdate({ backgroundColor: "#ffffff" });
-              }}
-              type="button"
-            >
-              + Add
-            </button>
-          )}
-        </div>
+        <FieldHeader label="Background">
+          <button
+            className="text-muted-foreground text-xs hover:text-foreground"
+            onClick={() => {
+              sounds.click();
+              onUpdate({
+                backgroundColor: layer.backgroundColor ? "" : "#ffffff",
+              });
+            }}
+            type="button"
+          >
+            {layer.backgroundColor ? "Remove" : "+ Add"}
+          </button>
+        </FieldHeader>
         {layer.backgroundColor && (
           <>
             <div className="flex gap-2">
               <div className="flex-1">
-                <ColorPicker
-                  onValueChange={(backgroundColor) =>
-                    onUpdate({ backgroundColor })
-                  }
+                <ColorField
+                  onChange={(backgroundColor) => onUpdate({ backgroundColor })}
                   value={layer.backgroundColor}
-                >
-                  <ColorPickerTrigger
-                    className="w-full justify-start gap-2 px-2 text-left font-normal"
-                    variant="muted"
-                  >
-                    <div
-                      className="size-4 rounded border border-border"
-                      style={{ backgroundColor: layer.backgroundColor }}
-                    />
-                    <span className="truncate">{layer.backgroundColor}</span>
-                  </ColorPickerTrigger>
-                  <ColorPickerContent>
-                    <ColorPickerArea className="h-40 w-full rounded-md border" />
-                    <div className="mt-4 flex flex-col gap-2">
-                      <ColorPickerHueSlider />
-                      <ColorPickerAlphaSlider />
-                    </div>
-                    <div className="mt-4 flex items-center gap-2">
-                      <ColorPickerInput />
-                      <ColorPickerEyeDropper />
-                    </div>
-                  </ColorPickerContent>
-                </ColorPicker>
-              </div>
-              <div className="flex-1">
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-muted-foreground text-xs">
-                    Padding
-                  </label>
-                  <span className="text-muted-foreground text-xs">
-                    {layer.backgroundPadding ?? 4}px
-                  </span>
-                </div>
-                <Slider
-                  max={40}
-                  min={0}
-                  onValueChange={(value) =>
-                    onUpdate({ backgroundPadding: value[0] })
-                  }
-                  step={1}
-                  value={[layer.backgroundPadding ?? 4]}
                 />
               </div>
-            </div>
-            <div className="mt-2">
-              <div className="mb-1 flex items-center justify-between">
-                <label className="text-muted-foreground text-xs">
-                  Corner Radius
-                </label>
-                <span className="text-muted-foreground text-xs">
-                  {layer.backgroundCornerRadius ?? 0}px
-                </span>
-              </div>
-              <Slider
+              <SliderRow
+                className="flex-1"
+                headerClassName="mb-1"
+                label="Padding"
                 max={40}
                 min={0}
-                onValueChange={(value) =>
-                  onUpdate({ backgroundCornerRadius: value[0] })
+                onChange={(backgroundPadding) =>
+                  onUpdate({ backgroundPadding })
                 }
-                step={1}
-                value={[layer.backgroundCornerRadius ?? 0]}
+                value={layer.backgroundPadding ?? 4}
+                valueText={`${layer.backgroundPadding ?? 4}px`}
               />
             </div>
+            <SliderRow
+              className="mt-2"
+              headerClassName="mb-1"
+              label="Corner Radius"
+              max={40}
+              min={0}
+              onChange={(backgroundCornerRadius) =>
+                onUpdate({ backgroundCornerRadius })
+              }
+              value={layer.backgroundCornerRadius ?? 0}
+              valueText={`${layer.backgroundCornerRadius ?? 0}px`}
+            />
           </>
         )}
       </div>

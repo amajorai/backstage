@@ -1,15 +1,7 @@
 ﻿import { Slider } from "@repo/ui/slider";
 import { Layers, Square } from "lucide-react";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
+import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import * as sounds from "@/lib/sounds";
 import { useEditorStore } from "@/stores/use-editor-store";
 
@@ -92,7 +84,8 @@ function SelectOptions() {
   );
 }
 
-function BrushOptions() {
+/** Brush and eraser options: size and opacity, and the color for the brush. */
+function BrushOptions({ withColor }: { withColor: boolean }) {
   const {
     brushColor,
     brushSize,
@@ -104,56 +97,25 @@ function BrushOptions() {
 
   return (
     <div className="flex items-center gap-3">
-      <div className="flex items-center gap-1.5">
-        <span className="shrink-0 text-muted-foreground text-xs">Color</span>
-        <ColorPicker onValueChange={setBrushColor} value={brushColor}>
-          <ColorPickerTrigger className="h-6 w-6 rounded border border-border p-0">
-            <div
-              className="size-full rounded"
-              style={{ backgroundColor: brushColor }}
-            />
-          </ColorPickerTrigger>
-          <ColorPickerContent>
-            <ColorPickerArea className="h-40 w-full rounded-md border" />
-            <div className="mt-4 flex flex-col gap-2">
-              <ColorPickerHueSlider />
-              <ColorPickerAlphaSlider />
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              <ColorPickerInput />
-              <ColorPickerEyeDropper />
-            </div>
-          </ColorPickerContent>
-        </ColorPicker>
-      </div>
-      <Divider />
-      <SliderField
-        format={(v) => `${v}px`}
-        label="Size"
-        max={200}
-        min={1}
-        onChange={setBrushSize}
-        value={brushSize}
-      />
-      <Divider />
-      <SliderField
-        format={(v) => `${v}%`}
-        label="Opacity"
-        max={100}
-        min={1}
-        onChange={(v) => setBrushOpacity(v / 100)}
-        value={Math.round(brushOpacity * 100)}
-      />
-    </div>
-  );
-}
-
-function EraserOptions() {
-  const { brushSize, brushOpacity, setBrushSize, setBrushOpacity } =
-    useEditorStore();
-
-  return (
-    <div className="flex items-center gap-3">
+      {withColor && (
+        <>
+          <div className="flex items-center gap-1.5">
+            <span className="shrink-0 text-muted-foreground text-xs">
+              Color
+            </span>
+            <ColorPicker onValueChange={setBrushColor} value={brushColor}>
+              <ColorPickerTrigger className="h-6 w-6 rounded border border-border p-0">
+                <div
+                  className="size-full rounded"
+                  style={{ backgroundColor: brushColor }}
+                />
+              </ColorPickerTrigger>
+              <ColorPickerPanel />
+            </ColorPicker>
+          </div>
+          <Divider />
+        </>
+      )}
       <SliderField
         format={(v) => `${v}px`}
         label="Size"
@@ -211,9 +173,9 @@ export function ToolOptionsBar() {
       case "select":
         return <SelectOptions />;
       case "brush":
-        return <BrushOptions />;
+        return <BrushOptions withColor />;
       case "eraser":
-        return <EraserOptions />;
+        return <BrushOptions withColor={false} />;
       case "magic-select":
         return <MagicSelectOptions />;
       default:

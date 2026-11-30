@@ -18,7 +18,8 @@ import {
   Star,
   Text,
 } from "react-konva";
-import { applySvgColorMap } from "@/components/editor/svg-properties";
+import { hasNoAdjustments } from "@/lib/adjustments";
+import { applySvgColorMap } from "@/lib/svg-color-map";
 import type {
   AnimatedImageLayer as AnimatedImageLayerType,
   DrawLayer as DrawLayerType,
@@ -77,20 +78,6 @@ function drawRoundedRectPath(
   ctx.lineTo(0, tl);
   ctx.arcTo(0, 0, tl, 0, tl);
   ctx.closePath();
-}
-
-function hasNoAdjustments(adj: LayerAdjustments): boolean {
-  return (
-    adj.brightness === 0 &&
-    adj.contrast === 0 &&
-    adj.hue === 0 &&
-    adj.saturation === 0 &&
-    adj.blur === 0 &&
-    (adj.sharpen ?? 0) === 0 &&
-    !adj.invert &&
-    !adj.sepia &&
-    !adj.grayscale
-  );
 }
 
 function applyKonvaFilters(

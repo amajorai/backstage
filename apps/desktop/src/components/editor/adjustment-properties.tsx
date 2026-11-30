@@ -1,7 +1,9 @@
 ﻿import { Button } from "@repo/ui/button";
-import { Slider } from "@repo/ui/slider";
 import { Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { SliderRow } from "@/components/editor/fields/field-rows";
+import { PillToggle } from "@/components/editor/fields/toggle-buttons";
+import { hasNoAdjustments } from "@/lib/adjustments";
 import * as sounds from "@/lib/sounds";
 import {
   DEFAULT_ADJUSTMENTS,
@@ -40,20 +42,6 @@ const TOGGLES: {
   { key: "sepia", label: "Sepia" },
   { key: "invert", label: "Invert" },
 ];
-
-function isDefault(adj: LayerAdjustments): boolean {
-  return (
-    adj.brightness === 0 &&
-    adj.contrast === 0 &&
-    adj.hue === 0 &&
-    adj.saturation === 0 &&
-    adj.blur === 0 &&
-    (adj.sharpen ?? 0) === 0 &&
-    !adj.invert &&
-    !adj.sepia &&
-    !adj.grayscale
-  );
-}
 
 export function AdjustmentProperties({
   adjustments,
@@ -101,7 +89,7 @@ export function AdjustmentProperties({
               Auto
             </Button>
           )}
-          {!isDefault(adjustments) && (
+          {!hasNoAdjustments(adjustments) && (
             <Button
               className="h-6 gap-1 px-2 text-xs"
               onClick={() => {
@@ -120,40 +108,29 @@ export function AdjustmentProperties({
 
       <div className="space-y-3">
         {SLIDERS.map(({ key, label, min, max, step }) => (
-          <div key={key}>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-muted-foreground text-xs">{label}</label>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {adjustments[key] ?? 0}
-              </span>
-            </div>
-            <Slider
-              max={max}
-              min={min}
-              onValueChange={(v) => update({ [key]: v[0] })}
-              step={step}
-              value={[(adjustments[key] ?? 0) as number]}
-            />
-          </div>
+          <SliderRow
+            headerClassName="mb-1.5"
+            key={key}
+            label={label}
+            max={max}
+            min={min}
+            onChange={(value) => update({ [key]: value })}
+            step={step}
+            value={adjustments[key] ?? 0}
+            valueClassName="tabular-nums"
+            valueText={adjustments[key] ?? 0}
+          />
         ))}
 
         <div className="flex gap-2 pt-1">
           {TOGGLES.map(({ key, label }) => (
-            <button
-              className={`flex-1 rounded-md border px-2 py-1 text-xs transition-colors ${
-                adjustments[key]
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-transparent text-muted-foreground hover:border-muted-foreground"
-              }`}
+            <PillToggle
+              active={Boolean(adjustments[key])}
               key={key}
-              onClick={() => {
-                sounds.click();
-                update({ [key]: !adjustments[key] });
-              }}
-              type="button"
+              onClick={() => update({ [key]: !adjustments[key] })}
             >
               {label}
-            </button>
+            </PillToggle>
           ))}
         </div>
       </div>
