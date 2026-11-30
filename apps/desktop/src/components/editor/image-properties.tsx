@@ -4,16 +4,8 @@ import { Slider } from "@repo/ui/slider";
 import { FlipHorizontal2, FlipVertical2, Link, Unlink } from "lucide-react";
 import { useState } from "react";
 import { AdjustmentProperties } from "@/components/editor/adjustment-properties";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
+import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import { computeAutoAdjustments } from "@/lib/auto-adjust";
 import * as sounds from "@/lib/sounds";
 import {
@@ -223,17 +215,7 @@ export function ImageProperties({
             <ColorSwatch color={shadowColor} />
             <span className="truncate text-xs">{shadowColor}</span>
           </ColorPickerTrigger>
-          <ColorPickerContent>
-            <ColorPickerArea className="h-40 w-full rounded-md border" />
-            <div className="mt-4 flex flex-col gap-2">
-              <ColorPickerHueSlider />
-              <ColorPickerAlphaSlider />
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              <ColorPickerInput />
-              <ColorPickerEyeDropper />
-            </div>
-          </ColorPickerContent>
+          <ColorPickerPanel />
         </ColorPicker>
         {(
           [
@@ -299,17 +281,7 @@ export function ImageProperties({
             <ColorSwatch color={glowColor} />
             <span className="truncate text-xs">{glowColor}</span>
           </ColorPickerTrigger>
-          <ColorPickerContent>
-            <ColorPickerArea className="h-40 w-full rounded-md border" />
-            <div className="mt-4 flex flex-col gap-2">
-              <ColorPickerHueSlider />
-              <ColorPickerAlphaSlider />
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              <ColorPickerInput />
-              <ColorPickerEyeDropper />
-            </div>
-          </ColorPickerContent>
+          <ColorPickerPanel />
         </ColorPicker>
         <div>
           <label className="mb-1 block text-muted-foreground text-xs">

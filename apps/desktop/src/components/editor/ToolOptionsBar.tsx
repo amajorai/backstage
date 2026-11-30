@@ -1,15 +1,7 @@
 ﻿import { Slider } from "@repo/ui/slider";
 import { Layers, Square } from "lucide-react";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
+import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import * as sounds from "@/lib/sounds";
 import { useEditorStore } from "@/stores/use-editor-store";
 
@@ -113,17 +105,7 @@ function BrushOptions() {
               style={{ backgroundColor: brushColor }}
             />
           </ColorPickerTrigger>
-          <ColorPickerContent>
-            <ColorPickerArea className="h-40 w-full rounded-md border" />
-            <div className="mt-4 flex flex-col gap-2">
-              <ColorPickerHueSlider />
-              <ColorPickerAlphaSlider />
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              <ColorPickerInput />
-              <ColorPickerEyeDropper />
-            </div>
-          </ColorPickerContent>
+          <ColorPickerPanel />
         </ColorPicker>
       </div>
       <Divider />

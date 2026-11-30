@@ -9,16 +9,8 @@ import {
 import { Textarea } from "@repo/ui/textarea";
 import { Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
+import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import * as sounds from "@/lib/sounds";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
@@ -112,17 +104,7 @@ export function BgRemovalPreprocessDialog({
                 />
                 <span className="truncate font-mono text-xs">{color}</span>
               </ColorPickerTrigger>
-              <ColorPickerContent>
-                <ColorPickerArea className="h-40 w-full rounded-md border" />
-                <div className="mt-4 flex flex-col gap-2">
-                  <ColorPickerHueSlider />
-                  <ColorPickerAlphaSlider />
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <ColorPickerInput />
-                  <ColorPickerEyeDropper />
-                </div>
-              </ColorPickerContent>
+              <ColorPickerPanel />
             </ColorPicker>
           </div>
 

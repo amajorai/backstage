@@ -1,14 +1,14 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ColorPicker,
-  ColorPickerArea,
   ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerFormatSelect,
-  ColorPickerHueSlider,
-  ColorPickerInput,
   ColorPickerTrigger,
 } from "@/components/ui/color-picker";
+import { ColorPickerArea } from "@/components/ui/color-picker/area";
+import { ColorPickerEyeDropper } from "@/components/ui/color-picker/eye-dropper";
+import { ColorPickerFormatSelect } from "@/components/ui/color-picker/format-select";
+import { ColorPickerInput } from "@/components/ui/color-picker/input";
+import { ColorPickerHueSlider } from "@/components/ui/color-picker/sliders";
 import { applyRasterColorMap, extractRasterColors } from "@/lib/raster-color";
 import * as sounds from "@/lib/sounds";
 import type { ImageLayer } from "@/stores/use-editor-store";

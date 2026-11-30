@@ -59,17 +59,9 @@ import {
   SEASONS,
   type SeasonalTheme,
 } from "@/components/snow-flakes";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerSwatch,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
+import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
+import { ColorPickerSwatch } from "@/components/ui/color-picker/swatch";
 import {
   checkForUpdate,
   downloadAndInstall,
@@ -1940,17 +1932,7 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
                     <ColorPickerTrigger className="h-9 w-12 px-1">
                       <ColorPickerSwatch className="size-full rounded" />
                     </ColorPickerTrigger>
-                    <ColorPickerContent>
-                      <ColorPickerArea className="h-40 w-full rounded-md border" />
-                      <div className="flex gap-2">
-                        <ColorPickerHueSlider />
-                        <ColorPickerAlphaSlider />
-                      </div>
-                      <div className="flex gap-2">
-                        <ColorPickerInput />
-                        <ColorPickerEyeDropper />
-                      </div>
-                    </ColorPickerContent>
+                    <ColorPickerPanel layout="inline" />
                   </ColorPicker>
                 </div>
               </div>

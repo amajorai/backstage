@@ -1,14 +1,6 @@
 ﻿import { Slider } from "@repo/ui/slider";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
+import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
 interface ShadowPropertiesProps {
@@ -52,17 +44,7 @@ export function ShadowProperties({ layer, onUpdate }: ShadowPropertiesProps) {
                     : layer.shadowColor}
                 </span>
               </ColorPickerTrigger>
-              <ColorPickerContent>
-                <ColorPickerArea className="h-40 w-full rounded-md border" />
-                <div className="mt-4 flex flex-col gap-2">
-                  <ColorPickerHueSlider />
-                  <ColorPickerAlphaSlider />
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <ColorPickerInput />
-                  <ColorPickerEyeDropper />
-                </div>
-              </ColorPickerContent>
+              <ColorPickerPanel />
             </ColorPicker>
           </div>
           <div className="flex-1">
@@ -127,17 +109,7 @@ export function ShadowProperties({ layer, onUpdate }: ShadowPropertiesProps) {
                 />
                 <span className="truncate">{layer.glowColor || "None"}</span>
               </ColorPickerTrigger>
-              <ColorPickerContent>
-                <ColorPickerArea className="h-40 w-full rounded-md border" />
-                <div className="mt-4 flex flex-col gap-2">
-                  <ColorPickerHueSlider />
-                  <ColorPickerAlphaSlider />
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <ColorPickerInput />
-                  <ColorPickerEyeDropper />
-                </div>
-              </ColorPickerContent>
+              <ColorPickerPanel />
             </ColorPicker>
           </div>
           <div className="flex-1">
