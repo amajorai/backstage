@@ -1,0 +1,295 @@
+/* Act II: the cut */
+.bs-cut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 208px;
+}
+.bs-cut-main {
+  min-width: 0;
+  border-right: 1px solid rgb(244 234 216 / 0.09);
+}
+.bs-cut-canvas {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+.bs-cut-canvas[data-bg="velvet"] {
+  background: radial-gradient(120% 100% at 30% 0%, #e2334a, #7a0c1f 70%);
+}
+.bs-cut-canvas[data-bg="gels"] {
+  background: var(--gels);
+  background-size: 260% 100%;
+  background-position: 100% 0;
+}
+.bs-cut-canvas[data-bg="ink"] {
+  background: linear-gradient(140deg, #2d2126, #0e090a);
+}
+.bs-cut-canvas[data-bg="paper"] {
+  background: linear-gradient(140deg, #fbf3e1, #e4d3b3);
+}
+.bs-cut-canvas[data-bg="dusk"] {
+  background: linear-gradient(150deg, #123a5c, #0b1730 55%, #3a1445);
+}
+.bs-cut-shot {
+  position: absolute;
+  inset: var(--pad, 9%);
+  border-radius: var(--rad, 14px);
+  overflow: hidden;
+  box-shadow: 0 calc(var(--shd, 0.6) * 34px) calc(var(--shd, 0.6) * 60px)
+    calc(var(--shd, 0.6) * -14px) rgb(0 0 0 / calc(var(--shd, 0.6) * 0.85));
+}
+.bs-cut-zoom {
+  position: absolute;
+  inset: 0;
+  background: #f1ece2;
+  transform: scale(var(--zoom, 1));
+  transform-origin: var(--ox, 50%) var(--oy, 50%);
+  will-change: transform;
+}
+.bs-cut-ui {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  height: 100%;
+}
+.bs-cut-side {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 14% 14%;
+  background: #e2dccf;
+}
+.bs-cut-side i,
+.bs-cut-body i {
+  display: block;
+  height: 7px;
+  border-radius: 4px;
+  background: rgb(29 18 20 / 0.16);
+}
+.bs-cut-body {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  gap: 5%;
+  padding: 6%;
+}
+.bs-cut-body b {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  background: #d8d0c0;
+}
+.bs-cut-body b:nth-child(2) {
+  background: linear-gradient(130deg, #ffb46b, #ff5c8a);
+}
+.bs-cut-body b:nth-child(6) {
+  background: linear-gradient(130deg, #6fd3e8, #3a6fd8);
+}
+.bs-cut-body i {
+  grid-column: 1 / -1;
+}
+.bs-cursor {
+  position: absolute;
+  left: var(--cx, 50%);
+  top: var(--cy, 50%);
+  width: 15px;
+  height: 20px;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+}
+.bs-click {
+  position: absolute;
+  left: var(--cx, 50%);
+  top: var(--cy, 50%);
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  border: 2px solid #1d6fd8;
+  opacity: calc(1 - var(--click, 1));
+  transform: scale(calc(0.3 + var(--click, 1)));
+}
+.bs-timeline {
+  position: relative;
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgb(244 234 216 / 0.09);
+  background: #120c0d;
+}
+.bs-tl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+  color: var(--fg-3);
+  font-size: 0.8rem;
+}
+.bs-tl-row .bs-chip {
+  padding: 6px 9px;
+}
+.bs-tl-time {
+  margin-left: auto;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.bs-tl-tracks {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  cursor: pointer;
+  touch-action: none;
+}
+.bs-track {
+  position: relative;
+  height: 26px;
+  border-radius: 7px;
+  background: rgb(244 234 216 / 0.05);
+}
+.bs-track-zoom {
+  height: 18px;
+}
+.bs-clip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 7px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.22) 0 2px,
+      transparent 2px 6px
+    ),
+    color-mix(in oklab, var(--gel-cyan) 62%, #123);
+}
+.bs-zoomseg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+  background: var(--gel-amber);
+  transition: opacity 0.3s ease;
+}
+.bs-track-zoom[data-off] .bs-zoomseg {
+  opacity: 0.2;
+}
+.bs-playhead {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: calc(var(--t, 0) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  pointer-events: none;
+}
+.bs-playhead::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: -3px;
+  width: 12px;
+  height: 9px;
+  border-radius: 3px 3px 6px 6px;
+  background: #fff;
+}
+.bs-inspector {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 14px;
+}
+.bs-field {
+  display: grid;
+  gap: 7px;
+  color: var(--fg-3);
+}
+.bs-field .bs-label {
+  font-size: 0.72rem;
+}
+.bs-swatches {
+  display: flex;
+  gap: 7px;
+}
+.bs-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: 2px solid #171012;
+  outline: 1px solid rgb(244 234 216 / 0.2);
+  cursor: pointer;
+  transition: transform 0.25s var(--ease-fly);
+}
+.bs-swatch:hover {
+  transform: translateY(-2px);
+}
+.bs-swatch[aria-checked="true"] {
+  outline: 2px solid #fff;
+}
+.bs-range {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.bs-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(244 234 216 / 0.18);
+}
+.bs-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(244 234 216 / 0.18);
+}
+.bs-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  border: 3px solid #171012;
+  background: var(--act);
+  box-shadow: 0 0 0 1px var(--act);
+}
+.bs-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 3px solid #171012;
+  background: var(--act);
+  box-shadow: 0 0 0 1px var(--act);
+}
+.bs-range:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.bs-toggles {
+  display: grid;
+  gap: 7px;
+}
+.bs-toggles .bs-chip {
+  justify-content: flex-start;
+  border-radius: 10px;
+}
+@media (max-width: 640px) {
+  .bs-cut {
+    grid-template-columns: 1fr;
+  }
+  .bs-cut-main {
+    border-right: 0;
+    border-bottom: 1px solid rgb(244 234 216 / 0.09);
+  }
+  .bs-inspector {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bs-inspector .bs-field:first-child,
+  .bs-inspector .bs-toggles {
+    grid-column: 1 / -1;
+  }
+  .bs-toggles {
+    grid-template-columns: 1fr 1fr;
+  }
+}

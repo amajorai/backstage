@@ -1,0 +1,74 @@
+/* ── Programme ────────────────────────────────────────────────────────── */
+.bs-section {
+  padding: clamp(84px, 12vw, 150px) 0;
+}
+.bs-programme {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: clamp(36px, 7vw, 110px);
+  align-items: start;
+}
+.bs-programme h2 {
+  margin: 14px 0 22px;
+  font-size: clamp(2.2rem, 4.6vw, 3.9rem);
+}
+.bs-bill {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--fg);
+}
+.bs-bill li {
+  border-bottom: 1px solid var(--line);
+}
+.bs-bill a {
+  display: grid;
+  grid-template-columns: 6.6rem auto 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 17px 4px;
+  text-decoration: none;
+  transition:
+    padding 0.35s var(--ease-fly),
+    background-color 0.25s ease;
+}
+.bs-bill a:hover {
+  padding-left: 16px;
+  background: color-mix(in oklab, var(--act-ink, var(--fg)) 9%, transparent);
+}
+.bs-bill-no {
+  color: var(--act-ink, var(--fg-3));
+}
+.bs-bill-name {
+  font-family: var(--font-bs-display), Georgia, serif;
+  font-weight: 700;
+  font-variation-settings: "SOFT" 100;
+  font-size: clamp(1.3rem, 2.3vw, 1.75rem);
+  letter-spacing: -0.02em;
+}
+.bs-bill-dots {
+  align-self: end;
+  height: 0.5em;
+  border-bottom: 2px dotted var(--fg-3);
+  transform: translateY(-0.28em);
+}
+.bs-bill-role {
+  color: var(--fg-2);
+  font-size: 0.98rem;
+}
+
+@media (max-width: 860px) {
+  .bs-programme {
+    grid-template-columns: 1fr;
+  }
+  .bs-bill a {
+    grid-template-columns: 6rem 1fr;
+    gap: 2px 12px;
+  }
+  .bs-bill-dots {
+    display: none;
+  }
+  .bs-bill-role {
+    grid-column: 2;
+  }
+}
