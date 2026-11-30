@@ -1,6 +1,7 @@
 // The running session's actions: start with the countdown, cancel, pause,
 // resume, stop, discard, restart and leaving the error phase.
 
+import { messageOf } from "@/lib/error-message";
 import type { RecordingSession } from "@/studio/lib/native";
 import type { FinishRecordingOutput } from "@/studio/recorder/finish-recording";
 import { transition } from "@/studio/recorder/recorder-phase";
@@ -11,7 +12,6 @@ import {
 import type { RecorderContext } from "@/studio/stores/recorder-store/context";
 import type { DeviceControl } from "@/studio/stores/recorder-store/devices";
 import {
-  messageOf,
   SESSION_RESET,
   startOptions,
   systemAudioNoticeOf,

@@ -7,6 +7,7 @@ import { appDataDir, join } from "@tauri-apps/api/path";
 import { exists, readDir, remove } from "@tauri-apps/plugin-fs";
 import { create } from "zustand";
 import { getDb } from "@/lib/db";
+import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
 import { openEditorFor } from "@/studio/lib/open-editors";
 import { loadProject, saveProject } from "@/studio/lib/project-storage";
@@ -140,9 +141,6 @@ const loadRows = async (): Promise<RecordingItem[]> => {
   );
   return rows.map(recordingItemFromRow);
 };
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export const useRecordingsStore = create<RecordingsState>()((set, get) => {
   const replace = (item: RecordingItem): void => {

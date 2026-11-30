@@ -2,15 +2,13 @@
 // is ffmpeg there, and can this session capture the screen at all.
 
 import { useCallback, useEffect, useState } from "react";
+import { messageOf } from "@/lib/error-message";
 import {
   type CaptureCapabilities,
   captureCapabilities,
   type FfmpegStatus,
   ffmpegStatus,
 } from "@/studio/lib/native";
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export interface RecorderReadiness {
   ffmpeg: FfmpegStatus | null;

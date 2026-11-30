@@ -14,6 +14,7 @@
 // keeps the name the task gave it. The MediaStreams are NOT stopped here; the
 // store that owns them stops them (see `releaseDevices`).
 
+import { messageOf } from "@/lib/error-message";
 import {
   appendChunk,
   closeChunkFile,
@@ -101,9 +102,6 @@ interface TrackRecorder {
   resume: () => void;
   stop: () => Promise<WebviewTrackOutcome>;
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 const waitFor = (promise: Promise<void>, ms: number): Promise<void> =>
   Promise.race([

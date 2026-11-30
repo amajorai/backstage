@@ -15,13 +15,6 @@ import type {
 export const COUNTDOWN_CHOICES: readonly CountdownSeconds[] = [0, 3, 5];
 export const COUNTDOWN_TICK_MS = 1000;
 
-export const messageOf = (error: unknown): string => {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return typeof error === "string" ? error : String(error);
-};
-
 /** Stops every track of a stream (camera light and microphone indicator go off). */
 export const stopStream = (stream: MediaStream | null): void => {
   if (!stream) {
