@@ -1,0 +1,109 @@
+import { useState } from "react";
+import { sileo } from "sileo";
+import {
+  type QueueItem,
+  selectedQueueItems,
+} from "@/components/gallery/thumbnail-query";
+import { useAutoRenameQueue } from "@/stores/use-auto-rename-queue";
+import { useBackgroundRemovalQueue } from "@/stores/use-background-removal-queue";
+import { useGalleryStore } from "@/stores/use-gallery-store";
+import { useSelectionStore } from "@/stores/use-selection-store";
+
+/** The selection as ids (selection order) and as queue items (gallery order). */
+function readSelection(): { ids: string[]; items: QueueItem[] } {
+  const { selectedIds } = useSelectionStore.getState();
+  return {
+    ids: Array.from(selectedIds),
+    items: selectedQueueItems(
+      useGalleryStore.getState().thumbnails,
+      selectedIds
+    ),
+  };
+}
+
+/** Toasts the result of a bulk action and clears the selection. */
+function finish(title: string) {
+  sileo.success({ title });
+  useSelectionStore.getState().clearSelection();
+}
+
+/**
+ * What the bottom toolbar does with the selected gallery thumbnails, plus the
+ * open state of its move to trash and color background dialogs. Duplicate
+ * and move to trash report while they run.
+ */
+export function useBulkActions() {
+  const [isDuplicating, setIsDuplicating] = useState(false);
+  const [isTrashing, setIsTrashing] = useState(false);
+  const [trashDialogOpen, setTrashDialogOpen] = useState(false);
+  const [colorDialogOpen, setColorDialogOpen] = useState(false);
+
+  const gallery = useGalleryStore.getState;
+
+  const duplicate = async () => {
+    if (isDuplicating) {
+      return;
+    }
+    setIsDuplicating(true);
+    try {
+      const { ids } = readSelection();
+      await gallery().duplicateThumbnailsBatch(ids);
+      finish(`Duplicated ${ids.length} items`);
+    } finally {
+      setIsDuplicating(false);
+    }
+  };
+
+  const moveToTrash = async () => {
+    setIsTrashing(true);
+    try {
+      const { ids } = readSelection();
+      await gallery().deleteThumbnailsBatch(ids);
+      setTrashDialogOpen(false);
+      finish(`Moved ${ids.length} items to trash`);
+    } finally {
+      setIsTrashing(false);
+    }
+  };
+
+  const archive = async () => {
+    const { ids } = readSelection();
+    await gallery().archiveThumbnailsBatch(ids);
+    finish(`Archived ${ids.length} items`);
+  };
+
+  const removeBackground = () => {
+    const { items } = readSelection();
+    useBackgroundRemovalQueue.getState().addToQueue(items);
+    finish(`Added ${items.length} items to processing queue`);
+  };
+
+  const addColorBackground = (color: string) => {
+    const { items } = readSelection();
+    useBackgroundRemovalQueue
+      .getState()
+      .addColorBgToQueue(items.map((item) => ({ ...item, color })));
+    finish(`Added ${items.length} items to color background queue`);
+  };
+
+  const autoRename = () => {
+    const { items } = readSelection();
+    useAutoRenameQueue.getState().addToQueue(items);
+    finish(`Added ${items.length} items to rename queue`);
+  };
+
+  return {
+    isDuplicating,
+    isTrashing,
+    trashDialogOpen,
+    setTrashDialogOpen,
+    colorDialogOpen,
+    setColorDialogOpen,
+    duplicate,
+    moveToTrash,
+    archive,
+    removeBackground,
+    addColorBackground,
+    autoRename,
+  };
+}

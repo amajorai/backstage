@@ -22,6 +22,8 @@ interface HistorySearchFieldProps {
   onClear?: () => void;
   /** Result count badge, shown while the field is empty and the count is above 0. */
   count?: number;
+  /** Draws the count as a round pill (the gallery) instead of a square tag. */
+  pillCount?: boolean;
   /** Swaps the search icon for a spinner. */
   busy?: boolean;
   /** Escape clears the query, a second Escape leaves the field. */
@@ -39,6 +41,7 @@ export function HistorySearchField({
   onSubmit,
   onClear,
   count = 0,
+  pillCount = false,
   busy = false,
   escapeClears = false,
   className,
@@ -165,7 +168,14 @@ export function HistorySearchField({
       ) : (
         !value &&
         count > 0 && (
-          <span className="absolute top-1/2 right-2 -translate-y-1/2 rounded bg-primary/10 px-1.5 py-0.5 font-bold text-[10px] text-primary">
+          <span
+            className={cn(
+              "absolute top-1/2 right-2 -translate-y-1/2 bg-primary/10 px-1.5 font-bold text-[10px] text-primary",
+              pillCount
+                ? "inline-flex h-5 items-center rounded-3xl"
+                : "rounded py-0.5"
+            )}
+          >
             {count}
           </span>
         )

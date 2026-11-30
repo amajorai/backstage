@@ -31,6 +31,22 @@ export function inFolderFilter(
   return folderId === null || thumbnail.folderId === folderId;
 }
 
+/** A thumbnail as the background, color and rename queues take it. */
+export interface QueueItem {
+  thumbnailId: string;
+  name: string;
+}
+
+/** The selected thumbnails as queue items, in gallery order (unknown ids are skipped). */
+export function selectedQueueItems(
+  thumbnails: ThumbnailItem[],
+  selectedIds: ReadonlySet<string>
+): QueueItem[] {
+  return thumbnails
+    .filter((t) => selectedIds.has(t.id))
+    .map((t) => ({ thumbnailId: t.id, name: t.name }));
+}
+
 export interface GalleryQuery {
   folderId: string | null;
   searchQuery: string;
