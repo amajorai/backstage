@@ -16,6 +16,11 @@ import { CheckSquare2, Layers, Loader2, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
+import {
+  fileInFolder,
+  pagePath,
+  safeFileStem,
+} from "@/lib/export-file-name";
 import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -393,7 +398,7 @@ export function ExportDialog({
 
       if (isSingleFile) {
         const pageIndex = indicesToExport[0];
-        const defaultName = `${primaryThumbnail?.name ?? "export"}${pages.length > 1 ? `_page_${pageIndex + 1}` : ""}.${format}`;
+        const defaultName = `${safeFileStem(primaryThumbnail?.name)}${pages.length > 1 ? `_page_${pageIndex + 1}` : ""}.${format}`;
 
         const saveResult = await save({
           defaultPath: defaultName,
@@ -543,11 +548,9 @@ export function ExportDialog({
           exportBytes = new Uint8Array(await blob.arrayBuffer());
         }
 
-        let filePath = exportPath;
-        if (!isSingleFile) {
-          const fileName = `${primaryThumbnail?.name ?? "export"}_page_${String(pageIndex + 1).padStart(2, "0")}.${format}`;
-          filePath = `${dirPath.replace(/[\\/]$/, "")}/${fileName}`;
-        }
+        const filePath = isSingleFile
+          ? exportPath
+          : pagePath(dirPath, primaryThumbnail?.name, pageIndex, format);
 
         await writeFile(filePath, exportBytes);
       }
@@ -633,7 +636,7 @@ export function ExportDialog({
 
       if (isSingleFile) {
         const saveResult = await save({
-          defaultPath: `${primaryThumbnail?.name ?? "export"}.${extension}`,
+          defaultPath: `${safeFileStem(primaryThumbnail?.name)}.${extension}`,
           filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
         });
         if (!saveResult) {
@@ -770,11 +773,9 @@ export function ExportDialog({
 
         // Write file
         const arrayBuffer = await blob.arrayBuffer();
-        let filePath = singleFilePath;
-        if (!isSingleFile) {
-          const fileName = `${primaryThumbnail?.name ?? "export"}_page_${String(pageIndex + 1).padStart(2, "0")}.${extension}`;
-          filePath = `${dirPath.replace(/[\\/]$/, "")}/${fileName}`;
-        }
+        const filePath = isSingleFile
+          ? singleFilePath
+          : pagePath(dirPath, primaryThumbnail?.name, pageIndex, extension);
         await writeFile(filePath, new Uint8Array(arrayBuffer));
       }
 
@@ -892,9 +893,8 @@ export function ExportDialog({
         });
 
         const buffer = await blob.arrayBuffer();
-        const safeName = thumb.name.replace(/[/\\?%*:|"<>]/g, "_");
         await writeFile(
-          `${dirResult.replace(/[\\/]$/, "")}/${safeName}.${format}`,
+          fileInFolder(dirResult, `${safeFileStem(thumb.name)}.${format}`),
           new Uint8Array(buffer)
         );
       }
