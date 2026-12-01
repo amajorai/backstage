@@ -1,6 +1,6 @@
-import { Button } from "@repo/ui/button";
 import { Label } from "@repo/ui/label";
 import { Switch } from "@repo/ui/switch";
+import { ExportChoiceButton } from "@/components/export-choice-button";
 import {
   type ExportFormat,
   PIXEL_RATIOS,
@@ -9,8 +9,7 @@ import {
   supportsPixelRatio,
   supportsTransparency,
 } from "@/lib/export-options";
-import { click as playClick, switchOff, switchOn } from "@/lib/sounds";
-import { cn } from "@/lib/utils";
+import { switchOff, switchOn } from "@/lib/sounds";
 
 interface ExportOutputOptionsProps {
   format: ExportFormat;
@@ -48,23 +47,14 @@ export function ExportOutputOptions({
           </span>
           <div className="flex gap-2">
             {PIXEL_RATIOS.map((ratio) => (
-              <Button
-                className={cn(
-                  "flex-1",
-                  pixelRatio === ratio
-                    ? "bg-foreground text-background hover:bg-foreground/90"
-                    : "border-0"
-                )}
+              <ExportChoiceButton
+                className="flex-1"
                 key={ratio}
-                onClick={() => {
-                  playClick();
-                  onPixelRatioChange(ratio);
-                }}
-                size="sm"
-                variant={pixelRatio === ratio ? "secondary" : "outline"}
+                onSelect={() => onPixelRatioChange(ratio)}
+                selected={pixelRatio === ratio}
               >
                 {ratio}x
-              </Button>
+              </ExportChoiceButton>
             ))}
           </div>
         </div>

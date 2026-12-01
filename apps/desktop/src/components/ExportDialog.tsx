@@ -13,9 +13,15 @@ import { Slider } from "@repo/ui/slider";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { CheckSquare2, Layers, Loader2, Square, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
+import { ExportChoiceButton } from "@/components/export-choice-button";
 import { ExportOutputOptions } from "@/components/export-output-options";
+import {
+  ExportUpscaleOptions,
+  UPSCALE_MODELS,
+  type UpscaleScale,
+} from "@/components/export-upscale-options";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
 import {
   fileInFolder,
@@ -76,8 +82,10 @@ export function ExportDialog({
   const [quality, setQuality] = useState(90);
   const [fps, setFps] = useState(15);
   const [upscaleEnabled, setUpscaleEnabled] = useState(false);
-  const [upscaleScale, setUpscaleScale] = useState<2 | 4>(2);
-  const [upscaleModel, setUpscaleModel] = useState("realesrgan-x4plus");
+  const [upscaleScale, setUpscaleScale] = useState<UpscaleScale>(2);
+  const [upscaleModel, setUpscaleModel] = useState<string>(
+    UPSCALE_MODELS[0].value
+  );
   const [isExporting, setIsExporting] = useState(false);
   const [hasAnimatedLayers, setHasAnimatedLayers] = useState(false);
 
@@ -1092,71 +1100,27 @@ export function ExportDialog({
           {/* Format */}
           <div>
             <label className="mb-2 block font-medium text-sm">Format</label>
-            <div className="flex flex-wrap gap-2">
-              {IMAGE_FORMATS.map((f) => (
-                <Button
-                  className={cn(
-                    format === f.value
-                      ? "bg-foreground text-background hover:bg-foreground/90"
-                      : "border-0"
-                  )}
-                  key={f.value}
-                  onClick={() => {
-                    sounds.click();
-                    setFormat(f.value);
-                  }}
-                  size="sm"
-                  variant={format === f.value ? "secondary" : "outline"}
-                >
-                  {f.label}
-                </Button>
-              ))}
-              {!isBatchMode && (
-                <>
-                  <div className="h-6 w-px bg-border" />
-                  {DOCUMENT_FORMATS.map((f) => (
-                    <Button
-                      className={cn(
-                        format === f.value
-                          ? "bg-foreground text-background hover:bg-foreground/90"
-                          : "border-0"
-                      )}
-                      key={f.value}
-                      onClick={() => {
-                        sounds.click();
-                        setFormat(f.value);
-                      }}
-                      size="sm"
-                      variant={format === f.value ? "secondary" : "outline"}
-                    >
-                      {f.label}
-                    </Button>
-                  ))}
-                </>
-              )}
-              {hasAnimatedLayers && (
-                <>
-                  <div className="h-6 w-px bg-border" />
-                  {ANIMATED_FORMATS.map((f) => (
-                    <Button
-                      className={cn(
-                        format === f.value
-                          ? "bg-foreground text-background hover:bg-foreground/90"
-                          : "border-0"
-                      )}
-                      key={f.value}
-                      onClick={() => {
-                        sounds.click();
-                        setFormat(f.value);
-                      }}
-                      size="sm"
-                      variant={format === f.value ? "secondary" : "outline"}
-                    >
-                      {f.label}
-                    </Button>
-                  ))}
-                </>
-              )}
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                IMAGE_FORMATS,
+                isBatchMode ? [] : DOCUMENT_FORMATS,
+                hasAnimatedLayers ? ANIMATED_FORMATS : [],
+              ]
+                .filter((group) => group.length > 0)
+                .map((group, i) => (
+                  <Fragment key={group[0].value}>
+                    {i > 0 && <div className="h-6 w-px bg-border" />}
+                    {group.map((f) => (
+                      <ExportChoiceButton
+                        key={f.value}
+                        onSelect={() => setFormat(f.value)}
+                        selected={format === f.value}
+                      >
+                        {f.label}
+                      </ExportChoiceButton>
+                    ))}
+                  </Fragment>
+                ))}
             </div>
             {hasAnimatedLayers && (format === "gif" || format === "mp4") && (
               <p className="mt-2 text-muted-foreground text-xs">
@@ -1260,80 +1224,14 @@ export function ExportDialog({
 
           {/* Upscale (static formats only, not batch animated) */}
           {!isBatchMode && isImageFormat(format) && (
-            <div className="space-y-3 rounded-lg bg-muted/40 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-medium text-sm">AI Upscale</h3>
-                  <p className="text-muted-foreground text-xs">
-                    Real-ESRGAN — applied after rendering
-                  </p>
-                </div>
-                <button
-                  className="relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => setUpscaleEnabled((v) => !v)}
-                  style={{
-                    backgroundColor: upscaleEnabled
-                      ? "hsl(var(--primary))"
-                      : "hsl(var(--input))",
-                  }}
-                  type="button"
-                >
-                  <span
-                    className="pointer-events-none inline-block h-4 w-4 rounded-full bg-background shadow-lg transition-transform"
-                    style={{
-                      transform: upscaleEnabled
-                        ? "translateX(18px)"
-                        : "translateX(2px)",
-                    }}
-                  />
-                </button>
-              </div>
-              {upscaleEnabled && (
-                <div className="flex gap-2">
-                  <div className="flex-1 space-y-1">
-                    <label className="text-muted-foreground text-xs">
-                      Scale
-                    </label>
-                    <div className="flex gap-1">
-                      {([2, 4] as const).map((s) => (
-                        <Button
-                          className={
-                            upscaleScale === s ? "flex-1" : "flex-1 border-0"
-                          }
-                          key={s}
-                          onClick={() => setUpscaleScale(s)}
-                          size="sm"
-                          variant={upscaleScale === s ? "secondary" : "outline"}
-                        >
-                          {s}×
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex-[2] space-y-1">
-                    <label className="text-muted-foreground text-xs">
-                      Model
-                    </label>
-                    <Select
-                      onValueChange={(v) => v && setUpscaleModel(v)}
-                      value={upscaleModel}
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="realesrgan-x4plus">
-                          Photo (General)
-                        </SelectItem>
-                        <SelectItem value="realesrgan-x4plus-anime">
-                          Anime / Illustration
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              )}
-            </div>
+            <ExportUpscaleOptions
+              enabled={upscaleEnabled}
+              model={upscaleModel}
+              onEnabledChange={setUpscaleEnabled}
+              onModelChange={setUpscaleModel}
+              onScaleChange={setUpscaleScale}
+              scale={upscaleScale}
+            />
           )}
         </div>
 
