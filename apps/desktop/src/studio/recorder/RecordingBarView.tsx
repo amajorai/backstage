@@ -22,7 +22,10 @@ import {
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { LevelMeter } from "@/studio/recorder/LevelMeter";
-import type { RecorderHotkeyLabels } from "@/studio/recorder/recorder-hotkeys";
+import {
+  ariaKeyShortcuts,
+  type RecorderHotkeyLabels,
+} from "@/studio/recorder/recorder-hotkeys";
 import { formatElapsed } from "@/studio/recorder/recording-math";
 
 export interface RecordingBarViewProps {
@@ -145,7 +148,7 @@ const LiveControls = ({
       </span>
     ) : null}
     <Button
-      aria-keyshortcuts={hotkeys?.pause.replaceAll("Cmd", "Meta")}
+      aria-keyshortcuts={hotkeys ? ariaKeyShortcuts(hotkeys.pause) : undefined}
       aria-label={paused ? "Resume recording" : "Pause recording"}
       className="rounded-full"
       onClick={paused ? onResume : onPause}
@@ -276,7 +279,7 @@ export const RecordingBarView = ({
 
       <Divider />
       <Button
-        aria-keyshortcuts={hotkeys?.stop.replaceAll("Cmd", "Meta")}
+        aria-keyshortcuts={hotkeys ? ariaKeyShortcuts(hotkeys.stop) : undefined}
         aria-label="Stop recording and open it in the editor"
         className="size-10 rounded-full bg-red-600 text-white shadow-[0_0_0_4px_rgb(239_68_68/0.18)] hover:bg-red-700 focus-visible:shadow-[0_0_0_4px_rgb(239_68_68/0.35)]"
         disabled={finishing}

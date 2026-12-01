@@ -77,6 +77,16 @@ export const showsRecordingBar = (phase: RecorderPhase): boolean =>
   phase === "recording" || phase === "paused" || phase === "finishing";
 
 /**
+ * True when the record dialog must come up for this phase change: a
+ * countdown that began without it (Restart on the recording bar) shows in
+ * the dialog, where Escape cancels it.
+ */
+export const opensRecorderDialog = (
+  before: RecorderPhase,
+  after: RecorderPhase
+): boolean => after === "countdown" && before !== "countdown";
+
+/**
  * What a native status means for the recorder phase. The native side can
  * pause or resume on its own (later: an agent tool or a tray menu), and can
  * end a session that crashed. Returns the event to apply, or null.

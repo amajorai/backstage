@@ -51,9 +51,26 @@ const isChord = (event: HotkeyEventLike, isMac: boolean): boolean => {
 };
 
 /**
+ * True for Mod+Shift+R and Mod+Shift+P, held repeats included. The host
+ * swallows these in every phase: Ctrl+Shift+R is also the webview's hard
+ * reload, which would throw away a take that is being saved.
+ */
+export const isRecorderShortcut = (
+  event: HotkeyEventLike,
+  isMac: boolean
+): boolean => {
+  if (!isChord(event, isMac)) {
+    return false;
+  }
+  const letter = letterOf(event);
+  return letter === "r" || letter === "p";
+};
+
+/**
  * What a key press does to the recorder, or null when it is not a recorder
  * shortcut in this phase.
- * - Mod+Shift+R: open the record dialog when idle, stop while recording or paused.
+ * - Mod+Shift+R: open the record dialog when idle or after a failed take,
+ *   stop while recording or paused.
  * - Mod+Shift+P: pause while recording, resume while paused.
  */
 export const recorderHotkeyAction = (
@@ -61,7 +78,7 @@ export const recorderHotkeyAction = (
   phase: RecorderPhase,
   isMac: boolean
 ): RecorderHotkeyAction | null => {
-  if (event.repeat || !isChord(event, isMac)) {
+  if (event.repeat || !isRecorderShortcut(event, isMac)) {
     return null;
   }
   const letter = letterOf(event);
@@ -69,8 +86,10 @@ export const recorderHotkeyAction = (
     if (phase === "recording" || phase === "paused") {
       return "stop";
     }
-    // The dialog is already up in setup, countdown and error; saving blocks.
-    return phase === "idle" ? "open" : null;
+    // A take that failed from the recording bar leaves "error" with the
+    // dialog closed; opening it again is the way out. In setup and
+    // countdown the dialog is up, and saving must finish first.
+    return phase === "idle" || phase === "error" ? "open" : null;
   }
   if (letter === "p") {
     if (phase === "recording") {
@@ -90,6 +109,22 @@ export const recorderHotkeyLabels = (isMac: boolean): RecorderHotkeyLabels => {
     stop: `${mod}+Shift+R`,
   };
 };
+
+const ARIA_MODIFIERS: Record<string, string> = {
+  Ctrl: "Control",
+  Cmd: "Meta",
+  Option: "Alt",
+};
+
+/**
+ * A label such as "Ctrl+Shift+R" or "Option+Shift+P" in the names
+ * `aria-keyshortcuts` takes (Control, Alt, Meta).
+ */
+export const ariaKeyShortcuts = (label: string): string =>
+  label
+    .split("+")
+    .map((part) => ARIA_MODIFIERS[part] ?? part)
+    .join("+");
 
 /** True on macOS, read from the user agent (no Tauri call needed). */
 export const isMacPlatform = (): boolean =>

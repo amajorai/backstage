@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  ariaKeyShortcuts,
   type HotkeyEventLike,
+  isRecorderShortcut,
   recorderHotkeyAction,
   recorderHotkeyLabels,
 } from "@/studio/recorder/recorder-hotkeys";
@@ -26,9 +28,14 @@ describe("recorderHotkeyAction on Windows and Linux", () => {
   });
 
   test("Ctrl+Shift+R does nothing while the dialog or saving owns the recorder", () => {
-    for (const phase of ["setup", "countdown", "finishing", "error"] as const) {
+    for (const phase of ["setup", "countdown", "finishing"] as const) {
       expect(recorderHotkeyAction(key("r"), phase, false)).toBeNull();
     }
+  });
+
+  test("Ctrl+Shift+R opens the dialog again after a take failed", () => {
+    // A failure from the recording bar leaves "error" with no dialog up.
+    expect(recorderHotkeyAction(key("r"), "error", false)).toBe("open");
   });
 
   test("Ctrl+Shift+P pauses and resumes, nothing otherwise", () => {
@@ -81,5 +88,35 @@ describe("recorderHotkeyLabels", () => {
       stop: "Ctrl+Shift+R",
     });
     expect(recorderHotkeyLabels(true).record).toBe("Cmd+Shift+R");
+  });
+});
+
+describe("isRecorderShortcut", () => {
+  test("is true for the two chords in any phase, repeats included", () => {
+    expect(isRecorderShortcut(key("r"), false)).toBe(true);
+    expect(isRecorderShortcut(key("p"), false)).toBe(true);
+    // Held down: still swallowed, so the webview never hard-reloads.
+    expect(isRecorderShortcut(key("r", { repeat: true }), false)).toBe(true);
+    expect(
+      isRecorderShortcut(key("r", { ctrlKey: false, metaKey: true }), true)
+    ).toBe(true);
+  });
+
+  test("leaves every other key to the app", () => {
+    expect(isRecorderShortcut(key("t"), false)).toBe(false);
+    expect(isRecorderShortcut(key("r", { shiftKey: false }), false)).toBe(
+      false
+    );
+    expect(isRecorderShortcut(key("r", { altKey: true }), false)).toBe(false);
+    expect(isRecorderShortcut(key("r"), true)).toBe(false);
+  });
+});
+
+describe("ariaKeyShortcuts", () => {
+  test("uses the modifier names of aria-keyshortcuts", () => {
+    expect(ariaKeyShortcuts("Ctrl+Shift+R")).toBe("Control+Shift+R");
+    expect(ariaKeyShortcuts("Cmd+Shift+P")).toBe("Meta+Shift+P");
+    expect(ariaKeyShortcuts("Option+Shift+P")).toBe("Alt+Shift+P");
+    expect(ariaKeyShortcuts("Alt+Shift+R")).toBe("Alt+Shift+R");
   });
 });

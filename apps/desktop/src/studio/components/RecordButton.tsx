@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import {
+  ariaKeyShortcuts,
   isMacPlatform,
   recorderHotkeyLabels,
 } from "@/studio/recorder/recorder-hotkeys";
@@ -28,7 +29,7 @@ export const RecordButton = ({ className }: RecordButtonProps) => {
     <Tooltip>
       <TooltipTrigger asChild>
         <button
-          aria-keyshortcuts={shortcut.replaceAll("Cmd", "Meta")}
+          aria-keyshortcuts={ariaKeyShortcuts(shortcut)}
           aria-label={live ? "Recording in progress" : "New recording"}
           className={cn(
             "relative z-[1001] flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 disabled:cursor-default",
