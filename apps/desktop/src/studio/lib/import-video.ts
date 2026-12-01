@@ -6,6 +6,7 @@
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { mkdir, remove, writeFile } from "@tauri-apps/plugin-fs";
+import { IMAGE_EXTENSIONS } from "@/lib/image-file-utils";
 import {
   ffmpegStatus,
   importVideo,
@@ -44,20 +45,76 @@ export const isImportableVideo = (file: {
   IMPORT_VIDEO_EXTENSIONS.includes(fileExtension(file.name)) ||
   (file.type?.startsWith("video/") ?? false);
 
-/** Splits dropped files into videos to import and the rest (images, other). */
+export interface DroppedFiles<T> {
+  /** Imported as video projects. */
+  videos: T[];
+  /** Added to the gallery as images. */
+  images: T[];
+  /** Neither: the drop says they were not added. */
+  unsupported: T[];
+}
+
+/** Sorts dropped files into videos, images and the rest, in drop order. */
 export const splitDroppedFiles = <T extends { name: string; type?: string }>(
   files: readonly T[]
-): { videos: T[]; others: T[] } => {
-  const videos: T[] = [];
-  const others: T[] = [];
+): DroppedFiles<T> => {
+  const groups: DroppedFiles<T> = { videos: [], images: [], unsupported: [] };
   for (const file of files) {
     if (isImportableVideo(file)) {
-      videos.push(file);
+      groups.videos.push(file);
+    } else if (IMAGE_EXTENSIONS.includes(fileExtension(file.name))) {
+      groups.images.push(file);
     } else {
-      others.push(file);
+      groups.unsupported.push(file);
     }
   }
-  return { videos, others };
+  return groups;
+};
+
+/** Names shown before "and N more" in the drop warning. */
+const NAMED_FILES = 3;
+
+/**
+ * The sentence naming dropped files that are neither images nor videos, or
+ * null when every file was taken.
+ */
+export const unsupportedDropMessage = (
+  names: readonly string[]
+): string | null => {
+  if (names.length === 0) {
+    return null;
+  }
+  const shown = names.slice(0, NAMED_FILES).join(", ");
+  const rest = names.length - NAMED_FILES;
+  const list = rest > 0 ? `${shown} and ${rest} more` : shown;
+  return `${list} ${names.length === 1 ? "was" : "were"} not added.`;
+};
+
+/** How one import ended. */
+export type ImportOutcome =
+  | "imported"
+  | "cancelled"
+  | "failed"
+  | "tools-missing";
+
+/**
+ * Imports `items` one after the other and returns each outcome. Stops at the
+ * first one that needs the video tools set up: the rest would fail the same
+ * way, and the setup opens once.
+ */
+export const importInTurn = async <T>(
+  items: readonly T[],
+  importOne: (item: T) => Promise<ImportOutcome>
+): Promise<ImportOutcome[]> => {
+  const outcomes: ImportOutcome[] = [];
+  for (const item of items) {
+    const outcome = await importOne(item);
+    outcomes.push(outcome);
+    if (outcome === "tools-missing") {
+      break;
+    }
+  }
+  return outcomes;
 };
 
 /**

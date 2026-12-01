@@ -46,8 +46,6 @@ interface RecordingsState {
   rename: (projectId: string, name: string) => Promise<void>;
   /** The editor renamed the project; only the index follows. */
   noteRenamed: (projectId: string, name: string) => Promise<void>;
-  moveToTrash: (projectId: string) => Promise<void>;
-  restore: (projectId: string) => Promise<void>;
   /** Deletes the project folder and its row for good. */
   deleteForever: (projectId: string) => Promise<void>;
 }
@@ -90,17 +88,6 @@ const upsertRow = async (item: RecordingItem): Promise<void> => {
       item.id,
     ]
   );
-};
-
-const setDeletedAt = async (
-  projectId: string,
-  deletedAt: number | null
-): Promise<void> => {
-  const database = await getDb();
-  await database.execute("UPDATE recordings SET deletedAt = $1 WHERE id = $2", [
-    deletedAt,
-    projectId,
-  ]);
 };
 
 const readProjectItem = async (
@@ -265,27 +252,6 @@ export const useRecordingsStore = create<RecordingsState>()((set, get) => {
       const next = { ...current, name, updatedAt: Date.now() };
       replace(next);
       await persist(next, "Failed to rename a project");
-    },
-
-    moveToTrash: async (projectId) => {
-      const deletedAt = Date.now();
-      patch(projectId, { deletedAt });
-      try {
-        await setDeletedAt(projectId, deletedAt);
-      } catch (error) {
-        logger.error({ err: error, projectId }, "[Recordings] Trash failed");
-        set({ dbError: messageOf(error) });
-      }
-    },
-
-    restore: async (projectId) => {
-      patch(projectId, { deletedAt: null });
-      try {
-        await setDeletedAt(projectId, null);
-      } catch (error) {
-        logger.error({ err: error, projectId }, "[Recordings] Restore failed");
-        set({ dbError: messageOf(error) });
-      }
     },
 
     deleteForever: async (projectId) => {

@@ -15,9 +15,11 @@ import {
 import {
   globalHotkeyAction,
   isMacPlatform,
+  isRecorderShortcut,
   type RecorderHotkeyAction,
   recorderHotkeyAction,
 } from "@/studio/recorder/recorder-hotkeys";
+import { opensRecorderDialog } from "@/studio/recorder/recorder-phase";
 import { recorderStore } from "@/studio/stores/recorder-store";
 import { useStudioUiStore } from "@/studio/stores/studio-ui-store";
 import { takeFinishedProject } from "@/studio/studio-actions";
@@ -53,17 +55,21 @@ const useRecorderHotkeys = (): void => {
   useEffect(() => {
     const isMac = isMacPlatform();
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isRecorderShortcut(event, isMac)) {
+        return;
+      }
+      // Swallowed in every phase, so the webview never hard-reloads on
+      // Ctrl+Shift+R (a second press while the take is being saved).
+      event.preventDefault();
+      event.stopPropagation();
       const action = recorderHotkeyAction(
         event,
         recorderStore.getState().phase,
         isMac
       );
-      if (!action) {
-        return;
+      if (action) {
+        runRecorderAction(action);
       }
-      event.preventDefault();
-      event.stopPropagation();
-      runRecorderAction(action);
     };
     // Capture phase: the shortcut works even when a text field has focus.
     window.addEventListener("keydown", onKeyDown, true);
@@ -100,6 +106,27 @@ const useRecorderHotkeys = (): void => {
   }, []);
 };
 
+/**
+ * Brings the record dialog up for a countdown that began without it
+ * (Restart on the recording bar), so the countdown is seen and can be
+ * cancelled; the dialog closes itself when recording begins.
+ */
+const useCountdownDialog = (): void => {
+  useEffect(
+    () =>
+      recorderStore.subscribe((state, previous) => {
+        const ui = useStudioUiStore.getState();
+        if (
+          !ui.recorderOpen &&
+          opensRecorderDialog(previous.phase, state.phase)
+        ) {
+          ui.openRecorder();
+        }
+      }),
+    []
+  );
+};
+
 export const StudioHost = () => {
   const recorderOpen = useStudioUiStore((state) => state.recorderOpen);
   const setRecorderOpen = useStudioUiStore((state) => state.setRecorderOpen);
@@ -107,6 +134,7 @@ export const StudioHost = () => {
   const closeExport = useStudioUiStore((state) => state.closeExport);
 
   useRecorderHotkeys();
+  useCountdownDialog();
 
   // The gallery and the tab restore both read the library.
   useEffect(() => {

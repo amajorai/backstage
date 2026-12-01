@@ -18,6 +18,7 @@ import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { SegmentedField } from "@/studio/components/SegmentedField";
 import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
+import { createDialogGuard } from "@/studio/lib/dialog-guard";
 import {
   ExportCancelledError,
   type ExportProgressInfo,
@@ -94,6 +95,8 @@ export const VideoExportDialog = ({
   const [choices, setChoices] = useState<ExportChoices>(DEFAULT_EXPORT_CHOICES);
   const [phase, setPhase] = useState<Phase>({ kind: "choose" });
   const abortRef = useRef<AbortController | null>(null);
+  // One save dialog at a time: a double click on Export opens one.
+  const [claimSaveDialog] = useState(createDialogGuard);
 
   // Closing the app view (or the tab) while exporting cancels the job.
   useEffect(
@@ -106,17 +109,34 @@ export const VideoExportDialog = ({
   const running = phase.kind === "running";
 
   const start = async (): Promise<void> => {
+    const closeSaveDialog = claimSaveDialog();
+    if (!closeSaveDialog) {
+      return;
+    }
     sounds.click();
-    const picked = await save({
-      title: "Export video",
-      defaultPath: exportFileName(request.project.name, choices.format),
-      filters: [
-        {
-          name: FORMAT_LABELS[choices.format],
-          extensions: [choices.format],
-        },
-      ],
-    });
+    let picked: string | null;
+    try {
+      picked = await save({
+        title: "Export video",
+        defaultPath: exportFileName(request.project.name, choices.format),
+        filters: [
+          {
+            name: FORMAT_LABELS[choices.format],
+            extensions: [choices.format],
+          },
+        ],
+      });
+    } catch (error) {
+      logger.error({ err: error }, "[Studio] Export save dialog failed");
+      sounds.error();
+      setPhase({
+        kind: "failed",
+        message: `The save dialog could not open. ${messageOf(error)}`,
+      });
+      return;
+    } finally {
+      closeSaveDialog();
+    }
     if (!picked) {
       return;
     }
