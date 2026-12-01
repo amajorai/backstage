@@ -185,7 +185,8 @@ const drawShape = (ctx: CanvasRenderingContext2D, layer: ShapeLayer): void => {
   strokeIfSet(ctx, layer);
 };
 
-const canvasMeasure =
+/** measureText of a context whose font is already set, as layoutText wants it. */
+export const canvasMeasure =
   (ctx: CanvasRenderingContext2D): MeasureText =>
   (text) => {
     const m = ctx.measureText(text);
@@ -196,12 +197,11 @@ const canvasMeasure =
     };
   };
 
-const drawText = (
+/** Font, alignment, baseline and letter spacing of a text layer, as Konva sets them. */
+export const applyTextFont = (
   ctx: CanvasRenderingContext2D,
-  layer: TextLayer,
-  base: { sx: number; sy: number }
+  layer: TextLayer
 ): void => {
-  // The exact font string Konva's Text node uses (family quoted)
   ctx.font = konvaFontString(layer);
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = layer.align ?? "left";
@@ -210,6 +210,14 @@ const drawText = (
       ctx as CanvasRenderingContext2D & { letterSpacing: string }
     ).letterSpacing = `${layer.letterSpacing ?? 0}px`;
   }
+};
+
+const drawText = (
+  ctx: CanvasRenderingContext2D,
+  layer: TextLayer,
+  base: { sx: number; sy: number }
+): void => {
+  applyTextFont(ctx, layer);
   const layout = layoutText(layer, canvasMeasure(ctx));
 
   if (layout.background) {

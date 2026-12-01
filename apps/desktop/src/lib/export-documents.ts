@@ -3,14 +3,37 @@
  * rendered like the PNG export and embedded as a JPEG image) and an SVG of
  * one page (lib/svg-export.ts). No dependency: lib/pdf-writer.ts writes the PDF.
  */
+import {
+  applyTextFont,
+  bitmapLayerSource,
+  canvasMeasure,
+  defaultCreateCanvas,
+  defaultLoadFonts,
+  defaultLoadImage,
+  isBitmapLayer,
+  sourceSize,
+  svgDataUrl,
+  toCompositeLayer,
+} from "@/lib/canvas-renderer";
+import { fontLoadStrings, getExportLayers } from "@/lib/export-layers";
 import type { Size } from "@/lib/export-options";
 import {
   canvasToBytes,
   type RenderPageOptions,
   renderPageForExport,
 } from "@/lib/export-render";
+import { hasAdjustments } from "@/lib/image-adjustments";
+import {
+  type CompositeLayer,
+  type CreateCanvas,
+  canvasCompositeDensity,
+  composeImageLayer,
+  hasCornerRadius,
+} from "@/lib/image-layer-composite";
 import { buildPdf, type PdfPage, PT_PER_CSS_PX } from "@/lib/pdf-writer";
-import type { Layer } from "@/stores/use-editor-store";
+import { buildSvg } from "@/lib/svg-export";
+import type { MeasureText } from "@/lib/text-layout";
+import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
 export interface PdfExportOptions {
   /** Layers of every page to include, in order. */
@@ -63,4 +86,103 @@ export const exportPagesToPdf = async (
     });
   }
   return buildPdf(pdfPages, { title: options.title });
+};
+
+export interface SvgExportOptions {
+  layers: Layer[];
+  size: Size;
+  transparentBackground: boolean;
+  loadImage?: (src: string) => Promise<CanvasImageSource | null>;
+  createCanvas?: CreateCanvas;
+  loadFonts?: (fonts: string[]) => Promise<void>;
+}
+
+/** The canvas shows this bitmap changed, so the SVG embeds the composite. */
+export const needsBakedBitmap = (layer: CompositeLayer): boolean =>
+  hasAdjustments(layer.adjustments) ||
+  hasCornerRadius(layer.cornerRadius) ||
+  !!layer.flipHorizontal ||
+  !!layer.flipVertical ||
+  (layer.fillMode ?? "stretch") !== "stretch";
+
+/** href per bitmap and svg layer: the source, or the composite as a PNG. */
+const resolveBitmaps = async (
+  layers: Layer[],
+  loadImage: (src: string) => Promise<CanvasImageSource | null>,
+  createCanvas: CreateCanvas
+): Promise<Map<string, string>> => {
+  const hrefs = new Map<string, string>();
+  for (const layer of layers) {
+    if (layer.type === "svg") {
+      hrefs.set(layer.id, svgDataUrl(layer.svgString, layer.colorMap));
+      continue;
+    }
+    if (!isBitmapLayer(layer)) {
+      continue;
+    }
+    const src = bitmapLayerSource(layer);
+    const composite = toCompositeLayer(layer);
+    if (!src) {
+      continue;
+    }
+    if (!needsBakedBitmap(composite)) {
+      hrefs.set(layer.id, src);
+      continue;
+    }
+    const bitmap = await loadImage(src);
+    const natural = bitmap ? sourceSize(bitmap) : { width: 0, height: 0 };
+    if (!(bitmap && natural.width > 0 && natural.height > 0)) {
+      continue;
+    }
+    // Full source resolution, no on-canvas size cap
+    const density = canvasCompositeDensity(
+      composite,
+      natural.width,
+      natural.height,
+      Number.POSITIVE_INFINITY
+    );
+    const baked = composeImageLayer(
+      bitmap,
+      natural.width,
+      natural.height,
+      composite,
+      density,
+      createCanvas
+    );
+    hrefs.set(layer.id, baked ? baked.toDataURL("image/png") : src);
+  }
+  return hrefs;
+};
+
+/** One page as an SVG document (UTF-8 text). */
+export const exportPageToSvg = async (
+  options: SvgExportOptions
+): Promise<string> => {
+  const createCanvas = options.createCanvas ?? defaultCreateCanvas;
+  const layers = getExportLayers(options.layers, options);
+  const fonts = fontLoadStrings(layers);
+  if (fonts.length > 0) {
+    await (options.loadFonts ?? defaultLoadFonts)(fonts);
+  }
+  const bitmaps = await resolveBitmaps(
+    layers,
+    options.loadImage ?? defaultLoadImage,
+    createCanvas
+  );
+  const ctx = createCanvas(1, 1).getContext("2d");
+  if (!ctx) {
+    throw new Error("Canvas 2D is not available to measure text");
+  }
+  const measureText = (layer: TextLayer): MeasureText => {
+    const measure = canvasMeasure(ctx);
+    return (text) => {
+      applyTextFont(ctx, layer);
+      return measure(text);
+    };
+  };
+  return buildSvg(layers, options.size.width, options.size.height, {
+    transparentBackground: options.transparentBackground,
+    measureText,
+    bitmaps,
+  });
 };
