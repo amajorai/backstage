@@ -5,12 +5,16 @@ import {
   openAndLoadImages,
 } from "@/lib/image-file-utils";
 import { useGalleryStore } from "@/stores/use-gallery-store";
-import { splitDroppedFiles } from "@/studio/lib/import-video";
+import {
+  splitDroppedFiles,
+  unsupportedDropMessage,
+} from "@/studio/lib/import-video";
 import { importDroppedVideos } from "@/studio/studio-actions";
 
 /**
  * Adding images to the gallery: the file picker and dropping image or video
- * files onto the gallery, with the drag-over overlay state.
+ * files onto the gallery, with the drag-over overlay state. Other files get
+ * a warning that names them.
  */
 export function useGalleryFileDrop() {
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
@@ -32,17 +36,25 @@ export function useGalleryFileDrop() {
       if (!e.dataTransfer.files.length) {
         return;
       }
-      // Video files become video projects; the rest goes to the image loader.
-      const { videos, others } = splitDroppedFiles(
-        Array.from(e.dataTransfer.files)
-      );
-      if (videos.length > 0) {
-        importDroppedVideos(videos).catch(() => undefined);
+      // Video files become video projects, images go to the image loader,
+      // anything else is named in a warning instead of vanishing.
+      const dropped = splitDroppedFiles(Array.from(e.dataTransfer.files));
+      if (dropped.videos.length > 0) {
+        importDroppedVideos(dropped.videos).catch(() => undefined);
       }
-      if (others.length === 0) {
+      const notAdded = unsupportedDropMessage(
+        dropped.unsupported.map((file) => file.name)
+      );
+      if (notAdded) {
+        sileo.warning({
+          title: "Only images and videos can be dropped here",
+          description: notAdded,
+        });
+      }
+      if (dropped.images.length === 0) {
         return;
       }
-      const images = await loadDroppedImageFiles(others);
+      const images = await loadDroppedImageFiles(dropped.images);
       for (const { dataUrl, fileName } of images) {
         await addThumbnail(dataUrl, fileName);
       }

@@ -2,9 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   buildImportedProject,
   fileExtension,
+  type ImportOutcome,
+  importInTurn,
   isImportableVideo,
   projectNameFromPath,
   splitDroppedFiles,
+  unsupportedDropMessage,
 } from "@/studio/lib/import-video";
 import type { RecordingResult } from "@/studio/lib/native";
 import { outputDuration } from "@/studio/lib/timeline";
@@ -75,9 +78,72 @@ describe("splitDroppedFiles", () => {
       { name: "three.jpg", type: "image/jpeg" },
       { name: "four.webm", type: "video/webm" },
     ];
-    const { videos, others } = splitDroppedFiles(files);
+    const { videos, images, unsupported } = splitDroppedFiles(files);
     expect(videos.map((file) => file.name)).toEqual(["two.mp4", "four.webm"]);
-    expect(others.map((file) => file.name)).toEqual(["one.png", "three.jpg"]);
+    expect(images.map((file) => file.name)).toEqual(["one.png", "three.jpg"]);
+    expect(unsupported).toEqual([]);
+  });
+
+  test("files that are neither images nor videos are kept apart", () => {
+    const { videos, images, unsupported } = splitDroppedFiles([
+      { name: "notes.txt", type: "text/plain" },
+      { name: "clip.GIF", type: "image/gif" },
+      { name: "report.pdf", type: "application/pdf" },
+      { name: "README", type: "" },
+    ]);
+    expect(videos).toEqual([]);
+    expect(images.map((file) => file.name)).toEqual(["clip.GIF"]);
+    expect(unsupported.map((file) => file.name)).toEqual([
+      "notes.txt",
+      "report.pdf",
+      "README",
+    ]);
+  });
+});
+
+describe("unsupportedDropMessage", () => {
+  test("is null when every file was taken", () => {
+    expect(unsupportedDropMessage([])).toBeNull();
+  });
+
+  test("names the files, and counts the rest after three", () => {
+    expect(unsupportedDropMessage(["a.pdf"])).toBe("a.pdf was not added.");
+    expect(unsupportedDropMessage(["a.pdf", "b.txt"])).toBe(
+      "a.pdf, b.txt were not added."
+    );
+    expect(
+      unsupportedDropMessage(["a.pdf", "b.txt", "c.doc", "d.zip", "e.exe"])
+    ).toBe("a.pdf, b.txt, c.doc and 2 more were not added.");
+  });
+});
+
+describe("importInTurn", () => {
+  test("imports one file after the other and keeps going after a failure", async () => {
+    const order: string[] = [];
+    let running = 0;
+    const outcomes = await importInTurn(["a", "b", "c"], async (name) => {
+      running += 1;
+      expect(running).toBe(1);
+      order.push(name);
+      await Promise.resolve();
+      running -= 1;
+      return name === "b" ? "failed" : "imported";
+    });
+    expect(order).toEqual(["a", "b", "c"]);
+    expect(outcomes).toEqual(["imported", "failed", "imported"]);
+  });
+
+  test("stops at the first file that needs the video tools", async () => {
+    const seen: string[] = [];
+    const outcomes = await importInTurn(
+      ["a", "b", "c"],
+      (name): Promise<ImportOutcome> => {
+        seen.push(name);
+        return Promise.resolve(name === "a" ? "tools-missing" : "imported");
+      }
+    );
+    expect(seen).toEqual(["a"]);
+    expect(outcomes).toEqual(["tools-missing"]);
   });
 });
 
