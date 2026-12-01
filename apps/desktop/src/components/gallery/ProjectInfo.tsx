@@ -1,12 +1,25 @@
+import { useCallback, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ProjectMeta } from "@/stores/project-meta";
 
 const BYTES_PER_MB = 1024 * 1024;
 
-/** Bytes the project takes on disk, loaded on demand for a menu header. */
-export async function loadProjectSize(id: string): Promise<number> {
+async function loadProjectSize(id: string): Promise<number> {
   const { getProjectStorageSize } = await import("@/lib/revision-storage");
   return getProjectStorageSize(id);
+}
+
+/**
+ * Bytes the project takes on disk, for a menu header. Stays null until
+ * `load` resolves; call `load` each time the menu opens.
+ */
+export function useProjectSize(id: string) {
+  const [sizeBytes, setSizeBytes] = useState<number | null>(null);
+  const load = useCallback(() => {
+    setSizeBytes(null);
+    loadProjectSize(id).then(setSizeBytes);
+  }, [id]);
+  return { sizeBytes, load };
 }
 
 function sizeLabel(bytes: number | null): string {

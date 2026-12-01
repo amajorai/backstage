@@ -21,7 +21,7 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
 import { encodeGalleryDrag } from "@/components/gallery/folder-moves";
-import { loadProjectSize, ProjectInfo } from "@/components/gallery/ProjectInfo";
+import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
 import { ThumbnailActionButtons } from "@/components/gallery/ThumbnailActionButtons";
 import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
@@ -89,12 +89,8 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
   const longPressTriggered = useRef(false);
   const [isTitleTruncated, setIsTitleTruncated] = useState(false);
   const [isTitleHovered, setIsTitleHovered] = useState(false);
-  const [contextMenuSize, setContextMenuSize] = useState<number | null>(null);
-
-  const handleContextMenuOpen = useCallback(() => {
-    setContextMenuSize(null);
-    loadProjectSize(thumbnail.id).then(setContextMenuSize);
-  }, [thumbnail.id]);
+  const { sizeBytes: contextMenuSize, load: loadContextMenuSize } =
+    useProjectSize(thumbnail.id);
 
   useEffect(() => {
     const el = titleRef.current;
@@ -166,7 +162,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
     itemIndex % 2 === 0 ? "animate-wiggle" : "animate-wiggle-delayed";
 
   return (
-    <ContextMenu onOpenChange={(open) => open && handleContextMenuOpen()}>
+    <ContextMenu onOpenChange={(open) => open && loadContextMenuSize()}>
       <ContextMenuTrigger>
         <div
           className={cn(
@@ -287,8 +283,10 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
             </div>
           )}
 
-          {/* Gradient overlay with actions */}
-          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100">
+          {/* Gradient overlay with actions. It stays visible while the tile's
+              "More" menu is open: the menu is drawn outside the tile, so the
+              pointer leaves the tile to reach it. */}
+          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 has-[[data-popup-open]]:opacity-100">
             {isProcessing ? (
               <span className="absolute inset-0 flex items-center justify-center text-sm text-white">
                 Processing...
