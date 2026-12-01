@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand";
+import { planSetAsBackground } from "@/lib/layer-background";
 import {
   type AlignEdge,
   type DistributeAxis,
@@ -871,25 +872,13 @@ export const createEditorStore = (): EditorStore =>
       setLayerAsBackground: (id) => {
         const { layers, pages, activePageIndex, canvasWidth, canvasHeight } =
           get();
-        const layerIndex = layers.findIndex((l) => l.id === id);
-        if (layerIndex === -1) return;
+        // Right above the page's locked Background rect, covering the page (B1)
+        const newLayers = planSetAsBackground(layers, id, {
+          width: canvasWidth,
+          height: canvasHeight,
+        });
+        if (!newLayers) return;
         get().pushHistory("Set Background");
-        const layer = layers[layerIndex];
-        const newLayers = layers.filter((_, i) => i !== layerIndex);
-        const updatedLayer = {
-          ...layer,
-          x: 0,
-          y: 0,
-          scaleX: 1,
-          scaleY: 1,
-          rotation: 0,
-          ...(layer.type === "image" ||
-          layer.type === "animated-image" ||
-          layer.type === "shape"
-            ? { width: canvasWidth, height: canvasHeight }
-            : {}),
-        } as Layer;
-        newLayers.unshift(updatedLayer);
         const newPages = [...pages];
         newPages[activePageIndex] = {
           ...newPages[activePageIndex],
