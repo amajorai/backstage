@@ -11,6 +11,7 @@ import {
   Transformer,
 } from "react-konva";
 import { sileo } from "sileo";
+import { ARRANGE_MENU_ACTIONS } from "@/components/editor/layer-menu-actions";
 import {
   renderAnimatedImageLayer,
   renderDrawLayer,
@@ -386,8 +387,6 @@ export function KonvaCanvas({
     duplicateLayer,
     alignLayers,
     setLayerAsBackground,
-    moveLayer,
-    reorderLayers,
     pushHistory,
     brushSize,
     brushColor,
@@ -3577,9 +3576,6 @@ export function KonvaCanvas({
           const targetLayer = cm.layerId
             ? layers.find((l) => l.id === cm.layerId)
             : null;
-          const layerIndex = targetLayer
-            ? layers.findIndex((l) => l.id === cm.layerId)
-            : -1;
           const isLocked = targetLayer?.locked ?? false;
           const isImage = targetLayer?.type === "image";
 
@@ -3620,14 +3616,11 @@ export function KonvaCanvas({
                   {menuItem("Copy", () => copyLayers())}
                   {menuItem("Duplicate", () => duplicateLayer(cm.layerId!))}
                   {divider("d1")}
-                  {menuItem("Bring to Front", () =>
-                    reorderLayers(layerIndex, layers.length - 1)
+                  {ARRANGE_MENU_ACTIONS.map((action) =>
+                    menuItem(action.label, () =>
+                      action.run(editorStore.getState(), cm.layerId!)
+                    )
                   )}
-                  {menuItem("Move Forward", () => moveLayer(cm.layerId!, "up"))}
-                  {menuItem("Move Backward", () =>
-                    moveLayer(cm.layerId!, "down")
-                  )}
-                  {menuItem("Send to Back", () => reorderLayers(layerIndex, 0))}
                   {divider("d2")}
                   {isImage &&
                     menuItem("Set as Background", () =>
