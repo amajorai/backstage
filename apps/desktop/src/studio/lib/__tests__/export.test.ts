@@ -64,6 +64,10 @@ interface Call {
 let calls: Call[] = [];
 let failWriteAt = -1;
 let draws: unknown[] = [];
+/** Aborted while `studio_export_finish` waits, like a click on Cancel then. */
+let abortDuringFinish: AbortController | null = null;
+/** Rejects the waiting finish the way Rust does when the job is cancelled. */
+let rejectFinish: ((reason: string) => void) | null = null;
 
 let videos: FakeVideo[] = [];
 
@@ -138,6 +142,17 @@ const invoke = (command: string, args: unknown, options: unknown) => {
       return Promise.reject(new Error("ffmpeg pipe closed"));
     }
   }
+  if (command === "studio_export_finish" && abortDuringFinish) {
+    const controller = abortDuringFinish;
+    queueMicrotask(() => controller.abort());
+    return new Promise((_, reject) => {
+      rejectFinish = reject;
+    });
+  }
+  if (command === "studio_export_cancel") {
+    rejectFinish?.("The export was cancelled.");
+    rejectFinish = null;
+  }
   return Promise.resolve(undefined);
 };
 
@@ -148,6 +163,8 @@ beforeEach(() => {
   calls = [];
   draws = [];
   failWriteAt = -1;
+  abortDuringFinish = null;
+  rejectFinish = null;
   globals.window = {
     __TAURI_INTERNALS__: {
       invoke,
@@ -373,6 +390,26 @@ describe("export", () => {
     expect(cancel?.args).toEqual({ jobId: "job-7" });
     expect(writes().length).toBeLessThanOrEqual(5);
     expect(videos.length).toBeGreaterThan(0);
+    expect(videos.every((video) => video.released)).toBe(true);
+  });
+
+  test("an abort while ffmpeg finishes the file cancels the job", async () => {
+    const controller = new AbortController();
+    abortDuringFinish = controller;
+    await expect(
+      exportProject({
+        project: project(),
+        projectDir: "/rec/p",
+        cursorTrack: null,
+        settings,
+        signal: controller.signal,
+      })
+    ).rejects.toBeInstanceOf(ExportCancelledError);
+    const cancel = calls.find((c) => c.command === "studio_export_cancel");
+    expect(cancel?.args).toEqual({ jobId: "job-7" });
+    expect(commands().indexOf("studio_export_finish")).toBeLessThan(
+      commands().indexOf("studio_export_cancel")
+    );
     expect(videos.every((video) => video.released)).toBe(true);
   });
 

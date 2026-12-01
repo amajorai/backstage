@@ -431,6 +431,12 @@ describe("events", () => {
     expect(rust).toContain(
       `EXPORT_PROGRESS_EVENT: &str = "${native.EXPORT_PROGRESS_EVENT}"`
     );
+    expect(rust).toContain(
+      `RECORDER_HOTKEY_EVENT: &str = "${native.RECORDER_HOTKEY_EVENT}"`
+    );
+    expect(rust).toContain(
+      `SYSTEM_AUDIO_LOST_EVENT: &str = "${native.SYSTEM_AUDIO_LOST_EVENT}"`
+    );
   });
 
   test("listeners subscribe to their event and hand over only the payload", async () => {
