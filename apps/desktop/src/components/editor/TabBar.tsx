@@ -67,7 +67,6 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { sileo } from "sileo";
 import { BackstageMark } from "@/components/backstage-mark";
 import {
   getCurrentSeason,
@@ -80,22 +79,16 @@ import {
   stripSegments,
 } from "@/components/tabs/tab-strip-model";
 import {
-  ONE_IMAGE_MESSAGE,
   type StripDrag,
   useTabStripDrag,
 } from "@/components/tabs/use-tab-strip-drag";
 import { useTabDragStore } from "@/components/workspace/tab-drag";
 import * as sounds from "@/lib/sounds";
 import { isEqualized, leafOrder } from "@/lib/split-tree";
+import { useLiveHistoryIndexes } from "@/stores/editor-store-registry";
 import { tabLabel } from "@/stores/tab-descriptors";
-import {
-  findSplit,
-  type SplitGroup,
-  type SplitPaneOutcome,
-  visibleTabIds,
-} from "@/stores/tab-splits";
+import { findSplit, type SplitGroup, visibleTabIds } from "@/stores/tab-splits";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
-import { useEditorStore } from "@/stores/use-editor-store";
 import type { PageId, TabEntry } from "@/stores/use-tabs-store";
 import { isTabDirty, useTabsStore } from "@/stores/use-tabs-store";
 import { RecordButton } from "@/studio/components/RecordButton";
@@ -154,13 +147,6 @@ function tabForDigit<T>(tabs: readonly T[], key: string): T | undefined {
 }
 
 const labelOf = (tab: TabEntry): string => tabLabel(tab, PAGE_LABELS);
-
-/** Tells the person why a split was refused. */
-const reportSplit = (outcome: SplitPaneOutcome): void => {
-  if (outcome === "one-image") {
-    sileo.error({ title: ONE_IMAGE_MESSAGE });
-  }
-};
 
 /**
  * Close sits at the trailing end, where browsers put it, so a click on a tab's
@@ -460,7 +446,6 @@ export function TabBar({
   const tabs = useTabsStore((s) => s.tabs);
   const splits = useTabsStore((s) => s.splits);
   const activeTabId = useTabsStore((s) => s.activeTabId);
-  const editorTabId = useTabsStore((s) => s.editorTabId);
   const closedTabs = useTabsStore((s) => s.closedTabs);
   const setActiveTab = useTabsStore((s) => s.setActiveTab);
   const closeTab = useTabsStore((s) => s.closeTab);
@@ -471,7 +456,8 @@ export function TabBar({
   const removeFromSplit = useTabsStore((s) => s.removeFromSplit);
   const unsplit = useTabsStore((s) => s.unsplit);
   const toggleSplit = useTabsStore((s) => s.toggleSplit);
-  const historyIndex = useEditorStore((s) => s.historyIndex);
+  // Each image tab has its own editor store; dirty dots read every one.
+  const historyIndexes = useLiveHistoryIndexes();
 
   const { drag, snap, onTabPointerDown, consumeClick } = useTabStripDrag(
     stripRef,
@@ -498,15 +484,13 @@ export function TabBar({
   // Stable refs so the keyboard handler never goes stale
   const tabsRef = useRef(tabs);
   const activeTabIdRef = useRef(activeTabId);
-  const editorTabIdRef = useRef(editorTabId);
-  const historyIndexRef = useRef(historyIndex);
+  const historyIndexesRef = useRef(historyIndexes);
   tabsRef.current = tabs;
   activeTabIdRef.current = activeTabId;
-  editorTabIdRef.current = editorTabId;
-  historyIndexRef.current = historyIndex;
+  historyIndexesRef.current = historyIndexes;
   ctrlTabPendingIdRef.current = ctrlTabPendingId;
 
-  const dirtyOf = (tab: TabEntry) => isTabDirty(tab, editorTabId, historyIndex);
+  const dirtyOf = (tab: TabEntry) => isTabDirty(tab, historyIndexes[tab.id]);
 
   const guardDirty = (tab: TabEntry | null, action: () => void) => {
     if (tab && dirtyOf(tab)) {
@@ -564,7 +548,7 @@ export function TabBar({
         }
       } else if (!(e.shiftKey || e.altKey) && e.key === "\\") {
         e.preventDefault();
-        reportSplit(toggleSplit());
+        toggleSplit();
       } else if (e.shiftKey && e.key === "T") {
         e.preventDefault();
         reopenClosedTab();
@@ -577,7 +561,7 @@ export function TabBar({
         if (
           activeTab.kind === "project" &&
           activeTab.savedHistoryIndex !== -1 &&
-          isTabDirty(activeTab, editorTabIdRef.current, historyIndexRef.current)
+          isTabDirty(activeTab, historyIndexesRef.current[activeTab.id])
         ) {
           setPendingAction(() => () => closeTab(activeTab.id));
           return;
@@ -686,7 +670,7 @@ export function TabBar({
             <ContextMenuItem
               onClick={() => {
                 sounds.click();
-                reportSplit(splitPane(tab.id, activeTabId, "right"));
+                splitPane(tab.id, activeTabId, "right");
               }}
             >
               <Columns2 className="mr-2 size-4" />
@@ -695,7 +679,7 @@ export function TabBar({
             <ContextMenuItem
               onClick={() => {
                 sounds.click();
-                reportSplit(splitPane(tab.id, activeTabId, "down"));
+                splitPane(tab.id, activeTabId, "down");
               }}
             >
               <Rows2 className="mr-2 size-4" />
@@ -715,7 +699,7 @@ export function TabBar({
                   key={other.id}
                   onClick={() => {
                     sounds.click();
-                    reportSplit(splitPane(other.id, tab.id, "right"));
+                    splitPane(other.id, tab.id, "right");
                   }}
                 >
                   <span className="mr-2 flex size-4 shrink-0 items-center justify-center">

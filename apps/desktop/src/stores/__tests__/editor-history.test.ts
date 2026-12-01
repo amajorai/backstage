@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
+  createEditorStore,
+  type EditorStore,
   type GroupLayer,
   type Layer,
   type Page,
   type ShapeLayer,
-  useEditorStore,
 } from "@/stores/use-editor-store";
 
 const rect = (id: string, extra: Partial<ShapeLayer> = {}): ShapeLayer => ({
@@ -44,8 +45,12 @@ const group = (id: string): GroupLayer => ({
   collapsed: false,
 });
 
+// A fresh store per load, as each image tab gets its own
+let editorStore: EditorStore = createEditorStore();
+
 const load = (pages: Page[], activeLayerIds: string[] = []) => {
-  useEditorStore.setState({
+  editorStore = createEditorStore();
+  editorStore.setState({
     pages,
     activePageIndex: 0,
     layers: pages[0].layers,
@@ -59,7 +64,7 @@ const load = (pages: Page[], activeLayerIds: string[] = []) => {
   });
 };
 
-const state = () => useEditorStore.getState();
+const state = () => editorStore.getState();
 const ids = () => state().layers.map((l) => l.id);
 const xOf = (id: string) => state().layers.find((l) => l.id === id)?.x;
 

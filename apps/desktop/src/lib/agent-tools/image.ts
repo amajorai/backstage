@@ -4,7 +4,7 @@
 // `bun test` with the real editor store and fakes for the rest. The real host
 // is in `app-host.ts`.
 
-import type { Layer, useEditorStore } from "@/stores/use-editor-store";
+import type { EditorState, Layer } from "@/stores/use-editor-store";
 import {
   checkLayerUpdates,
   describeLayer,
@@ -30,7 +30,7 @@ import {
   type ToolOutcome,
 } from "./types";
 
-export type EditorApi = ReturnType<(typeof useEditorStore)["getState"]>;
+export type EditorApi = EditorState;
 
 export interface ProjectSummary {
   canvasHeight: number;

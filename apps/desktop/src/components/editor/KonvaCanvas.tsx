@@ -19,21 +19,27 @@ import {
   renderSvgLayer,
   renderTextLayer,
 } from "@/components/editor/layer-renderers";
+import { updateNewLayer } from "@/components/editor/new-layer-placement";
 import { dragEndPositions } from "@/lib/drag-commit";
 import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
 import type { SelectionSegments } from "@/lib/magic-select";
 import { registerTextMeasurer } from "@/lib/text-measure";
 import {
-  type AnimatedImageLayer as AnimatedImageLayerType,
-  type DrawLayer as DrawLayerType,
-  type Layer as EditorLayer,
-  type ImageLayer as ImageLayerType,
-  type ShapeLayer as ShapeLayerType,
-  type SvgLayer as SvgLayerType,
-  type TextLayer as TextLayerType,
   useEditorStore,
+  useEditorStoreApi,
+  useEditorTabId,
+} from "@/stores/editor-store-context";
+import { hasLayerClipboard } from "@/stores/layer-clipboard";
+import type {
+  AnimatedImageLayer as AnimatedImageLayerType,
+  DrawLayer as DrawLayerType,
+  Layer as EditorLayer,
+  ImageLayer as ImageLayerType,
+  ShapeLayer as ShapeLayerType,
+  SvgLayer as SvgLayerType,
+  TextLayer as TextLayerType,
 } from "@/stores/use-editor-store";
-import { isEditorTabActive } from "@/stores/use-tabs-store";
+import { isEditorTabFocused } from "@/stores/use-tabs-store";
 
 interface MagicSelection {
   mask: Uint8Array;
@@ -224,6 +230,8 @@ export function KonvaCanvas({
   isDark = true,
   cssZoom = 1,
 }: KonvaCanvasProps) {
+  const editorStore = useEditorStoreApi();
+  const editorTabId = useEditorTabId();
   const workspaceBg = isDark ? "#171717" : "#e5e5e5";
   const canvasBg = isDark ? "#262626" : "#d4d4d4";
   const inv = 1 / scale;
@@ -400,7 +408,7 @@ export function KonvaCanvas({
       setCropRect(null);
       return;
     }
-    const storeState = useEditorStore.getState();
+    const storeState = editorStore.getState();
     const layer = storeState.layers.find(
       (l) => activeLayerIds.includes(l.id) && l.type === "image"
     );
@@ -421,7 +429,7 @@ export function KonvaCanvas({
       height: layer.height * layer.scaleY,
       layerId: layer.id,
     });
-  }, [activeTool, activeLayersKey]);
+  }, [activeTool, activeLayersKey, editorStore]);
 
   const updateOverlayFromNode = useCallback(() => {
     const node = cropRectNodeRef.current;
@@ -440,7 +448,7 @@ export function KonvaCanvas({
   const applyCrop = useCallback(() => {
     const node = cropRectNodeRef.current;
     if (!(node && cropRect)) return;
-    const storeState = useEditorStore.getState();
+    const storeState = editorStore.getState();
     const layer = storeState.layers.find((l) => l.id === cropRect.layerId);
     if (!layer || layer.type !== "image") return;
 
@@ -541,12 +549,12 @@ export function KonvaCanvas({
       img.onload = () => doApply(img);
       img.src = layer.dataUrl;
     }
-  }, [cropRect, pushHistory, updateLayer, setActiveTool]);
+  }, [cropRect, pushHistory, updateLayer, setActiveTool, editorStore]);
 
   useEffect(() => {
     if (!cropRect) return;
     const handler = (e: KeyboardEvent) => {
-      if (!isEditorTabActive()) return;
+      if (!isEditorTabFocused(editorTabId)) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Enter") {
@@ -560,7 +568,7 @@ export function KonvaCanvas({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [cropRect, applyCrop, setActiveTool]);
+  }, [cropRect, applyCrop, setActiveTool, editorTabId]);
 
   useEffect(() => {
     if (!cropTransformerRef.current) return;
@@ -600,7 +608,7 @@ export function KonvaCanvas({
         const img = new window.Image();
         img.onload = () => {
           addImageLayer(result.dataUrl, img.width, img.height);
-          const newId = useEditorStore.getState().activeLayerIds[0];
+          const newId = editorStore.getState().activeLayerIds[0];
           if (newId) {
             // Same on-canvas box as the source, not the bitmap's pixel size
             // (background removal keeps the source's aspect) (B13)
@@ -634,7 +642,7 @@ export function KonvaCanvas({
         } as any);
       }
     },
-    [layers, addImageLayer, updateLayer]
+    [layers, addImageLayer, updateLayer, editorStore]
   );
 
   // Returns true when something was pasted from the OS clipboard, false when it
@@ -642,6 +650,12 @@ export function KonvaCanvas({
   // the internal layer clipboard (B22).
   const pasteFromOsClipboard = useCallback(
     async (offsetX?: number, offsetY?: number): Promise<boolean> => {
+      // The layer just added goes to the paste point, or the canvas centre
+      const placePasted = (w: number, h: number) =>
+        updateNewLayer(editorStore, {
+          x: offsetX ?? (width - w) / 2,
+          y: offsetY ?? (height - h) / 2,
+        });
       try {
         const items = await navigator.clipboard.read();
         for (const item of items) {
@@ -650,13 +664,7 @@ export function KonvaCanvas({
             const svgString = await blob.text();
             const { w, h } = parseSvgDimensions(svgString, width, height);
             addSvgLayer(svgString, w, h);
-            const newId = useEditorStore.getState().activeLayerIds[0];
-            if (newId) {
-              updateLayer(newId, {
-                x: offsetX ?? (width - w) / 2,
-                y: offsetY ?? (height - h) / 2,
-              });
-            }
+            placePasted(w, h);
             return true;
           }
           if (item.types.includes("text/plain")) {
@@ -666,13 +674,7 @@ export function KonvaCanvas({
             if (trimmed.startsWith("<svg") || trimmed.startsWith("<?xml")) {
               const { w, h } = parseSvgDimensions(text, width, height);
               addSvgLayer(text, w, h);
-              const newId = useEditorStore.getState().activeLayerIds[0];
-              if (newId) {
-                updateLayer(newId, {
-                  x: offsetX ?? (width - w) / 2,
-                  y: offsetY ?? (height - h) / 2,
-                });
-              }
+              placePasted(w, h);
               return true;
             }
           }
@@ -699,13 +701,7 @@ export function KonvaCanvas({
               .getState()
               .addThumbnail(dataUrl, "Pasted Image");
             addImageLayer(dataUrl, img.width, img.height);
-            const newId = useEditorStore.getState().activeLayerIds[0];
-            if (newId) {
-              updateLayer(newId, {
-                x: offsetX ?? width / 2 - img.width / 2,
-                y: offsetY ?? height / 2 - img.height / 2,
-              });
-            }
+            placePasted(img.width, img.height);
           };
           img.src = url;
           return true;
@@ -715,7 +711,7 @@ export function KonvaCanvas({
       }
       return false;
     },
-    [addImageLayer, addSvgLayer, updateLayer, width, height]
+    [addImageLayer, addSvgLayer, width, height, editorStore]
   );
 
   const handleSmartPaste = useCallback(
@@ -737,18 +733,8 @@ export function KonvaCanvas({
         return;
       }
 
-      const state = useEditorStore.getState();
-      let hasLayerClipboard =
-        state.clipboard != null && state.clipboard.length > 0;
-      if (!hasLayerClipboard) {
-        try {
-          const stored = localStorage.getItem("backstage:clipboard:v1");
-          hasLayerClipboard = !!(
-            stored && (JSON.parse(stored) as unknown[])?.length > 0
-          );
-        } catch {}
-      }
-      if (hasLayerClipboard) {
+      // The layer clipboard is shared by every image tab
+      if (hasLayerClipboard()) {
         pasteLayers();
       }
     },
@@ -771,7 +757,7 @@ export function KonvaCanvas({
 
   useEffect(() => {
     const handleViewShortcuts = (e: KeyboardEvent) => {
-      if (!isEditorTabActive()) return;
+      if (!isEditorTabFocused(editorTabId)) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.shiftKey && (e.key === "r" || e.key === "R")) {
@@ -785,13 +771,13 @@ export function KonvaCanvas({
     };
     window.addEventListener("keydown", handleViewShortcuts);
     return () => window.removeEventListener("keydown", handleViewShortcuts);
-  }, [toggleRulers, toggleGrid]);
+  }, [toggleRulers, toggleGrid, editorTabId]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const isV = e.key === "v" || e.key === "V";
       if (!(isV && (e.ctrlKey || e.metaKey))) return;
-      if (!isEditorTabActive()) return;
+      if (!isEditorTabFocused(editorTabId)) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       e.preventDefault();
@@ -799,7 +785,7 @@ export function KonvaCanvas({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleSmartPaste]);
+  }, [handleSmartPaste, editorTabId]);
 
   useEffect(() => {
     const handleBrushShortcuts = (e: KeyboardEvent) => {
@@ -809,9 +795,9 @@ export function KonvaCanvas({
         brushOpacity,
         setBrushSize,
         setBrushOpacity,
-      } = useEditorStore.getState();
+      } = editorStore.getState();
       if (activeTool !== "brush" && activeTool !== "eraser") return;
-      if (!isEditorTabActive()) return;
+      if (!isEditorTabFocused(editorTabId)) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
 
@@ -858,7 +844,7 @@ export function KonvaCanvas({
     };
     window.addEventListener("keydown", handleBrushShortcuts);
     return () => window.removeEventListener("keydown", handleBrushShortcuts);
-  }, []);
+  }, [editorStore, editorTabId]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -872,9 +858,7 @@ export function KonvaCanvas({
       setActiveLayers([id]);
       // Remember the text before editing so the edit becomes one undo step
       // that goes back to exactly this text (B26).
-      const startLayer = useEditorStore
-        .getState()
-        .layers.find((l) => l.id === id);
+      const startLayer = editorStore.getState().layers.find((l) => l.id === id);
       textEditStartRef.current = {
         id,
         text: startLayer?.type === "text" ? startLayer.text : "",
@@ -887,7 +871,7 @@ export function KonvaCanvas({
         }
       }, 10);
     },
-    [setActiveLayers]
+    [setActiveLayers, editorStore]
   );
 
   // Ends a text edit (blur, Shift+Enter, Escape). Keystrokes are written to the
@@ -900,7 +884,7 @@ export function KonvaCanvas({
     const start = textEditStartRef.current;
     textEditStartRef.current = null;
     if (!start) return;
-    const current = useEditorStore
+    const current = editorStore
       .getState()
       .layers.find((l) => l.id === start.id);
     if (!current || current.type !== "text" || current.text === start.text) {
@@ -910,7 +894,7 @@ export function KonvaCanvas({
     updateLayer(start.id, { text: start.text });
     pushHistory("Edit Text");
     updateLayer(start.id, { text: finalText });
-  }, [pushHistory, updateLayer]);
+  }, [pushHistory, updateLayer, editorStore]);
 
   const handleTextBlur = finishTextEdit;
 
@@ -1228,7 +1212,7 @@ export function KonvaCanvas({
   useEffect(() => {
     if (!magicSelection) return;
     const handler = (e: KeyboardEvent) => {
-      if (!isEditorTabActive()) return;
+      if (!isEditorTabFocused(editorTabId)) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       const isCtrlOrMeta = e.ctrlKey || e.metaKey;
@@ -1241,7 +1225,7 @@ export function KonvaCanvas({
           layers: ls,
           pushHistory: ph,
           updateLayer: ul,
-        } = useEditorStore.getState();
+        } = editorStore.getState();
         const layer = ls.find((l) => l.id === magicSelection.layerId);
         if (!layer || layer.type !== "image") return;
         import("@/lib/magic-select").then(({ eraseSelectedPixels }) => {
@@ -1260,7 +1244,7 @@ export function KonvaCanvas({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [magicSelection]);
+  }, [magicSelection, editorStore, editorTabId]);
 
   type BoundBox = {
     x: number;
@@ -1740,7 +1724,7 @@ export function KonvaCanvas({
       if (!pos) return;
 
       const isEraser = activeTool === "eraser";
-      const storeState = useEditorStore.getState();
+      const storeState = editorStore.getState();
       const activeId = storeState.activeLayerIds[0];
       const targetLayer = activeId
         ? (storeState.layers.find(
@@ -1877,7 +1861,15 @@ export function KonvaCanvas({
         flipV: paintMapping?.flipV ?? false,
       });
     },
-    [activeTool, width, height, brushSize, worldToLocal, applyBrushStroke]
+    [
+      activeTool,
+      width,
+      height,
+      brushSize,
+      worldToLocal,
+      applyBrushStroke,
+      editorStore,
+    ]
   );
 
   const handleBrushMouseMove = useCallback(
@@ -1961,7 +1953,7 @@ export function KonvaCanvas({
       const pos = stage?.getPointerPosition();
       if (!pos) return;
       const cp = toCanvasPos(pos);
-      const { layers: ls } = useEditorStore.getState();
+      const { layers: ls } = editorStore.getState();
       const tl = [...ls].reverse().find((l) => {
         if (l.type !== "image" || !l.visible || l.locked) return false;
         return (
@@ -2265,7 +2257,7 @@ export function KonvaCanvas({
             activeLayerIds: aids,
             layers: ls,
             setActiveTool: sat,
-          } = useEditorStore.getState();
+          } = editorStore.getState();
           sbc(hex);
           const activeLayer = ls.find((l) => aids.includes(l.id));
           if (
@@ -2290,7 +2282,7 @@ export function KonvaCanvas({
         if (!pos) return;
         const cp = toCanvasPos(pos);
         const { layers: ls, magicSelectTolerance: tol } =
-          useEditorStore.getState();
+          editorStore.getState();
         const isAdd = e.evt.shiftKey;
         const isSub = e.evt.altKey;
 
@@ -2402,21 +2394,13 @@ export function KonvaCanvas({
           const pos = e.target.getStage()?.getPointerPosition();
           if (pos) {
             addTextLayer("Your Text");
-            const newLayerId = useEditorStore.getState().activeLayerIds[0];
-            if (newLayerId) {
-              const cp4 = toCanvasPos(pos);
-              updateLayer(newLayerId, { x: cp4.x, y: cp4.y });
-            }
+            updateNewLayer(editorStore, toCanvasPos(pos));
           }
         } else if (activeTool === "rect" || activeTool === "ellipse") {
           const pos = e.target.getStage()?.getPointerPosition();
           if (pos) {
             addShapeLayer(activeTool);
-            const newLayerId = useEditorStore.getState().activeLayerIds[0];
-            if (newLayerId) {
-              const cp5 = toCanvasPos(pos);
-              updateLayer(newLayerId, { x: cp5.x, y: cp5.y });
-            }
+            updateNewLayer(editorStore, toCanvasPos(pos));
           }
         } else {
           setActiveLayers([]);
@@ -2464,9 +2448,9 @@ export function KonvaCanvas({
       toggleLayerSelection,
       addTextLayer,
       addShapeLayer,
-      updateLayer,
       editingId,
       magicSelection,
+      editorStore,
     ]
   );
 
@@ -2537,10 +2521,10 @@ export function KonvaCanvas({
         { id: layerId, x: dragged.x(), y: dragged.y() },
         nodes.map((node) => ({ id: node.id(), x: node.x(), y: node.y() }))
       );
-      useEditorStore.getState().updateLayersMap(updates);
+      editorStore.getState().updateLayersMap(updates);
       selectedNodesInitialPos.current = [];
     },
-    []
+    [editorStore]
   );
 
   // Live reflow while a single text layer's transformer handle is dragged.

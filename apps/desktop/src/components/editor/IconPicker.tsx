@@ -1,4 +1,4 @@
-﻿import {
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -31,7 +31,7 @@ import {
   type RecentIcon,
 } from "@/lib/recently-used";
 import * as sounds from "@/lib/sounds";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStoreApi } from "@/stores/editor-store-context";
 
 interface IconPickerProps {
   open: boolean;
@@ -69,6 +69,7 @@ const iconGridComponents = {
 };
 
 export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
+  const editorStore = useEditorStoreApi();
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("lucide");
   const [loadingEmoji, setLoadingEmoji] = useState<string | null>(null);
@@ -187,10 +188,10 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
         );
       }
 
-      useEditorStore.getState().addSvgLayer(finalSvg, 128, 128);
-      const id = useEditorStore.getState().activeLayerIds[0];
+      editorStore.getState().addSvgLayer(finalSvg, 128, 128);
+      const id = editorStore.getState().activeLayerIds[0];
       if (id) {
-        useEditorStore.getState().updateLayer(id, { name });
+        editorStore.getState().updateLayer(id, { name });
       }
       addRecentIcon({ name, library });
       setRecentIcons(getRecentIcons());
@@ -213,7 +214,7 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
 
         if (parsed.isAnimated && parsed.frames.length > 1) {
           // Add as animated image layer
-          useEditorStore
+          editorStore
             .getState()
             .addAnimatedImageLayer(
               parsed.frames,
@@ -222,9 +223,9 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
               parsed.height
             );
           // Update layer name
-          const id = useEditorStore.getState().activeLayerIds[0];
+          const id = editorStore.getState().activeLayerIds[0];
           if (id) {
-            useEditorStore.getState().updateLayer(id, { name });
+            editorStore.getState().updateLayer(id, { name });
           }
         } else {
           // Static image - use the first frame
@@ -259,7 +260,7 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
         }
       }
     },
-    [onSelect, onOpenChange]
+    [onSelect, onOpenChange, editorStore]
   );
 
   const renderIconButton = (

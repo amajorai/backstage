@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStore } from "@/stores/editor-store-context";
 
 export function HistoryPanel() {
   const { historyPast, historyFuture, jumpToHistory } = useEditorStore();

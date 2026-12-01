@@ -49,7 +49,15 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
         "SELECT id, projectId, createdAt, name FROM project_revisions WHERE projectId = $1 ORDER BY createdAt DESC",
         [projectId]
       );
-      set({ revisions: results, isLoading: false });
+      // Two image tabs can show their revisions side by side, so the list
+      // keeps every loaded project and only this project's part is replaced.
+      set((state) => ({
+        revisions: [
+          ...state.revisions.filter((r) => r.projectId !== projectId),
+          ...results,
+        ],
+        isLoading: false,
+      }));
     } catch (error) {
       logger.error({ err: error }, "[Revisions] Failed to load");
       set({ isLoading: false });
@@ -116,7 +124,9 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
       await db.execute("DELETE FROM project_revisions WHERE projectId = $1", [
         projectId,
       ]);
-      set({ revisions: [] });
+      set((state) => ({
+        revisions: state.revisions.filter((r) => r.projectId !== projectId),
+      }));
     } catch (error) {
       logger.error({ err: error }, "[Revisions] Failed to purge project");
     }

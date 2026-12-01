@@ -1,4 +1,4 @@
-﻿import {
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -35,7 +35,7 @@ import {
   searchLogos,
   type ThemeOptions,
 } from "@/lib/svgl";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStoreApi } from "@/stores/editor-store-context";
 
 interface LogoPickerProps {
   open: boolean;
@@ -164,6 +164,7 @@ function loadImageDimensions(
 }
 
 export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
+  const editorStore = useEditorStoreApi();
   const [searchTerm, setSearchTerm] = useState("");
   const [allLogos, setAllLogos] = useState<SvglLogo[]>([]);
   const [searchResults, setSearchResults] = useState<SvglLogo[] | null>(null);
@@ -224,15 +225,15 @@ export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
             parseSvgDimensions(svgString);
           const maxSide = entry.kind === "wordmark" ? 240 : 128;
           const scale = maxSide / Math.max(svgWidth, svgHeight);
-          useEditorStore
+          editorStore
             .getState()
             .addSvgLayer(svgString, svgWidth * scale, svgHeight * scale);
         } else {
           const dataUrl = `data:image/png;base64,${b64}`;
           const { width, height } = await loadImageDimensions(dataUrl);
-          useEditorStore.getState().addImageLayer(dataUrl, width, height);
+          editorStore.getState().addImageLayer(dataUrl, width, height);
         }
-        const id = useEditorStore.getState().activeLayerIds[0];
+        const id = editorStore.getState().activeLayerIds[0];
         if (id) {
           const parts = [
             entry.title,
@@ -241,7 +242,7 @@ export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
             entry.variant === "dark" ? "Dark" : null,
           ].filter(Boolean);
           const name = parts.join(" ");
-          useEditorStore.getState().updateLayer(id, { name });
+          editorStore.getState().updateLayer(id, { name });
         }
 
         addRecentLogo({
@@ -258,7 +259,7 @@ export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
         setLoadingKey(null);
       }
     },
-    [onOpenChange]
+    [onOpenChange, editorStore]
   );
 
   const renderLogoButton = (entry: DisplayLogo) => {

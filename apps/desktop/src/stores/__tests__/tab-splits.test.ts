@@ -31,7 +31,6 @@ const reset = (tabs: TabEntry[], activeTabId = tabs[0]?.id ?? null): void => {
     activeTabId,
     closedTabs: [],
     splits: [],
-    editorTabId: null,
     previousActiveTabId: null,
     // Persistence needs Tauri; these tests cover the in-memory rules only.
     savePersistedTabs: async () => undefined,
@@ -89,15 +88,29 @@ describe("split views in the tab store", () => {
     expect(state().tabs).toHaveLength(5);
   });
 
-  test("two images cannot share a split", () => {
+  test("two images share a split, each in its own pane", () => {
     reset([home, imageA, imageB]);
-    expect(state().splitPane("imgB", "imgA", "right")).toBe("one-image");
-    expect(state().splits).toHaveLength(0);
-    state().splitPane("imgA", "home", "right");
-    expect(state().splitPane("imgB", "home", "left")).toBe("one-image");
+    expect(state().splitPane("imgB", "imgA", "right")).toBe("ok");
+    expect(shown()).toEqual(["imgA", "imgB"]);
+    expect(state().activeTabId).toBe("imgB");
+    // A page joins the two images as a third pane.
     const split = state().splits[0];
-    expect(split && state().addTabToSplit(split.id, "imgB")).toBe("one-image");
-    expect(shown()).toEqual(["home", "imgA"]);
+    expect(split && state().addTabToSplit(split.id, "home")).toBe("ok");
+    expect(shown()).toEqual(["imgA", "imgB", "home"]);
+  });
+
+  test("an image joins a split that already holds an image", () => {
+    reset([home, imageA, imageB]);
+    state().splitPane("imgA", "home", "right");
+    expect(state().splitPane("imgB", "home", "left")).toBe("ok");
+    expect(shown()).toEqual(["imgB", "home", "imgA"]);
+    expect(state().addTabToSplit(state().splits[0]?.id ?? "", "imgB")).toBe(
+      "unchanged"
+    );
+    // A tab that is not open never joins.
+    expect(state().addTabToSplit(state().splits[0]?.id ?? "", "gone")).toBe(
+      "unchanged"
+    );
   });
 
   test("closing a pane keeps the rest of the split on screen", () => {
@@ -160,32 +173,15 @@ describe("split views in the tab store", () => {
     expect(state().splits).toHaveLength(0);
   });
 
-  test("the editor follows the image on screen", () => {
-    reset([home, imageA, imageB, video]);
-    state().setActiveTab("imgA");
-    expect(state().editorTabId).toBe("imgA");
-    // A page in front: the image stays loaded behind it.
-    state().setActiveTab("home");
-    expect(state().editorTabId).toBe("imgA");
-    state().setActiveTab("imgB");
-    expect(state().editorTabId).toBe("imgB");
-    // A split with image A is shown through its video tab.
-    state().splitPane("imgA", "vid", "left");
-    state().setActiveTab("imgB");
-    state().setActiveTab("vid");
-    expect(shown()).toEqual(["imgA", "vid"]);
-    expect(state().editorTabId).toBe("imgA");
-    // Closed: nothing is loaded until another image is opened.
-    state().closeTab("imgA");
-    expect(state().editorTabId).toBeNull();
-  });
-
-  test("the image leaving the editor is snapshotted first", () => {
+  test("switching tabs leaves every image tab as it is", () => {
     reset([home, imageA, imageB]);
     state().setActiveTab("imgA");
     state().setActiveTab("imgB");
-    const rested = state().tabs.find((tab) => tab.id === "imgA");
-    expect(rested?.kind === "project" && rested.snapshot).toBeTruthy();
+    state().setActiveTab("home");
+    // Each image keeps its own live editor, so nothing rests in a snapshot.
+    for (const tab of state().tabs) {
+      expect(tab.kind === "project" ? tab.snapshot : null).toBeNull();
+    }
   });
 });
 
@@ -221,6 +217,18 @@ describe("splits on disk", () => {
     const restored = restoreSplits(written, slots, () => "s1");
     expect(restored).toHaveLength(1);
     expect(leafOrder(restored[0]?.root ?? never())).toEqual(["t1", "t2", "t3"]);
+  });
+
+  test("a split of two images survives a restart", () => {
+    reset([home, imageA, imageB]);
+    state().splitPane("imgB", "imgA", "down");
+    const written = JSON.parse(
+      JSON.stringify(describeSplits(state().tabs, state().splits))
+    );
+    const restored = restoreSplits(written, [home, imageA, imageB], () => "s1");
+    expect(restored).toHaveLength(1);
+    expect(leafOrder(restored[0]?.root ?? never())).toEqual(["imgA", "imgB"]);
+    expect(restored[0]?.root.orientation).toBe("rows");
   });
 
   test("a tab that is gone leaves the split, and a lone tab is no split", () => {

@@ -3,7 +3,7 @@ import { Layers, Square } from "lucide-react";
 import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
 import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import * as sounds from "@/lib/sounds";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStore } from "@/stores/editor-store-context";
 
 function Divider() {
   return <div className="mx-1 h-5 w-px shrink-0 bg-border" />;

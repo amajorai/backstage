@@ -36,8 +36,8 @@ import { getGeminiApiKey } from "@/lib/gemini-store";
 import { getSpanEnd } from "@/lib/layer-stack";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
+import { useEditorStore } from "@/stores/editor-store-context";
 import type { GroupLayer, Layer } from "@/stores/use-editor-store";
-import { useEditorStore } from "@/stores/use-editor-store";
 
 function LayerThumbnail({ layer }: { layer: Layer }) {
   if (layer.type === "group") {

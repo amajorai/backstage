@@ -4,7 +4,12 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { editorStoreForTab } from "@/stores/editor-store-registry";
+import {
+  createEditorStore,
+  type EditorState,
+  type EditorStore,
+} from "@/stores/use-editor-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 import {
   type NavigablePage,
@@ -42,6 +47,18 @@ const activeProjectTab = () => {
   }
   const tab = tabs.find((candidate) => candidate.id === activeTabId);
   return tab && tab.kind === "project" ? tab : null;
+};
+
+// Agent tools act on the focused image tab only. With no image in focus
+// they get a detached store, so nothing they do lands in a hidden tab.
+let detachedEditor: EditorStore | null = null;
+const focusedEditorState = (): EditorState => {
+  const tab = activeProjectTab();
+  if (tab) {
+    return editorStoreForTab(tab.id).getState();
+  }
+  detachedEditor ??= createEditorStore();
+  return detachedEditor.getState();
 };
 
 const activeProject = (): ActiveProject | null => {
@@ -208,8 +225,8 @@ const saveActiveProject = async (): Promise<string> => {
   const thumbnail = useGalleryStore
     .getState()
     .thumbnails.find((candidate) => candidate.id === tab.thumbnailId);
-  const { layers, canvasWidth, canvasHeight, pages } =
-    useEditorStore.getState();
+  const editor = editorStoreForTab(tab.id);
+  const { layers, canvasWidth, canvasHeight, pages } = editor.getState();
   const canvas = document.createElement("canvas");
   canvas.width = canvasWidth;
   canvas.height = canvasHeight;
@@ -226,14 +243,12 @@ const saveActiveProject = async (): Promise<string> => {
       canvasHeight,
       { pages }
     );
-  useTabsStore
-    .getState()
-    .markTabSaved(tab.id, useEditorStore.getState().historyIndex);
+  useTabsStore.getState().markTabSaved(tab.id, editor.getState().historyIndex);
   return savedId;
 };
 
 export const appImageHost: ImageToolHost = {
-  editor: () => useEditorStore.getState(),
+  editor: focusedEditorState,
   listProjects: () =>
     useGalleryStore.getState().thumbnails.map((thumbnail) => ({
       id: thumbnail.id,

@@ -11,7 +11,10 @@ import type {
   ToolHandlerTable,
   ToolOutcome,
 } from "@/lib/agent-tools/types";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { createEditorStore, type EditorStore } from "@/stores/use-editor-store";
+
+// A fresh store per test, as each image tab gets its own
+let editorStore: EditorStore = createEditorStore();
 
 interface HostLog {
   exports: string[];
@@ -23,7 +26,7 @@ const makeHost = (
   log: HostLog,
   activeId: string | null = "project-1"
 ): ImageToolHost => ({
-  editor: () => useEditorStore.getState(),
+  editor: () => editorStore.getState(),
   listProjects: () => [
     {
       id: "project-1",
@@ -72,10 +75,11 @@ const call = (name: string, args: ToolArgs = {}): Promise<ToolOutcome> =>
   Promise.resolve(tools[name](args));
 
 const layerIds = (): string[] =>
-  useEditorStore.getState().layers.map((layer) => layer.id);
+  editorStore.getState().layers.map((layer) => layer.id);
 
 beforeEach(() => {
-  useEditorStore.setState({
+  editorStore = createEditorStore();
+  editorStore.setState({
     pages: [{ id: "page-1", layers: [] }],
     activePageIndex: 0,
     layers: [],
@@ -103,7 +107,7 @@ describe("image tools", () => {
     expect(outcome.isError).toBe(false);
     const id = structured(outcome).layerId as string;
     expect(layerIds()).toEqual([id]);
-    const layer = useEditorStore.getState().layers[0];
+    const layer = editorStore.getState().layers[0];
     expect(layer.type).toBe("text");
     expect(layer.x).toBe(40);
     expect(layer.type === "text" && layer.fontSize).toBe(96);
@@ -126,7 +130,7 @@ describe("image tools", () => {
     ).layerId as string;
     expect(first).not.toBe(second);
     expect(layerIds()).toEqual([first, second]);
-    const star = useEditorStore.getState().layers[1];
+    const star = editorStore.getState().layers[1];
     expect(star.type === "shape" && star.starPoints).toBe(7);
     expect(star.type === "shape" && star.width).toBe(300);
   });
@@ -147,8 +151,8 @@ describe("image tools", () => {
       updates: { id: "other", type: "text" },
     });
     expect(identity.isError).toBe(true);
-    expect(useEditorStore.getState().layers[0].id).toBe(id);
-    expect(useEditorStore.getState().layers[0].type).toBe("shape");
+    expect(editorStore.getState().layers[0].id).toBe(id);
+    expect(editorStore.getState().layers[0].type).toBe("shape");
 
     const empty = await call("backstage_update_layer", {
       layerId: id,
@@ -161,18 +165,18 @@ describe("image tools", () => {
     const id = structured(
       await call("backstage_add_shape_layer", { shapeType: "rect" })
     ).layerId as string;
-    const before = useEditorStore.getState().historyPast.length;
+    const before = editorStore.getState().historyPast.length;
     const outcome = await call("backstage_update_layer", {
       layerId: id,
       updates: { fill: "#00ff00", x: 5 },
     });
     expect(outcome.isError).toBe(false);
-    const changed = useEditorStore.getState().layers[0];
+    const changed = editorStore.getState().layers[0];
     expect(changed.type === "shape" && changed.fill).toBe("#00ff00");
-    expect(useEditorStore.getState().historyPast.length).toBe(before + 1);
+    expect(editorStore.getState().historyPast.length).toBe(before + 1);
 
     await call("backstage_undo");
-    const restored = useEditorStore.getState().layers[0];
+    const restored = editorStore.getState().layers[0];
     expect(restored.type === "shape" && restored.fill).not.toBe("#00ff00");
   });
 
@@ -270,7 +274,7 @@ describe("image tools", () => {
     expect(log.loads).toEqual([
       { kind: "url", url: "https://example.com/a.png" },
     ]);
-    const layer = useEditorStore.getState().layers[0];
+    const layer = editorStore.getState().layers[0];
     expect(layer.type === "image" && layer.width).toBe(100);
     expect(layer.type === "image" && layer.height).toBe(50);
     expect(layer.x).toBe(7);
@@ -282,7 +286,7 @@ describe("image tools", () => {
       await call("backstage_set_background_color", { color: "#101820" })
     );
     expect(first.created).toBe(true);
-    const state = useEditorStore.getState();
+    const state = editorStore.getState();
     expect(state.layers[0].id).toBe(first.layerId as string);
     expect(state.layers.length).toBe(2);
 
@@ -291,9 +295,9 @@ describe("image tools", () => {
     );
     expect(second.created).toBe(false);
     expect(second.layerId).toBe(first.layerId);
-    const bottom = useEditorStore.getState().layers[0];
+    const bottom = editorStore.getState().layers[0];
     expect(bottom.type === "shape" && bottom.fill).toBe("#ffffff");
-    expect(useEditorStore.getState().layers.length).toBe(2);
+    expect(editorStore.getState().layers.length).toBe(2);
   });
 
   test("screenshot_canvas returns a small image block and the mapping to canvas pixels", async () => {
