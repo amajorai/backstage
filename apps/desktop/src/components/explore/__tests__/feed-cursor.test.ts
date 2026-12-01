@@ -97,6 +97,37 @@ describe("applyPage", () => {
     expect(cursor.trendingIndex).toBe(0);
   });
 
+  test("regression: a search without a further page is marked done, so paging stops instead of fetching its first page again and again", () => {
+    expect(startCursor("q", undefined).searchDone).toBe(false);
+    const short = applyPage(startCursor("rare words", undefined), {
+      videos: [video("a")],
+    });
+    expect(short.cursor.searchDone).toBe(true);
+    const long = applyPage(startCursor("cats", undefined), {
+      videos: [video("a")],
+      nextPageToken: "p2",
+    });
+    expect(long.cursor.searchDone).toBe(false);
+    expect(
+      applyPage(long.cursor, { videos: [video("b")] }).cursor.searchDone
+    ).toBe(true);
+  });
+
+  test("category feeds never count as done: they start over or rotate", () => {
+    expect(
+      applyPage(startCursor("", "10"), { videos: [video("a")] }).cursor
+        .searchDone
+    ).toBe(false);
+    expect(
+      applyPage(startCursor("", undefined), { videos: [video("a")] }).cursor
+        .searchDone
+    ).toBe(false);
+  });
+
+  test.todo(
+    "the rotating trending feed stops paging once a whole round of categories brings no new video (today it keeps asking YouTube while the view stays near the bottom; the stop rule, such as how many empty pages make a round, is a product choice)"
+  );
+
   test("does not change the cursor it was given", () => {
     const start = startCursor("", undefined);
     applyPage(start, { videos: [video("a")] });

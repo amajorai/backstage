@@ -74,7 +74,12 @@ export function useExploreFeed(scrollRef: RefObject<HTMLDivElement | null>) {
   const load = useCallback(async (append: boolean) => {
     const apiKey = keyRef.current;
     const cursor = cursorRef.current;
-    if (!apiKey || busyRef.current || cursor.categoryId === SAVED_CATEGORY_ID) {
+    if (
+      !apiKey ||
+      busyRef.current ||
+      cursor.categoryId === SAVED_CATEGORY_ID ||
+      (append && cursor.searchDone)
+    ) {
       return;
     }
     busyRef.current = true;
