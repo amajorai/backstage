@@ -31,6 +31,5 @@
   "apps/desktop/src/studio/lib/__tests__/player.test.ts": 533,
   "apps/desktop/src/studio/lib/compositor.ts": 767,
   "apps/desktop/src/studio/lib/player.ts": 601,
-  "apps/desktop/src/studio/stores/__tests__/video-editor-store.test.ts": 631,
-  "apps/desktop/src/studio/stores/video-editor-store.ts": 698
+  "apps/desktop/src/studio/stores/__tests__/video-editor-store.test.ts": 631
 }

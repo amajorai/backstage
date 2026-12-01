@@ -156,6 +156,45 @@ export const checkHello = (
   return null;
 };
 
+/** This app's hello, with the versions it speaks. */
+export const helloMessage = (
+  role: SessionRole,
+  user: PeerIdentity,
+  version: Uint8Array
+): CollabMessage => ({
+  type: "hello",
+  protocol: COLLAB_PROTOCOL_VERSION,
+  docSchema: COLLAB_DOC_SCHEMA_VERSION,
+  role,
+  user,
+  version,
+});
+
+/** The `reject` that tells a peer why it cannot join (it reads any version). */
+export const rejectMessageFor = (error: CollabVersionError): CollabMessage => ({
+  type: "reject",
+  code: error.code,
+  reason: error.message,
+  protocol: COLLAB_PROTOCOL_VERSION,
+  docSchema: COLLAB_DOC_SCHEMA_VERSION,
+});
+
+/** The error a received `reject` stands for, from this app's side. */
+export const errorOfReject = (
+  message: Extract<CollabMessage, { type: "reject" }>
+): CollabVersionError =>
+  message.code === "schema"
+    ? new CollabVersionError(
+        "schema",
+        COLLAB_DOC_SCHEMA_VERSION,
+        message.docSchema
+      )
+    : new CollabVersionError(
+        message.code,
+        COLLAB_PROTOCOL_VERSION,
+        message.protocol
+      );
+
 // ---------------------------------------------------------------------------
 // Encoding
 // ---------------------------------------------------------------------------

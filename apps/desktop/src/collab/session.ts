@@ -8,23 +8,31 @@
 // after a disconnect merges everything either side did offline.
 //
 // Messages that arrive from a peer before its `hello` are held and handled
-// after it, so a transport that reorders messages loses nothing. Presence is
-// ephemeral: it lives in this object only, never in the document.
+// after it (`peer-gate.ts`), so a transport that reorders messages loses
+// nothing. Presence is ephemeral (`presence.ts`): never in the document.
 
-import { type Clock, systemClock, type TimerHandle } from "@/collab/clock";
+import { type Clock, systemClock } from "@/collab/clock";
 import { CollabDocument } from "@/collab/document";
+import { PeerGate } from "@/collab/peer-gate";
 import {
-  COLLAB_PROTOCOL_VERSION,
+  LocalPresence,
+  type PresenceRecord,
+  PresenceRoster,
+  type RemotePeer,
+} from "@/collab/presence";
+import {
   type CollabMessage,
   CollabVersionError,
   checkHello,
   decodeMessage,
   encodeMessage,
+  errorOfReject,
+  helloMessage,
   type PeerIdentity,
   type PresenceState,
+  rejectMessageFor,
   type SessionRole,
 } from "@/collab/protocol";
-import { COLLAB_DOC_SCHEMA_VERSION } from "@/collab/schema";
 import type { PeerConnectionEvent, Transport } from "@/collab/transport";
 
 /** Presence is sent at most this often (about 15 per second). */
@@ -40,13 +48,6 @@ export type SessionStatus =
   /** The other side runs an incompatible version. See `error`. */
   | "rejected"
   | "closed";
-
-export interface RemotePeer {
-  peerId: string;
-  user: PeerIdentity;
-  /** Null until the peer sends its first presence. */
-  presence: PresenceState | null;
-}
 
 export interface CollabSessionOptions {
   document: CollabDocument;
@@ -68,38 +69,22 @@ type SessionListener = (event: SessionEvent) => void;
 
 type HelloMessage = Extract<CollabMessage, { type: "hello" }>;
 
-interface PeerRecord {
-  user: PeerIdentity | null;
-  presence: PresenceState | null;
-  presenceSeq: number;
-}
-
 export class CollabSession {
   readonly document: CollabDocument;
   readonly role: SessionRole;
   readonly user: PeerIdentity;
   private readonly transport: Transport;
   private readonly hostPeerId: string | null;
-  private readonly clock: Clock;
-  private readonly presenceIntervalMs: number;
   private readonly listeners = new Set<SessionListener>();
   private readonly unsubscribers: (() => void)[] = [];
 
-  /** Peers whose hello was accepted (host: guests; guest: the host). */
-  private readonly accepted = new Set<string>();
-  /** Peers rejected for an incompatible version; ignored from then on. */
-  private readonly rejected = new Set<string>();
-  /** Messages that came before the sender's hello. */
-  private readonly early = new Map<string, CollabMessage[]>();
+  private readonly gate = new PeerGate();
   /** Everyone this peer knows about, with their presence. */
-  private readonly roster = new Map<string, PeerRecord>();
+  private readonly roster = new PresenceRoster();
+  private readonly localPresence: LocalPresence;
 
   private currentStatus: SessionStatus = "connecting";
   private lastError: Error | null = null;
-  private localPresence: PresenceState | null = null;
-  private presenceSeq = 0;
-  private lastPresenceSentAt = Number.NEGATIVE_INFINITY;
-  private presenceTimer: TimerHandle | null = null;
 
   constructor(options: CollabSessionOptions) {
     if (options.role === "guest" && !options.hostPeerId) {
@@ -111,9 +96,11 @@ export class CollabSession {
     this.user = options.user;
     this.hostPeerId =
       options.role === "guest" ? (options.hostPeerId ?? null) : null;
-    this.clock = options.clock ?? systemClock;
-    this.presenceIntervalMs =
-      options.presenceIntervalMs ?? PRESENCE_INTERVAL_MS;
+    this.localPresence = new LocalPresence(
+      options.clock ?? systemClock,
+      options.presenceIntervalMs ?? PRESENCE_INTERVAL_MS,
+      () => this.flushPresence()
+    );
   }
 
   get peerId(): string {
@@ -131,13 +118,7 @@ export class CollabSession {
 
   /** The other people in the session, with their presence. */
   get peers(): RemotePeer[] {
-    const result: RemotePeer[] = [];
-    for (const [peerId, record] of this.roster) {
-      if (record.user) {
-        result.push({ peerId, user: record.user, presence: record.presence });
-      }
-    }
-    return result.sort((a, b) => (a.peerId < b.peerId ? -1 : 1));
+    return this.roster.peers;
   }
 
   subscribe(listener: SessionListener): () => void {
@@ -169,21 +150,7 @@ export class CollabSession {
    * `presenceIntervalMs`; the latest state always goes out.
    */
   setPresence(state: PresenceState): void {
-    this.localPresence = state;
-    this.presenceSeq += 1;
-    if (this.presenceTimer !== null) {
-      return;
-    }
-    const wait =
-      this.lastPresenceSentAt + this.presenceIntervalMs - this.clock.now();
-    if (wait <= 0) {
-      this.flushPresence();
-      return;
-    }
-    this.presenceTimer = this.clock.setTimeout(() => {
-      this.presenceTimer = null;
-      this.flushPresence();
-    }, wait);
+    this.localPresence.set(state);
   }
 
   /** Says goodbye to everyone and stops. The document stays usable. */
@@ -191,17 +158,14 @@ export class CollabSession {
     if (this.currentStatus === "closed") {
       return;
     }
-    for (const peerId of this.accepted) {
+    for (const peerId of this.gate.accepted) {
       this.send(peerId, { type: "bye", peerId: this.peerId });
     }
-    if (this.presenceTimer !== null) {
-      this.clock.clearTimeout(this.presenceTimer);
-      this.presenceTimer = null;
-    }
+    this.localPresence.stop();
     for (const unsubscribe of this.unsubscribers.splice(0)) {
       unsubscribe();
     }
-    this.accepted.clear();
+    this.gate.clear();
     this.roster.clear();
     this.setStatus("closed");
   }
@@ -215,44 +179,34 @@ export class CollabSession {
   }
 
   private sendHello(peerId: string): void {
-    this.send(peerId, {
-      type: "hello",
-      protocol: COLLAB_PROTOCOL_VERSION,
-      docSchema: COLLAB_DOC_SCHEMA_VERSION,
-      role: this.role,
-      user: this.user,
-      version: this.document.version(),
-    });
+    this.send(
+      peerId,
+      helloMessage(this.role, this.user, this.document.version())
+    );
   }
 
   /** Every local commit goes to the host, or (host) to every guest. */
   private broadcastLocal(bytes: Uint8Array): void {
-    for (const peerId of this.accepted) {
+    for (const peerId of this.gate.accepted) {
       this.send(peerId, { type: "update", origin: this.peerId, bytes });
     }
   }
 
   private flushPresence(): void {
-    if (!this.localPresence) {
-      return;
-    }
-    this.lastPresenceSentAt = this.clock.now();
-    for (const peerId of this.accepted) {
+    for (const peerId of this.gate.accepted) {
       this.sendOwnPresence(peerId);
     }
   }
 
   private sendOwnPresence(peerId: string): void {
-    if (!this.localPresence) {
-      return;
+    const own = this.localPresence.current(this.peerId, this.user);
+    if (own) {
+      this.sendPresence(peerId, own);
     }
-    this.send(peerId, {
-      type: "presence",
-      peerId: this.peerId,
-      user: this.user,
-      seq: this.presenceSeq,
-      state: this.localPresence,
-    });
+  }
+
+  private sendPresence(peerId: string, record: PresenceRecord): void {
+    this.send(peerId, { type: "presence", ...record });
   }
 
   // -------------------------------------------------------------------------
@@ -265,16 +219,14 @@ export class CollabSession {
     }
     const { peerId } = event;
     if (event.type === "connected") {
-      // A new connection is a new chance: an updated app may be compatible.
-      this.rejected.delete(peerId);
+      this.gate.reconnected(peerId);
       if (this.role === "guest" && peerId === this.hostPeerId) {
         this.setStatus("connecting");
         this.sendHello(peerId);
       }
       return;
     }
-    this.accepted.delete(peerId);
-    this.early.delete(peerId);
+    this.gate.drop(peerId);
     if (this.role === "host") {
       this.forgetPeer(peerId);
       return;
@@ -290,7 +242,7 @@ export class CollabSession {
   }
 
   private receive(from: string, bytes: Uint8Array): void {
-    if (this.currentStatus === "closed" || this.rejected.has(from)) {
+    if (this.currentStatus === "closed" || this.gate.isRefused(from)) {
       return;
     }
     if (this.role === "guest" && from !== this.hostPeerId) {
@@ -315,13 +267,9 @@ export class CollabSession {
       this.handleReject(from, message);
       return;
     }
-    if (!this.accepted.has(from)) {
-      const held = this.early.get(from) ?? [];
-      held.push(message);
-      this.early.set(from, held);
-      return;
+    if (!this.gate.hold(from, message)) {
+      this.handle(from, message);
     }
-    this.handle(from, message);
   }
 
   private handleHello(from: string, hello: HelloMessage): void {
@@ -330,8 +278,7 @@ export class CollabSession {
       this.reject(from, incompatible);
       return;
     }
-    const firstHello = !this.accepted.has(from);
-    this.accepted.add(from);
+    const held = this.gate.accept(from);
     this.rememberPeer(from, hello.user);
     if (this.role === "host") {
       // Answer, then send what the guest lacks: a snapshot for a newcomer.
@@ -362,29 +309,16 @@ export class CollabSession {
       this.sendOwnPresence(from);
       this.setStatus("connected");
     }
-    if (firstHello) {
-      const held = this.early.get(from) ?? [];
-      this.early.delete(from);
-      for (const message of held) {
-        this.handle(from, message);
-      }
+    for (const message of held) {
+      this.handle(from, message);
     }
   }
 
   /** Host: tells a newcomer about everyone's presence. */
   private sendRosterTo(peerId: string): void {
     this.sendOwnPresence(peerId);
-    for (const [otherId, record] of this.roster) {
-      if (otherId === peerId || !record.user || !record.presence) {
-        continue;
-      }
-      this.send(peerId, {
-        type: "presence",
-        peerId: otherId,
-        user: record.user,
-        seq: record.presenceSeq,
-        state: record.presence,
-      });
+    for (const record of this.roster.records(peerId)) {
+      this.sendPresence(peerId, record);
     }
   }
 
@@ -435,7 +369,7 @@ export class CollabSession {
     if (this.role !== "host") {
       return;
     }
-    for (const peerId of this.accepted) {
+    for (const peerId of this.gate.accepted) {
       if (peerId !== source) {
         this.send(peerId, {
           type: "update",
@@ -455,21 +389,12 @@ export class CollabSession {
     if (peerId === this.peerId) {
       return;
     }
-    const record = this.roster.get(peerId) ?? {
-      user: null,
-      presence: null,
-      presenceSeq: 0,
-    };
-    if (message.seq <= record.presenceSeq) {
+    if (!this.roster.update({ ...message, peerId })) {
       return;
     }
-    record.user = message.user;
-    record.presence = message.state;
-    record.presenceSeq = message.seq;
-    this.roster.set(peerId, record);
     this.emitPeers();
     if (this.role === "host") {
-      for (const other of this.accepted) {
+      for (const other of this.gate.accepted) {
         if (other !== from) {
           this.send(other, { ...message, peerId });
         }
@@ -480,13 +405,13 @@ export class CollabSession {
   private handleBye(from: string, claimed: string): void {
     const peerId = this.role === "host" ? from : claimed;
     if (this.role === "host") {
-      this.accepted.delete(from);
+      this.gate.drop(from);
       this.forgetPeer(peerId);
       return;
     }
     if (peerId === this.hostPeerId) {
       // The host left the session: keep editing offline.
-      this.accepted.delete(from);
+      this.gate.drop(from);
       this.roster.clear();
       this.emitPeers();
       this.setStatus("offline");
@@ -501,34 +426,18 @@ export class CollabSession {
     from: string,
     message: Extract<CollabMessage, { type: "reject" }>
   ): void {
-    const remote =
-      message.code === "schema" ? message.docSchema : message.protocol;
-    const local =
-      message.code === "schema"
-        ? COLLAB_DOC_SCHEMA_VERSION
-        : COLLAB_PROTOCOL_VERSION;
-    const error = new CollabVersionError(message.code, local, remote);
-    this.rejected.add(from);
-    this.accepted.delete(from);
-    this.lastError = error;
-    this.emit({ type: "error", error, peerId: from });
-    if (this.role === "guest") {
-      this.setStatus("rejected");
-    }
+    this.refuse(from, errorOfReject(message));
   }
 
-  /** Refuses an incompatible peer and tells it why (it reads any version). */
+  /** Refuses an incompatible peer and tells it why. */
   private reject(peerId: string, error: CollabVersionError): void {
-    this.rejected.add(peerId);
-    this.accepted.delete(peerId);
-    this.early.delete(peerId);
-    this.send(peerId, {
-      type: "reject",
-      code: error.code,
-      reason: error.message,
-      protocol: COLLAB_PROTOCOL_VERSION,
-      docSchema: COLLAB_DOC_SCHEMA_VERSION,
-    });
+    this.send(peerId, rejectMessageFor(error));
+    this.refuse(peerId, error);
+  }
+
+  /** Ignores a peer of an incompatible version from now on. */
+  private refuse(peerId: string, error: CollabVersionError): void {
+    this.gate.refuse(peerId);
     this.lastError = error;
     this.emit({ type: "error", error, peerId });
     if (this.role === "guest") {
@@ -541,25 +450,20 @@ export class CollabSession {
   // -------------------------------------------------------------------------
 
   private rememberPeer(peerId: string, user: PeerIdentity): void {
-    const record = this.roster.get(peerId);
-    if (record) {
-      record.user = user;
-    } else {
-      this.roster.set(peerId, { user, presence: null, presenceSeq: 0 });
-    }
+    this.roster.remember(peerId, user);
     this.emitPeers();
   }
 
   /** Host: drops a guest and tells the others. */
   private forgetPeer(peerId: string): void {
     const known = this.roster.delete(peerId);
-    for (const other of this.accepted) {
+    for (const other of this.gate.accepted) {
       this.send(other, { type: "bye", peerId });
     }
     if (known) {
       this.emitPeers();
     }
-    if (this.accepted.size === 0) {
+    if (this.gate.accepted.size === 0) {
       this.setStatus("connecting");
     }
   }
