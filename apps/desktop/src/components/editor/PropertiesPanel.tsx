@@ -164,9 +164,11 @@ export function PropertiesPanel() {
         </span>
       </div>
       <div className="space-y-4 p-4">
+        {/* Its own key space: the type panels below are keyed by the layer
+            id, and two equal keys made React keep stale Position blocks */}
         <PositionProperties
           activeLayerIds={activeLayerIds}
-          key={activeLayerIds.join(",")}
+          key={`position:${activeLayerIds.join(",")}`}
           layers={layers}
           onApply={applyPerLayer}
         />
