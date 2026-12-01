@@ -67,11 +67,17 @@ export async function runBgRemovalPipeline(
   }
 
   onProgress?.("Removing background...");
+  const { isBriaAvailable } = await import("@/lib/bria-availability");
+  const { usableBgRemovalProvider } = await import("@/lib/bria-models");
+  const provider = usableBgRemovalProvider(
+    bgRemovalProvider,
+    await isBriaAvailable()
+  );
   let resultDataUrl: string;
-  if (bgRemovalProvider === "briaai" || bgRemovalProvider === "briaai2") {
+  if (provider === "briaai" || provider === "briaai2") {
     const { invoke } = await import("@tauri-apps/api/core");
     const command =
-      bgRemovalProvider === "briaai2"
+      provider === "briaai2"
         ? "remove_background_bria_v2"
         : "remove_background_bria";
     resultDataUrl = await invoke<string>(command, {

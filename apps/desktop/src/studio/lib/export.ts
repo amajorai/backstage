@@ -100,6 +100,25 @@ const loadMedia = async (
 };
 
 /**
+ * Cancels the ffmpeg job as soon as `signal` aborts, also while the render
+ * loop is not running: during the encoder flush and while ffmpeg finishes
+ * the file (the two GIF passes can take minutes). Returns the unsubscribe.
+ */
+const cancelJobOnAbort = (
+  signal: AbortSignal | undefined,
+  jobId: string
+): (() => void) => {
+  if (!signal) {
+    return () => undefined;
+  }
+  const cancel = (): void => {
+    exportCancel(jobId).catch(() => undefined);
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  return () => signal.removeEventListener("abort", cancel);
+};
+
+/**
  * Renders and encodes the whole project to `settings.outputPath`. Resolves
  * with the plan that was used. Rejects with `ExportCancelledError` when the
  * signal aborts; in every failure the partial file is removed by Rust.
@@ -146,6 +165,7 @@ export const exportProject = async (
   const media = await loadMedia(project, projectDir, signal);
   let sink: FrameSink | null = null;
   let jobId: string | null = null;
+  let stopCancelOnAbort: () => void = () => undefined;
 
   try {
     sink = await openFrameSink(plan);
@@ -167,6 +187,7 @@ export const exportProject = async (
       audio,
     });
     sink.attach(jobId);
+    stopCancelOnAbort = cancelJobOnAbort(signal, jobId);
 
     for (let index = 0; index < plan.totalFrames; index++) {
       throwIfCancelled();
@@ -229,8 +250,11 @@ export const exportProject = async (
       // Best effort: the job may already be gone when ffmpeg itself failed.
       await exportCancel(jobId).catch(() => undefined);
     }
-    throw error;
+    // A cancel that ended the job in Rust makes the waiting call fail with
+    // Rust's sentence; the caller still gets the cancel, not a failure.
+    throw signal?.aborted ? new ExportCancelledError() : error;
   } finally {
+    stopCancelOnAbort();
     sink?.close();
     media.display.close();
     media.camera?.close();

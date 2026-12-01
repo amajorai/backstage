@@ -68,6 +68,8 @@ import {
   downloadAndInstall,
   useUpdateStore,
 } from "@/hooks/use-app-updater";
+import { type BriaModelState, useBriaModels } from "@/hooks/use-bria-models";
+import type { BriaModel } from "@/lib/bria-models";
 import {
   APP_DATA_DIRS,
   APP_DATA_FILES,
@@ -1351,12 +1353,6 @@ const BG_PROVIDER_OPTIONS: {
   },
 ];
 
-interface BriaModelStatus {
-  exists: boolean;
-  path: string;
-  size_bytes: number;
-}
-
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
   const mb = bytes / (1024 * 1024);
@@ -1381,22 +1377,22 @@ const GEMINI_BG_MODELS: { value: string; label: string }[] = [
 interface BriaModelRowProps {
   title: string;
   downloadSizeMb: string;
-  briaStatus: BriaModelStatus | null;
-  isDownloading: boolean;
-  downloadProgress: { downloaded: number; total: number } | null;
-  downloadPercent: number | null;
+  model: BriaModelState;
   onDownload: () => void;
 }
 
 function BriaModelRow({
   title,
   downloadSizeMb,
-  briaStatus,
-  isDownloading,
-  downloadProgress,
-  downloadPercent,
+  model,
   onDownload,
 }: BriaModelRowProps) {
+  const {
+    status: briaStatus,
+    downloading: isDownloading,
+    progress: downloadProgress,
+    percent: downloadPercent,
+  } = model;
   let description = "Checking status…";
   if (briaStatus !== null) {
     description = briaStatus.exists
@@ -1475,7 +1471,6 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
     setBgRemovalGeminiAutoRemove,
   } = useAppSettingsStore();
 
-  const [isBriaAvailable, setIsBriaAvailable] = useState(false);
 
   // HuggingFace token (for gated models like RMBG-2.0)
   const [hfToken, setHfTokenState] = useState("");
@@ -1500,119 +1495,16 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
     }
   }, [hfToken]);
 
-  // RMBG-1.4 state
-  const [briaStatus, setBriaStatus] = useState<BriaModelStatus | null>(null);
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState<{
-    downloaded: number;
-    total: number;
-  } | null>(null);
-
-  // RMBG-2.0 state
-  const [briaV2Status, setBriaV2Status] = useState<BriaModelStatus | null>(
-    null
-  );
-  const [isDownloadingV2, setIsDownloadingV2] = useState(false);
-  const [downloadProgressV2, setDownloadProgressV2] = useState<{
-    downloaded: number;
-    total: number;
-  } | null>(null);
-
-  useEffect(() => {
-    invoke<boolean>("is_bria_available")
-      .then(setIsBriaAvailable)
-      .catch(() => setIsBriaAvailable(false));
-  }, []);
-
-  const loadBriaStatus = useCallback(async () => {
-    try {
-      const status = await invoke<BriaModelStatus>("bria_model_status");
-      setBriaStatus(status);
-    } catch {
-      // not available outside Tauri, safe to ignore
+  const bria = useBriaModels();
+  const isBriaAvailable = bria.available;
+  const downloadModel = async (model: BriaModel, name: string) => {
+    const failure = await bria[model].download();
+    if (failure === null) {
+      sileo.success({ title: `${name} model downloaded` });
+    } else {
+      sileo.error({ title: `${name} download failed`, description: failure });
     }
-  }, []);
-
-  const loadBriaV2Status = useCallback(async () => {
-    try {
-      const status = await invoke<BriaModelStatus>("bria_v2_model_status");
-      setBriaV2Status(status);
-    } catch {
-      // not available outside Tauri, safe to ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    loadBriaStatus();
-    loadBriaV2Status();
-  }, [loadBriaStatus, loadBriaV2Status]);
-
-  useEffect(() => {
-    const unlistenPromise = listen<{ downloaded: number; total: number }>(
-      "bria-download-progress",
-      (event) => {
-        setDownloadProgress(event.payload);
-      }
-    );
-    return () => {
-      unlistenPromise.then((unlisten) => unlisten());
-    };
-  }, []);
-
-  useEffect(() => {
-    const unlistenPromise = listen<{ downloaded: number; total: number }>(
-      "bria-v2-download-progress",
-      (event) => {
-        setDownloadProgressV2(event.payload);
-      }
-    );
-    return () => {
-      unlistenPromise.then((unlisten) => unlisten());
-    };
-  }, []);
-
-  const handleDownload = useCallback(async () => {
-    setIsDownloading(true);
-    setDownloadProgress(null);
-    try {
-      await invoke("download_bria_model");
-      await loadBriaStatus();
-      sileo.success({ title: "BRIA RMBG-1.4 model downloaded successfully" });
-    } catch (error) {
-      sileo.error({ title: `Download failed: ${error}` });
-    } finally {
-      setIsDownloading(false);
-      setDownloadProgress(null);
-    }
-  }, [loadBriaStatus]);
-
-  const handleDownloadV2 = useCallback(async () => {
-    setIsDownloadingV2(true);
-    setDownloadProgressV2(null);
-    try {
-      const token = await getHfToken();
-      await invoke("download_bria_v2_model", { hfToken: token ?? undefined });
-      await loadBriaV2Status();
-      sileo.success({ title: "BRIA RMBG-2.0 model downloaded successfully" });
-    } catch (error) {
-      sileo.error({ title: `Download failed: ${error}` });
-    } finally {
-      setIsDownloadingV2(false);
-      setDownloadProgressV2(null);
-    }
-  }, [loadBriaV2Status]);
-
-  const downloadPercent =
-    downloadProgress && downloadProgress.total > 0
-      ? Math.round((downloadProgress.downloaded / downloadProgress.total) * 100)
-      : null;
-
-  const downloadPercentV2 =
-    downloadProgressV2 && downloadProgressV2.total > 0
-      ? Math.round(
-          (downloadProgressV2.downloaded / downloadProgressV2.total) * 100
-        )
-      : null;
+  };
 
   return (
     <div className="space-y-6">
@@ -1751,12 +1643,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
           {bgRemovalProvider === "briaai" && (
             <FramePanel className="px-4 py-3">
               <BriaModelRow
-                briaStatus={briaStatus}
-                downloadPercent={downloadPercent}
-                downloadProgress={downloadProgress}
                 downloadSizeMb="176 MB"
-                isDownloading={isDownloading}
-                onDownload={handleDownload}
+                model={bria.v1}
+                onDownload={() => downloadModel("v1", "BRIA RMBG-1.4")}
                 title="BRIA RMBG-1.4 Model"
               />
             </FramePanel>
@@ -1837,12 +1726,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
               <div className="mx-4 h-px bg-border" />
               <div className="px-4 py-3">
                 <BriaModelRow
-                  briaStatus={briaV2Status}
-                  downloadPercent={downloadPercentV2}
-                  downloadProgress={downloadProgressV2}
                   downloadSizeMb="~890 MB"
-                  isDownloading={isDownloadingV2}
-                  onDownload={handleDownloadV2}
+                  model={bria.v2}
+                  onDownload={() => downloadModel("v2", "BRIA RMBG-2.0")}
                   title="BRIA RMBG-2.0 Model"
                 />
               </div>
