@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
+  downloadModelFile,
   PARAKEET_BASE_URL,
   PARAKEET_CACHE_NAME,
   PARAKEET_FILE_INFO,
@@ -83,5 +84,100 @@ describe("download verification", () => {
     await expect(
       verifyModelFile("a.onnx", new Blob([]), infoOf(bytes))
     ).rejects.toThrow("incomplete or damaged");
+  });
+});
+
+describe("model download", () => {
+  const first = new TextEncoder().encode("first part, ");
+  const second = new TextEncoder().encode("second part");
+  const URL_OF_FILE = "https://models.test/a.onnx";
+
+  /** A response whose body gives the chunks, then ends or breaks off. */
+  const responseOf = (chunks: Uint8Array[], breakOff?: Error): Response =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          for (const chunk of chunks) {
+            controller.enqueue(chunk);
+          }
+          if (breakOff) {
+            controller.error(breakOff);
+          } else {
+            controller.close();
+          }
+        },
+      }),
+      {
+        headers: {
+          "content-length": String(first.length + second.length),
+        },
+      }
+    );
+
+  const fetcherOf = (answer: () => Promise<Response>): typeof fetch =>
+    answer as unknown as typeof fetch;
+
+  test("the chunks arrive in order, with the bytes counted as they come", async () => {
+    const seen: [number, number][] = [];
+    const blob = await downloadModelFile(
+      "a.onnx",
+      URL_OF_FILE,
+      (loaded, total) => seen.push([loaded, total]),
+      fetcherOf(() => Promise.resolve(responseOf([first, second])))
+    );
+    expect(await blob.text()).toBe("first part, second part");
+    const total = first.length + second.length;
+    expect(seen.at(-1)).toEqual([total, total]);
+    expect(seen.map(([loaded]) => loaded)).toEqual(
+      [...seen.map(([loaded]) => loaded)].sort((a, b) => a - b)
+    );
+  });
+
+  test("no connection gives a reason a person can act on", async () => {
+    await expect(
+      downloadModelFile(
+        "a.onnx",
+        URL_OF_FILE,
+        () => undefined,
+        fetcherOf(() => Promise.reject(new TypeError("Failed to fetch")))
+      )
+    ).rejects.toThrow(
+      "The model file a.onnx could not be downloaded. Check the internet connection and try again."
+    );
+  });
+
+  test("a connection that breaks off in the middle gives the same reason", async () => {
+    await expect(
+      downloadModelFile(
+        "a.onnx",
+        URL_OF_FILE,
+        () => undefined,
+        fetcherOf(() =>
+          Promise.resolve(responseOf([first], new TypeError("network error")))
+        )
+      )
+    ).rejects.toThrow("Check the internet connection");
+  });
+
+  test("an HTTP error names the status", async () => {
+    await expect(
+      downloadModelFile(
+        "a.onnx",
+        URL_OF_FILE,
+        () => undefined,
+        fetcherOf(() => Promise.resolve(new Response("gone", { status: 404 })))
+      )
+    ).rejects.toThrow("HTTP 404");
+  });
+
+  test("an error that is not a network failure is passed on unchanged", async () => {
+    await expect(
+      downloadModelFile(
+        "a.onnx",
+        URL_OF_FILE,
+        () => undefined,
+        fetcherOf(() => Promise.reject(new RangeError("out of memory")))
+      )
+    ).rejects.toThrow(RangeError);
   });
 });

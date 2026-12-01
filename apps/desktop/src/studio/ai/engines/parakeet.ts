@@ -174,6 +174,49 @@ const filesOf = (backend: ParakeetBackend): string[] => {
 };
 
 /**
+ * Downloads one file with progress in bytes. A connection that fails or
+ * breaks off (the browser only says "Failed to fetch") becomes a message the
+ * model manager can show.
+ */
+export const downloadModelFile = async (
+  name: string,
+  url: string,
+  onBytes: (loaded: number, total: number) => void,
+  fetcher: typeof fetch = fetch
+): Promise<Blob> => {
+  const parts: Uint8Array[] = [];
+  try {
+    const response = await fetcher(url);
+    if (!(response.ok && response.body)) {
+      throw new Error(
+        `The model file ${name} could not be downloaded (HTTP ${response.status})`
+      );
+    }
+    const total = Number(response.headers.get("content-length")) || 0;
+    const reader = response.body.getReader();
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      parts.push(value);
+      loaded += value.byteLength;
+      onBytes(loaded, total);
+    }
+  } catch (error) {
+    // `fetch` and the stream reject with a TypeError when the network fails.
+    if (error instanceof TypeError) {
+      throw new Error(
+        `The model file ${name} could not be downloaded. Check the internet connection and try again.`
+      );
+    }
+    throw error;
+  }
+  return new Blob(parts as BlobPart[]);
+};
+
+/**
  * Bytes of one model file: from the cache, else downloaded (with progress in
  * bytes) and put in the cache. A failed cache write only costs a download
  * next time.
@@ -195,28 +238,7 @@ const fetchModelFile = async (
     }
     await cache?.delete(url);
   }
-  const response = await fetch(url);
-  if (!(response.ok && response.body)) {
-    throw new Error(
-      `The model file ${name} could not be downloaded (HTTP ${response.status})`
-    );
-  }
-  const total = Number(response.headers.get("content-length")) || 0;
-  const reader = response.body.getReader();
-  const parts: Uint8Array[] = [];
-  let loaded = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    parts.push(value);
-    loaded += value.byteLength;
-    onBytes(loaded, total);
-  }
-  const blob = new Blob(parts as BlobPart[]);
-  // The chunks are in the blob now: free them before the file is hashed.
-  parts.length = 0;
+  const blob = await downloadModelFile(name, url, onBytes);
   await verifyModelFile(name, blob);
   if (cache) {
     await cache.put(url, new Response(blob)).catch(() => undefined);
