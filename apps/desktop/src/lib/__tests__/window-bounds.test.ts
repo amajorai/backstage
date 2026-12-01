@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { type BoundsSource, readWindowBounds } from "@/lib/window-bounds";
+import {
+  type BoundsSource,
+  isReachablePosition,
+  isUsableBounds,
+  type MonitorRect,
+  readWindowBounds,
+} from "@/lib/window-bounds";
 
 /**
  * A window on a 150% display whose frame and invisible resize borders make
@@ -27,5 +33,93 @@ describe("window bounds", () => {
     const bounds = await readWindowBounds(framedWindow());
     expect(bounds.x).toBe(200);
     expect(bounds.y).toBe(100);
+  });
+});
+
+describe("saved bounds are checked before they are used", () => {
+  test("a normal window is usable", () => {
+    expect(isUsableBounds({ x: 200, y: 100, width: 1200, height: 800 })).toBe(
+      true
+    );
+  });
+
+  test("a minimized window is not: Windows parks it at -32000 with no size", () => {
+    expect(
+      isUsableBounds({ x: -32_000, y: -32_000, width: 0, height: 0 })
+    ).toBe(false);
+  });
+
+  test("a value that is not four finite numbers is not", () => {
+    expect(isUsableBounds(undefined)).toBe(false);
+    expect(isUsableBounds(null)).toBe(false);
+    expect(isUsableBounds("1200x800")).toBe(false);
+    expect(isUsableBounds({ x: 0, y: 0, width: 1200 })).toBe(false);
+    expect(
+      isUsableBounds({ x: Number.NaN, y: 0, width: 1200, height: 800 })
+    ).toBe(false);
+    expect(
+      isUsableBounds({ x: 0, y: 0, width: "1200", height: 800 })
+    ).toBe(false);
+    expect(
+      isUsableBounds({ x: 0, y: 0, width: Number.POSITIVE_INFINITY, height: 800 })
+    ).toBe(false);
+  });
+});
+
+describe("a position is restored only where the window can be reached", () => {
+  // A 2560 x 1440 primary display at 100% with a 1920 x 1080 one to its left.
+  const primary: MonitorRect = { x: 0, y: 0, width: 2560, height: 1440 };
+  const left: MonitorRect = { x: -1920, y: 0, width: 1920, height: 1080 };
+  const bounds = (x: number, y: number) => ({
+    x,
+    y,
+    width: 1200,
+    height: 800,
+  });
+
+  test("on the primary display", () => {
+    expect(isReachablePosition(bounds(200, 100), 1, [primary, left])).toBe(
+      true
+    );
+  });
+
+  test("on a second display at negative coordinates", () => {
+    expect(isReachablePosition(bounds(-1500, 100), 1, [primary, left])).toBe(
+      true
+    );
+  });
+
+  test("not on a display that is no longer plugged in", () => {
+    expect(isReachablePosition(bounds(-1500, 100), 1, [primary])).toBe(false);
+  });
+
+  test("not with no display reported at all", () => {
+    expect(isReachablePosition(bounds(200, 100), 1, [])).toBe(false);
+  });
+
+  test("not when only a sliver of the top strip is left on screen", () => {
+    // 50 px of the window's width remain on the primary display
+    expect(isReachablePosition(bounds(2510, 100), 1, [primary])).toBe(false);
+    // the top strip is below the bottom edge
+    expect(isReachablePosition(bounds(200, 1436), 1, [primary])).toBe(false);
+    // the top strip is above the top edge; the body below it cannot be dragged
+    expect(isReachablePosition(bounds(200, -300), 1, [primary])).toBe(false);
+  });
+
+  test("a maximized window, which sits a few pixels above and left of the display", () => {
+    expect(
+      isReachablePosition(
+        { x: -8, y: -8, width: 2576, height: 1400 },
+        1,
+        [primary]
+      )
+    ).toBe(true);
+  });
+
+  test("in physical pixels at the window's scale factor", () => {
+    // 2000 logical at 150% is 3000 physical: past the right edge of the display
+    expect(isReachablePosition(bounds(2000, 100), 1.5, [primary])).toBe(false);
+    // the same logical position at 100% is on the display
+    expect(isReachablePosition(bounds(2000, 100), 1, [primary])).toBe(true);
   });
 });
