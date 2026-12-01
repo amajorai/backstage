@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { sileo } from "sileo";
+import { bulkActionTitle } from "@/components/gallery/bulk-action-titles";
 import {
   type QueueInput,
   selectedQueueInputs,
@@ -48,7 +49,7 @@ export function useBulkActions() {
     try {
       const { ids } = readSelection();
       await gallery().duplicateThumbnailsBatch(ids);
-      finish(`Duplicated ${ids.length} items`);
+      finish(bulkActionTitle.duplicated(ids.length));
     } finally {
       setIsDuplicating(false);
     }
@@ -60,7 +61,7 @@ export function useBulkActions() {
       const { ids } = readSelection();
       await gallery().deleteThumbnailsBatch(ids);
       setTrashDialogOpen(false);
-      finish(`Moved ${ids.length} items to trash`);
+      finish(bulkActionTitle.trashed(ids.length));
     } finally {
       setIsTrashing(false);
     }
@@ -69,13 +70,13 @@ export function useBulkActions() {
   const archive = async () => {
     const { ids } = readSelection();
     await gallery().archiveThumbnailsBatch(ids);
-    finish(`Archived ${ids.length} items`);
+    finish(bulkActionTitle.archived(ids.length));
   };
 
   const removeBackground = () => {
     const { items } = readSelection();
     useBackgroundRemovalQueue.getState().addToQueue(items);
-    finish(`Added ${items.length} items to processing queue`);
+    finish(bulkActionTitle.queuedBackgroundRemoval(items.length));
   };
 
   const addColorBackground = (color: string) => {
@@ -83,13 +84,13 @@ export function useBulkActions() {
     useBackgroundRemovalQueue
       .getState()
       .addColorBgToQueue(items.map((item) => ({ ...item, color })));
-    finish(`Added ${items.length} items to color background queue`);
+    finish(bulkActionTitle.queuedColorBackground(items.length));
   };
 
   const autoRename = () => {
     const { items } = readSelection();
     useAutoRenameQueue.getState().addToQueue(items);
-    finish(`Added ${items.length} items to rename queue`);
+    finish(bulkActionTitle.queuedRename(items.length));
   };
 
   return {
