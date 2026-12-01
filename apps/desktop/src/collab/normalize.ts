@@ -11,6 +11,7 @@
 
 import type { LoroDoc } from "loro-crdt";
 import { applyEditDiff, docToEdit, readDocMeta } from "@/collab/schema";
+import { sanitizeCaptionSettings } from "@/studio/lib/caption-settings";
 import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
 import { normalizeClips } from "@/studio/lib/timeline";
@@ -137,6 +138,7 @@ const normalizeZoomList = (
  *   cut is undone), as in the single-user editor.
  * - Entries without a usable range are dropped (orphans).
  * - Missing settings get their defaults, as when a project file is read.
+ * - Caption settings keep the editor's limits (`sanitizeCaptionSettings`).
  */
 export const normalizeEdit = (
   edit: VideoEdit,
@@ -150,6 +152,8 @@ export const normalizeEdit = (
     cursor: { ...DEFAULT_CURSOR_SETTINGS, ...partial.cursor },
     camera: { ...DEFAULT_CAMERA_SETTINGS, ...partial.camera },
     audio: { ...DEFAULT_AUDIO_SETTINGS, ...partial.audio },
+    // A document written before captions existed reads the defaults.
+    captions: sanitizeCaptionSettings(partial.captions),
     clips: normalizeClipList(partial.clips ?? [], sourceDurationMs),
     zooms: normalizeZoomList(partial.zooms ?? [], sourceDurationMs),
   };

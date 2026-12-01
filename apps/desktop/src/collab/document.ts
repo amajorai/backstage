@@ -45,6 +45,7 @@ const EMPTY_EDIT: VideoEdit = {
   cursor: {} as VideoEdit["cursor"],
   camera: {} as VideoEdit["camera"],
   audio: {} as VideoEdit["audio"],
+  captions: {} as VideoEdit["captions"],
 };
 
 export class CollabDocument {

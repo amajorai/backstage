@@ -6,7 +6,7 @@
 //
 //   meta      { schemaVersion, sourceDurationMs }
 //   settings  { frame: {...}, zoom: {...}, cursor: {...}, camera: {...},
-//               audio: {...}, <keys a newer app added> }
+//               audio: {...}, captions: {...}, <keys a newer app added> }
 //   clips     { <clip id>: { _order, sourceStart, sourceEnd, speed } }
 //   zooms     { <zoom id>: { _order, start, end, scale, focus, origin, ... } }
 //
