@@ -51,8 +51,6 @@ export interface PdfExportOptions {
     canvas: HTMLCanvasElement,
     quality: number
   ) => Promise<Uint8Array>;
-  /** Called before each page renders (0-based), for progress toasts. */
-  onPage?: (index: number) => void;
 }
 
 const defaultEncodeJpeg = (
@@ -66,8 +64,7 @@ export const exportPagesToPdf = async (
 ): Promise<Uint8Array> => {
   const encode = options.encodeJpeg ?? defaultEncodeJpeg;
   const pdfPages: PdfPage[] = [];
-  for (const [index, layers] of options.pages.entries()) {
-    options.onPage?.(index);
+  for (const layers of options.pages) {
     const canvas = await renderPageForExport({
       layers,
       sourceSize: options.sourceSize,
@@ -90,7 +87,10 @@ export const exportPagesToPdf = async (
 
 export interface SvgExportOptions {
   layers: Layer[];
+  /** Page size in layer units (the view box). */
   size: Size;
+  /** Width and height written on the document (the chosen resolution). */
+  outputSize?: Size;
   transparentBackground: boolean;
   loadImage?: (src: string) => Promise<CanvasImageSource | null>;
   createCanvas?: CreateCanvas;
@@ -184,5 +184,6 @@ export const exportPageToSvg = async (
     transparentBackground: options.transparentBackground,
     measureText,
     bitmaps,
+    outputSize: options.outputSize,
   });
 };

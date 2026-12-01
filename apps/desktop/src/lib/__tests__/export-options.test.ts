@@ -4,6 +4,8 @@ import {
   getOutputSize,
   getResolutionPresets,
   parsePageRange,
+  selectLayers,
+  selectPageIndices,
   supportsPixelRatio,
   supportsTransparency,
   wantsTransparentBackground,
@@ -154,5 +156,26 @@ describe("resolution presets and page ranges (moved out of the dialog)", () => {
     expect(parsePageRange("5-3, 1, 9, x, 2-2", 6)).toEqual([0, 1, 2, 3, 4]);
     expect(parsePageRange("0, 7", 6)).toEqual([]);
     expect(formatPageSelection([0, 2, 4])).toBe("1, 3, 5");
+  });
+});
+
+describe("page and layer scope", () => {
+  test("current is the page open in the editor, clamped; all and custom keep page order", () => {
+    expect(selectPageIndices("current", 5, 2, [])).toEqual([2]);
+    expect(selectPageIndices("current", 2, 7, [])).toEqual([1]);
+    expect(selectPageIndices("all", 3, 0, [])).toEqual([0, 1, 2]);
+    expect(selectPageIndices("custom", 4, 0, [1, 3, 9])).toEqual([1, 3]);
+    expect(selectPageIndices("all", 0, 0, [])).toEqual([]);
+  });
+
+  test("single, picked or all layers", () => {
+    const layers = ["bg", "photo", "title"];
+    expect(selectLayers(layers, "composite", 0, new Set())).toEqual(layers);
+    expect(selectLayers(layers, "single", 2, new Set())).toEqual(["title"]);
+    expect(selectLayers(layers, "single", 5, new Set())).toEqual([]);
+    expect(selectLayers(layers, "select", 0, new Set([2, 0]))).toEqual([
+      "bg",
+      "title",
+    ]);
   });
 });

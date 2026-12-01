@@ -17,15 +17,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
 import { ExportOutputOptions } from "@/components/export-output-options";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
+import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
 import {
   ANIMATED_FORMATS,
+  DOCUMENT_FORMATS,
   type ExportFormat,
   formatPageSelection,
   getOutputSize,
   getResolutionPresets,
   IMAGE_FORMATS,
+  isImageFormat,
   type PixelRatio,
   parsePageRange,
+  selectLayers,
+  selectPageIndices,
+  supportsQuality,
 } from "@/lib/export-options";
 import { canvasToBytes, renderPageForExport } from "@/lib/export-render";
 import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
@@ -246,33 +252,41 @@ export function ExportDialog({
   const handleExportBatch = useCallback(async () => {
     if (!pages || pages.length === 0) return;
 
-    let indicesToExport: number[] = [];
-    if (exportScope === "all") {
-      indicesToExport = pages.map((_, i) => i);
-    } else if (exportScope === "custom") {
-      indicesToExport = selectedIndices;
-    } else if (exportScope === "current") {
-      indicesToExport = [Math.min(currentPageIndex, pages.length - 1)];
-    }
-
+    const indicesToExport = selectPageIndices(
+      exportScope,
+      pages.length,
+      currentPageIndex,
+      selectedIndices
+    );
     if (indicesToExport.length === 0) {
       sileo.error({ title: "No pages selected" });
       return;
     }
-
-    const isSingleFile = indicesToExport.length === 1;
+    // A PDF holds every chosen page in one file
+    const isSingleFile = indicesToExport.length === 1 || format === "pdf";
+    const layersOf = (pageIndex: number): Layer[] =>
+      selectLayers(
+        pages[pageIndex].layers,
+        layerScope,
+        selectedLayerIndex,
+        selectedLayerIndices
+      );
 
     setIsExporting(true);
     let exportToastId: string | number | undefined;
     try {
       let exportPath = "";
       let dirPath = "";
-      const formatInfo = IMAGE_FORMATS.find((f) => f.value === format)!;
+      const formatInfo = [...IMAGE_FORMATS, ...DOCUMENT_FORMATS].find(
+        (f) => f.value === format
+      )!;
       const dims = getFinalDimensions();
 
       if (isSingleFile) {
         const pageIndex = indicesToExport[0];
-        const defaultName = `${primaryThumbnail?.name ?? "export"}${pages.length > 1 ? `_page_${pageIndex + 1}` : ""}.${format}`;
+        const pageSuffix =
+          pages.length > 1 && format !== "pdf" ? `_page_${pageIndex + 1}` : "";
+        const defaultName = `${primaryThumbnail?.name ?? "export"}${pageSuffix}.${format}`;
 
         const saveResult = await save({
           defaultPath: defaultName,
@@ -312,10 +326,22 @@ export function ExportDialog({
       };
       const outputSize = getOutputSize(dims, pixelRatio);
 
+      if (format === "pdf") {
+        const pdf = await exportPagesToPdf({
+          pages: indicesToExport.map(layersOf),
+          sourceSize,
+          outputSize,
+          quality: quality / 100,
+          title: primaryThumbnail?.name,
+        });
+        await writeFile(exportPath, pdf);
+        sileo.success({ title: "PDF exported" });
+        onClose();
+        return;
+      }
+
       for (let i = 0; i < indicesToExport.length; i++) {
         const pageIndex = indicesToExport[i];
-        const page = pages[pageIndex];
-
         if (!isSingleFile) {
           sileo.show({
             title: `Exporting slide ${pageIndex + 1}...`,
@@ -325,24 +351,26 @@ export function ExportDialog({
           } as any);
         }
 
-        const layersToRender =
-          layerScope === "single"
-            ? [page.layers[selectedLayerIndex]].filter(Boolean)
-            : layerScope === "select"
-              ? page.layers.filter((_: any, i: number) =>
-                  selectedLayerIndices.has(i)
-                )
-              : page.layers;
-        const canvas = await renderPageForExport({
-          layers: layersToRender,
-          sourceSize,
-          outputSize,
-          format,
-          transparentBackground,
-        });
+        const renderPage = () =>
+          renderPageForExport({
+            layers: layersOf(pageIndex),
+            sourceSize,
+            outputSize,
+            format,
+            transparentBackground,
+          });
 
         let exportBytes: Uint8Array;
-        if (upscaleEnabled && format !== "gif" && format !== "mp4") {
+        if (format === "svg") {
+          const svg = await exportPageToSvg({
+            layers: layersOf(pageIndex),
+            size: sourceSize,
+            outputSize: dims,
+            transparentBackground,
+          });
+          exportBytes = new TextEncoder().encode(svg);
+        } else if (upscaleEnabled && isImageFormat(format)) {
+          const canvas = await renderPage();
           sileo.show({
             title: `Upscaling ${upscaleScale}×…`,
             type: "loading",
@@ -397,7 +425,7 @@ export function ExportDialog({
           );
         } else {
           exportBytes = await canvasToBytes(
-            canvas,
+            await renderPage(),
             formatInfo.mime,
             quality / 100
           );
@@ -453,15 +481,12 @@ export function ExportDialog({
   const handleExportAnimated = useCallback(async () => {
     if (!pages || pages.length === 0) return;
 
-    // For animated export, we use the first selected page or all pages
-    let indicesToExport: number[] = [];
-    if (exportScope === "all") {
-      indicesToExport = pages.map((_, i) => i);
-    } else if (exportScope === "custom") {
-      indicesToExport = selectedIndices;
-    } else {
-      indicesToExport = [Math.min(currentPageIndex, pages.length - 1)];
-    }
+    const indicesToExport = selectPageIndices(
+      exportScope,
+      pages.length,
+      currentPageIndex,
+      selectedIndices
+    );
 
     if (indicesToExport.length === 0) {
       sileo.error({ title: "No pages selected" });
@@ -1086,6 +1111,29 @@ export function ExportDialog({
                   {f.label}
                 </Button>
               ))}
+              {!isBatchMode && (
+                <>
+                  <div className="h-6 w-px bg-border" />
+                  {DOCUMENT_FORMATS.map((f) => (
+                    <Button
+                      className={cn(
+                        format === f.value
+                          ? "bg-foreground text-background hover:bg-foreground/90"
+                          : "border-0"
+                      )}
+                      key={f.value}
+                      onClick={() => {
+                        sounds.click();
+                        setFormat(f.value);
+                      }}
+                      size="sm"
+                      variant={format === f.value ? "secondary" : "outline"}
+                    >
+                      {f.label}
+                    </Button>
+                  ))}
+                </>
+              )}
               {hasAnimatedLayers && (
                 <>
                   <div className="h-6 w-px bg-border" />
@@ -1176,8 +1224,8 @@ export function ExportDialog({
             transparentBackground={transparentBackground}
           />
 
-          {/* Quality (for JPEG/WebP) */}
-          {(format === "jpeg" || format === "webp") && (
+          {/* Quality (JPEG, WebP, and PDF pages embedded as JPEG) */}
+          {supportsQuality(format) && (
             <div>
               <label className="mb-2 flex justify-between font-medium text-sm">
                 <span>Quality</span>
@@ -1211,7 +1259,7 @@ export function ExportDialog({
           )}
 
           {/* Upscale (static formats only, not batch animated) */}
-          {!isBatchMode && format !== "gif" && format !== "mp4" && (
+          {!isBatchMode && isImageFormat(format) && (
             <div className="space-y-3 rounded-lg bg-muted/40 p-4">
               <div className="flex items-center justify-between">
                 <div>

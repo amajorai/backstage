@@ -129,6 +129,15 @@ describe("vector shapes", () => {
     expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
   });
 
+  test("a chosen resolution scales the document, the view box stays the page", () => {
+    const svg = buildSvg([], 400, 300, {
+      measureText: () => measure,
+      bitmaps: new Map(),
+      outputSize: { width: 1200, height: 900 },
+    });
+    expect(svg).toContain('width="1200" height="900" viewBox="0 0 400 300"');
+  });
+
   test("an ellipse is centred on x/y like Konva (B30)", () => {
     const svg = svgOf([
       shape({ shapeType: "ellipse", x: 300, y: 200, width: 120, height: 60 }),

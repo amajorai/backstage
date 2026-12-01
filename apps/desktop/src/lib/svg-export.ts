@@ -28,6 +28,8 @@ export interface SvgBuildOptions {
   measureText: (layer: TextLayer) => MeasureText;
   /** href (data URL) per image, draw, animated-image and svg layer id. */
   bitmaps: ReadonlyMap<string, string>;
+  /** Displayed size of the document; the view box stays the page size. */
+  outputSize?: { width: number; height: number };
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -335,8 +337,8 @@ export const buildSvg = (
     {
       xmlns: SVG_NS,
       "xmlns:xlink": XLINK_NS,
-      width,
-      height,
+      width: options.outputSize?.width ?? width,
+      height: options.outputSize?.height ?? height,
       viewBox: `0 0 ${svgNumber(width)} ${svgNumber(height)}`,
     },
     defsMarkup + body.join("")

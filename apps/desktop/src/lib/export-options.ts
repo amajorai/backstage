@@ -169,3 +169,42 @@ export const parsePageRange = (input: string, totalPages: number): number[] => {
 /** Zero-based indices back to the "1, 3, 5" text of the range field. */
 export const formatPageSelection = (indices: number[]): string =>
   indices.map((i) => i + 1).join(", ");
+
+export type PageScope = "current" | "all" | "custom";
+export type LayerScope = "composite" | "single" | "select";
+
+/** The pages an export covers, in page order. */
+export const selectPageIndices = (
+  scope: PageScope,
+  pageCount: number,
+  currentPageIndex: number,
+  customIndices: readonly number[]
+): number[] => {
+  if (pageCount <= 0) {
+    return [];
+  }
+  if (scope === "all") {
+    return Array.from({ length: pageCount }, (_, i) => i);
+  }
+  if (scope === "custom") {
+    return customIndices.filter((i) => i >= 0 && i < pageCount);
+  }
+  return [Math.min(Math.max(0, currentPageIndex), pageCount - 1)];
+};
+
+/** The layers of a page the "Layer Export" choice keeps, in stack order. */
+export const selectLayers = <T>(
+  layers: readonly T[],
+  scope: LayerScope,
+  singleIndex: number,
+  picked: ReadonlySet<number>
+): T[] => {
+  if (scope === "single") {
+    const layer = layers[singleIndex];
+    return layer === undefined ? [] : [layer];
+  }
+  if (scope === "select") {
+    return layers.filter((_, i) => picked.has(i));
+  }
+  return [...layers];
+};
