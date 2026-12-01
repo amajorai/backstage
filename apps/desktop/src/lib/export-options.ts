@@ -192,6 +192,26 @@ export const selectPageIndices = (
   return [Math.min(Math.max(0, currentPageIndex), pageCount - 1)];
 };
 
+/**
+ * The page whose layers "Layer Export" lists and applies to: the only page the
+ * export covers. With several pages it is null: a layer is picked by its place
+ * in one page's list, which on another page is some other layer, so the
+ * choice is offered for one page only and several pages export every layer.
+ */
+export const layerScopePage = (
+  pageIndices: readonly number[]
+): number | null => (pageIndices.length === 1 ? pageIndices[0] : null);
+
+/** The layer choice an export uses: "composite" when no single page is chosen. */
+export const effectiveLayerScope = (
+  scope: LayerScope,
+  layerPage: number | null
+): LayerScope => (layerPage === null ? "composite" : scope);
+
+/** Label of the "current page" export scope: the cover is page 1. */
+export const currentPageScopeLabel = (currentPageIndex: number): string =>
+  currentPageIndex <= 0 ? "Current (Cover)" : `Current (page ${currentPageIndex + 1})`;
+
 /** The layers of a page the "Layer Export" choice keeps, in stack order. */
 export const selectLayers = <T>(
   layers: readonly T[],

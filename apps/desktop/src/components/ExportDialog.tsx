@@ -31,13 +31,18 @@ import {
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
 import {
   ANIMATED_FORMATS,
+  currentPageScopeLabel,
   DOCUMENT_FORMATS,
   type ExportFormat,
+  effectiveLayerScope,
   formatPageSelection,
   getOutputSize,
   getResolutionPresets,
   IMAGE_FORMATS,
+  isAnimatedFormat,
   isImageFormat,
+  type LayerScope,
+  layerScopePage,
   type PixelRatio,
   parsePageRange,
   selectLayers,
@@ -103,13 +108,29 @@ export function ExportDialog({
   // Page shown in the editor when the dialog opened (0 outside the editor)
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [customRange, setCustomRange] = useState("");
-  const [layerScope, setLayerScope] = useState<
-    "composite" | "single" | "select"
-  >("composite");
+  const [chosenLayerScope, setLayerScope] = useState<LayerScope>("composite");
   const [selectedLayerIndex, setSelectedLayerIndex] = useState(0);
   const [selectedLayerIndices, setSelectedLayerIndices] = useState<Set<number>>(
     new Set()
   );
+  // Layer Export applies to one page only (layerScopePage)
+  const layerPage =
+    pages && !isBatchMode
+      ? layerScopePage(
+          selectPageIndices(
+            exportScope,
+            pages.length,
+            currentPageIndex,
+            selectedIndices
+          )
+        )
+      : null;
+  const layerScope = effectiveLayerScope(chosenLayerScope, layerPage);
+  // Layer picks are places in one page's list: a new page starts over
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on page change
+  useEffect(() => {
+    setLayerScope("composite");
+  }, [layerPage]);
 
   const [isLoadingImage, setIsLoadingImage] = useState(!isBatchMode);
   const [originalDimensions, setOriginalDimensions] = useState({
@@ -905,7 +926,7 @@ export function ExportDialog({
                     className="cursor-pointer font-normal text-xs"
                     htmlFor="scope-current"
                   >
-                    Current (Cover)
+                    {currentPageScopeLabel(currentPageIndex)}
                   </Label>
                 </div>
                 <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
@@ -986,17 +1007,12 @@ export function ExportDialog({
             </div>
           )}
 
-          {/* Layer scope (single mode, image formats only) */}
-          {!isBatchMode &&
-            pages &&
-            pages.length > 0 &&
-            format !== "gif" &&
-            format !== "mp4" &&
+          {/* Layer scope (one page, image and document formats) */}
+          {pages &&
+            layerPage !== null &&
+            !isAnimatedFormat(format) &&
             (() => {
-              const activePage =
-                pages[exportScope === "current" ? currentPageIndex : 0] ??
-                pages[0];
-              const layerList = activePage?.layers ?? [];
+              const layerList = pages[layerPage]?.layers ?? [];
               if (layerList.length <= 1) return null;
               return (
                 <div className="space-y-3 rounded-lg bg-muted/40 p-4">
@@ -1004,7 +1020,7 @@ export function ExportDialog({
                   <RadioGroup
                     className="flex flex-row gap-2"
                     onValueChange={(v) => {
-                      const scope = v as "composite" | "single" | "select";
+                      const scope = v as LayerScope;
                       setLayerScope(scope);
                       if (scope === "select") {
                         setSelectedLayerIndices(
