@@ -1,6 +1,7 @@
 import {
   asyncApi,
   cloneValue,
+  type EventHandler,
   type FakeTauri,
   type LiveStores,
 } from "@/test-support/fake-tauri-state";
@@ -156,4 +157,46 @@ export function sqlApi(state: FakeTauri) {
     }
   }
   return FakeDatabase;
+}
+
+// --- events and opener -------------------------------------------------------
+
+/** `listen`, `once` and `emit` of `@tauri-apps/api/event`, on `listeners`. */
+export function eventApi(state: FakeTauri) {
+  const subscribe = (name: string, handler: EventHandler) => {
+    let handlers = state.listeners.get(name);
+    if (!handlers) {
+      handlers = new Set();
+      state.listeners.set(name, handlers);
+    }
+    handlers.add(handler);
+    return () => {
+      handlers.delete(handler);
+    };
+  };
+  return {
+    listen: (name: string, handler: EventHandler) =>
+      Promise.resolve(subscribe(name, handler)),
+    once: (name: string, handler: EventHandler) => {
+      const unlisten = subscribe(name, (event) => {
+        unlisten();
+        return handler(event);
+      });
+      return Promise.resolve(unlisten);
+    },
+    emit: (name: string, payload?: unknown) => state.emit(name, payload),
+  };
+}
+
+/** The opener plugin: records what the app opens instead of opening it. */
+export function openerApi(state: FakeTauri) {
+  const open = (target: string | URL | string[]) => {
+    state.opened.push(...[target].flat().map(String));
+    return Promise.resolve();
+  };
+  return {
+    openUrl: (url: string | URL) => open(url),
+    openPath: (path: string) => open(path),
+    revealItemInDir: (path: string | string[]) => open(path),
+  };
 }

@@ -28,17 +28,39 @@ export type FsOperation =
 
 export type CommandHandler = (args: Record<string, unknown>) => unknown;
 
+export type EventHandler = (event: {
+  event: string;
+  id: number;
+  payload: unknown;
+}) => unknown;
+
 export interface FakeTauri {
   /** Command name and arguments of every `invoke` call, in order. */
   calls: { args: Record<string, unknown>; command: string }[];
   /** Handlers for `invoke` commands; an unknown command rejects. */
   commands: Map<string, CommandHandler>;
   dirs: Set<string>;
+  /** Delivers an event from the backend to every `listen` handler of it. */
+  emit(event: string, payload?: unknown): Promise<void>;
+  /**
+   * Handlers registered with `listen` or `once`, by event name. `reset`
+   * keeps them, since a module subscribes once when it loads.
+   */
+  listeners: Map<string, Set<EventHandler>>;
+  /** URLs and paths given to the opener plugin, in order. */
+  opened: string[];
+  /** What the `secure_storage_*` commands hold (see `serveSecureStorage`). */
+  secureStorage: Map<string, string>;
+  /**
+   * Serves the `secure_storage_store`, `_retrieve`, `_exists` and
+   * `_remove_encrypted` commands from `secureStorage`.
+   */
+  serveSecureStorage(): void;
   files: Map<string, Uint8Array>;
   /** Called before every file system operation; throw to make it fail. */
   fsFault: ((operation: FsOperation, path: string) => void) | null;
   readText(path: string): string;
-  /** Empties files, stores, databases, calls and handlers. */
+  /** Empties files, stores, databases, calls, handlers and secure storage. */
   reset(): void;
   /** Forgets the in-memory store state, as an app restart would. */
   restart(): void;
@@ -75,6 +97,31 @@ export function createState(): { live: LiveStores; state: FakeTauri } {
     calls: [],
     commands: new Map(),
     dirs: new Set(["/", APP_DATA_DIR]),
+    listeners: new Map(),
+    opened: [],
+    secureStorage: new Map(),
+    emit: async (event, payload) => {
+      for (const handler of [...(state.listeners.get(event) ?? [])]) {
+        await handler({ event, id: 0, payload });
+      }
+    },
+    serveSecureStorage: () => {
+      const vault = state.secureStorage;
+      const key = (args: Record<string, unknown>) => String(args.key);
+      state.commands.set("secure_storage_store", (args) => {
+        vault.set(key(args), String(args.value));
+      });
+      state.commands.set(
+        "secure_storage_retrieve",
+        (args) => vault.get(key(args)) ?? null
+      );
+      state.commands.set("secure_storage_exists", (args) =>
+        vault.has(key(args))
+      );
+      state.commands.set("secure_storage_remove_encrypted", (args) => {
+        vault.delete(key(args));
+      });
+    },
     files: new Map(),
     fsFault: null,
     sqlFault: null,
@@ -99,6 +146,9 @@ export function createState(): { live: LiveStores; state: FakeTauri } {
     reset: () => {
       state.calls.length = 0;
       state.commands.clear();
+      // Listeners stay: modules subscribe once when they load, as in the app.
+      state.opened.length = 0;
+      state.secureStorage.clear();
       state.files.clear();
       state.dirs.clear();
       state.dirs.add("/");

@@ -1,7 +1,8 @@
 /**
  * In-memory stand-ins for the Tauri plugins that the app shell, library and
  * stores use: SQL (a real SQLite from `bun:sqlite`), the file system, the
- * key value store, paths and `invoke`. Tests import modules under test only
+ * key value store, paths, events, the opener and `invoke` (with an optional
+ * secure storage, see `serveSecureStorage`). Tests import modules under test only
  * after `installFakeTauri()` has run.
  *
  * bun applies `mock.module` to the whole test run and later files can replace
@@ -14,7 +15,12 @@
 import { afterAll, mock } from "bun:test";
 import { posix } from "node:path";
 import { fakeFs } from "@/test-support/fake-tauri-fs";
-import { sqlApi, storeApi } from "@/test-support/fake-tauri-plugins";
+import {
+  eventApi,
+  openerApi,
+  sqlApi,
+  storeApi,
+} from "@/test-support/fake-tauri-plugins";
 import {
   APP_DATA_DIR,
   asyncApi,
@@ -63,7 +69,12 @@ function handOver(fake: AnyModule, earlier: AnyModule, active: () => boolean) {
 export async function installFakeTauri(): Promise<FakeTauri> {
   const { live, state } = createState();
   let active = true;
-  afterAll(() => {
+  afterAll(async () => {
+    // lib/db keeps its connection in module state, which bun shares between
+    // test files: close it while it still points at this file's database, so
+    // the next file opens its own.
+    const { closeDb } = await import("@/lib/db");
+    await closeDb();
     active = false;
     state.reset();
   });
@@ -76,6 +87,10 @@ export async function installFakeTauri(): Promise<FakeTauri> {
   const earlierSql = (await import("@tauri-apps/plugin-sql")) as AnyModule;
   const earlierLogger = (await import("@/lib/logger")) as AnyModule;
   const earlierFsUtils = (await import("@/lib/fs-utils")) as AnyModule;
+  const earlierEvent = (await import("@tauri-apps/api/event")) as AnyModule;
+  const earlierOpener = (await import(
+    "@tauri-apps/plugin-opener"
+  )) as AnyModule;
 
   const fs = fakeFs(state);
   const store = storeApi(state, live);
@@ -124,6 +139,12 @@ export async function installFakeTauri(): Promise<FakeTauri> {
   );
   mock.module("@tauri-apps/plugin-store", () =>
     handOver(store as AnyModule, earlierStore, isActive)
+  );
+  mock.module("@tauri-apps/api/event", () =>
+    handOver(eventApi(state), earlierEvent, isActive)
+  );
+  mock.module("@tauri-apps/plugin-opener", () =>
+    handOver(openerApi(state), earlierOpener, isActive)
   );
   const FakeDatabase = sqlApi(state);
   const EarlierDatabase = earlierSql.default as {
