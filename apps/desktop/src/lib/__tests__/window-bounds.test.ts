@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   type BoundsSource,
+  fitSizeToMonitors,
   isReachablePosition,
   isUsableBounds,
   type MonitorRect,
@@ -121,5 +122,43 @@ describe("a position is restored only where the window can be reached", () => {
     expect(isReachablePosition(bounds(2000, 100), 1.5, [primary])).toBe(false);
     // the same logical position at 100% is on the display
     expect(isReachablePosition(bounds(2000, 100), 1, [primary])).toBe(true);
+  });
+});
+
+describe("a restored size fits on the biggest monitor", () => {
+  const laptop: MonitorRect = { x: 0, y: 0, width: 1920, height: 1080 };
+  const wide: MonitorRect = { x: 1920, y: 0, width: 3440, height: 1440 };
+  const bounds = (width: number, height: number) => ({
+    x: 100,
+    y: 100,
+    width,
+    height,
+  });
+
+  test("a size that fits is kept", () => {
+    expect(fitSizeToMonitors(bounds(1200, 800), 1, [laptop])).toEqual({
+      width: 1200,
+      height: 800,
+    });
+  });
+
+  test("a huge saved size is cut to the monitor", () => {
+    expect(fitSizeToMonitors(bounds(90_000, 50_000), 1, [laptop])).toEqual({
+      width: 1920,
+      height: 1080,
+    });
+  });
+
+  test("the biggest monitor sets the limit, in logical pixels", () => {
+    expect(
+      fitSizeToMonitors(bounds(5000, 5000), 2, [laptop, wide])
+    ).toEqual({ width: 1720, height: 720 });
+  });
+
+  test("with no monitor reported the size is kept", () => {
+    expect(fitSizeToMonitors(bounds(5000, 5000), 1, [])).toEqual({
+      width: 5000,
+      height: 5000,
+    });
   });
 });

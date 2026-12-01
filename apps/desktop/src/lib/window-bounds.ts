@@ -69,6 +69,28 @@ export const isUsableBounds = (value: unknown): value is WindowBounds => {
 };
 
 /**
+ * The saved size, no larger than the biggest connected monitor. A huge value
+ * in settings.json would otherwise ask for a window that no screen can show.
+ * Sizes are logical; `scale` turns the monitors' physical pixels into them.
+ * With no monitor reported the size is returned as it is.
+ */
+export const fitSizeToMonitors = (
+  bounds: WindowBounds,
+  scale: number,
+  monitors: readonly MonitorRect[]
+): { width: number; height: number } => {
+  if (monitors.length === 0 || !(scale > 0)) {
+    return { width: bounds.width, height: bounds.height };
+  }
+  const maxWidth = Math.max(...monitors.map((m) => m.width)) / scale;
+  const maxHeight = Math.max(...monitors.map((m) => m.height)) / scale;
+  return {
+    width: Math.min(bounds.width, maxWidth),
+    height: Math.min(bounds.height, maxHeight),
+  };
+};
+
+/**
  * True when a window restored to `bounds` could still be grabbed and moved:
  * part of the strip along its top lies on one of the monitors. A saved
  * position can point at a monitor that is no longer plugged in, and a window

@@ -7,6 +7,7 @@ import {
 import { load } from "@tauri-apps/plugin-store";
 import { useEffect, useRef } from "react";
 import {
+  fitSizeToMonitors,
   isReachablePosition,
   isUsableBounds,
   readWindowBounds,
@@ -31,10 +32,11 @@ async function loadBounds(): Promise<unknown> {
 /**
  * Puts the window back where it was. The position is restored only when the
  * window would still be reachable there (the monitor may be gone); the size
- * is restored either way.
+ * is restored either way, no larger than the biggest monitor.
  */
 async function restoreBounds(bounds: WindowBounds) {
   const win = getCurrentWindow();
+  let size = { width: bounds.width, height: bounds.height };
   try {
     const [scale, monitors] = await Promise.all([
       win.scaleFactor(),
@@ -46,15 +48,14 @@ async function restoreBounds(bounds: WindowBounds) {
       width: monitor.size.width,
       height: monitor.size.height,
     }));
+    size = fitSizeToMonitors(bounds, scale, rects);
     if (isReachablePosition(bounds, scale, rects)) {
       await win.setPosition(new LogicalPosition(bounds.x, bounds.y));
     }
   } catch {
     // The window stays where the system put it.
   }
-  await win
-    .setSize(new LogicalSize(bounds.width, bounds.height))
-    .catch(() => {});
+  await win.setSize(new LogicalSize(size.width, size.height)).catch(() => {});
 }
 
 // Restore must happen exactly once per process. A component-level ref resets on
