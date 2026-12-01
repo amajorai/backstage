@@ -7,7 +7,8 @@ import {
   useState,
 } from "react";
 import type { ElementSize } from "@/hooks/use-element-size";
-import { isEditorTabActive } from "@/stores/use-tabs-store";
+import { useEditorTabId } from "@/stores/editor-store-context";
+import { isEditorTabFocused } from "@/stores/use-tabs-store";
 import { fitBoard, type Point, panForZoom, wheelZoom } from "./artboard-layout";
 
 interface PanStart {
@@ -33,6 +34,7 @@ export function useArtboardPanZoom(
   const isPanningRef = useRef(false);
   const panStartRef = useRef<PanStart | null>(null);
   const initializedRef = useRef(false);
+  const editorTabId = useEditorTabId();
 
   useEffect(() => {
     if (initializedRef.current || !view.width || !view.height) {
@@ -46,7 +48,7 @@ export function useArtboardPanZoom(
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || !isEditorTabActive()) {
+      if (e.code !== "Space" || !isEditorTabFocused(editorTabId)) {
         return;
       }
       const tag = (document.activeElement as HTMLElement)?.tagName;
@@ -70,7 +72,7 @@ export function useArtboardPanZoom(
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, []);
+  }, [editorTabId]);
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {

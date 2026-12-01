@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { TitleBar } from "@/components/TitleBar";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStore } from "@/stores/editor-store-context";
 import { ToolOptionsBar } from "./ToolOptionsBar";
 
 interface EditorHeaderProps {

@@ -7,7 +7,7 @@ import {
 } from "@repo/ui/tooltip";
 import { ChevronLeft, ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import * as sounds from "@/lib/sounds";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStore } from "@/stores/editor-store-context";
 
 export function PageCarousel() {
   const pages = useEditorStore((s) => s.pages);

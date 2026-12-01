@@ -104,48 +104,7 @@ export const orderTabs = (
   return ordered;
 };
 
-/**
- * The image editor is one instance, so a split can show one image at a time.
- * True when `tabIds` respect that.
- */
-export const canShareSplit = (
-  tabs: readonly TabEntry[],
-  tabIds: readonly string[]
-): boolean => {
-  const members = new Set(tabIds);
-  let images = 0;
-  for (const tab of tabs) {
-    if (members.has(tab.id) && tab.kind === "project") {
-      images += 1;
-    }
-  }
-  return images <= 1;
-};
-
-/**
- * The image tab whose work is loaded in the editor: the active tab when it
- * is an image, else the image shown in the active tab's split, else the one
- * loaded before (it stays loaded, out of sight).
- */
-export const resolveEditorTabId = (
-  tabs: readonly TabEntry[],
-  splits: readonly SplitGroup[],
-  activeTabId: string | null,
-  previous: string | null
-): string | null => {
-  const isImage = (id: string | null): boolean =>
-    tabs.some((tab) => tab.id === id && tab.kind === "project");
-  if (isImage(activeTabId)) {
-    return activeTabId;
-  }
-  const shown = visibleTabIds(splits, activeTabId).find(isImage);
-  if (shown) {
-    return shown;
-  }
-  return isImage(previous) ? previous : null;
-};
-
-export type SplitPaneOutcome = "ok" | "one-image" | "unchanged";
+export type SplitPaneOutcome = "ok" | "unchanged";
 
 /**
  * Splits after `sourceTabId` was dropped on the `direction` side of
@@ -166,10 +125,6 @@ export const splitPaneIn = (
     return unchanged;
   }
   const targetSplit = findSplit(splits, targetTabId);
-  const members = targetSplit ? leafOrder(targetSplit.root) : [targetTabId];
-  if (!canShareSplit(tabs, [...members, sourceTabId])) {
-    return { outcome: "one-image", splits: [...splits] };
-  }
   // The source leaves wherever it was; its old split may end here.
   const without: SplitGroup[] = [];
   let base: SplitNode = makeLeaf(targetTabId);
@@ -197,16 +152,12 @@ export const splitPaneIn = (
 /** Splits after `tabId` joined `splitId` as its last pane. */
 export const addToSplitIn = (
   splits: readonly SplitGroup[],
-  tabs: readonly TabEntry[],
   splitId: string,
   tabId: string
 ): { outcome: SplitPaneOutcome; splits: SplitGroup[] } => {
   const target = splits.find((split) => split.id === splitId);
   if (!target || containsLeaf(target.root, tabId)) {
     return { outcome: "unchanged", splits: [...splits] };
-  }
-  if (!canShareSplit(tabs, [...leafOrder(target.root), tabId])) {
-    return { outcome: "one-image", splits: [...splits] };
   }
   const next: SplitGroup[] = [];
   for (const split of splits) {
@@ -346,7 +297,7 @@ export const restoreSplits = (
       parsed,
       (position) => slots[Number(position)]?.id ?? null
     );
-    if (root?.type === "branch" && canShareSplit(tabs, leafOrder(root))) {
+    if (root?.type === "branch") {
       restored.push({ id: createId(), root });
     }
   }

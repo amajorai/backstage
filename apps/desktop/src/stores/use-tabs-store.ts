@@ -11,6 +11,11 @@ import {
   swapLeaves,
 } from "@/lib/split-tree";
 import {
+  captureEditorSnapshot,
+  disposeEditorStore,
+  peekEditorStore,
+} from "@/stores/editor-store-registry";
+import {
   makeProjectTab as buildProjectTab,
   describeTab,
   findVideoTab,
@@ -27,7 +32,6 @@ import {
   orderTabs,
   reconcileSplits,
   removeFromSplitIn,
-  resolveEditorTabId,
   restoreSplits,
   type SplitGroup,
   type SplitPaneOutcome,
@@ -36,7 +40,6 @@ import {
   visibleTabIds,
 } from "@/stores/tab-splits";
 import type { EditorSnapshot } from "@/stores/use-editor-store";
-import { useEditorStore } from "@/stores/use-editor-store";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
 
 const TABS_STORE_NAME = "settings.json";
@@ -89,11 +92,6 @@ interface TabsState {
   closedTabs: TabEntry[];
   /** Tabs shown together. The strip keeps each split's tabs side by side. */
   splits: SplitGroup[];
-  /**
-   * The image tab whose work is loaded in the editor. The editor is one
-   * instance: this tab is live, every other image tab rests in its snapshot.
-   */
-  editorTabId: string | null;
   /** The tab that was active before the current one, when it is still open. */
   previousActiveTabId: string | null;
 
@@ -126,8 +124,7 @@ interface TabsState {
 
   /**
    * Shows `sourceTabId` on the `direction` side of `targetTabId`. Starts a
-   * split when the target had none. "one-image" means the split would hold
-   * two images, which the single editor cannot show.
+   * split when the target had none.
    */
   splitPane: (
     sourceTabId: string,
@@ -166,28 +163,12 @@ interface TabsState {
   restorePersistedTabs: () => Promise<void>;
 }
 
-function captureSnapshot(savedHistoryIndex: number): EditorSnapshot {
-  const s = useEditorStore.getState();
-  return {
-    pages: s.pages,
-    activePageIndex: s.activePageIndex,
-    layers: s.layers,
-    activeLayerIds: s.activeLayerIds,
-    activeTool: s.activeTool,
-    canvasWidth: s.canvasWidth,
-    canvasHeight: s.canvasHeight,
-    brushSize: s.brushSize,
-    brushColor: s.brushColor,
-    brushOpacity: s.brushOpacity,
-    magicSelectTolerance: s.magicSelectTolerance,
-    historyPast: s.historyPast,
-    historyFuture: s.historyFuture,
-    historyIndex: s.historyIndex,
-    showRulers: s.showRulers,
-    showGrid: s.showGrid,
-    userGuides: s.userGuides,
-    savedHistoryIndex,
-  };
+/** The live state of an image tab, or null when its editor never loaded. */
+function liveSnapshot(tab: ProjectTabEntry): EditorSnapshot | null {
+  const store = peekEditorStore(tab.id);
+  return store
+    ? captureEditorSnapshot(store.getState(), tab.savedHistoryIndex)
+    : null;
 }
 
 function createGalleryTab(): PageTabEntry {
@@ -198,22 +179,14 @@ function makeProjectTab(thumbnailId: string, name: string): ProjectTabEntry {
   return buildProjectTab(crypto.randomUUID(), thumbnailId, name);
 }
 
-// Returns `tabs` with the live editor state folded into the snapshot of the
-// image tab loaded in the editor, so loading another image, or leaving the
-// tab, never loses unsaved work.
-function withEditorSnapshot(
-  tabs: TabEntry[],
-  editorTabId: string | null
-): TabEntry[] {
-  if (!editorTabId) {
-    return tabs;
+// An image tab that leaves the strip rests in a snapshot of its live state,
+// so "Reopen closed tab" brings back the work as it was at closing.
+function withClosingSnapshot(tab: TabEntry, leaving: Set<string>): TabEntry {
+  if (tab.kind !== "project" || !leaving.has(tab.id)) {
+    return tab;
   }
-  const current = tabs.find((t) => t.id === editorTabId);
-  if (!current || current.kind !== "project") {
-    return tabs;
-  }
-  const snapshot = captureSnapshot(current.savedHistoryIndex);
-  return tabs.map((t) => (t.id === editorTabId ? { ...t, snapshot } : t));
+  const snapshot = liveSnapshot(tab);
+  return snapshot ? { ...tab, snapshot } : tab;
 }
 
 interface StripChange {
@@ -229,29 +202,25 @@ export const useTabsStore = create<TabsState>()((set, get) => {
 
   // Every change of tabs, splits or the active tab ends here. It keeps the
   // rules that used to be repeated per action: splits only hold open tabs,
-  // their tabs sit together in the strip, and the image leaving the editor
-  // (or the foreground) is snapshotted first.
+  // their tabs sit together in the strip, and an image tab that is closed
+  // is snapshotted for reopening and then frees its editor store.
   const commit = (change: StripChange): void => {
     const prev = get();
     const rawTabs = change.tabs ?? prev.tabs;
+    const kept = new Set(rawTabs.map((t) => t.id));
+    const leaving = new Set(
+      prev.tabs.filter((t) => !kept.has(t.id)).map((t) => t.id)
+    );
+    const closedTabs = change.closedTabs?.map((t) =>
+      withClosingSnapshot(t, leaving)
+    );
     const splits = reconcileSplits(change.splits ?? prev.splits, rawTabs);
     const candidate =
       change.activeTabId === undefined ? prev.activeTabId : change.activeTabId;
     const activeTabId = rawTabs.some((t) => t.id === candidate)
       ? candidate
       : (rawTabs[0]?.id ?? null);
-    const editorTabId = resolveEditorTabId(
-      rawTabs,
-      splits,
-      activeTabId,
-      prev.editorTabId
-    );
-    const leaving =
-      editorTabId !== prev.editorTabId || activeTabId !== prev.activeTabId;
-    const tabs = orderTabs(
-      leaving ? withEditorSnapshot(rawTabs, prev.editorTabId) : rawTabs,
-      splits
-    );
+    const tabs = orderTabs(rawTabs, splits);
     let previousActiveTabId =
       activeTabId === prev.activeTabId
         ? prev.previousActiveTabId
@@ -266,10 +235,12 @@ export const useTabsStore = create<TabsState>()((set, get) => {
       tabs,
       splits,
       activeTabId,
-      editorTabId,
       previousActiveTabId,
-      ...(change.closedTabs ? { closedTabs: change.closedTabs } : {}),
+      ...(closedTabs ? { closedTabs } : {}),
     });
+    for (const tabId of leaving) {
+      disposeEditorStore(tabId);
+    }
   };
 
   const persist = (): void => {
@@ -283,7 +254,6 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     activeTabId: initialGallery.id,
     closedTabs: [],
     splits: [],
-    editorTabId: null,
     previousActiveTabId: null,
 
     openTab: (thumbnail: ThumbnailItem) => {
@@ -417,11 +387,6 @@ export const useTabsStore = create<TabsState>()((set, get) => {
         const newActive =
           newTabs.find((t) => t.id === mateId) ??
           newTabs[Math.max(0, tabIndex - 1)];
-        if (newActive.kind === "project") {
-          useEditorStore
-            .getState()
-            .resetHistoryIndex(newActive.savedHistoryIndex);
-        }
         commit({
           tabs: newTabs,
           activeTabId: newActive.id,
@@ -451,18 +416,15 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     },
 
     duplicateTab: (tabId: string) => {
-      const { tabs, editorTabId, splits } = get();
+      const { tabs, splits } = get();
       const source = tabs.find((t) => t.id === tabId);
       if (!source || source.kind !== "project") {
         return;
       }
 
-      let snapshot: EditorSnapshot | null = null;
-      if (tabId === editorTabId) {
-        snapshot = captureSnapshot(source.savedHistoryIndex);
-      } else if (source.snapshot) {
-        snapshot = JSON.parse(JSON.stringify(source.snapshot));
-      }
+      // The copy starts from the source's live work. Store actions never
+      // mutate pages or layers, so sharing them between two tabs is safe.
+      const snapshot = liveSnapshot(source) ?? source.snapshot;
 
       const newTab: ProjectTabEntry = {
         kind: "project",
@@ -473,8 +435,7 @@ export const useTabsStore = create<TabsState>()((set, get) => {
         savedHistoryIndex: source.savedHistoryIndex,
       };
 
-      // After the source, or after its whole split: two images cannot share
-      // a split, so the copy opens on its own.
+      // After the source, or after its whole split; the copy opens on its own.
       const lastMate = visibleTabIds(splits, tabId).at(-1) ?? tabId;
       const anchorIndex = tabs.findIndex((t) => t.id === lastMate);
       const newTabs = [
@@ -605,7 +566,10 @@ export const useTabsStore = create<TabsState>()((set, get) => {
 
     addTabToSplit: (splitId, tabId) => {
       const { tabs, splits } = get();
-      const result = addToSplitIn(splits, tabs, splitId, tabId);
+      if (!tabs.some((t) => t.id === tabId)) {
+        return "unchanged";
+      }
+      const result = addToSplitIn(splits, splitId, tabId);
       if (result.outcome !== "ok") {
         return result.outcome;
       }
@@ -810,30 +774,27 @@ export const useTabsStore = create<TabsState>()((set, get) => {
 });
 
 /**
- * True when the active tab is a project tab, i.e. the image editor has the
- * focus. The editor stays mounted behind page tabs and can sit unfocused in a
- * split, so its window-level keyboard handlers must check this before acting
- * (B11).
+ * True when the image tab `tabId` has the focus. Every image tab keeps its
+ * editor mounted, out of sight or unfocused in a split, so each editor's
+ * window-level keyboard handlers check this before acting (B11). Only the
+ * focused pane reacts to a shortcut.
  */
-export const isEditorTabActive = (): boolean => {
-  const { tabs, activeTabId } = useTabsStore.getState();
-  return tabs.find((t) => t.id === activeTabId)?.kind === "project";
-};
+export const isEditorTabFocused = (tabId: string): boolean =>
+  useTabsStore.getState().activeTabId === tabId;
 
 /**
- * True when an image tab has changes that are not saved. The tab loaded in
- * the editor is compared with the live history, every other one with the
- * snapshot it rests in.
+ * True when an image tab has changes that are not saved. A tab with a live
+ * editor store is compared with its live history (`liveHistoryIndex`), one
+ * whose editor never loaded with the snapshot it rests in.
  */
 export const isTabDirty = (
   tab: TabEntry,
-  editorTabId: string | null,
-  liveHistoryIndex: number
+  liveHistoryIndex: number | undefined
 ): boolean => {
   if (tab.kind !== "project") {
     return false;
   }
-  if (tab.id === editorTabId) {
+  if (liveHistoryIndex !== undefined) {
     return liveHistoryIndex !== tab.savedHistoryIndex;
   }
   return (tab.snapshot?.historyIndex ?? -1) !== tab.savedHistoryIndex;

@@ -15,7 +15,6 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { sileo } from "sileo";
 import {
   dropIndex,
   moveKey,
@@ -39,8 +38,6 @@ const DRAG_START_PX = 6;
 const TEAR_OUT_PX = 30;
 /** How far below the bar the pointer goes before the tab is "lifted". */
 const LIFT_PX = 14;
-
-export const ONE_IMAGE_MESSAGE = "A split can show one image at a time for now";
 
 export interface StripDrag {
   /** The dragged unit: a tab id, or a split's key. */
@@ -274,9 +271,7 @@ export const useTabStripDrag = (
     if (current.lifted) {
       const target = paneDropTargetAt(current.tabId, x, y);
       flushSync(() => setDrag(null));
-      if (target && !target.allowed) {
-        sileo.error({ title: ONE_IMAGE_MESSAGE });
-      } else if (target) {
+      if (target) {
         dropOnPane(current.tabId, target);
       }
       return;

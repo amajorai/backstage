@@ -296,7 +296,6 @@ function DropPreview() {
     <div
       aria-hidden="true"
       className="bs-drop-preview pointer-events-none absolute z-40 flex items-center justify-center rounded-xl"
-      data-allowed={target.allowed ? "true" : "false"}
       data-drop-zone={target.zone}
       style={{
         left: preview.left + 4,
@@ -306,9 +305,7 @@ function DropPreview() {
       }}
     >
       <span className="bs-drop-label rounded-full px-3 py-1 font-medium text-xs">
-        {target.allowed
-          ? DROP_LABELS[target.zone]
-          : "One image per split for now"}
+        {DROP_LABELS[target.zone]}
       </span>
     </div>
   );

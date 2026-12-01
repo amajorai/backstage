@@ -14,7 +14,7 @@ import {
   zoneAtPoint,
   zonePreview,
 } from "@/lib/split-layout";
-import { canShareSplit, findSplit, visibleTabIds } from "@/stores/tab-splits";
+import { findSplit, visibleTabIds } from "@/stores/tab-splits";
 import { useTabsStore } from "@/stores/use-tabs-store";
 
 interface TabDragState {
@@ -50,8 +50,6 @@ export interface PaneDropTarget {
   /** The pane under the pointer. */
   tabId: string;
   zone: DropZone;
-  /** False when the drop would put two images into one split. */
-  allowed: boolean;
   /** Where the dropped tab would sit, in workspace pixels. */
   preview: PixelRect;
 }
@@ -85,7 +83,7 @@ export const paneDropTargetAt = (
   if (x < 0 || y < 0 || x > box.width || y > box.height) {
     return null;
   }
-  const { tabs, splits, activeTabId } = useTabsStore.getState();
+  const { splits, activeTabId } = useTabsStore.getState();
   const visible = visibleTabIds(splits, activeTabId);
   for (const [tabId, rect] of currentPaneRects()) {
     const pane = paneRectPixels(rect, box);
@@ -102,18 +100,12 @@ export const paneDropTargetAt = (
     }
     // Two panes of the same split can trade places.
     const zone = zoneAtPoint(x, y, pane, visible.includes(draggingId));
-    return {
-      tabId,
-      zone,
-      allowed:
-        zone === "center" || canShareSplit(tabs, [...visible, draggingId]),
-      preview: zonePreview(pane, zone),
-    };
+    return { tabId, zone, preview: zonePreview(pane, zone) };
   }
   return null;
 };
 
-/** Carries out a drop. Returns false when it was not allowed. */
+/** Carries out a drop. Returns false when it changed nothing. */
 export const dropOnPane = (
   draggingId: string,
   target: PaneDropTarget

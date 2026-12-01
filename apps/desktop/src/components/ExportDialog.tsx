@@ -1,4 +1,4 @@
-﻿import { Button } from "@repo/ui/button";
+import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/radio-group";
@@ -20,7 +20,7 @@ import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { exportCanvasFramesToMp4 } from "@/lib/video-encoder";
-import { useEditorStore } from "@/stores/use-editor-store";
+import type { EditorStore } from "@/stores/use-editor-store";
 import {
   type ThumbnailItem,
   useGalleryStore,
@@ -30,7 +30,8 @@ interface ExportDialogProps {
   thumbnail?: ThumbnailItem;
   thumbnails?: ThumbnailItem[];
   onClose: () => void;
-  useCurrentEditorState?: boolean;
+  /** Store of the image tab that asked: export its live, unsaved work too. */
+  liveEditor?: EditorStore;
 }
 
 type ImageFormat = "png" | "jpeg" | "webp";
@@ -174,7 +175,7 @@ export function ExportDialog({
   thumbnail,
   thumbnails,
   onClose,
-  useCurrentEditorState = false,
+  liveEditor,
 }: ExportDialogProps) {
   const isBatchMode = !!thumbnails && thumbnails.length > 1;
   const primaryThumbnail = thumbnail ?? thumbnails?.[0];
@@ -226,7 +227,7 @@ export function ExportDialog({
 
   // Load the full image on mount (single mode only, not when using live editor state)
   useEffect(() => {
-    if (isBatchMode || !primaryThumbnail || useCurrentEditorState) return;
+    if (isBatchMode || !primaryThumbnail || liveEditor) return;
     const cancelled = false;
     setIsLoadingImage(true);
 
@@ -250,7 +251,7 @@ export function ExportDialog({
       };
       img.src = url;
     });
-  }, [primaryThumbnail?.id, loadFullImageForId, isBatchMode]);
+  }, [primaryThumbnail?.id, loadFullImageForId, isBatchMode, liveEditor]);
 
   useEffect(() => {
     if (isBatchMode || !primaryThumbnail) return;
@@ -262,8 +263,8 @@ export function ExportDialog({
       let srcHeight = 0;
       let startPageIndex = 0;
 
-      if (useCurrentEditorState) {
-        const state = useEditorStore.getState();
+      if (liveEditor) {
+        const state = liveEditor.getState();
         items = state.pages;
         if (items.length > 0) {
           srcWidth = state.canvasWidth;
@@ -276,7 +277,6 @@ export function ExportDialog({
       } else {
         const data = await loadLayerDataForId(primaryThumbnail.id);
         if (cancelled) return;
-
         if (data && data.length > 0) {
           // Normalize old Layer[] format to Page[]
           const isPageFormat = data.length > 0 && "layers" in data[0];
@@ -349,7 +349,7 @@ export function ExportDialog({
     primaryThumbnail?.canvasHeight,
     loadFullImageForId,
     loadLayerDataForId,
-    useCurrentEditorState,
+    liveEditor,
     isBatchMode,
   ]);
 

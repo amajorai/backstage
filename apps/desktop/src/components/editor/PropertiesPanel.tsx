@@ -8,11 +8,8 @@ import { ShadowProperties } from "@/components/editor/shadow-properties";
 import { ShapeProperties } from "@/components/editor/shape-properties";
 import { SvgProperties } from "@/components/editor/svg-properties";
 import { TextProperties } from "@/components/editor/text-properties";
-import {
-  DEFAULT_ADJUSTMENTS,
-  type Layer,
-  useEditorStore,
-} from "@/stores/use-editor-store";
+import { useEditorStore } from "@/stores/editor-store-context";
+import { DEFAULT_ADJUSTMENTS, type Layer } from "@/stores/use-editor-store";
 
 const FALLBACK_FONTS = [
   "Inter",
