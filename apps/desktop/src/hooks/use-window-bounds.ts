@@ -1,11 +1,17 @@
 import {
+  availableMonitors,
   getCurrentWindow,
   LogicalPosition,
   LogicalSize,
 } from "@tauri-apps/api/window";
 import { load } from "@tauri-apps/plugin-store";
 import { useEffect, useRef } from "react";
-import { readWindowBounds, type WindowBounds } from "@/lib/window-bounds";
+import {
+  isReachablePosition,
+  isUsableBounds,
+  readWindowBounds,
+  type WindowBounds,
+} from "@/lib/window-bounds";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
 const STORE_NAME = "settings.json";
@@ -17,9 +23,38 @@ async function saveBounds(bounds: WindowBounds) {
   await store.save();
 }
 
-async function loadBounds(): Promise<WindowBounds | undefined> {
+async function loadBounds(): Promise<unknown> {
   const store = await load(STORE_NAME, { defaults: {}, autoSave: false });
-  return store.get<WindowBounds>(BOUNDS_KEY);
+  return store.get(BOUNDS_KEY);
+}
+
+/**
+ * Puts the window back where it was. The position is restored only when the
+ * window would still be reachable there (the monitor may be gone); the size
+ * is restored either way.
+ */
+async function restoreBounds(bounds: WindowBounds) {
+  const win = getCurrentWindow();
+  try {
+    const [scale, monitors] = await Promise.all([
+      win.scaleFactor(),
+      availableMonitors(),
+    ]);
+    const rects = monitors.map((monitor) => ({
+      x: monitor.position.x,
+      y: monitor.position.y,
+      width: monitor.size.width,
+      height: monitor.size.height,
+    }));
+    if (isReachablePosition(bounds, scale, rects)) {
+      await win.setPosition(new LogicalPosition(bounds.x, bounds.y));
+    }
+  } catch {
+    // The window stays where the system put it.
+  }
+  await win
+    .setSize(new LogicalSize(bounds.width, bounds.height))
+    .catch(() => {});
 }
 
 // Restore must happen exactly once per process. A component-level ref resets on
@@ -42,12 +77,11 @@ export function useWindowBounds() {
 
     if (!rememberWindowBounds) return;
 
-    loadBounds().then((bounds) => {
-      if (!bounds) return;
-      const win = getCurrentWindow();
-      win.setPosition(new LogicalPosition(bounds.x, bounds.y)).catch(() => {});
-      win.setSize(new LogicalSize(bounds.width, bounds.height)).catch(() => {});
-    });
+    loadBounds()
+      .then((bounds) => {
+        if (isUsableBounds(bounds)) return restoreBounds(bounds);
+      })
+      .catch(() => {});
   }, [isInitialLoadDone, rememberWindowBounds]);
 
   // Save bounds on resize/move (debounced)
@@ -60,9 +94,12 @@ export function useWindowBounds() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(async () => {
         try {
-          await saveBounds(await readWindowBounds(win));
+          // A minimized window reports a position far off screen and no size.
+          if (await win.isMinimized()) return;
+          const bounds = await readWindowBounds(win);
+          if (isUsableBounds(bounds)) await saveBounds(bounds);
         } catch {
-          // Window may be minimized or not ready
+          // Window may be closing or not ready
         }
       }, 500);
     };
