@@ -5,17 +5,11 @@ import {
 } from "@tauri-apps/api/window";
 import { load } from "@tauri-apps/plugin-store";
 import { useEffect, useRef } from "react";
+import { readWindowBounds, type WindowBounds } from "@/lib/window-bounds";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
 const STORE_NAME = "settings.json";
 const BOUNDS_KEY = "window_bounds";
-
-interface WindowBounds {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 async function saveBounds(bounds: WindowBounds) {
   const store = await load(STORE_NAME, { defaults: {}, autoSave: true });
@@ -66,15 +60,7 @@ export function useWindowBounds() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(async () => {
         try {
-          const pos = await win.outerPosition();
-          const size = await win.outerSize();
-          const scaleFactor = await win.scaleFactor();
-          await saveBounds({
-            x: pos.x / scaleFactor,
-            y: pos.y / scaleFactor,
-            width: size.width / scaleFactor,
-            height: size.height / scaleFactor,
-          });
+          await saveBounds(await readWindowBounds(win));
         } catch {
           // Window may be minimized or not ready
         }
