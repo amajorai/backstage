@@ -4,6 +4,7 @@
 
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
+import { cueAt, projectCaptionCues } from "@/studio/ai/captions";
 import {
   drawFrame,
   type FrameSources,
@@ -137,6 +138,11 @@ export const exportProject = async (
     sources.display.durationMs
   );
 
+  // Captions are burned in with the same lines the preview shows.
+  const captions = edit.captions?.enabled
+    ? projectCaptionCues(project, edit)
+    : [];
+
   const media = await loadMedia(project, projectDir, signal);
   let sink: FrameSink | null = null;
   let jobId: string | null = null;
@@ -198,7 +204,8 @@ export const exportProject = async (
         layout,
         edit,
         frameSources,
-        frameStateAt(edit, sampler, time.sourceMs)
+        frameStateAt(edit, sampler, time.sourceMs),
+        cueAt(captions, time.outputMs)?.text ?? null
       );
       await sink.push(canvas, index);
       onProgress?.({

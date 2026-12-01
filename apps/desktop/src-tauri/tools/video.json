@@ -1,5 +1,137 @@
 {
   "schemaVersion": 1,
   "domain": "video",
-  "tools": []
+  "tools": [
+    {
+      "name": "backstage_transcribe_recording",
+      "title": "Transcribe recording",
+      "description": "Transcribe the speech of the recording open in the active video tab, on this PC (NVIDIA Parakeet TDT 0.6B v3, 25 languages). Stores the words with their times in the project, in place of an earlier transcript, and returns the word count and, unless includeText is false, the text. The first run downloads the model (640 MB to 1.2 GB), so it can take minutes.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 600000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeText": {
+            "type": "boolean",
+            "description": "Return the transcript text (default true). Long transcripts are shortened to 20000 characters."
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "When given, the call fails unless this recording is open in the active tab."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_remove_silences",
+      "title": "Remove silences",
+      "description": "Find the pauses in the speech of the recording open in the active video tab (Silero VAD, on this PC, any language) and cut them from the timeline as one step the user can undo. With preview true it only marks them on the timeline. Returns how many were cut and how much time that saved.",
+      "executor": "webview",
+      "risk": "destructive",
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "minSilenceMs": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 5000,
+            "description": "Shortest pause to cut, in ms (default 700)."
+          },
+          "paddingMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Audio kept before and after speech, in ms (default 150)."
+          },
+          "sensitivity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Higher keeps quieter speech, so fewer silences are cut (default 0.5)."
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "Only mark the silences, cut nothing (default false)."
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "When given, the call fails unless this recording is open in the active tab."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_remove_filler_words",
+      "title": "Remove filler words",
+      "description": "Find filler words (um, uh, hmm) in the recording open in the active video tab (Uhm by Desert Ant Labs, on this PC, best on English) and cut them as one step the user can undo. With preview true it only marks them. The first run downloads the model (about 51 MB).",
+      "executor": "webview",
+      "risk": "destructive",
+      "timeoutMs": 600000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preview": {
+            "type": "boolean",
+            "description": "Only mark the filler words, cut nothing (default false)."
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "When given, the call fails unless this recording is open in the active tab."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_add_captions",
+      "title": "Add captions",
+      "description": "Turn captions on (or off) for the recording open in the active video tab and set their look. Captions come from the transcript, so run backstage_transcribe_recording first. They show in the preview and are burned into the export. One step the user can undo.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Show captions (default true)."
+          },
+          "position": {
+            "type": "string",
+            "enum": ["bottom", "middle", "top"],
+            "description": "Where the captions sit."
+          },
+          "size": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 0.12,
+            "description": "Text height as a fraction of the shorter side of the video."
+          },
+          "maxWordsPerLine": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "Most words on one caption line."
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "When given, the call fails unless this recording is open in the active tab."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ]
 }

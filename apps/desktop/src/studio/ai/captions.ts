@@ -1,0 +1,137 @@
+// Captions from a transcript: words still in the video grouped into short
+// lines, timed in OUTPUT time (the edited video), so the preview, the
+// burned-in export and the SRT/VTT files all agree after cuts and speed
+// changes. Pure: unit-tested.
+
+import { speechTrackOf } from "@/studio/ai/audio-source";
+import { isWordKept, transcriptFor } from "@/studio/ai/transcript";
+import { clamp } from "@/studio/lib/math";
+import { sourceToOutputSnapped } from "@/studio/lib/timeline";
+import {
+  type CaptionSettings,
+  type Clip,
+  MAX_CAPTION_WORDS,
+  MIN_CAPTION_WORDS,
+  type StudioProject,
+  type TranscriptWord,
+  type VideoEdit,
+} from "@/studio/types";
+
+export interface CaptionCue {
+  text: string;
+  /** Output time (ms). */
+  start: number;
+  end: number;
+}
+
+/** A pause at least this long between words starts a new line (ms). */
+export const CAPTION_PAUSE_MS = 700;
+/** A line stays up this long after its last word when nothing follows (ms). */
+export const CAPTION_HOLD_MS = 400;
+/** No line is shown for less than this (ms). */
+export const MIN_CAPTION_MS = 500;
+
+const SENTENCE_END = /[.!?]["')\]]*$/;
+
+interface TimedWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * Caption lines. A line ends after `maxWordsPerLine` words, at a pause of
+ * `CAPTION_PAUSE_MS` or more (a cut that joins two distant moments is not a
+ * pause in the output, so it is judged in output time), and after a word
+ * that ends a sentence. Words that were cut out are left out.
+ */
+export const buildCaptionCues = (
+  words: readonly TranscriptWord[],
+  clips: readonly Clip[],
+  settings: Pick<CaptionSettings, "maxWordsPerLine">
+): CaptionCue[] => {
+  const maxWords = Math.round(
+    clamp(settings.maxWordsPerLine, MIN_CAPTION_WORDS, MAX_CAPTION_WORDS)
+  );
+  const timed: TimedWord[] = [];
+  for (const word of words) {
+    if (!isWordKept(word, clips)) {
+      continue;
+    }
+    const start = sourceToOutputSnapped(clips, word.start);
+    const end = Math.max(start, sourceToOutputSnapped(clips, word.end));
+    timed.push({ text: word.text, start, end });
+  }
+
+  const groups: TimedWord[][] = [];
+  let current: TimedWord[] = [];
+  for (const word of timed) {
+    const previous = current.at(-1);
+    const breakHere =
+      previous !== undefined &&
+      (current.length >= maxWords ||
+        word.start - previous.end >= CAPTION_PAUSE_MS ||
+        SENTENCE_END.test(previous.text));
+    if (breakHere) {
+      groups.push(current);
+      current = [];
+    }
+    current.push(word);
+  }
+  if (current.length > 0) {
+    groups.push(current);
+  }
+
+  const cues: CaptionCue[] = groups.map((group) => ({
+    text: group.map((word) => word.text).join(" "),
+    start: group[0].start,
+    end: (group.at(-1) as TimedWord).end,
+  }));
+  for (const [index, cue] of cues.entries()) {
+    const next = cues[index + 1];
+    const limit = next ? next.start : Number.POSITIVE_INFINITY;
+    const wanted = Math.max(
+      cue.end + CAPTION_HOLD_MS,
+      cue.start + MIN_CAPTION_MS
+    );
+    // Never into the next line, even when the engine's word times overlap.
+    cue.end = Math.max(cue.start, Math.min(wanted, limit));
+  }
+  return cues;
+};
+
+/** The cue showing at an output time, or null. Cues are sorted and disjoint. */
+export const cueAt = (
+  cues: readonly CaptionCue[],
+  outputMs: number
+): CaptionCue | null => {
+  let low = 0;
+  let high = cues.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const cue = cues[middle];
+    if (outputMs < cue.start) {
+      high = middle - 1;
+    } else if (outputMs >= cue.end) {
+      low = middle + 1;
+    } else {
+      return cue;
+    }
+  }
+  return null;
+};
+
+/**
+ * The caption lines of a project: from the transcript of its speech track,
+ * laid out on the given edit. Empty without a transcript.
+ */
+export const projectCaptionCues = (
+  project: Pick<StudioProject, "sources" | "transcripts">,
+  edit: Pick<VideoEdit, "clips" | "captions">
+): CaptionCue[] => {
+  const track = speechTrackOf(project.sources);
+  const transcript = transcriptFor(project.transcripts, track?.kind ?? null);
+  return transcript
+    ? buildCaptionCues(transcript.words, edit.clips, edit.captions)
+    : [];
+};

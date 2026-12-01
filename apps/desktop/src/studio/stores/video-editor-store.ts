@@ -17,6 +17,7 @@ import {
 import { createStore, type StoreApi, useStore } from "zustand";
 import type { RemotePeer, SessionStatus } from "@/collab/session";
 import { logger } from "@/lib/logger";
+import { replaceTranscript } from "@/studio/ai/transcript";
 import { type CursorSampler, createCursorSampler } from "@/studio/lib/cursor";
 import {
   createLocalEditEngine,
@@ -48,6 +49,7 @@ import {
   DEFAULT_ZOOM_SCALE,
   type FrameStyle,
   type StudioProject,
+  type Transcript,
   type VideoEdit,
   type ZoomSegment,
   type ZoomSettings,
@@ -160,6 +162,12 @@ export interface VideoEditorState {
   updateAudio: (patch: Partial<AudioSettings>, label?: string) => void;
   updateZoomSettings: (patch: Partial<ZoomSettings>, label?: string) => void;
   rename: (name: string) => void;
+  /**
+   * Stores a transcript in the project, in place of the one of its audio
+   * source. Saved like a rename: not an undo step, so Ctrl+Z after a long
+   * transcription never throws it away.
+   */
+  setTranscript: (transcript: Transcript) => void;
 
   // Clips
   splitAtPlayhead: () => void;
@@ -298,8 +306,8 @@ export const createVideoEditorStore = (
       try {
         const written = await saveFn(projectDir, { ...project, edit });
         const now = get();
-        const changedMeanwhile =
-          now.edit !== edit || now.project.name !== project.name;
+        // A rename or a new transcript replaces the project object.
+        const changedMeanwhile = now.edit !== edit || now.project !== project;
         set({
           project: {
             ...now.project,
@@ -517,6 +525,18 @@ export const createVideoEditorStore = (
         }
         set({
           project: { ...get().project, name: trimmed },
+          dirty: true,
+          saveState: "pending",
+        });
+        scheduleAutosave();
+      },
+      setTranscript: (transcript) => {
+        const { project } = get();
+        set({
+          project: {
+            ...project,
+            transcripts: replaceTranscript(project.transcripts, transcript),
+          },
           dirty: true,
           saveState: "pending",
         });

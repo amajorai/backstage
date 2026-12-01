@@ -11,7 +11,8 @@
 // (trims, cuts, speed changes) are applied. Zooms, cursor samples and track
 // offsets are all in source time so cutting a clip never shifts them.
 
-export const STUDIO_PROJECT_SCHEMA_VERSION = 1;
+// v2 (local AI): `transcripts` on the project and `edit.captions`.
+export const STUDIO_PROJECT_SCHEMA_VERSION = 2;
 export const CURSOR_TRACK_SCHEMA_VERSION = 1;
 
 // ---------------------------------------------------------------------------
@@ -203,6 +204,18 @@ export interface ZoomSettings {
   followCursor: number;
 }
 
+export type CaptionPosition = "bottom" | "middle" | "top";
+
+export interface CaptionSettings {
+  /** Draw captions from the transcript in the preview and the export. */
+  enabled: boolean;
+  position: CaptionPosition;
+  /** Text height as a fraction of the shorter output side, 0.02 to 0.12. */
+  size: number;
+  /** Most words on one caption line, 1 to 12. */
+  maxWordsPerLine: number;
+}
+
 export interface VideoEdit {
   frame: FrameStyle;
   clips: Clip[];
@@ -211,6 +224,43 @@ export interface VideoEdit {
   cursor: CursorSettings;
   camera: CameraSettings;
   audio: AudioSettings;
+  captions: CaptionSettings;
+}
+
+// ---------------------------------------------------------------------------
+// Transcripts (local AI)
+// ---------------------------------------------------------------------------
+
+/** The audio a transcript was made from. */
+export type SpeechSourceKind = "microphone" | "display" | "systemAudio";
+
+/** One spoken word. Times are SOURCE time in milliseconds. */
+export interface TranscriptWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface TranscriptModel {
+  /**
+   * Engine that made the transcript, e.g. `parakeet-tdt-0.6b-v3`. Kept so
+   * transcripts of different engines can sit side by side.
+   */
+  engine: string;
+  /** Model name as the engine reports it. */
+  name: string;
+  version: string;
+}
+
+export interface Transcript {
+  /** Which audio of the project was transcribed. One transcript per source. */
+  source: SpeechSourceKind;
+  model: TranscriptModel;
+  /** ISO time of the run. */
+  createdAt: string;
+  /** Language code when the engine reports one. */
+  language?: string;
+  words: TranscriptWord[];
 }
 
 export interface StudioProject {
@@ -222,6 +272,11 @@ export interface StudioProject {
   kind: "recording" | "imported";
   sources: StudioSources;
   edit: VideoEdit;
+  /**
+   * Transcripts made on this PC, at most one per audio source. Optional so
+   * code that creates a project need not know about it; every read fills it.
+   */
+  transcripts?: Transcript[];
 }
 
 // ---------------------------------------------------------------------------
@@ -272,6 +327,18 @@ export const DEFAULT_ZOOM_SETTINGS: ZoomSettings = {
   followCursor: 0.6,
 };
 
+export const MIN_CAPTION_SIZE = 0.02;
+export const MAX_CAPTION_SIZE = 0.12;
+export const MIN_CAPTION_WORDS = 1;
+export const MAX_CAPTION_WORDS = 12;
+
+export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
+  enabled: false,
+  position: "bottom",
+  size: 0.05,
+  maxWordsPerLine: 6,
+};
+
 export const createDefaultEdit = (durationMs: number): VideoEdit => ({
   frame: { ...DEFAULT_FRAME_STYLE },
   clips: [
@@ -287,6 +354,7 @@ export const createDefaultEdit = (durationMs: number): VideoEdit => ({
   cursor: { ...DEFAULT_CURSOR_SETTINGS },
   camera: { ...DEFAULT_CAMERA_SETTINGS },
   audio: { ...DEFAULT_AUDIO_SETTINGS },
+  captions: { ...DEFAULT_CAPTION_SETTINGS },
 });
 
 // ---------------------------------------------------------------------------
@@ -296,8 +364,20 @@ export const createDefaultEdit = (durationMs: number): VideoEdit => ({
 type Versioned = { schemaVersion: number } & Record<string, unknown>;
 type Migration = (data: Versioned) => Versioned;
 
-// Add `1: migrateV1ToV2` here when the project schema changes.
-const PROJECT_MIGRATIONS: Record<number, Migration> = {};
+/**
+ * v1 to v2: projects gain `transcripts` (none yet) and `edit.captions`
+ * (filled with the defaults by `migrateStudioProject`). Nothing is renamed or
+ * dropped; a `transcripts` value that is already there is kept.
+ */
+const migrateProjectV1ToV2: Migration = (data) => ({
+  ...data,
+  schemaVersion: 2,
+  transcripts: Array.isArray(data.transcripts) ? data.transcripts : [],
+});
+
+const PROJECT_MIGRATIONS: Record<number, Migration> = {
+  1: migrateProjectV1ToV2,
+};
 const CURSOR_MIGRATIONS: Record<number, Migration> = {};
 
 /** Exported for tests; the app goes through `migrateStudioProject`. */
@@ -358,6 +438,9 @@ export const migrateStudioProject = (data: unknown): StudioProject => {
   const edit: Partial<VideoEdit> = migrated.edit ?? {};
   return {
     ...migrated,
+    transcripts: Array.isArray(migrated.transcripts)
+      ? migrated.transcripts
+      : [],
     edit: {
       // Keep keys this version does not know, so a same-schema file written
       // by a later build round-trips without losing them.
@@ -372,6 +455,7 @@ export const migrateStudioProject = (data: unknown): StudioProject => {
       cursor: { ...defaults.cursor, ...edit.cursor },
       camera: { ...defaults.camera, ...edit.camera },
       audio: { ...defaults.audio, ...edit.audio },
+      captions: { ...defaults.captions, ...edit.captions },
     },
   };
 };

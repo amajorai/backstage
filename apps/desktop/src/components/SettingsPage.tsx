@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { sileo } from "sileo";
+import { LocalAiSettings } from "@/components/settings/LocalAiSettings";
 import { McpBridgeSettings } from "@/components/settings/McpBridgeSettings";
 import {
   getSeasonDisplayEmoji,
@@ -1089,6 +1090,7 @@ function AiSettings() {
     <div className="space-y-6">
       <h2 className="pl-2 font-semibold text-lg">AI</h2>
       <GeminiKeySection hasKey={hasGeminiKey} onKeyChange={setHasGeminiKey} />
+      <LocalAiSettings />
       {experimentalFeaturesEnabled && <EmbeddingSettings />}
       <ProcessingSettings hasGeminiKey={hasGeminiKey} />
       {experimentalFeaturesEnabled && <AgentSettings />}

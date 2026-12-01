@@ -11,6 +11,7 @@
 // (`requestVideoFrameCallback` when present, `seeked` otherwise), so it never
 // shows a stale frame.
 
+import { type CaptionCue, cueAt } from "@/studio/ai/captions";
 import {
   drawFrame,
   type FrameSources,
@@ -111,6 +112,8 @@ export class VideoPlayer {
   private readonly display: FrameCallbackVideo;
   private readonly camera: HTMLVideoElement | null = null;
   private backgroundImage: HTMLImageElement | null = null;
+  /** Caption lines in output time (from the transcript and the edit). */
+  private captions: readonly CaptionCue[] = [];
 
   private edit: VideoEdit;
   private outputMs = 0;
@@ -216,6 +219,15 @@ export class VideoPlayer {
       height,
       Math.min(width, height)
     );
+  }
+
+  /** Sets the caption lines (output time). Repaints while paused. */
+  setCaptions(cues: readonly CaptionCue[]): void {
+    if (cues === this.captions) {
+      return;
+    }
+    this.captions = cues;
+    this.requestDraw();
   }
 
   /** Call when the edit changes. Repaints at once, also while paused. */
@@ -596,6 +608,9 @@ export class VideoPlayer {
       this.media.capture
     );
     const state = frameStateAt(this.edit, this.sampler, sourceMs);
-    drawFrame(context, layout, this.edit, sources, state);
+    const caption = this.edit.captions?.enabled
+      ? (cueAt(this.captions, this.outputMs)?.text ?? null)
+      : null;
+    drawFrame(context, layout, this.edit, sources, state, caption);
   }
 }
