@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { APP_DATA_DIR, installFakeTauri } from "@/test-support/fake-tauri";
+import { installFakeTauri } from "@/test-support/fake-tauri";
+import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 import { until } from "@/test-support/until";
 
 const fake = await installFakeTauri();

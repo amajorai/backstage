@@ -4,7 +4,8 @@ import {
   installFakeBrowser,
   sourceImage,
 } from "@/test-support/fake-browser";
-import { APP_DATA_DIR, installFakeTauri } from "@/test-support/fake-tauri";
+import { installFakeTauri } from "@/test-support/fake-tauri";
+import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 import { until } from "@/test-support/until";
 
 const browser = installFakeBrowser();
