@@ -1,78 +1,23 @@
+import { afterEach, describe, expect, test } from "bun:test";
 import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  test,
-} from "bun:test";
+  decodeDataUrl as decode,
+  installFakeBrowser,
+  sourceImage,
+} from "@/test-support/fake-browser";
 import { APP_DATA_DIR, installFakeTauri } from "@/test-support/fake-tauri";
 
 const fake = await installFakeTauri();
+const browser = installFakeBrowser();
 const storage = await import("@/lib/thumbnail-storage");
 
 const THUMBS = `${APP_DATA_DIR}/thumbnails`;
 const TRASH = `${APP_DATA_DIR}/trash`;
 
-// A tiny stand-in for <img> and <canvas>: the "image" size comes from the
-// data URL (data:...;size=WxH,... for sources) and the "WebP" a canvas
-// encodes holds the canvas size as text ("WxH"), so the test can read back
-// what was drawn and the fake <img> can open it again.
-let webpSupported = true;
-const SIZE_IN_URL = /size=(\d+)x(\d+)/;
-const SIZE_TEXT = /^(\d+)x(\d+)$/;
-class FakeImage {
-  height = 0;
-  onerror: (() => void) | null = null;
-  onload: (() => void) | null = null;
-  width = 0;
-  set src(url: string) {
-    const match =
-      SIZE_IN_URL.exec(url) ?? SIZE_TEXT.exec(atob(url.split(",")[1] ?? ""));
-    queueMicrotask(() => {
-      if (!match) {
-        this.onerror?.();
-        return;
-      }
-      this.width = Number(match[1]);
-      this.height = Number(match[2]);
-      this.onload?.();
-    });
-  }
-}
-const fakeDocument = {
-  createElement: () => {
-    const canvas = {
-      width: 0,
-      height: 0,
-      getContext: () => ({ drawImage: () => undefined }),
-      toDataURL: (type: string) =>
-        webpSupported
-          ? `data:${type};base64,${btoa(`${canvas.width}x${canvas.height}`)}`
-          : `data:image/png;base64,${btoa("png")}`,
-    };
-    return canvas;
-  },
-};
-const globals = globalThis as Record<string, unknown>;
-const saved = { Image: globals.Image, document: globals.document };
-beforeAll(() => {
-  globals.Image = FakeImage;
-  globals.document = fakeDocument;
-});
-afterAll(() => {
-  globals.Image = saved.Image;
-  globals.document = saved.document;
-});
 afterEach(() => {
   fake.reset();
-  webpSupported = true;
+  browser.reset();
 });
 
-const sourceImage = (w: number, h: number) =>
-  `data:image/png;size=${w}x${h};base64,AAAA`;
-const decode = (dataUrl: string | null) =>
-  dataUrl ? atob(dataUrl.split(",")[1] ?? "") : null;
 const fileText = (path: string) => fake.readText(path);
 
 describe("saveThumbnail", () => {
@@ -93,7 +38,7 @@ describe("saveThumbnail", () => {
   });
 
   test("refuses to store an image the canvas could not encode as WebP", async () => {
-    webpSupported = false;
+    browser.webpSupported = false;
     await expect(
       storage.saveThumbnail("t", sourceImage(10, 10))
     ).rejects.toThrow("Failed to encode image as WebP");

@@ -54,6 +54,8 @@ export interface FakeTauri {
   restart(): void;
   /** Called before every SQL statement; throw to make it fail. */
   sqlFault: ((query: string) => void) | null;
+  /** Called before every key value store call; throw to make it fail. */
+  storeFault: ((operation: string, name: string) => void) | null;
   /** The SQLite database behind `Database.load(path)`. */
   sqlite(path: string): SqliteDatabase;
   /** What each store file holds on disk (written by `save` or autosave). */
@@ -82,6 +84,7 @@ function createState(): FakeTauri {
     files: new Map(),
     fsFault: null,
     sqlFault: null,
+    storeFault: null,
     storeFiles: new Map(),
     readText: (path) => {
       const bytes = state.files.get(normalize(path));
@@ -108,6 +111,7 @@ function createState(): FakeTauri {
       state.dirs.add(APP_DATA_DIR);
       state.fsFault = null;
       state.sqlFault = null;
+      state.storeFault = null;
       state.storeFiles.clear();
       live.clear();
       for (const db of sqliteByPath.values()) {
@@ -357,6 +361,20 @@ interface LoadOptions {
 }
 
 function storeApi(state: FakeTauri) {
+  /** Runs `storeFault` before each call of a store handle. */
+  const withFault = <T extends Record<string, (...args: never[]) => unknown>>(
+    name: string,
+    api: T
+  ): T => {
+    const result: Record<string, unknown> = {};
+    for (const [operation, fn] of Object.entries(api)) {
+      result[operation] = (...args: never[]) => {
+        state.storeFault?.(operation, name);
+        return fn(...args);
+      };
+    }
+    return result as T;
+  };
   const live = liveStores.get(state) as Map<string, Map<string, unknown>>;
   const persist = (name: string, values: Map<string, unknown>) => {
     state.storeFiles.set(
@@ -380,40 +398,45 @@ function storeApi(state: FakeTauri) {
         persist(name, map);
       }
     };
-    return asyncApi({
-      get: (key: string) => cloneValue(map.get(key)),
-      has: (key: string) => map.has(key),
-      set: (key: string, value: unknown) => {
-        map.set(key, cloneValue(value));
-        changed();
-      },
-      delete: (key: string) => {
-        const had = map.delete(key);
-        changed();
-        return had;
-      },
-      clear: () => {
-        map.clear();
-        changed();
-      },
-      keys: () => [...map.keys()],
-      values: () => [...map.values()].map(cloneValue),
-      entries: () =>
-        [...map].map(([k, v]) => [k, cloneValue(v)] as [string, unknown]),
-      length: () => map.size,
-      save: () => persist(name, map),
-      reload: () => {
-        const saved = state.storeFiles.get(name);
-        map.clear();
-        for (const [k, v] of saved ?? []) {
-          map.set(k, cloneValue(v));
-        }
-      },
-      close: () => undefined,
-    });
+    return asyncApi(
+      withFault(name, {
+        get: (key: string) => cloneValue(map.get(key)),
+        has: (key: string) => map.has(key),
+        set: (key: string, value: unknown) => {
+          map.set(key, cloneValue(value));
+          changed();
+        },
+        delete: (key: string) => {
+          const had = map.delete(key);
+          changed();
+          return had;
+        },
+        clear: () => {
+          map.clear();
+          changed();
+        },
+        keys: () => [...map.keys()],
+        values: () => [...map.values()].map(cloneValue),
+        entries: () =>
+          [...map].map(([k, v]) => [k, cloneValue(v)] as [string, unknown]),
+        length: () => map.size,
+        save: () => persist(name, map),
+        reload: () => {
+          const saved = state.storeFiles.get(name);
+          map.clear();
+          for (const [k, v] of saved ?? []) {
+            map.set(k, cloneValue(v));
+          }
+        },
+        close: () => undefined,
+      })
+    );
   };
   return asyncApi({
-    load: (name: string, options?: LoadOptions) => open(name, options),
+    load: (name: string, options?: LoadOptions) => {
+      state.storeFault?.("load", name);
+      return open(name, options);
+    },
     getStore: (name: string) =>
       live.has(name) ? open(name, { autoSave: false }) : null,
   });
