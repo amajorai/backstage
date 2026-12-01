@@ -15,12 +15,24 @@ import { writeFile } from "@tauri-apps/plugin-fs";
 import { CheckSquare2, Layers, Loader2, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
+import { ExportOutputOptions } from "@/components/export-output-options";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
+import {
+  ANIMATED_FORMATS,
+  type ExportFormat,
+  formatPageSelection,
+  getOutputSize,
+  getResolutionPresets,
+  IMAGE_FORMATS,
+  type PixelRatio,
+  parsePageRange,
+} from "@/lib/export-options";
+import { canvasToBytes, renderPageForExport } from "@/lib/export-render";
 import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { exportCanvasFramesToMp4 } from "@/lib/video-encoder";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { type Layer, useEditorStore } from "@/stores/use-editor-store";
 import {
   type ThumbnailItem,
   useGalleryStore,
@@ -33,142 +45,7 @@ interface ExportDialogProps {
   useCurrentEditorState?: boolean;
 }
 
-type ImageFormat = "png" | "jpeg" | "webp";
-type AnimatedFormat = "gif" | "mp4";
-type AllFormat = ImageFormat | AnimatedFormat;
 type Resolution = string;
-
-function getResolutionPresets(
-  width: number,
-  height: number
-): { value: string; label: string }[] {
-  const ratio = width / height;
-  const base = [{ value: "original", label: "Original" }];
-  const custom = [{ value: "custom", label: "Custom" }];
-
-  if (Math.abs(ratio - 16 / 9) < 0.05) {
-    return [
-      ...base,
-      { value: "3840x2160", label: "3840 × 2160 (4K)" },
-      { value: "1920x1080", label: "1920 × 1080 (1080p)" },
-      { value: "1280x720", label: "1280 × 720 (720p)" },
-      { value: "854x480", label: "854 × 480 (480p)" },
-      ...custom,
-    ];
-  }
-  if (Math.abs(ratio - 9 / 16) < 0.05) {
-    return [
-      ...base,
-      { value: "2160x3840", label: "2160 × 3840 (4K)" },
-      { value: "1080x1920", label: "1080 × 1920 (1080p)" },
-      { value: "720x1280", label: "720 × 1280 (720p)" },
-      { value: "480x854", label: "480 × 854 (480p)" },
-      ...custom,
-    ];
-  }
-  if (Math.abs(ratio - 1) < 0.05) {
-    return [
-      ...base,
-      { value: "2048x2048", label: "2048 × 2048 (2K)" },
-      { value: "1080x1080", label: "1080 × 1080" },
-      { value: "720x720", label: "720 × 720" },
-      { value: "480x480", label: "480 × 480" },
-      ...custom,
-    ];
-  }
-  if (Math.abs(ratio - 4 / 3) < 0.05) {
-    return [
-      ...base,
-      { value: "1440x1080", label: "1440 × 1080" },
-      { value: "1280x960", label: "1280 × 960" },
-      { value: "960x720", label: "960 × 720" },
-      ...custom,
-    ];
-  }
-  if (Math.abs(ratio - 3 / 4) < 0.05) {
-    return [
-      ...base,
-      { value: "1080x1440", label: "1080 × 1440" },
-      { value: "960x1280", label: "960 × 1280" },
-      { value: "720x960", label: "720 × 960" },
-      ...custom,
-    ];
-  }
-  if (Math.abs(ratio - 21 / 9) < 0.05) {
-    return [
-      ...base,
-      { value: "3440x1440", label: "3440 × 1440 (Ultrawide)" },
-      { value: "2560x1080", label: "2560 × 1080" },
-      ...custom,
-    ];
-  }
-  return [...base, ...custom];
-}
-
-const FORMATS: { value: ImageFormat; label: string; mime: string }[] = [
-  { value: "png", label: "PNG", mime: "image/png" },
-  { value: "jpeg", label: "JPEG", mime: "image/jpeg" },
-  { value: "webp", label: "WebP", mime: "image/webp" },
-];
-
-const ANIMATED_FORMATS: {
-  value: AnimatedFormat;
-  label: string;
-  mime: string;
-}[] = [
-  { value: "gif", label: "GIF", mime: "image/gif" },
-  { value: "mp4", label: "MP4", mime: "video/mp4" },
-];
-
-const parsePageRange = (input: string, totalPages: number): number[] => {
-  const indices = new Set<number>();
-  const parts = input.split(",");
-
-  for (const part of parts) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-
-    if (trimmed.includes("-")) {
-      const [startStr, endStr] = trimmed.split("-");
-      const start = Number.parseInt(startStr, 10);
-      const end = Number.parseInt(endStr, 10);
-
-      if (!(isNaN(start) || isNaN(end))) {
-        const s = Math.max(1, Math.min(start, end));
-        const e = Math.min(totalPages, Math.max(start, end));
-
-        for (let i = s; i <= e; i++) {
-          indices.add(i - 1);
-        }
-      }
-    } else {
-      const page = Number.parseInt(trimmed, 10);
-      if (!isNaN(page) && page >= 1 && page <= totalPages) {
-        indices.add(page - 1);
-      }
-    }
-  }
-  return Array.from(indices).sort((a, b) => a - b);
-};
-
-// JPEG has no alpha: transparent pixels would encode as black. Paint white
-// under everything already drawn, like Canva (B38).
-const applyJpegMatte = (canvas: HTMLCanvasElement): void => {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalCompositeOperation = "destination-over";
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.restore();
-};
-
-const formatPageSelection = (indices: number[]): string => {
-  if (indices.length === 0) return "";
-  // Simple comma separated list for now
-  return indices.map((i) => i + 1).join(", ");
-};
 
 export function ExportDialog({
   thumbnail,
@@ -178,7 +55,9 @@ export function ExportDialog({
 }: ExportDialogProps) {
   const isBatchMode = !!thumbnails && thumbnails.length > 1;
   const primaryThumbnail = thumbnail ?? thumbnails?.[0];
-  const [format, setFormat] = useState<AllFormat>("png");
+  const [format, setFormat] = useState<ExportFormat>("png");
+  const [pixelRatio, setPixelRatio] = useState<PixelRatio>(1);
+  const [transparentBackground, setTransparentBackground] = useState(false);
   const [resolution, setResolution] = useState<Resolution>("original");
   const [customWidth, setCustomWidth] = useState(1920);
   const [customHeight, setCustomHeight] = useState(1080);
@@ -388,7 +267,7 @@ export function ExportDialog({
     try {
       let exportPath = "";
       let dirPath = "";
-      const formatInfo = FORMATS.find((f) => f.value === format)!;
+      const formatInfo = IMAGE_FORMATS.find((f) => f.value === format)!;
       const dims = getFinalDimensions();
 
       if (isSingleFile) {
@@ -418,10 +297,6 @@ export function ExportDialog({
         dirPath = dirResult;
       }
 
-      const canvas = document.createElement("canvas");
-      canvas.width = dims.width;
-      canvas.height = dims.height;
-
       const toastId = isSingleFile
         ? sileo.show({ title: "Exporting...", type: "loading", duration: null })
         : sileo.show({
@@ -431,15 +306,11 @@ export function ExportDialog({
           });
       exportToastId = toastId;
 
-      // Prepare canvas context once
-      const ctx = canvas.getContext("2d")!;
-
-      // Calculate scale if rendering at different resolution
-      const sourceW = originalDimensions.width || dims.width;
-      const sourceH = originalDimensions.height || dims.height;
-      const scaleX = dims.width / sourceW;
-      const scaleY = dims.height / sourceH;
-      const needsScaling = scaleX !== 1 || scaleY !== 1;
+      const sourceSize = {
+        width: originalDimensions.width || dims.width,
+        height: originalDimensions.height || dims.height,
+      };
+      const outputSize = getOutputSize(dims, pixelRatio);
 
       for (let i = 0; i < indicesToExport.length; i++) {
         const pageIndex = indicesToExport[i];
@@ -454,11 +325,6 @@ export function ExportDialog({
           } as any);
         }
 
-        if (needsScaling) {
-          ctx.save();
-          ctx.scale(scaleX, scaleY);
-        }
-
         const layersToRender =
           layerScope === "single"
             ? [page.layers[selectedLayerIndex]].filter(Boolean)
@@ -467,12 +333,13 @@ export function ExportDialog({
                   selectedLayerIndices.has(i)
                 )
               : page.layers;
-        await renderLayersToCanvas(layersToRender, sourceW, sourceH, canvas);
-
-        if (needsScaling) {
-          ctx.restore();
-        }
-        if (format === "jpeg") applyJpegMatte(canvas);
+        const canvas = await renderPageForExport({
+          layers: layersToRender,
+          sourceSize,
+          outputSize,
+          format,
+          transparentBackground,
+        });
 
         let exportBytes: Uint8Array;
         if (upscaleEnabled && format !== "gif" && format !== "mp4") {
@@ -523,24 +390,17 @@ export function ExportDialog({
             .getContext("2d")!
             .drawImage(upscaledImg, 0, 0, outW, outH);
 
-          // Encode to target format
-          const reencoded = await new Promise<Blob>((resolve) => {
-            upscaledCanvas.toBlob(
-              (b) => resolve(b!),
-              formatInfo.mime,
-              format === "png" ? undefined : quality / 100
-            );
-          });
-          exportBytes = new Uint8Array(await reencoded.arrayBuffer());
+          exportBytes = await canvasToBytes(
+            upscaledCanvas,
+            formatInfo.mime,
+            quality / 100
+          );
         } else {
-          const blob = await new Promise<Blob>((resolve) => {
-            canvas.toBlob(
-              (b) => resolve(b!),
-              formatInfo.mime,
-              format === "png" ? undefined : quality / 100
-            );
-          });
-          exportBytes = new Uint8Array(await blob.arrayBuffer());
+          exportBytes = await canvasToBytes(
+            canvas,
+            formatInfo.mime,
+            quality / 100
+          );
         }
 
         let filePath = exportPath;
@@ -585,6 +445,8 @@ export function ExportDialog({
     upscaleScale,
     upscaleModel,
     currentPageIndex,
+    pixelRatio,
+    transparentBackground,
   ]);
 
   // Animated export handler for GIF/MP4
@@ -822,7 +684,7 @@ export function ExportDialog({
       type: "loading",
       duration: null,
     });
-    const formatInfo = FORMATS.find((f) => f.value === format)!;
+    const formatInfo = IMAGE_FORMATS.find((f) => f.value === format)!;
 
     try {
       for (let i = 0; i < thumbnails.length; i++) {
@@ -837,65 +699,45 @@ export function ExportDialog({
         const srcW = thumb.canvasWidth || originalDimensions.width;
         const srcH = thumb.canvasHeight || originalDimensions.height;
 
-        let exportW: number;
-        let exportH: number;
-        if (resolution === "original") {
-          exportW = srcW;
-          exportH = srcH;
-        } else {
-          const fixed = getFinalDimensions();
-          exportW = fixed.width;
-          exportH = fixed.height;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = exportW;
-        canvas.height = exportH;
-        const ctx = canvas.getContext("2d")!;
-
-        const scaleX = exportW / srcW;
-        const scaleY = exportH / srcH;
-
-        if (scaleX !== 1 || scaleY !== 1) {
-          ctx.save();
-          ctx.scale(scaleX, scaleY);
-        }
-
+        const sourceSize = { width: srcW, height: srcH };
+        const outputSize = getOutputSize(
+          resolution === "original" ? sourceSize : getFinalDimensions(),
+          pixelRatio
+        );
         const data = await loadLayerDataForId(thumb.id);
-        if (data && data.length > 0) {
-          const firstPage =
-            "layers" in data[0] ? (data[0] as any).layers : data;
-          await renderLayersToCanvas(firstPage, srcW, srcH, canvas);
-        } else {
-          const url = await loadFullImageForId(thumb.id);
-          if (url) {
-            const img = new Image();
-            img.src = url;
-            await new Promise((r) => {
-              img.onload = r;
-            });
-            ctx.drawImage(img, 0, 0, srcW, srcH);
-          }
+        const hasLayers = !!data && data.length > 0;
+        let layers: Layer[] = [];
+        if (hasLayers) {
+          layers = "layers" in data[0] ? (data[0] as any).layers : data;
         }
-
-        if (scaleX !== 1 || scaleY !== 1) {
-          ctx.restore();
-        }
-        if (format === "jpeg") applyJpegMatte(canvas);
-
-        const blob = await new Promise<Blob>((resolve) => {
-          canvas.toBlob(
-            (b) => resolve(b!),
-            formatInfo.mime,
-            format === "png" ? undefined : quality / 100
-          );
+        // No layers saved: an empty page, then the flat image drawn on it
+        const canvas = await renderPageForExport({
+          layers,
+          sourceSize,
+          outputSize,
+          format,
+          transparentBackground,
         });
-
-        const buffer = await blob.arrayBuffer();
+        const url = hasLayers ? null : await loadFullImageForId(thumb.id);
+        if (url) {
+          const img = new Image();
+          img.src = url;
+          await new Promise((r) => {
+            img.onload = r;
+          });
+          canvas
+            .getContext("2d")
+            ?.drawImage(img, 0, 0, outputSize.width, outputSize.height);
+        }
+        const bytes = await canvasToBytes(
+          canvas,
+          formatInfo.mime,
+          quality / 100
+        );
         const safeName = thumb.name.replace(/[/\\?%*:|"<>]/g, "_");
         await writeFile(
           `${dirResult.replace(/[\\/]$/, "")}/${safeName}.${format}`,
-          new Uint8Array(buffer)
+          bytes
         );
       }
 
@@ -923,6 +765,8 @@ export function ExportDialog({
     loadFullImageForId,
     originalDimensions,
     onClose,
+    pixelRatio,
+    transparentBackground,
   ]);
 
   return (
@@ -1224,7 +1068,7 @@ export function ExportDialog({
           <div>
             <label className="mb-2 block font-medium text-sm">Format</label>
             <div className="flex flex-wrap gap-2">
-              {FORMATS.map((f) => (
+              {IMAGE_FORMATS.map((f) => (
                 <Button
                   className={cn(
                     format === f.value
@@ -1322,6 +1166,15 @@ export function ExportDialog({
               </div>
             </div>
           )}
+
+          <ExportOutputOptions
+            format={format}
+            onPixelRatioChange={setPixelRatio}
+            onTransparentBackgroundChange={setTransparentBackground}
+            outputSize={getOutputSize(getFinalDimensions(), pixelRatio)}
+            pixelRatio={pixelRatio}
+            transparentBackground={transparentBackground}
+          />
 
           {/* Quality (for JPEG/WebP) */}
           {(format === "jpeg" || format === "webp") && (
