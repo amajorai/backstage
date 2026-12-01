@@ -1,0 +1,222 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { installFakeTauri } from "@/test-support/fake-tauri";
+
+const fake = await installFakeTauri();
+const { closeDb, getDb, getSqliteSchemaVersion } = await import("@/lib/db");
+
+const DB_PATH = "sqlite:gallery.db";
+const LATEST = 10;
+
+const sqlite = () => fake.sqlite(DB_PATH);
+const userVersion = () =>
+  (sqlite().query("PRAGMA user_version").get() as { user_version: number })
+    .user_version;
+const tables = () =>
+  (
+    sqlite()
+      .query(
+        "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+      )
+      .all() as { name: string }[]
+  ).map((row) => row.name);
+const columns = (table: string) =>
+  (
+    sqlite().query(`PRAGMA table_info(${table})`).all() as { name: string }[]
+  ).map((row) => row.name);
+const loads = () =>
+  fake.calls.filter((call) => call.command === "plugin:sql|load").length;
+
+afterEach(async () => {
+  await closeDb();
+  fake.reset();
+});
+
+const ALL_TABLES = [
+  "ai_projects",
+  "archive_folders",
+  "folders",
+  "project_revisions",
+  "recordings",
+  "thumbnails",
+  "trash",
+  "yt_collection_items",
+  "yt_collections",
+  "yt_favourites",
+  "yt_thumbnail_history",
+];
+
+describe("getDb on a new install", () => {
+  test("creates every table and index and stamps the latest schema version", async () => {
+    await getDb();
+    expect(tables()).toEqual(ALL_TABLES);
+    expect(userVersion()).toBe(LATEST);
+    expect(columns("thumbnails")).toEqual([
+      "id",
+      "name",
+      "createdAt",
+      "updatedAt",
+      "canvasWidth",
+      "canvasHeight",
+      "folderId",
+      "archivedAt",
+      "archiveFolderId",
+    ]);
+    expect(columns("folders")).toEqual([
+      "id",
+      "name",
+      "createdAt",
+      "sortOrder",
+      "isCharacterSet",
+      "color",
+    ]);
+    const indexes = (
+      sqlite()
+        .query("SELECT name FROM sqlite_master WHERE type = 'index'")
+        .all() as { name: string }[]
+    ).map((row) => row.name);
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        "idx_project_revisions_projectId",
+        "idx_yt_collection_items_videoId",
+        "idx_yt_thumbnail_history_videoId",
+        "idx_recordings_deletedAt",
+      ])
+    );
+    expect(await getSqliteSchemaVersion()).toBe(LATEST);
+  });
+
+  test("opens the database once, also when callers race on first use", async () => {
+    const [a, b, c] = await Promise.all([getDb(), getDb(), getDb()]);
+    expect(a).toBe(b);
+    expect(b).toBe(c);
+    expect(await getDb()).toBe(a);
+    expect(loads()).toBe(1);
+  });
+
+  test("closeDb lets the next getDb open a fresh connection", async () => {
+    const first = await getDb();
+    await closeDb();
+    const second = await getDb();
+    expect(second).not.toBe(first);
+    expect(loads()).toBe(2);
+  });
+});
+
+describe("getDb on an existing install", () => {
+  test("an install from before version tracking keeps its columns and rows", async () => {
+    // user_version 0, yet the tables and some later columns already exist.
+    sqlite().run(
+      "CREATE TABLE thumbnails (id TEXT PRIMARY KEY, name TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL DEFAULT 0, canvasWidth INTEGER, canvasHeight INTEGER, folderId TEXT, archivedAt INTEGER)"
+    );
+    sqlite().run(
+      "CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, createdAt INTEGER NOT NULL, sortOrder INTEGER NOT NULL DEFAULT 0)"
+    );
+    sqlite().run(
+      "INSERT INTO thumbnails (id, name, createdAt, folderId, archivedAt) VALUES ('t1', 'Kept', 5, 'f1', 9)"
+    );
+    sqlite().run(
+      "INSERT INTO folders (id, name, createdAt, sortOrder) VALUES ('f1', 'Folder', 1, 3)"
+    );
+
+    await getDb();
+
+    expect(userVersion()).toBe(LATEST);
+    expect(tables()).toEqual(ALL_TABLES);
+    expect(columns("thumbnails")).toContain("archiveFolderId");
+    expect(columns("folders")).toEqual(
+      expect.arrayContaining(["isCharacterSet", "color"])
+    );
+    expect(sqlite().query("SELECT * FROM thumbnails").all()).toEqual([
+      {
+        id: "t1",
+        name: "Kept",
+        createdAt: 5,
+        updatedAt: 0,
+        canvasWidth: null,
+        canvasHeight: null,
+        folderId: "f1",
+        archivedAt: 9,
+        archiveFolderId: null,
+      },
+    ]);
+    expect(sqlite().query("SELECT * FROM folders").all()).toEqual([
+      {
+        id: "f1",
+        name: "Folder",
+        createdAt: 1,
+        sortOrder: 3,
+        isCharacterSet: 0,
+        color: null,
+      },
+    ]);
+  });
+
+  test("a version 9 install only gains the recordings table", async () => {
+    await getDb();
+    await closeDb();
+    sqlite().run("DROP TABLE recordings");
+    sqlite().run("PRAGMA user_version = 9");
+    sqlite().run(
+      "INSERT INTO ai_projects (id, name, createdAt, updatedAt) VALUES ('p', 'Project', 1, 2)"
+    );
+
+    await getDb();
+
+    expect(userVersion()).toBe(LATEST);
+    expect(tables()).toContain("recordings");
+    expect(sqlite().query("SELECT id FROM ai_projects").all()).toEqual([
+      { id: "p" },
+    ]);
+  });
+
+  test("an install already at the latest version runs no migration statement", async () => {
+    sqlite().run(`PRAGMA user_version = ${LATEST}`);
+    const statements: string[] = [];
+    fake.sqlFault = (query) => {
+      statements.push(query.trim());
+    };
+    await getDb();
+    expect(statements.some((q) => q.startsWith("BEGIN"))).toBe(false);
+    expect(statements.some((q) => q.includes("CREATE TABLE"))).toBe(false);
+  });
+
+  test("a database from a newer app version is opened as is, never downgraded", async () => {
+    sqlite().run("PRAGMA user_version = 42");
+    await getDb();
+    expect(userVersion()).toBe(42);
+    expect(tables()).toEqual([]);
+    expect(await getSqliteSchemaVersion()).toBe(42);
+  });
+});
+
+describe("getDb when a migration fails", () => {
+  test("rolls every step back, closes the handle and retries on the next call", async () => {
+    fake.sqlFault = (query) => {
+      if (query.includes("CREATE TABLE IF NOT EXISTS recordings")) {
+        throw new Error("disk I/O error");
+      }
+    };
+
+    await expect(getDb()).rejects.toThrow("disk I/O error");
+
+    expect(userVersion()).toBe(0);
+    expect(tables()).toEqual([]);
+    expect(
+      fake.calls.filter((call) => call.command === "plugin:sql|close")
+    ).toHaveLength(1);
+
+    fake.sqlFault = null;
+    await getDb();
+    expect(userVersion()).toBe(LATEST);
+    expect(tables()).toEqual(ALL_TABLES);
+  });
+
+  test("an ALTER TABLE error other than a duplicate column is not swallowed", async () => {
+    // Version 1 claims the base tables exist, but they do not, so the
+    // version 2 ALTER TABLE fails with "no such table".
+    sqlite().run("PRAGMA user_version = 1");
+    await expect(getDb()).rejects.toThrow("no such table");
+    expect(userVersion()).toBe(1);
+    expect(tables()).toEqual([]);
+  });
+});

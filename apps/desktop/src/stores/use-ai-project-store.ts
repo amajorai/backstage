@@ -113,12 +113,13 @@ export const useAiProjectStore = create<AiProjectStore>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    const updatedNodes = [...openGraph.nodes, newNode];
-    const positions = computeTreeLayout(updatedNodes);
-    for (const n of updatedNodes) {
-      const pos = positions.get(n.id);
-      if (pos) n.position = pos;
-    }
+    const nodes = [...openGraph.nodes, newNode];
+    const positions = computeTreeLayout(nodes);
+    // New node objects, so the previous graph snapshot keeps its positions.
+    const updatedNodes = nodes.map((n) => ({
+      ...n,
+      position: positions.get(n.id) ?? n.position,
+    }));
 
     const updatedGraph: AiProjectGraph = {
       schemaVersion: 1,
