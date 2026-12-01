@@ -12,10 +12,11 @@ import {
 import { Slider } from "@repo/ui/slider";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { CheckSquare2, Layers, Loader2, Square, X } from "lucide-react";
+import { CheckSquare2, Layers, Loader2, Square } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
 import { ExportChoiceButton } from "@/components/export-choice-button";
+import { ExportDialogFrame } from "@/components/export-dialog-frame";
 import { ExportOutputOptions } from "@/components/export-output-options";
 import {
   ExportUpscaleOptions,
@@ -23,11 +24,7 @@ import {
   type UpscaleScale,
 } from "@/components/export-upscale-options";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
-import {
-  fileInFolder,
-  pagePath,
-  safeFileStem,
-} from "@/lib/export-file-name";
+import { fileInFolder, pagePath, safeFileStem } from "@/lib/export-file-name";
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
 import {
   ANIMATED_FORMATS,
@@ -823,477 +820,455 @@ export function ExportDialog({
     transparentBackground,
   ]);
 
-  return (
-    <div
-      className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/80 backdrop-blur-sm"
-      onClick={onClose}
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
-    >
-      <div
-        className="w-100 rounded-xl border border-border bg-card"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={() => {}}
+  const footer = (
+    <>
+      <Button
+        onClick={() => {
+          sounds.click();
+          onClose();
+        }}
+        variant="ghost"
       >
-        <div className="flex items-center justify-between border-border border-b px-5 py-4">
-          <h2 className="font-semibold text-lg">
-            {isBatchMode
-              ? `Export ${thumbnails!.length} Thumbnails`
-              : "Export Image"}
-          </h2>
-          <Button
-            onClick={() => {
-              sounds.click();
-              onClose();
-            }}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <X className="size-4" />
-          </Button>
-        </div>
+        Cancel
+      </Button>
+      <Button
+        disabled={
+          isExporting ||
+          (!isBatchMode &&
+            (isLoadingImage ||
+              !fullImageUrl ||
+              (exportScope === "custom" && selectedIndices.length === 0) ||
+              (layerScope === "select" && selectedLayerIndices.size === 0)))
+        }
+        onClick={() => {
+          sounds.download();
+          if (isBatchMode) {
+            handleMultiThumbnailExport();
+          } else if (
+            hasAnimatedLayers &&
+            (format === "gif" || format === "mp4")
+          ) {
+            handleExportAnimated();
+          } else {
+            handleExportBatch();
+          }
+        }}
+      >
+        {isExporting
+          ? "Exporting..."
+          : isBatchMode
+            ? `Export ${thumbnails!.length} Thumbnails`
+            : exportScope === "current"
+              ? "Export"
+              : `Export (${exportScope === "all" ? pages?.length || 1 : selectedIndices.length})`}
+      </Button>
+    </>
+  );
 
-        <div className="space-y-4 p-5">
-          {/* Batch preview grid */}
-          {isBatchMode ? (
-            <div className="grid grid-cols-4 gap-2 rounded-lg bg-muted/30 p-3">
-              {thumbnails!.slice(0, 8).map((t) => (
-                <div
-                  className="aspect-video overflow-hidden rounded bg-muted"
-                  key={t.id}
-                >
-                  {t.previewUrl && (
-                    <img
-                      alt={t.name}
-                      className="h-full w-full object-cover"
-                      src={t.previewUrl}
-                    />
-                  )}
-                </div>
-              ))}
-              {thumbnails!.length > 8 && (
-                <div className="flex aspect-video items-center justify-center rounded bg-muted text-muted-foreground text-xs">
-                  +{thumbnails!.length - 8} more
-                </div>
+  return (
+    <ExportDialogFrame
+      footer={footer}
+      onClose={onClose}
+      title={
+        isBatchMode ? `Export ${thumbnails!.length} Thumbnails` : "Export Image"
+      }
+    >
+      {/* Batch preview grid */}
+      {isBatchMode ? (
+        <div className="grid grid-cols-4 gap-2 rounded-lg bg-muted/30 p-3">
+          {thumbnails!.slice(0, 8).map((t) => (
+            <div
+              className="aspect-video overflow-hidden rounded bg-muted"
+              key={t.id}
+            >
+              {t.previewUrl && (
+                <img
+                  alt={t.name}
+                  className="h-full w-full object-cover"
+                  src={t.previewUrl}
+                />
               )}
             </div>
-          ) : (
-            /* Single thumbnail preview */
-            <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-black">
-              {isLoadingImage ? (
-                <Loader2 className="size-8 animate-spin text-muted-foreground" />
-              ) : fullImageUrl ? (
-                <img
-                  alt={primaryThumbnail?.name}
-                  className="h-full w-full object-contain"
-                  src={fullImageUrl}
-                />
-              ) : (
-                <span className="text-muted-foreground text-sm">
-                  Failed to load image
-                </span>
-              )}
+          ))}
+          {thumbnails!.length > 8 && (
+            <div className="flex aspect-video items-center justify-center rounded bg-muted text-muted-foreground text-xs">
+              +{thumbnails!.length - 8} more
             </div>
           )}
+        </div>
+      ) : (
+        /* Single thumbnail preview */
+        <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-black">
+          {isLoadingImage ? (
+            <Loader2 className="size-8 animate-spin text-muted-foreground" />
+          ) : fullImageUrl ? (
+            <img
+              alt={primaryThumbnail?.name}
+              className="h-full w-full object-contain"
+              src={fullImageUrl}
+            />
+          ) : (
+            <span className="text-muted-foreground text-sm">
+              Failed to load image
+            </span>
+          )}
+        </div>
+      )}
 
-          {/* Pages Info & Selection (single mode only) */}
-          {!isBatchMode && pages && pages.length > 1 && (
-            <div className="space-y-3 rounded-lg bg-muted/40 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-medium text-sm">Export Scope</h3>
-                  <p className="text-muted-foreground text-xs">
-                    {pages.length} slides detected
-                  </p>
-                </div>
+      {/* Pages Info & Selection (single mode only) */}
+      {!isBatchMode && pages && pages.length > 1 && (
+        <div className="space-y-3 rounded-lg bg-muted/40 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-medium text-sm">Export Scope</h3>
+              <p className="text-muted-foreground text-xs">
+                {pages.length} slides detected
+              </p>
+            </div>
+          </div>
+
+          <RadioGroup
+            className="flex flex-row gap-2"
+            onValueChange={(v) => {
+              const scope = v as "current" | "all" | "custom";
+              setExportScope(scope);
+              if (scope === "all") {
+                const all = pages.map((_, i) => i);
+                setSelectedIndices(all);
+                setCustomRange(formatPageSelection(all));
+              }
+            }}
+            value={exportScope}
+          >
+            <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
+              <RadioGroupItem id="scope-current" value="current" />
+              <Label
+                className="cursor-pointer font-normal text-xs"
+                htmlFor="scope-current"
+              >
+                {currentPageScopeLabel(currentPageIndex)}
+              </Label>
+            </div>
+            <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
+              <RadioGroupItem id="scope-all" value="all" />
+              <Label
+                className="cursor-pointer font-normal text-xs"
+                htmlFor="scope-all"
+              >
+                All Slides
+              </Label>
+            </div>
+            <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
+              <RadioGroupItem id="scope-custom" value="custom" />
+              <Label
+                className="cursor-pointer font-normal text-xs"
+                htmlFor="scope-custom"
+              >
+                Custom Range
+              </Label>
+            </div>
+          </RadioGroup>
+
+          {exportScope === "custom" && (
+            <div className="fade-in slide-in-from-top-2 animate-in space-y-3 pt-2 duration-200">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Page Range</Label>
+                <Input
+                  className="h-8 bg-background"
+                  onChange={(e) => {
+                    setCustomRange(e.target.value);
+                    setSelectedIndices(
+                      parsePageRange(e.target.value, pages.length)
+                    );
+                  }}
+                  placeholder="e.g. 1-3, 5, 8"
+                  value={customRange}
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Enter page numbers separated by commas (e.g. "1, 3, 5") or
+                  ranges (e.g. "1-5")
+                </p>
               </div>
 
+              <div className="space-y-1.5">
+                <Label className="text-xs">Select Pages</Label>
+                <div className="flex flex-wrap gap-1.5 rounded-md border border-input bg-background/30 p-2">
+                  {pages.map((_, i) => (
+                    <div
+                      className={cn(
+                        "flex size-6 cursor-pointer items-center justify-center rounded text-xs transition-colors",
+                        selectedIndices.includes(i)
+                          ? "bg-primary font-medium text-primary-foreground shadow-sm"
+                          : "bg-muted text-muted-foreground hover:bg-muted/80"
+                      )}
+                      key={i}
+                      onClick={() => {
+                        sounds.click();
+                        const newSet = new Set(selectedIndices);
+                        if (newSet.has(i)) {
+                          newSet.delete(i);
+                        } else {
+                          newSet.add(i);
+                        }
+                        const newIndices = Array.from(newSet).sort(
+                          (a, b) => a - b
+                        );
+                        setSelectedIndices(newIndices);
+                        setCustomRange(formatPageSelection(newIndices));
+                      }}
+                    >
+                      {i + 1}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Layer scope (one page, image and document formats) */}
+      {pages &&
+        layerPage !== null &&
+        !isAnimatedFormat(format) &&
+        (() => {
+          const layerList = pages[layerPage]?.layers ?? [];
+          if (layerList.length <= 1) return null;
+          return (
+            <div className="space-y-3 rounded-lg bg-muted/40 p-4">
+              <h3 className="font-medium text-sm">Layer Export</h3>
               <RadioGroup
                 className="flex flex-row gap-2"
                 onValueChange={(v) => {
-                  const scope = v as "current" | "all" | "custom";
-                  setExportScope(scope);
-                  if (scope === "all") {
-                    const all = pages.map((_, i) => i);
-                    setSelectedIndices(all);
-                    setCustomRange(formatPageSelection(all));
+                  const scope = v as LayerScope;
+                  setLayerScope(scope);
+                  if (scope === "select") {
+                    setSelectedLayerIndices(
+                      new Set(layerList.map((_: any, i: number) => i))
+                    );
                   }
                 }}
-                value={exportScope}
+                value={layerScope}
               >
                 <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                  <RadioGroupItem id="scope-current" value="current" />
+                  <RadioGroupItem id="layer-composite" value="composite" />
                   <Label
-                    className="cursor-pointer font-normal text-xs"
-                    htmlFor="scope-current"
+                    className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
+                    htmlFor="layer-composite"
                   >
-                    {currentPageScopeLabel(currentPageIndex)}
+                    <Layers className="size-3 shrink-0" />
+                    All layers
                   </Label>
                 </div>
                 <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                  <RadioGroupItem id="scope-all" value="all" />
+                  <RadioGroupItem id="layer-single" value="single" />
                   <Label
-                    className="cursor-pointer font-normal text-xs"
-                    htmlFor="scope-all"
+                    className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
+                    htmlFor="layer-single"
                   >
-                    All Slides
+                    <Square className="size-3 shrink-0" />
+                    Single
                   </Label>
                 </div>
                 <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                  <RadioGroupItem id="scope-custom" value="custom" />
+                  <RadioGroupItem id="layer-select" value="select" />
                   <Label
-                    className="cursor-pointer font-normal text-xs"
-                    htmlFor="scope-custom"
+                    className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
+                    htmlFor="layer-select"
                   >
-                    Custom Range
+                    <CheckSquare2 className="size-3 shrink-0" />
+                    Pick layers
                   </Label>
                 </div>
               </RadioGroup>
-
-              {exportScope === "custom" && (
-                <div className="fade-in slide-in-from-top-2 animate-in space-y-3 pt-2 duration-200">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Page Range</Label>
-                    <Input
-                      className="h-8 bg-background"
-                      onChange={(e) => {
-                        setCustomRange(e.target.value);
-                        setSelectedIndices(
-                          parsePageRange(e.target.value, pages.length)
-                        );
-                      }}
-                      placeholder="e.g. 1-3, 5, 8"
-                      value={customRange}
-                    />
-                    <p className="text-[10px] text-muted-foreground">
-                      Enter page numbers separated by commas (e.g. "1, 3, 5") or
-                      ranges (e.g. "1-5")
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Select Pages</Label>
-                    <div className="flex flex-wrap gap-1.5 rounded-md border border-input bg-background/30 p-2">
-                      {pages.map((_, i) => (
-                        <div
-                          className={cn(
-                            "flex size-6 cursor-pointer items-center justify-center rounded text-xs transition-colors",
-                            selectedIndices.includes(i)
-                              ? "bg-primary font-medium text-primary-foreground shadow-sm"
-                              : "bg-muted text-muted-foreground hover:bg-muted/80"
-                          )}
-                          key={i}
-                          onClick={() => {
-                            sounds.click();
-                            const newSet = new Set(selectedIndices);
-                            if (newSet.has(i)) {
-                              newSet.delete(i);
-                            } else {
-                              newSet.add(i);
-                            }
-                            const newIndices = Array.from(newSet).sort(
-                              (a, b) => a - b
-                            );
-                            setSelectedIndices(newIndices);
-                            setCustomRange(formatPageSelection(newIndices));
-                          }}
-                        >
-                          {i + 1}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+              {layerScope === "single" && (
+                <Select
+                  onValueChange={(v) => setSelectedLayerIndex(Number(v))}
+                  value={String(selectedLayerIndex)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {layerList[selectedLayerIndex]?.name ||
+                        `Layer ${selectedLayerIndex + 1}`}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {layerList.map((layer: any, i: number) => (
+                      <SelectItem key={layer.id ?? i} value={String(i)}>
+                        {layer.name || `Layer ${i + 1}`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {layerScope === "select" && (
+                <div className="space-y-1 rounded-md border border-border bg-background/30 p-2">
+                  {layerList.map((layer: any, i: number) => (
+                    <label
+                      className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-muted"
+                      key={layer.id ?? i}
+                    >
+                      <input
+                        checked={selectedLayerIndices.has(i)}
+                        className="accent-primary"
+                        onChange={(e) => {
+                          const next = new Set(selectedLayerIndices);
+                          if (e.target.checked) {
+                            next.add(i);
+                          } else {
+                            next.delete(i);
+                          }
+                          setSelectedLayerIndices(next);
+                        }}
+                        type="checkbox"
+                      />
+                      <span className="text-xs">
+                        {layer.name || `Layer ${i + 1}`}
+                      </span>
+                    </label>
+                  ))}
                 </div>
               )}
             </div>
-          )}
+          );
+        })()}
 
-          {/* Layer scope (one page, image and document formats) */}
-          {pages &&
-            layerPage !== null &&
-            !isAnimatedFormat(format) &&
-            (() => {
-              const layerList = pages[layerPage]?.layers ?? [];
-              if (layerList.length <= 1) return null;
-              return (
-                <div className="space-y-3 rounded-lg bg-muted/40 p-4">
-                  <h3 className="font-medium text-sm">Layer Export</h3>
-                  <RadioGroup
-                    className="flex flex-row gap-2"
-                    onValueChange={(v) => {
-                      const scope = v as LayerScope;
-                      setLayerScope(scope);
-                      if (scope === "select") {
-                        setSelectedLayerIndices(
-                          new Set(layerList.map((_: any, i: number) => i))
-                        );
-                      }
-                    }}
-                    value={layerScope}
+      {/* Format */}
+      <div>
+        <label className="mb-2 block font-medium text-sm">Format</label>
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            IMAGE_FORMATS,
+            isBatchMode ? [] : DOCUMENT_FORMATS,
+            hasAnimatedLayers ? ANIMATED_FORMATS : [],
+          ]
+            .filter((group) => group.length > 0)
+            .map((group, i) => (
+              <Fragment key={group[0].value}>
+                {i > 0 && <div className="h-6 w-px bg-border" />}
+                {group.map((f) => (
+                  <ExportChoiceButton
+                    key={f.value}
+                    onSelect={() => setFormat(f.value)}
+                    selected={format === f.value}
                   >
-                    <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                      <RadioGroupItem id="layer-composite" value="composite" />
-                      <Label
-                        className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
-                        htmlFor="layer-composite"
-                      >
-                        <Layers className="size-3 shrink-0" />
-                        All layers
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                      <RadioGroupItem id="layer-single" value="single" />
-                      <Label
-                        className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
-                        htmlFor="layer-single"
-                      >
-                        <Square className="size-3 shrink-0" />
-                        Single
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                      <RadioGroupItem id="layer-select" value="select" />
-                      <Label
-                        className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
-                        htmlFor="layer-select"
-                      >
-                        <CheckSquare2 className="size-3 shrink-0" />
-                        Pick layers
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                  {layerScope === "single" && (
-                    <Select
-                      onValueChange={(v) => setSelectedLayerIndex(Number(v))}
-                      value={String(selectedLayerIndex)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue>
-                          {layerList[selectedLayerIndex]?.name ||
-                            `Layer ${selectedLayerIndex + 1}`}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {layerList.map((layer: any, i: number) => (
-                          <SelectItem key={layer.id ?? i} value={String(i)}>
-                            {layer.name || `Layer ${i + 1}`}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  {layerScope === "select" && (
-                    <div className="space-y-1 rounded-md border border-border bg-background/30 p-2">
-                      {layerList.map((layer: any, i: number) => (
-                        <label
-                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-muted"
-                          key={layer.id ?? i}
-                        >
-                          <input
-                            checked={selectedLayerIndices.has(i)}
-                            className="accent-primary"
-                            onChange={(e) => {
-                              const next = new Set(selectedLayerIndices);
-                              if (e.target.checked) {
-                                next.add(i);
-                              } else {
-                                next.delete(i);
-                              }
-                              setSelectedLayerIndices(next);
-                            }}
-                            type="checkbox"
-                          />
-                          <span className="text-xs">
-                            {layer.name || `Layer ${i + 1}`}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-          {/* Format */}
-          <div>
-            <label className="mb-2 block font-medium text-sm">Format</label>
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                IMAGE_FORMATS,
-                isBatchMode ? [] : DOCUMENT_FORMATS,
-                hasAnimatedLayers ? ANIMATED_FORMATS : [],
-              ]
-                .filter((group) => group.length > 0)
-                .map((group, i) => (
-                  <Fragment key={group[0].value}>
-                    {i > 0 && <div className="h-6 w-px bg-border" />}
-                    {group.map((f) => (
-                      <ExportChoiceButton
-                        key={f.value}
-                        onSelect={() => setFormat(f.value)}
-                        selected={format === f.value}
-                      >
-                        {f.label}
-                      </ExportChoiceButton>
-                    ))}
-                  </Fragment>
+                    {f.label}
+                  </ExportChoiceButton>
                 ))}
-            </div>
-            {hasAnimatedLayers && (format === "gif" || format === "mp4") && (
-              <p className="mt-2 text-muted-foreground text-xs">
-                Animated export will capture all frames from animated layers
-              </p>
-            )}
-          </div>
-
-          {/* Resolution */}
-          <div>
-            <label className="mb-2 block font-medium text-sm">Resolution</label>
-            <Select
-              onValueChange={(v) => setResolution(v as Resolution)}
-              value={resolution}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue>
-                  {resolutionPresets.find((r) => r.value === resolution)?.label}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {resolutionPresets.map((r) => (
-                  <SelectItem key={r.value} value={r.value}>
-                    {r.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Custom Resolution */}
-          {resolution === "custom" && (
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label className="mb-1 block text-muted-foreground text-xs">
-                  Width
-                </label>
-                <input
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                  onChange={(e) => setCustomWidth(Number(e.target.value))}
-                  type="number"
-                  value={customWidth}
-                />
-              </div>
-              <div className="flex-1">
-                <label className="mb-1 block text-muted-foreground text-xs">
-                  Height
-                </label>
-                <input
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                  onChange={(e) => setCustomHeight(Number(e.target.value))}
-                  type="number"
-                  value={customHeight}
-                />
-              </div>
-            </div>
-          )}
-
-          <ExportOutputOptions
-            format={format}
-            onPixelRatioChange={setPixelRatio}
-            onTransparentBackgroundChange={setTransparentBackground}
-            outputSize={getOutputSize(getFinalDimensions(), pixelRatio)}
-            pixelRatio={pixelRatio}
-            transparentBackground={transparentBackground}
-          />
-
-          {/* Quality (JPEG, WebP, and PDF pages embedded as JPEG) */}
-          {supportsQuality(format) && (
-            <div>
-              <label className="mb-2 flex justify-between font-medium text-sm">
-                <span>Quality</span>
-                <span className="text-muted-foreground">{quality}%</span>
-              </label>
-              <Slider
-                max={100}
-                min={10}
-                onValueChange={(vals) => setQuality(vals[0])}
-                step={1}
-                value={[quality]}
-              />
-            </div>
-          )}
-
-          {/* FPS (for GIF/MP4) */}
-          {(format === "gif" || format === "mp4") && (
-            <div>
-              <label className="mb-2 flex justify-between font-medium text-sm">
-                <span>Frame Rate</span>
-                <span className="text-muted-foreground">{fps} fps</span>
-              </label>
-              <Slider
-                max={30}
-                min={5}
-                onValueChange={(vals) => setFps(vals[0])}
-                step={5}
-                value={[fps]}
-              />
-            </div>
-          )}
-
-          {/* Upscale (static formats only, not batch animated) */}
-          {!isBatchMode && isImageFormat(format) && (
-            <ExportUpscaleOptions
-              enabled={upscaleEnabled}
-              model={upscaleModel}
-              onEnabledChange={setUpscaleEnabled}
-              onModelChange={setUpscaleModel}
-              onScaleChange={setUpscaleScale}
-              scale={upscaleScale}
-            />
-          )}
+              </Fragment>
+            ))}
         </div>
-
-        <div className="flex justify-end gap-3 border-border border-t px-5 py-4">
-          <Button
-            onClick={() => {
-              sounds.click();
-              onClose();
-            }}
-            variant="ghost"
-          >
-            Cancel
-          </Button>
-          <Button
-            disabled={
-              isExporting ||
-              (!isBatchMode &&
-                (isLoadingImage ||
-                  !fullImageUrl ||
-                  (exportScope === "custom" && selectedIndices.length === 0) ||
-                  (layerScope === "select" && selectedLayerIndices.size === 0)))
-            }
-            onClick={() => {
-              sounds.download();
-              if (isBatchMode) {
-                handleMultiThumbnailExport();
-              } else if (
-                hasAnimatedLayers &&
-                (format === "gif" || format === "mp4")
-              ) {
-                handleExportAnimated();
-              } else {
-                handleExportBatch();
-              }
-            }}
-          >
-            {isExporting
-              ? "Exporting..."
-              : isBatchMode
-                ? `Export ${thumbnails!.length} Thumbnails`
-                : exportScope === "current"
-                  ? "Export"
-                  : `Export (${exportScope === "all" ? pages?.length || 1 : selectedIndices.length})`}
-          </Button>
-        </div>
+        {hasAnimatedLayers && (format === "gif" || format === "mp4") && (
+          <p className="mt-2 text-muted-foreground text-xs">
+            Animated export will capture all frames from animated layers
+          </p>
+        )}
       </div>
-    </div>
+
+      {/* Resolution */}
+      <div>
+        <label className="mb-2 block font-medium text-sm">Resolution</label>
+        <Select
+          onValueChange={(v) => setResolution(v as Resolution)}
+          value={resolution}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue>
+              {resolutionPresets.find((r) => r.value === resolution)?.label}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {resolutionPresets.map((r) => (
+              <SelectItem key={r.value} value={r.value}>
+                {r.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Custom Resolution */}
+      {resolution === "custom" && (
+        <div className="flex gap-3">
+          <div className="flex-1">
+            <label className="mb-1 block text-muted-foreground text-xs">
+              Width
+            </label>
+            <input
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              onChange={(e) => setCustomWidth(Number(e.target.value))}
+              type="number"
+              value={customWidth}
+            />
+          </div>
+          <div className="flex-1">
+            <label className="mb-1 block text-muted-foreground text-xs">
+              Height
+            </label>
+            <input
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              onChange={(e) => setCustomHeight(Number(e.target.value))}
+              type="number"
+              value={customHeight}
+            />
+          </div>
+        </div>
+      )}
+
+      <ExportOutputOptions
+        format={format}
+        onPixelRatioChange={setPixelRatio}
+        onTransparentBackgroundChange={setTransparentBackground}
+        outputSize={getOutputSize(getFinalDimensions(), pixelRatio)}
+        pixelRatio={pixelRatio}
+        transparentBackground={transparentBackground}
+      />
+
+      {/* Quality (JPEG, WebP, and PDF pages embedded as JPEG) */}
+      {supportsQuality(format) && (
+        <div>
+          <label className="mb-2 flex justify-between font-medium text-sm">
+            <span>Quality</span>
+            <span className="text-muted-foreground">{quality}%</span>
+          </label>
+          <Slider
+            max={100}
+            min={10}
+            onValueChange={(vals) => setQuality(vals[0])}
+            step={1}
+            value={[quality]}
+          />
+        </div>
+      )}
+
+      {/* FPS (for GIF/MP4) */}
+      {(format === "gif" || format === "mp4") && (
+        <div>
+          <label className="mb-2 flex justify-between font-medium text-sm">
+            <span>Frame Rate</span>
+            <span className="text-muted-foreground">{fps} fps</span>
+          </label>
+          <Slider
+            max={30}
+            min={5}
+            onValueChange={(vals) => setFps(vals[0])}
+            step={5}
+            value={[fps]}
+          />
+        </div>
+      )}
+
+      {/* Upscale (static formats only, not batch animated) */}
+      {!isBatchMode && isImageFormat(format) && (
+        <ExportUpscaleOptions
+          enabled={upscaleEnabled}
+          model={upscaleModel}
+          onEnabledChange={setUpscaleEnabled}
+          onModelChange={setUpscaleModel}
+          onScaleChange={setUpscaleScale}
+          scale={upscaleScale}
+        />
+      )}
+    </ExportDialogFrame>
   );
 }
