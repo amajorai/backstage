@@ -283,6 +283,32 @@ describe("B35 adjustments: export pixels equal the canvas pixels", () => {
   });
 });
 
+describe("B35 export processes pixels at the canvas density", () => {
+  test("a 1x export of a photo with twice the box's pixels composites at 2x, like the canvas", async () => {
+    restoreDom = installFakeDom(
+      new Map([
+        ["img:pattern", { width: 8, height: 8, pixels: patternPixels(8, 8) }],
+      ])
+    );
+    const sizes: number[][] = [];
+    const canvas = new FakeCanvas(4, 4);
+    await renderLayersToCanvas(
+      [image({ adjustments: { ...DEFAULT_ADJUSTMENTS, sharpen: 1 } })],
+      4,
+      4,
+      canvas.asElement(),
+      {
+        loadFonts: noFonts,
+        createCanvas: (w, h) => {
+          sizes.push([w, h]);
+          return new FakeCanvas(w, h).asElement();
+        },
+      }
+    );
+    expect(sizes).toEqual([[8, 8]]);
+  });
+});
+
 describe("B36 export waits for fonts", () => {
   test("no text is measured or drawn before the fonts have loaded", async () => {
     const releases: (() => void)[] = [];

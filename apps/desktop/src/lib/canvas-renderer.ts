@@ -7,6 +7,7 @@ import {
 import {
   type CompositeLayer,
   type CreateCanvas,
+  canvasCompositeDensity,
   composeImageLayer,
   getImageShadow,
   type ShadowSpec,
@@ -284,14 +285,25 @@ const drawBitmap = (
   const scaleX = base.sx * (layer.scaleX || 1);
   const scaleY = base.sy * (layer.scaleY || 1);
   const size = sourceSize(bitmap);
+  const compositeLayer = toCompositeLayer(layer);
+  // Process at the density the canvas uses (the bitmap's own, capped), or the
+  // output's when that is finer, so sharpen and blur act on the same pixels
+  const density =
+    size.width > 0 && size.height > 0
+      ? Math.max(
+          Math.abs(scaleX),
+          Math.abs(scaleY),
+          canvasCompositeDensity(compositeLayer, size.width, size.height)
+        )
+      : 1;
   const composite =
     size.width > 0 && size.height > 0 && layer.width > 0 && layer.height > 0
       ? composeImageLayer(
           bitmap,
           size.width,
           size.height,
-          toCompositeLayer(layer),
-          Math.max(Math.abs(scaleX), Math.abs(scaleY)),
+          compositeLayer,
+          density,
           createCanvas
         )
       : null;
