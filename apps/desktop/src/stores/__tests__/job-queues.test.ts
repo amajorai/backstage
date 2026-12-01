@@ -191,7 +191,7 @@ describe("auto rename queue", () => {
     await settled(queue);
 
     expect(queue().map((i) => i.status)).toEqual(["error", "done"]);
-    expect(queue()[0]?.error).toContain("Image not found");
+    expect(queue()[0]?.error).toBe("Image not found");
     expect(renamed).toEqual([["b", "Named"]]);
   });
 
@@ -247,7 +247,9 @@ describe("background removal queue", () => {
     await settled(queue);
 
     expect(queue()[0]?.status).toBe("error");
-    expect(queue()[0]?.error).toContain("Gemini API key not set");
+    expect(queue()[0]?.error).toBe(
+      "Gemini API key not set. Add it in Settings → API Keys."
+    );
     expect(added).toEqual([]);
     expect(toasts).toEqual([
       { title: "Gemini API key not set. Add it in Settings → API Keys." },
@@ -264,7 +266,7 @@ describe("background removal queue", () => {
       status: "error",
       operation: "remove-bg",
     });
-    expect(queue()[0]?.error).toContain("Image data not found");
+    expect(queue()[0]?.error).toBe("Image data not found in file storage");
     expect(gemini.requests).toEqual([]);
   });
 });
