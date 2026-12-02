@@ -48,7 +48,20 @@ futures-util = { version = "0.3", optional = true }
 # excluded, the app falls back to Gemini embeddings at runtime.
 # `fastembed` pulls `ort` transitively, so both must be optional under the
 # feature, otherwise `ort` is dragged back in.
-ort = { version = "2.0.0-rc.12", features = ["download-binaries"], optional = true }
+# Default features minus `copy-dylibs`, which only the `bria` feature turns on
+# (below). That feature puts DirectML.dll next to the build outputs, but
+# ort-sys rc.12 finds the target folder by walking up from OUT_DIR, and the
+# build-dir layout of Cargo 1.100 moved OUT_DIR, so its build script panics.
+# The standard installers never carried that copy (the bundle holds only
+# backstage.exe), so they load DirectML.dll from Windows either way.
+ort = { version = "2.0.0-rc.12", default-features = false, features = [
+  "std",
+  "ndarray",
+  "tracing",
+  "download-binaries",
+  "tls-native",
+  "api-24",
+], optional = true }
 image = { version = "0.25", optional = true }
 # Local image + text embeddings: nomic-embed-vision-v1.5 / nomic-embed-text-v1.5,
 # both 768-dim and aligned. Pins ort =2.0.0-rc.12, matching the version above.
@@ -67,7 +80,10 @@ default = ["local-embeddings"]
 # Local, offline embeddings via fastembed/ONNX. Excluded on builds for targets
 # without an ort prebuilt (e.g. macOS Intel) via `--no-default-features`.
 local-embeddings = ["dep:fastembed", "dep:ort"]
-bria = ["dep:futures-util", "dep:image"]
+# Bria background removal ships its own DirectML.dll (tauri.bria.windows.conf.json
+# bundles target/release/DirectML.dll), which `copy-dylibs` puts there. Needs
+# Rust below 1.100 until ort moves past rc.12 (see the `ort` line above).
+bria = ["dep:futures-util", "dep:image", "ort?/copy-dylibs"]
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
