@@ -12,12 +12,13 @@ import {
 import { Slider } from "@repo/ui/slider";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { CheckSquare2, Layers, Loader2, Square } from "lucide-react";
+import { CheckSquare2, Layers, Square } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
 import { ExportChoiceButton } from "@/components/export-choice-button";
 import { ExportDialogFrame } from "@/components/export-dialog-frame";
 import { ExportOutputOptions } from "@/components/export-output-options";
+import { ExportPreview } from "@/components/export-preview";
 import {
   ExportUpscaleOptions,
   UPSCALE_MODELS,
@@ -45,6 +46,7 @@ import {
   selectLayers,
   selectPageIndices,
   supportsQuality,
+  wantsTransparentBackground,
 } from "@/lib/export-options";
 import { canvasToBytes, renderPageForExport } from "@/lib/export-render";
 import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
@@ -897,22 +899,14 @@ export function ExportDialog({
           )}
         </div>
       ) : (
-        /* Single thumbnail preview */
-        <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-black">
-          {isLoadingImage ? (
-            <Loader2 className="size-8 animate-spin text-muted-foreground" />
-          ) : fullImageUrl ? (
-            <img
-              alt={primaryThumbnail?.name}
-              className="h-full w-full object-contain"
-              src={fullImageUrl}
-            />
-          ) : (
-            <span className="text-muted-foreground text-sm">
-              Failed to load image
-            </span>
-          )}
-        </div>
+        <ExportPreview
+          alt={primaryThumbnail?.name}
+          imageUrl={fullImageUrl}
+          layers={pages?.[currentPageIndex]?.layers ?? null}
+          loading={isLoadingImage}
+          size={originalDimensions}
+          transparent={wantsTransparentBackground(format, transparentBackground)}
+        />
       )}
 
       {/* Pages Info & Selection (single mode only) */}
