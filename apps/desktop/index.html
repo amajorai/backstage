@@ -4,8 +4,33 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>youtube.pub</title>
+    <title>Backstage</title>
+    <script>
+    "use strict";
+    // Paint the saved theme on the first frame. Without this, light-theme
+    // users see a dark window until settings finish loading. The key is
+    // written by use-app-settings-store.
+    (() => {
+      let theme = "dark";
+      try {
+        theme = localStorage.getItem("backstage:theme") || "dark";
+      } catch {}
+      const dark =
+        theme === "system"
+          ? window.matchMedia("(prefers-color-scheme: dark)").matches
+          : theme !== "light";
+      document.documentElement.classList.toggle("dark", dark);
+    })();
+    </script>
     <style>
+    /* Window colour before the stylesheet arrives, so launch never flashes
+       white. Matches --muted in both themes. */
+    html {
+      background: #f5f5f5;
+    }
+    html.dark {
+      background: #161616;
+    }
     #feedback-button {
       display: none !important;
     }

@@ -13,7 +13,6 @@ import {
   Download,
   FolderOpen,
   FolderPlus,
-  Loader2,
   PaintBucket,
   Pencil,
   Trash2,
@@ -72,7 +71,9 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
 }: ThumbnailGridItemProps) {
   const showFolderBadges = useAppSettingsStore((s) => s.showFolderBadges);
   const isSelectionMode = useSelectionStore((s) => s.isSelectionMode);
-  const selectedIds = useSelectionStore((s) => s.selectedIds);
+  // Subscribe to this tile's own selected flag, not the whole set, so ticking
+  // one tile re-renders one tile instead of the entire grid.
+  const isSelected = useSelectionStore((s) => s.selectedIds.has(thumbnail.id));
   const toggleSelection = useSelectionStore((s) => s.toggleSelection);
   const duplicateThumbnail = useGalleryStore((s) => s.duplicateThumbnail);
   const loadPreviewForId = useGalleryStore((s) => s.loadPreviewForId);
@@ -84,6 +85,9 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
     thumbnail.previewUrl || cachedPreviewUrl || null
   );
   const [isLoadingPreview, setIsLoadingPreview] = useState(!previewUrl);
+  // Fade the image in once it has decoded; stays true across later preview
+  // updates so a re-saved project does not flash.
+  const [imageReady, setImageReady] = useState(false);
 
   const toggleSelectionMode = useSelectionStore((s) => s.toggleSelectionMode);
 
@@ -162,7 +166,6 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
     onThumbnailClick,
   ]);
 
-  const isSelected = selectedIds.has(thumbnail.id);
   const folderForBadge =
     showFolderBadges && thumbnail.folderId
       ? (folders.find((f) => f.id === thumbnail.folderId) ?? null)
@@ -188,6 +191,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
             e.dataTransfer.dropEffect = "move";
           }}
           onDragStart={(e) => {
+            const { selectedIds } = useSelectionStore.getState();
             const ids =
               isSelectionMode && selectedIds.has(thumbnail.id)
                 ? Array.from(selectedIds)
@@ -237,15 +241,18 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
           }}
         >
           {isLoadingPreview ? (
-            <div className="flex h-full w-full items-center justify-center bg-muted">
-              <Loader2 className="size-6 animate-spin text-muted-foreground" />
-            </div>
+            // A calm placeholder instead of a spinner per tile: a freshly
+            // scrolled grid used to be a wall of spinners.
+            <div className="h-full w-full animate-pulse bg-muted" />
           ) : previewUrl ? (
             <img
               alt={thumbnail.name}
-              className="h-full w-full object-cover"
+              className={`bs-checker h-full w-full object-cover transition-opacity duration-300 ease-out ${
+                imageReady ? "opacity-100" : "opacity-0"
+              }`}
               decoding="async"
               loading="lazy"
+              onLoad={() => setImageReady(true)}
               src={previewUrl}
             />
           ) : (

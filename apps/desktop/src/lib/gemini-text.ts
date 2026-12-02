@@ -6,7 +6,7 @@ import {
   type Part,
   type Tool,
 } from "@google/generative-ai";
-import { getEmojiExamplesForPrompt, searchIcons } from "./icon-resolver";
+import { loadIconResolver } from "./icon-resolver-lazy";
 
 const GEMINI_JSON_REGEX = /```json\n([\s\S]*?)\n```/;
 const GEMINI_CODE_BLOCK_REGEX = /```\n([\s\S]*?)\n```/;
@@ -103,11 +103,12 @@ interface ToolArgs {
 }
 
 // Execute tools locally
-function executeToolCall(
+async function executeToolCall(
   name: string,
   args: ToolArgs
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   if (name === "search_icons") {
+    const { searchIcons } = await loadIconResolver();
     const results = searchIcons(args.query);
     return {
       results: results.map((r) => ({ name: r.name, library: r.library })),
@@ -126,7 +127,7 @@ async function handleToolCalls(
     if (functionCalls && functionCalls.length > 0) {
       const parts: Part[] = [];
       for (const call of functionCalls) {
-        const result = executeToolCall(call.name, call.args as ToolArgs);
+        const result = await executeToolCall(call.name, call.args as ToolArgs);
         parts.push({
           functionResponse: {
             name: call.name,
@@ -169,6 +170,7 @@ export async function generateCarouselKonvaFull(
       ? "choose appropriate colors"
       : config.colorScheme;
 
+  const { getEmojiExamplesForPrompt } = await loadIconResolver();
   const emojiExamples = getEmojiExamplesForPrompt();
 
   const systemInstruction = `You are a social media design expert. Generate a ${config.count}-slide carousel about "${config.topic}".

@@ -8,6 +8,7 @@ import {
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import { StaticPageCanvas } from "@/components/editor/StaticPageCanvas";
+import * as sounds from "@/lib/sounds";
 import type { Page } from "@/stores/use-editor-store";
 
 const STRIP_HEIGHT = 128;

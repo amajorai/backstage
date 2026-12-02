@@ -89,6 +89,39 @@
   }
 }
 
+.bs-delayed-spinner {
+  opacity: 0;
+  animation:
+    spin 0.8s linear infinite,
+    bs-fade-in 0.2s ease-out 0.35s forwards;
+}
+
+@keyframes bs-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Transparency checkerboard behind previews. On a flat tile a white logo
+   vanished in light mode and a black one in dark mode. */
+.bs-checker {
+  /* Mid-greys on purpose: both white and black artwork must stay visible. */
+  --bs-check: oklch(0.86 0 0);
+  background-color: oklch(0.93 0 0);
+  background-image: conic-gradient(
+    var(--bs-check) 25%,
+    transparent 0 50%,
+    var(--bs-check) 0 75%,
+    transparent 0
+  );
+  background-size: 16px 16px;
+}
+
+.dark .bs-checker {
+  --bs-check: oklch(0.31 0 0);
+  background-color: oklch(0.27 0 0);
+}
+
 .animate-wiggle {
   animation: ios-wiggle 0.22s ease-in-out infinite;
   transform-origin: 50% 20%;
@@ -249,11 +282,16 @@
   background: transparent;
 }
 
+/* Follows the theme: a hard-coded white thumb vanished in light mode. */
 ::-webkit-scrollbar-thumb {
-  background: oklch(1 0 0 / 15%);
+  background: color-mix(in oklch, var(--foreground) 16%, transparent);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: oklch(1 0 0 / 25%);
+  background: color-mix(in oklch, var(--foreground) 28%, transparent);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }

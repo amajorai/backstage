@@ -29,6 +29,7 @@ import {
   GalleryHorizontal,
   GalleryThumbnails,
   GitBranch,
+  MessageCircle,
   Plus,
   RotateCcw,
   Settings,
@@ -89,10 +90,60 @@ const ADDABLE_PAGES: PageId[] = [
 
 const noDrag = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
 
+const DIGIT_KEY = /^[1-9]$/;
+
+/** Browser convention: Ctrl+1..8 jump to that tab, Ctrl+9 to the last. */
+function tabForDigit<T>(tabs: readonly T[], key: string): T | undefined {
+  const n = Number(key);
+  return n === 9 ? tabs.at(-1) : tabs[n - 1];
+}
+
+/**
+ * Close sits at the trailing end, where browsers put it, so a click on a tab's
+ * icon switches tabs instead of closing it. Unsaved work shows a dot in the
+ * same slot until the tab is hovered.
+ */
+function TabCloseSlot({
+  dirty,
+  isActive,
+  label,
+  onClose,
+}: {
+  dirty: boolean;
+  isActive: boolean;
+  label: string;
+  onClose: () => void;
+}) {
+  const resting = isActive && !dirty ? "opacity-60" : "opacity-0";
+  return (
+    <span className="relative -mr-1.5 flex size-4 shrink-0 items-center justify-center">
+      {dirty && (
+        <span className="size-1.5 rounded-full bg-amber-400 transition-opacity group-focus-within:opacity-0 group-hover:opacity-0" />
+      )}
+      <button
+        aria-label={`Close ${label}`}
+        className={`absolute inset-0 flex items-center justify-center rounded transition-opacity hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 ${resting}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          sounds.click();
+          onClose();
+        }}
+        style={noDrag}
+        type="button"
+      >
+        <X className="size-3" />
+      </button>
+    </span>
+  );
+}
+
 export function TabBar({
   onPageChange,
+  assistant,
 }: {
   onPageChange?: (page: PageId) => void;
+  /** When set, shows the assistant toggle at the right end of the bar. */
+  assistant?: { open: boolean; onToggle: () => void };
 }) {
   const { seasonalEffectsEnabled, previewSeasonTheme } = useAppSettingsStore();
   const activeSeason = previewSeasonTheme
@@ -191,6 +242,12 @@ export function TabBar({
         const nextId = tabs[next].id;
         ctrlTabPendingIdRef.current = nextId;
         flushSync(() => setCtrlTabPendingId(nextId));
+      } else if (!(e.shiftKey || e.altKey) && DIGIT_KEY.test(e.key)) {
+        const target = tabForDigit(tabs, e.key);
+        if (target) {
+          e.preventDefault();
+          setActiveTab(target.id);
+        }
       } else if (e.shiftKey && e.key === "T") {
         e.preventDefault();
         reopenClosedTab();
@@ -380,7 +437,7 @@ export function TabBar({
             return (
               <Fragment key={tab.id}>
                 {showIndicator(index) && (
-                  <div className="pointer-events-none h-5 w-0.5 shrink-0 rounded-full bg-blue-400" />
+                  <div className="pointer-events-none h-5 w-0.5 shrink-0 rounded-full bg-primary" />
                 )}
                 <ContextMenu>
                   <ContextMenuTrigger asChild>
@@ -388,7 +445,7 @@ export function TabBar({
                       className={`group relative z-[1001] flex h-8 min-w-10 flex-[0_1_auto] cursor-pointer select-none items-center gap-1.5 overflow-hidden rounded-md px-3 py-1 font-medium text-xs ${
                         isActive
                           ? "bg-background text-foreground"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          : "text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                       } ${isDragging ? "opacity-40" : ""}`}
                       draggable
                       onClick={() => {
@@ -409,40 +466,28 @@ export function TabBar({
                       }}
                       style={{ maxWidth: tabMaxWidth }}
                     >
-                      <span className="relative size-3 shrink-0">
-                        <span className="absolute inset-0 flex items-center justify-center transition-opacity group-focus-within:opacity-0 group-hover:opacity-0">
-                          {tab.kind === "project" ? (
-                            <File
-                              className={`size-3 ${isActive ? "text-foreground" : "opacity-60"}`}
-                            />
-                          ) : (
-                            PAGE_ICONS[tab.page]
-                          )}
-                        </span>
-                        <button
-                          aria-label={`Close ${label}`}
-                          className="absolute inset-[-2px] flex items-center justify-center rounded-full opacity-0 transition-opacity hover:bg-background hover:text-foreground group-focus-within:opacity-100 group-hover:opacity-100"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            sounds.click();
-                            handleCloseTab(tab);
-                          }}
-                          style={noDrag}
-                          type="button"
-                        >
-                          <X className="size-3" />
-                        </button>
+                      <span className="flex size-3 shrink-0 items-center justify-center">
+                        {tab.kind === "project" ? (
+                          <File
+                            className={`size-3 ${isActive ? "text-foreground" : "opacity-60"}`}
+                          />
+                        ) : (
+                          PAGE_ICONS[tab.page]
+                        )}
                       </span>
                       <span className="min-w-0 truncate">{label}</span>
                       {isExperimental && (
                         <span
-                          className="size-1.5 shrink-0 rounded-full bg-violet-400"
+                          className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50"
                           title="Experimental"
                         />
                       )}
-                      {dirty && (
-                        <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
-                      )}
+                      <TabCloseSlot
+                        dirty={dirty}
+                        isActive={isActive}
+                        label={label}
+                        onClose={() => handleCloseTab(tab)}
+                      />
                     </div>
                   </ContextMenuTrigger>
                   <ContextMenuContent className="w-52">
@@ -491,20 +536,24 @@ export function TabBar({
             );
           })}
           {showIndicator(tabs.length) && (
-            <div className="pointer-events-none h-5 w-0.5 shrink-0 rounded-full bg-blue-400" />
+            <div className="pointer-events-none h-5 w-0.5 shrink-0 rounded-full bg-primary" />
           )}
 
           {/* New-tab button — opens any page as its own tab */}
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Open a new tab"
-              className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none"
+              className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
               onMouseDown={(e) => e.stopPropagation()}
               style={noDrag}
             >
               <Plus className="size-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56" side="bottom">
+            <DropdownMenuContent
+              align="start"
+              className="w-60 whitespace-nowrap"
+              side="bottom"
+            >
               {ADDABLE_PAGES.map((p) => (
                 <DropdownMenuItem
                   key={p}
@@ -516,7 +565,12 @@ export function TabBar({
                   {PAGE_ICONS[p]}
                   {PAGE_LABELS[p]}
                   {EXPERIMENTAL_PAGES.has(p) && (
-                    <Badge className="ml-auto" variant="destructive">
+                    // Neutral, not red: red reads as an error, and this is
+                    // only a "still in progress" label.
+                    <Badge
+                      className="ml-auto font-normal text-muted-foreground"
+                      variant="outline"
+                    >
                       Experimental
                     </Badge>
                   )}
@@ -525,6 +579,27 @@ export function TabBar({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        {assistant && (
+          <button
+            aria-pressed={assistant.open}
+            className={`relative z-[1001] ml-2 flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+              assistant.open
+                ? "bg-background text-foreground"
+                : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+            }`}
+            onClick={() => {
+              sounds.click();
+              assistant.onToggle();
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            style={noDrag}
+            type="button"
+          >
+            <MessageCircle className="size-3.5 shrink-0" />
+            Assistant
+          </button>
+        )}
       </div>
 
       <AlertDialog
