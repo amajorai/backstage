@@ -58,8 +58,12 @@
     color: var(--fg);
   }
 
-  /* Text on velvet: cream in both themes, a little stronger than on black. */
+  /* Text on velvet: cream in both themes, a little stronger than on black.
+     --fg is set outright too: Chrome resolves the light-dark() in a custom
+     property where it is declared, so the color-scheme above alone left the
+     ink dark on velvet when the house lights were up. */
   .bh .bh-on-velvet {
+    --fg: var(--cream);
     --fg-2: rgb(246 237 220 / 0.82);
     --fg-3: rgb(246 237 220 / 0.62);
     --line: rgb(246 237 220 / 0.3);

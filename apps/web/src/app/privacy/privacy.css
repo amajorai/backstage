@@ -1,0 +1,128 @@
+/* ── The plan in the privacy head ─────────────────────────────────────── */
+.pv-plan {
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+.pv-plan-label {
+  display: block;
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+}
+
+/* The stage: warm boards under one light, with the props set on them. */
+.pv-stage {
+  position: relative;
+  padding: 22px 22px 26px;
+  border-radius: 16px;
+  color: #2a1013;
+  background:
+    radial-gradient(80% 90% at 50% -20%, rgb(255 244 220 / 0.9), transparent 70%),
+    repeating-linear-gradient(
+      90deg,
+      #e9cf9f 0 64px,
+      #dfc08a 64px 65px,
+      #ecd5a8 65px 128px,
+      #dfc08a 128px 129px
+    );
+  box-shadow:
+    0 30px 60px -30px rgb(20 0 4 / 0.75),
+    inset 0 -10px 0 rgb(120 72 30 / 0.28);
+}
+.pv-stage .pv-plan-label {
+  color: var(--velvet-deep);
+}
+.pv-props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pv-props li {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: #2a1013;
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: 0 6px 12px -8px rgb(60 20 10 / 0.6);
+}
+
+/* The door: tags hung on a row of hooks, each in one gel. */
+.pv-door {
+  padding: 20px 20px 22px;
+  border-radius: 16px;
+  background: rgb(20 0 4 / 0.38);
+}
+.pv-door .pv-plan-label {
+  color: var(--accent);
+}
+.pv-tags {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pv-tags a {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  column-gap: 14px;
+  align-items: center;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgb(255 246 234 / 0.07);
+  color: var(--cream);
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    transform 0.3s var(--ease);
+}
+.pv-tags a::before {
+  content: "";
+  grid-row: span 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gel);
+  box-shadow: 0 0 14px var(--gel);
+}
+.pv-tags a:hover {
+  background: rgb(255 246 234 / 0.14);
+  transform: translateX(4px);
+}
+.pv-tags strong {
+  font-weight: 650;
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+.pv-tags span {
+  color: var(--fg-2);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+/* The tags swing in one after another the first time the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .pv-tags li {
+    animation: pv-hang 0.7s var(--ease) both;
+    animation-delay: calc(240ms + var(--i) * 90ms);
+    transform-origin: 0 50%;
+  }
+}
+@keyframes pv-hang {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-3deg);
+  }
+}
+
+.pv-sign {
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--accent) 10%, var(--bg-2));
+  color: var(--fg);
+  font-weight: 550;
+}

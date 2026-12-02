@@ -1,7 +1,5 @@
 "use client";
 
-import { Label } from "@repo/ui/label";
-import { Switch } from "@repo/ui/switch";
 import posthog from "posthog-js";
 import { useEffect, useState } from "react";
 import { sileo } from "sileo";
@@ -14,128 +12,106 @@ import {
 import * as sounds from "@/lib/sounds";
 import { getSoundsEnabled, setSoundsEnabled } from "@/lib/sounds-prefs";
 
+interface Setting {
+  body: string;
+  /** Applies the change; the switch and the toast are handled for it. */
+  apply: (enabled: boolean) => void;
+  id: "analytics" | "perf" | "sounds";
+  read: () => boolean;
+  title: string;
+}
+
+const SETTINGS: readonly Setting[] = [
+  {
+    id: "analytics",
+    title: "Product analytics",
+    body: "Page views and clicks on these account pages, with PostHog, so we can see what to fix.",
+    read: getAnalyticsEnabled,
+    apply: (enabled) => {
+      setAnalyticsEnabled(enabled);
+      if (enabled) {
+        posthog.opt_in_capturing();
+      } else {
+        posthog.opt_out_capturing();
+      }
+    },
+  },
+  {
+    id: "perf",
+    title: "Page speed",
+    body: "How fast these pages load, with Axiom, so we can find slow ones.",
+    read: getPerfMonitoringEnabled,
+    apply: setPerfMonitoringEnabled,
+  },
+  {
+    id: "sounds",
+    title: "Sound effects",
+    body: "Soft clicks and chimes when you press buttons on this site.",
+    read: getSoundsEnabled,
+    apply: setSoundsEnabled,
+  },
+];
+
+/** House settings: the analytics this site keeps, and its sounds. */
 export function SettingsTab() {
-  const [analytics, setAnalytics] = useState(true);
-  const [perf, setPerf] = useState(true);
-  const [soundsEnabled, setSoundsEnabledState] = useState(true);
+  const [values, setValues] = useState<Record<Setting["id"], boolean>>({
+    analytics: true,
+    perf: true,
+    sounds: true,
+  });
 
   useEffect(() => {
-    setAnalytics(getAnalyticsEnabled());
-    setPerf(getPerfMonitoringEnabled());
-    setSoundsEnabledState(getSoundsEnabled());
+    setValues({
+      analytics: getAnalyticsEnabled(),
+      perf: getPerfMonitoringEnabled(),
+      sounds: getSoundsEnabled(),
+    });
   }, []);
 
-  function handleAnalyticsChange(enabled: boolean) {
-    setAnalytics(enabled);
-    setAnalyticsEnabled(enabled);
-    if (enabled) {
-      posthog.opt_in_capturing();
-      sounds.switchOn();
-    } else {
-      posthog.opt_out_capturing();
-      sounds.switchOff();
-    }
-    sileo.success({
-      title: enabled
-        ? "Product Analytics enabled"
-        : "Product Analytics disabled",
-    });
-  }
-
-  function handlePerfChange(enabled: boolean) {
-    setPerf(enabled);
-    setPerfMonitoringEnabled(enabled);
+  function change(setting: Setting, enabled: boolean) {
+    setValues((current) => ({ ...current, [setting.id]: enabled }));
+    setting.apply(enabled);
     if (enabled) {
       sounds.switchOn();
     } else {
       sounds.switchOff();
     }
     sileo.success({
-      title: enabled
-        ? "Performance Monitoring enabled"
-        : "Performance Monitoring disabled",
+      title: `${setting.title} ${enabled ? "on" : "off"}`,
     });
-  }
-
-  function handleSoundsChange(enabled: boolean) {
-    setSoundsEnabledState(enabled);
-    setSoundsEnabled(enabled);
-    if (enabled) {
-      sounds.switchOn();
-      sileo.success({ title: "Sound effects enabled" });
-    } else {
-      sileo.success({ title: "Sound effects disabled" });
-    }
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-semibold text-lg">Analytics &amp; Telemetry</h2>
-        <p className="mt-1 text-muted-foreground text-sm">
-          Control what data is collected about your usage.
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label className="text-base" htmlFor="analytics-toggle">
-              Product Analytics
-            </Label>
-            <p className="text-muted-foreground text-sm">
-              Helps us understand how you use the product so we can improve it.
-            </p>
-          </div>
-          <Switch
-            checked={analytics}
-            id="analytics-toggle"
-            onCheckedChange={handleAnalyticsChange}
-          />
-        </div>
-
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label className="text-base" htmlFor="perf-toggle">
-              Performance Monitoring
-            </Label>
-            <p className="text-muted-foreground text-sm">
-              Collects Core Web Vitals to help diagnose performance issues.
-            </p>
-          </div>
-          <Switch
-            checked={perf}
-            id="perf-toggle"
-            onCheckedChange={handlePerfChange}
-          />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="font-semibold text-lg">Preferences</h2>
-        <p className="mt-1 text-muted-foreground text-sm">
-          Customize your app experience.
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label className="text-base" htmlFor="sounds-toggle">
-              Sound Effects
-            </Label>
-            <p className="text-muted-foreground text-sm">
-              Play audio feedback for button clicks, form submissions, and other
-              interactions.
-            </p>
-          </div>
-          <Switch
-            checked={soundsEnabled}
-            id="sounds-toggle"
-            onCheckedChange={handleSoundsChange}
-          />
-        </div>
-      </div>
-    </div>
+    <section className="ac-card">
+      <span className="bh-sign ac-card-kicker">House settings</span>
+      <h2 className="bh-display bh-h3">What this site keeps.</h2>
+      <ul className="ac-settings">
+        {SETTINGS.map((setting) => {
+          const on = values[setting.id];
+          return (
+            <li key={setting.id}>
+              <div>
+                <strong id={`${setting.id}-label`}>{setting.title}</strong>
+                <p>{setting.body}</p>
+              </div>
+              <button
+                aria-checked={on}
+                aria-labelledby={`${setting.id}-label`}
+                className="ac-switch-toggle"
+                onClick={() => change(setting, !on)}
+                role="switch"
+                type="button"
+              >
+                <span aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="ac-card-foot">
+        The app has its own switches in Settings. See{" "}
+        <a href="/privacy#analytics">what each one sends</a>.
+      </p>
+    </section>
   );
 }

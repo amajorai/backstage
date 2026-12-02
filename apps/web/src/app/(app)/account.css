@@ -1,0 +1,452 @@
+/* The account pages: the box office (sign in), the opening night (after
+   checkout) and the dressing room (your account). */
+
+.ac-window-controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 60;
+  height: 32px;
+}
+.ac-window-controls:empty {
+  display: none;
+}
+
+.ac-title {
+  font-size: clamp(2.8rem, 6.4vw, 5.2rem);
+  color: var(--cream);
+}
+
+/* A filled secondary button, for pages that keep borders out. */
+.bh-btn[data-look="quiet"] {
+  border-color: transparent;
+  background: color-mix(in oklab, currentColor 10%, transparent);
+  color: inherit;
+}
+.bh-btn[data-look="quiet"]:hover {
+  background: color-mix(in oklab, currentColor 17%, transparent);
+}
+
+/* The box office has no velvet behind the header, so the header reads in
+   the page's own ink until it scrolls. */
+body:has(.ac-stage) .bh-nav:not([data-scrolled]) {
+  color: var(--fg);
+}
+body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
+  background: var(--velvet);
+  color: #fff6ea;
+}
+
+/* ── Box office: a velvet window and the counter beside it ────────────── */
+.ac-stage {
+  padding: clamp(112px, 15svh, 150px) 0 clamp(72px, 9vw, 120px);
+  background:
+    radial-gradient(60% 50% at 30% 0%, color-mix(in oklab, var(--velvet) 16%, transparent), transparent 70%),
+    var(--bg);
+}
+.ac-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 520px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--bg-2);
+  box-shadow: 0 40px 80px -44px rgb(40 6 12 / 0.7);
+}
+.ac-window {
+  --arch: 132px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(28px, 4vw, 48px);
+  padding-top: calc(22px + var(--arch) + 32px);
+  isolation: isolate;
+}
+/* The window's arch and its brass grille, drawn over the velvet, with its
+   own room above the words. */
+.ac-window::before {
+  content: "";
+  position: absolute;
+  inset: 22px 22px auto;
+  height: var(--arch);
+  z-index: -1;
+  border-radius: 999px 999px 18px 18px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 26px,
+      rgb(233 179 71 / 0.38) 26px 29px
+    ),
+    radial-gradient(80% 90% at 50% 0%, rgb(255 230 190 / 0.22), rgb(20 0 4 / 0.35));
+}
+.ac-blurb {
+  max-width: 26em;
+  margin: 18px 0 0;
+  color: var(--fg-2);
+}
+.ac-counter {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(28px, 4vw, 56px);
+}
+.ac-form {
+  display: grid;
+  gap: 18px;
+}
+.ac-field {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.ac-field input {
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--fg) 7%, var(--bg-2));
+  color: var(--fg);
+  font: inherit;
+  font-weight: 500;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.ac-field input:hover {
+  background: color-mix(in oklab, var(--fg) 10%, var(--bg-2));
+}
+.ac-field input:focus-visible {
+  outline: none;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 2px var(--brass);
+}
+.ac-field input[aria-invalid] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ac-field em {
+  color: var(--accent);
+  font-style: normal;
+  font-size: 0.88rem;
+  font-weight: 550;
+}
+.ac-submit {
+  margin-top: 6px;
+  width: 100%;
+}
+.ac-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.ac-switch {
+  align-self: center;
+  margin-top: 18px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ac-switch:hover {
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+@media (max-width: 820px) {
+  .ac-box {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .ac-window {
+    --arch: 96px;
+  }
+}
+
+/* ── Opening night: after checkout ────────────────────────────────────── */
+.ac-opening {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(128px, 18svh, 176px) 0 clamp(72px, 9vw, 120px);
+}
+.ac-opening-spot {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    38% 80% at 74% -10%,
+    rgb(255 236 200 / 0.28),
+    rgb(255 236 200 / 0.05) 60%,
+    transparent 80%
+  );
+}
+.ac-opening-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(40px, 6vw, 80px);
+  align-items: center;
+}
+.ac-opening-lead {
+  margin-top: 24px;
+}
+.ac-opening-cta {
+  margin-top: 32px;
+}
+
+/* The ticket: cream card, perforated stub, the number on the stub. */
+.ac-ticket {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  max-width: 460px;
+  justify-self: center;
+  color: #2a1013;
+  filter: drop-shadow(0 30px 40px rgb(20 0 4 / 0.55));
+  rotate: -4deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ac-ticket {
+    animation: ac-ticket-in 1.2s var(--ease) 0.2s both;
+  }
+}
+@keyframes ac-ticket-in {
+  from {
+    opacity: 0;
+    transform: translateY(60px) rotate(10deg);
+  }
+}
+.ac-ticket-main,
+.ac-ticket-stub {
+  background: var(--cream);
+}
+.ac-ticket-main {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 26px 28px 28px;
+  border-radius: 16px 0 0 16px;
+  -webkit-mask: radial-gradient(circle 12px at 100% 50%, transparent 98%, #000);
+  mask: radial-gradient(circle 12px at 100% 50%, transparent 98%, #000);
+}
+.ac-ticket-kind {
+  color: var(--velvet);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+}
+.ac-ticket-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 8px 0 4px;
+  border-radius: 14px;
+  background: var(--velvet);
+  color: var(--cream);
+}
+.ac-ticket-main strong {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.ac-ticket-seat {
+  color: rgb(42 16 19 / 0.7);
+  font-size: 0.92rem;
+}
+.ac-ticket-stub {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  width: 112px;
+  padding: 18px 12px;
+  border-radius: 0 16px 16px 0;
+  background:
+    radial-gradient(circle, rgb(42 16 19 / 0.28) 1.5px, transparent 2px) 0 0 /
+      6px 12px repeat-y,
+    var(--cream);
+  -webkit-mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000);
+  mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000);
+}
+.ac-ticket-stub .bh-sign {
+  color: var(--velvet);
+  font-size: 1rem;
+}
+.ac-ticket-no {
+  writing-mode: vertical-rl;
+  font-family: var(--font-bs-label), "Arial Narrow", sans-serif;
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: 0.12em;
+}
+@media (max-width: 860px) {
+  .ac-opening-grid {
+    grid-template-columns: 1fr;
+  }
+  .ac-ticket {
+    rotate: -2deg;
+  }
+}
+
+/* The call sheet: three cues on paper. */
+.ac-sheet-wrap {
+  padding: clamp(72px, 9vw, 120px) 0;
+}
+.ac-cues {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ac-cues li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--bg-2);
+}
+.ac-cue-no {
+  color: var(--accent);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.ac-cues strong {
+  font-size: 1.1rem;
+}
+.ac-cues p {
+  margin: 0;
+  color: var(--fg-2);
+}
+.ac-checkout {
+  margin: 28px 0 0;
+  color: var(--fg-3);
+  font-size: 0.92rem;
+}
+.ac-checkout span {
+  color: var(--fg-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ac-checkout a {
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .ac-cues {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Dressing room: your account ──────────────────────────────────────── */
+.ac-room-head {
+  padding: clamp(120px, 16svh, 160px) 0 clamp(48px, 6vw, 72px);
+}
+.ac-room-email {
+  margin: 14px 0 0;
+  color: var(--fg-2);
+}
+.ac-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+  padding-block: clamp(48px, 6vw, 80px) clamp(72px, 9vw, 120px);
+}
+.ac-card {
+  display: grid;
+  gap: 12px;
+  padding: clamp(24px, 3vw, 34px);
+  border-radius: 20px;
+  background: var(--bg-2);
+}
+.ac-card-kicker {
+  color: var(--accent);
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+}
+.ac-card-body {
+  margin: 0 0 8px;
+  color: var(--fg-2);
+}
+.ac-ticket-card[data-owned] {
+  background:
+    radial-gradient(80% 120% at 100% 0%, color-mix(in oklab, var(--brass) 22%, transparent), transparent 70%),
+    var(--bg-2);
+}
+.ac-settings {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ac-settings li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--fg) 4%, var(--bg-2));
+}
+.ac-settings li > div {
+  flex: 1;
+}
+.ac-settings strong {
+  font-weight: 650;
+}
+.ac-settings p {
+  margin: 2px 0 0;
+  color: var(--fg-2);
+  font-size: 0.92rem;
+}
+.ac-card-foot {
+  margin: 6px 0 0;
+  color: var(--fg-3);
+  font-size: 0.9rem;
+}
+.ac-card-foot a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* A stage light switch: brass when on. */
+.ac-switch-toggle {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fg) 18%, var(--bg-2));
+  cursor: pointer;
+  transition: background-color 0.25s ease;
+}
+.ac-switch-toggle span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  transition: transform 0.3s var(--ease);
+}
+.ac-switch-toggle[aria-checked="true"] {
+  background: var(--brass);
+}
+.ac-switch-toggle[aria-checked="true"] span {
+  transform: translateX(22px);
+  background: #fffaf0;
+}
+.ac-switch-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 860px) {
+  .ac-room {
+    grid-template-columns: 1fr;
+  }
+}
