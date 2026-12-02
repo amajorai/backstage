@@ -69,22 +69,19 @@ export function SettingsTab() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-semibold text-lg">Analytics &amp; Telemetry</h2>
-        <p className="mt-1 text-muted-foreground text-sm">
-          Control what data is collected about your usage.
-        </p>
-      </div>
+    <div className="db-settings">
+      <section className="db-group">
+        <div className="db-group-head">
+          <h2 className="bs-display">Analytics &amp; telemetry</h2>
+          <p>Choose what this site may collect about how you use it.</p>
+        </div>
 
-      <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label className="text-base" htmlFor="analytics-toggle">
-              Product Analytics
-            </Label>
-            <p className="text-muted-foreground text-sm">
-              Helps us understand how you use the product so we can improve it.
+        <div className="db-row">
+          <div>
+            <Label htmlFor="analytics-toggle">Product analytics</Label>
+            <p>
+              Page views and clicks, so we can see what to fix. Sent to
+              PostHog.
             </p>
           </div>
           <Switch
@@ -94,14 +91,10 @@ export function SettingsTab() {
           />
         </div>
 
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label className="text-base" htmlFor="perf-toggle">
-              Performance Monitoring
-            </Label>
-            <p className="text-muted-foreground text-sm">
-              Collects Core Web Vitals to help diagnose performance issues.
-            </p>
+        <div className="db-row">
+          <div>
+            <Label htmlFor="perf-toggle">Performance monitoring</Label>
+            <p>How fast pages load (Core Web Vitals). Sent to Axiom.</p>
           </div>
           <Switch
             checked={perf}
@@ -109,25 +102,18 @@ export function SettingsTab() {
             onCheckedChange={handlePerfChange}
           />
         </div>
-      </div>
+      </section>
 
-      <div>
-        <h2 className="font-semibold text-lg">Preferences</h2>
-        <p className="mt-1 text-muted-foreground text-sm">
-          Customize your app experience.
-        </p>
-      </div>
+      <section className="db-group">
+        <div className="db-group-head">
+          <h2 className="bs-display">Preferences</h2>
+          <p>How the site feels.</p>
+        </div>
 
-      <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label className="text-base" htmlFor="sounds-toggle">
-              Sound Effects
-            </Label>
-            <p className="text-muted-foreground text-sm">
-              Play audio feedback for button clicks, form submissions, and other
-              interactions.
-            </p>
+        <div className="db-row">
+          <div>
+            <Label htmlFor="sounds-toggle">Sound effects</Label>
+            <p>Little sounds for clicks, forms and switches.</p>
           </div>
           <Switch
             checked={soundsEnabled}
@@ -135,7 +121,7 @@ export function SettingsTab() {
             onCheckedChange={handleSoundsChange}
           />
         </div>
-      </div>
+      </section>
     </div>
   );
 }

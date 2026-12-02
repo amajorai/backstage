@@ -19,15 +19,17 @@ export default function UserMenu() {
   const { data: session, isPending } = authClient.useSession();
 
   if (isPending) {
-    return <Skeleton className="h-9 w-24" />;
+    return <Skeleton className="ap-user-wait h-9 w-24" />;
   }
 
   if (!session) {
     return (
-      <Link href="/login">
-        <Button onClick={sounds.click} variant="ghost">
-          Sign In
-        </Button>
+      <Link
+        className="bs-btn bs-btn-sm bs-btn-nav"
+        href="/login"
+        onClick={sounds.click}
+      >
+        Sign in
       </Link>
     );
   }
@@ -35,11 +37,11 @@ export default function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button onClick={sounds.click} variant="ghost">
+        <Button className="ap-user" onClick={sounds.click} variant="ghost">
           {session.user.name}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card">
+      <DropdownMenuContent className="ap-menu">
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />

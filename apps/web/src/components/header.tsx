@@ -1,31 +1,49 @@
 "use client";
+import type { Route } from "next";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LightsButton } from "@/components/landing/house-lights";
+import { Brand } from "@/components/landing/kit";
+import * as sounds from "@/lib/sounds";
 import UserMenu from "./user-menu";
 import { WindowControls } from "./window-controls";
 
-export default function Header() {
-  const links = [
+/**
+ * The bar over the account pages: a strip of the stage with the brass rule
+ * under it. In the desktop window it is also the title bar.
+ */
+export default function Header({
+  lightsUp,
+  onToggleLights,
+}: {
+  lightsUp: boolean;
+  onToggleLights: () => void;
+}) {
+  const pathname = usePathname();
+  const links: readonly { to: Route; label: string }[] = [
     { to: "/", label: "Home" },
     { to: "/dashboard", label: "Dashboard" },
-  ] as const;
+  ];
 
   return (
-    <header className="relative sticky top-0 z-50 h-14 w-full border-white/10 border-b bg-black/50 backdrop-blur-xl">
-      {/* Window controls — absolutely pinned to edges, never under content */}
+    <header className="ap-bar bs-on-stage">
+      {/* Window controls: pinned to the edge, never under content */}
       <WindowControls />
 
-      {/* Content row — padded by CSS vars so it never overlaps controls */}
+      {/* Content row: padded by CSS vars so it never overlaps the controls */}
       <div
-        className="flex h-full items-center gap-4 px-4"
+        className="ap-bar-row"
         style={{
-          paddingLeft: "max(1rem, var(--titlebar-left, 0px))",
-          paddingRight: "max(1rem, var(--titlebar-right, 0px))",
+          paddingLeft: "max(16px, var(--titlebar-left, 0px))",
+          paddingRight: "max(16px, var(--titlebar-right, 0px))",
         }}
       >
-        <nav className="flex gap-6 font-medium text-sm">
+        <Brand />
+        <nav aria-label="Account" className="ap-links">
           {links.map(({ to, label }) => (
             <Link
-              className="text-neutral-400 transition-colors hover:text-white"
+              aria-current={pathname === to ? "page" : undefined}
+              className="ap-link"
               href={to}
               key={to}
             >
@@ -34,9 +52,10 @@ export default function Header() {
           ))}
         </nav>
 
-        {/* Empty area — this is the actual drag region */}
-        <div className="flex-1 self-stretch" data-tauri-drag-region />
+        {/* Empty area: this is the actual drag region */}
+        <div className="ap-drag" data-tauri-drag-region />
 
+        <LightsButton lightsUp={lightsUp} onToggle={onToggleLights} />
         <UserMenu />
       </div>
     </header>

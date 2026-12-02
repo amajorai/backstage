@@ -1,6 +1,3 @@
-import { Button } from "@repo/ui/button";
-import { Input } from "@repo/ui/input";
-import { Label } from "@repo/ui/label";
 import { useForm } from "@tanstack/react-form";
 import { useRouter } from "next/navigation";
 import { sileo } from "sileo";
@@ -8,6 +5,7 @@ import z from "zod";
 import { authClient } from "@/lib/auth-client";
 import * as sounds from "@/lib/sounds";
 import Loader from "./loader";
+import { StageField } from "./stage-field";
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -59,11 +57,15 @@ export default function SignUpForm({
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center font-bold text-3xl">Create Account</h1>
+    <div className="lg-sheet">
+      <span className="bs-label lg-kicker">Stage door</span>
+      <h1 className="bs-display">
+        Join the <em>company.</em>
+      </h1>
+      <p className="lg-lead">Make an account to keep your ticket in one place.</p>
 
       <form
-        className="space-y-4"
+        className="lg-form"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -71,99 +73,75 @@ export default function SignUpForm({
           form.handleSubmit();
         }}
       >
-        <div>
-          <form.Field name="name">
-            {(field) => (
-              <div className="space-y-2">
-                <Label htmlFor={field.name}>Name</Label>
-                <Input
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  value={field.state.value}
-                />
-                {field.state.meta.errors.map((error) => (
-                  <p className="text-red-500" key={error?.message}>
-                    {error?.message}
-                  </p>
-                ))}
-              </div>
-            )}
-          </form.Field>
-        </div>
+        <form.Field name="name">
+          {(field) => (
+            <StageField
+              autoComplete="name"
+              errors={field.state.meta.errors}
+              label="Name"
+              name={field.name}
+              onBlur={field.handleBlur}
+              onChange={field.handleChange}
+              value={field.state.value}
+            />
+          )}
+        </form.Field>
 
-        <div>
-          <form.Field name="email">
-            {(field) => (
-              <div className="space-y-2">
-                <Label htmlFor={field.name}>Email</Label>
-                <Input
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  type="email"
-                  value={field.state.value}
-                />
-                {field.state.meta.errors.map((error) => (
-                  <p className="text-red-500" key={error?.message}>
-                    {error?.message}
-                  </p>
-                ))}
-              </div>
-            )}
-          </form.Field>
-        </div>
+        <form.Field name="email">
+          {(field) => (
+            <StageField
+              autoComplete="email"
+              errors={field.state.meta.errors}
+              label="Email"
+              name={field.name}
+              onBlur={field.handleBlur}
+              onChange={field.handleChange}
+              type="email"
+              value={field.state.value}
+            />
+          )}
+        </form.Field>
 
-        <div>
-          <form.Field name="password">
-            {(field) => (
-              <div className="space-y-2">
-                <Label htmlFor={field.name}>Password</Label>
-                <Input
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  type="password"
-                  value={field.state.value}
-                />
-                {field.state.meta.errors.map((error) => (
-                  <p className="text-red-500" key={error?.message}>
-                    {error?.message}
-                  </p>
-                ))}
-              </div>
-            )}
-          </form.Field>
-        </div>
+        <form.Field name="password">
+          {(field) => (
+            <StageField
+              autoComplete="new-password"
+              errors={field.state.meta.errors}
+              label="Password"
+              name={field.name}
+              onBlur={field.handleBlur}
+              onChange={field.handleChange}
+              type="password"
+              value={field.state.value}
+            />
+          )}
+        </form.Field>
 
         <form.Subscribe>
           {(state) => (
-            <Button
-              className="w-full"
+            <button
+              className="bs-btn bs-btn-primary bs-btn-lg lg-submit"
               disabled={!state.canSubmit || state.isSubmitting}
               type="submit"
             >
-              {state.isSubmitting ? "Submitting..." : "Sign Up"}
-            </Button>
+              {state.isSubmitting ? "Signing up..." : "Sign up"}
+            </button>
           )}
         </form.Subscribe>
       </form>
 
-      <div className="mt-4 text-center">
-        <Button
-          className="text-indigo-600 hover:text-indigo-800"
+      <p className="lg-switch">
+        Already in the company?{" "}
+        <button
           onClick={() => {
             sounds.click();
             onSwitchToSignIn();
           }}
-          variant="link"
+          type="button"
         >
-          Already have an account? Sign In
-        </Button>
-      </div>
+          Sign in
+        </button>
+      </p>
     </div>
   );
 }

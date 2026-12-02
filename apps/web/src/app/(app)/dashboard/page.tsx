@@ -22,13 +22,27 @@ export default async function DashboardPage() {
   });
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-6">
-        <h1 className="font-bold text-2xl">Dashboard</h1>
-        <p className="text-muted-foreground">Welcome, {session.user.name}</p>
-      </div>
+    <>
+      <section className="db-head bs-on-stage">
+        <div aria-hidden="true" className="db-head-bg" />
+        <div className="bs-wrap db-head-row">
+          <span aria-hidden="true" className="db-star">
+            <svg fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 1.8l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9l7.1-.6z" />
+            </svg>
+          </span>
+          <div>
+            <span className="bs-label sd-kicker">Dressing room</span>
+            <h1 className="bs-display">
+              Welcome, <em>{session.user.name}.</em>
+            </h1>
+          </div>
+        </div>
+      </section>
 
-      <DashboardTabs customerState={customerState} session={session} />
-    </div>
+      <div className="bs-wrap db-body">
+        <DashboardTabs customerState={customerState} session={session} />
+      </div>
+    </>
   );
 }

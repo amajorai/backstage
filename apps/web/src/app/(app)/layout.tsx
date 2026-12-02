@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Header from "@/components/header";
+import { AppStage } from "@/components/app-stage";
 import Providers from "@/components/providers";
 import { TauriInit } from "@/components/tauri-init";
 
@@ -16,10 +16,7 @@ export default function AppLayout({
   return (
     <Providers>
       <TauriInit />
-      <div className="grid h-svh grid-rows-[auto_1fr]">
-        <Header />
-        {children}
-      </div>
+      <AppStage>{children}</AppStage>
     </Providers>
   );
 }

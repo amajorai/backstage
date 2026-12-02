@@ -20,6 +20,8 @@
 
 - [Website](https://backstage.amajor.ai/)
 - [Download](https://backstage.amajor.ai/download)
+- [Privacy](https://backstage.amajor.ai/privacy)
+- [Credits and licenses](https://backstage.amajor.ai/credits)
 - [Source code](https://github.com/amajorai/backstage)
 - [Releases](https://github.com/amajorai/backstage/releases)
 - [A Major](https://amajor.ai)

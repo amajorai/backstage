@@ -1,3 +1,5 @@
+import { OpeningNight } from "./opening-night";
+
 export default async function SuccessPage({
   searchParams,
 }: {
@@ -6,10 +8,5 @@ export default async function SuccessPage({
   const params = await searchParams;
   const checkout_id = params.checkout_id;
 
-  return (
-    <div className="px-4 py-8">
-      <h1>Payment Successful!</h1>
-      {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-    </div>
-  );
+  return <OpeningNight checkoutId={checkout_id} />;
 }

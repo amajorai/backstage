@@ -121,6 +121,8 @@ const COMPANY_LINKS = [
   ["https://amajor.ai", "A Major"],
   ["mailto:hello@amajor.ai", "Contact"],
   ["https://twitter.com/amajor_ai", "X"],
+  ["/privacy", "Privacy"],
+  ["/credits", "Credits"],
 ] as const;
 
 export function Footer({
