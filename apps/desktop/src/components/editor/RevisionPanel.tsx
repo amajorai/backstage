@@ -35,13 +35,15 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
       sileo.error({ title: "Failed to load revision" });
       return;
     }
+    // Push first so the history entry holds the state being replaced (undo
+    // goes back to the pre-restore work), then apply the revision.
+    useEditorStore.getState().pushHistory("Restore revision");
     useEditorStore.setState({
       pages,
       activePageIndex: 0,
       layers: pages[0]?.layers ?? [],
       activeLayerIds: [],
     });
-    useEditorStore.getState().pushHistory("Restore revision");
     sileo.success({ title: "Revision restored" });
     onRestored();
   };

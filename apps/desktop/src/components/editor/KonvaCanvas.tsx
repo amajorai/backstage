@@ -19,7 +19,9 @@ import {
   renderSvgLayer,
   renderTextLayer,
 } from "@/components/editor/layer-renderers";
+import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
 import type { SelectionSegments } from "@/lib/magic-select";
+import { registerTextMeasurer } from "@/lib/text-measure";
 import {
   type AnimatedImageLayer as AnimatedImageLayerType,
   type DrawLayer as DrawLayerType,
@@ -30,6 +32,7 @@ import {
   type TextLayer as TextLayerType,
   useEditorStore,
 } from "@/stores/use-editor-store";
+import { isEditorTabActive } from "@/stores/use-tabs-store";
 
 interface MagicSelection {
   mask: Uint8Array;
@@ -83,6 +86,10 @@ const ROTATION_SNAPS_15 = Array.from({ length: 24 }, (_, i) => i * 15);
 
 // Generic floor for resizing any layer (stage pixels / canvas units).
 const MIN_LAYER_SIZE = 10;
+
+// Per-node transformstart handler: intentionally empty, the Transformer pushes
+// history once for the whole gesture (B25).
+const noopTransformStart = (): void => undefined;
 
 /**
  * Minimum wrap width (canvas units) for a text box. Canva-style: never let the
@@ -175,7 +182,33 @@ interface PaintPreviewProps {
   width: number;
   height: number;
   targetLayerId: string;
+  // Mirror the target image's flip in the live preview (B46)
+  flipH?: boolean;
+  flipV?: boolean;
 }
+
+// Paint-target mapping from the layer's displayed local units to the paint
+// canvas (the layer's bitmap at natural size) (B46)
+interface PaintBitmapMapping {
+  originX: number;
+  originY: number;
+  kx: number;
+  ky: number;
+  flipH: boolean;
+  flipV: boolean;
+  layerW: number;
+  layerH: number;
+}
+
+const localToPaintBitmap = (
+  p: { x: number; y: number },
+  m: PaintBitmapMapping | null
+): { x: number; y: number } => {
+  if (!m) return p;
+  const u = m.flipH ? m.layerW - p.x : p.x;
+  const v = m.flipV ? m.layerH - p.y : p.y;
+  return { x: m.originX + u * m.kx, y: m.originY + v * m.ky };
+};
 
 export function KonvaCanvas({
   width,
@@ -207,6 +240,51 @@ export function KonvaCanvas({
   const transformerRef = useRef<Konva.Transformer>(null);
   const cornerHandlesGroupRef = useRef<Konva.Group>(null);
   const imageCache = useRef<Map<string, HTMLImageElement>>(new Map());
+  // Prune decoded images no layer can show any more (B44): keep keys used by
+  // the current pages and by every undo/redo entry (so undo never re-decodes),
+  // drop the rest (old brush strokes, crops, intermediate SVG colours).
+  const cachePages = useEditorStore((s) => s.pages);
+  const cacheHistoryPast = useEditorStore((s) => s.historyPast);
+  const cacheHistoryFuture = useEditorStore((s) => s.historyFuture);
+  useEffect(() => {
+    const keep = new Set<string>();
+    const collect = (pageList: ReadonlyArray<{ layers: EditorLayer[] }>) => {
+      for (const page of pageList) {
+        for (const l of page.layers) {
+          if (l.type === "image" || l.type === "draw") {
+            keep.add(l.dataUrl);
+          } else if (l.type === "animated-image") {
+            for (const frame of l.frames) keep.add(frame);
+          } else if (l.type === "svg") {
+            // Same key as SvgLayerComponent in layer-renderers.tsx
+            keep.add(`svg:${l.id}:${JSON.stringify(l.colorMap)}`);
+          }
+        }
+      }
+    };
+    collect(cachePages);
+    for (const entry of cacheHistoryPast) collect(entry.pages);
+    for (const entry of cacheHistoryFuture) collect(entry.pages);
+    for (const key of [...imageCache.current.keys()]) {
+      if (!keep.has(key)) imageCache.current.delete(key);
+    }
+  }, [cachePages, cacheHistoryPast, cacheHistoryFuture]);
+  // Real text sizes for align, distribute and the Position panel: text layers
+  // store no height, Konva measures it after wrapping (lib/text-measure.ts)
+  useEffect(
+    () =>
+      registerTextMeasurer((layer) => {
+        const node = stageRef.current?.findOne(`#${layer.id}`);
+        if (!node) return null;
+        const textNode =
+          node.getClassName() === "Text"
+            ? (node as Konva.Text)
+            : ((node as Konva.Group).findOne("Text") as Konva.Text | undefined);
+        if (!textNode) return null;
+        return { width: textNode.width(), height: textNode.height() };
+      }),
+    []
+  );
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const [snapGuides, setSnapGuides] = useState<SnapGuides>({
     vertical: [],
@@ -218,6 +296,8 @@ export function KonvaCanvas({
   const pendingGuideHRef = useRef<HTMLDivElement>(null);
   const pendingGuideVRef = useRef<HTMLDivElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Layer id and text at the start of the current inline text edit (B26)
+  const textEditStartRef = useRef<{ id: string; text: string } | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
   const justDragSelectedRef = useRef(false);
@@ -256,6 +336,7 @@ export function KonvaCanvas({
   const paintCanvas = useRef<HTMLCanvasElement | null>(null);
   const lastBrushPos = useRef<{ x: number; y: number } | null>(null);
   const paintPreviewNodeRef = useRef<Konva.Image | null>(null);
+  const paintMappingRef = useRef<PaintBitmapMapping | null>(null);
   const brushCursorRef = useRef<HTMLDivElement>(null);
   const [paintPreviewProps, setPaintPreviewProps] =
     useState<PaintPreviewProps | null>(null);
@@ -294,6 +375,7 @@ export function KonvaCanvas({
     copyLayers,
     pasteLayers,
     duplicateLayer,
+    alignLayers,
     setLayerAsBackground,
     moveLayer,
     reorderLayers,
@@ -384,36 +466,66 @@ export function KonvaCanvas({
       return;
     }
 
-    const imgSrcX = (clampedX - layer.x) / layer.scaleX;
-    const imgSrcY = (clampedY - layer.y) / layer.scaleY;
-    const imgSrcW = clampedW / layer.scaleX;
-    const imgSrcH = clampedH / layer.scaleY;
+    // Crop rect in the layer's displayed local units (before scale)
+    const dispU0 = (clampedX - layer.x) / layer.scaleX;
+    const dispV0 = (clampedY - layer.y) / layer.scaleY;
+    const dispU1 = dispU0 + clampedW / layer.scaleX;
+    const dispV1 = dispV0 + clampedH / layer.scaleY;
+    const flipH = layer.flipHorizontal ?? false;
+    const flipV = layer.flipVertical ?? false;
+    // Undo the renderer's flip: displayed u shows bitmap-space (width - u)
+    const u0 = flipH ? layer.width - dispU1 : dispU0;
+    const u1 = flipH ? layer.width - dispU0 : dispU1;
+    const v0 = flipV ? layer.height - dispV1 : dispV0;
+    const v1 = flipV ? layer.height - dispV0 : dispV1;
 
     const doApply = (img: HTMLImageElement) => {
+      const nw = img.naturalWidth || img.width;
+      const nh = img.naturalHeight || img.height;
+      // Layer units -> bitmap pixels (the layer is often shown smaller than
+      // its bitmap; B21). Source rect is clamped to the bitmap.
+      const map = getLayerBitmapMapping(layer, nw, nh);
+      const bx0 = Math.max(0, map.originX + u0 * map.kx);
+      const bx1 = Math.min(nw, map.originX + u1 * map.kx);
+      const by0 = Math.max(0, map.originY + v0 * map.ky);
+      const by1 = Math.min(nh, map.originY + v1 * map.ky);
+      if (bx1 - bx0 < 1 || by1 - by0 < 1) {
+        setCropRect(null);
+        setActiveTool("select");
+        return;
+      }
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(imgSrcW);
-      canvas.height = Math.round(imgSrcH);
+      // Keep the bitmap's own resolution, not the on-screen box size
+      canvas.width = Math.max(1, Math.round(bx1 - bx0));
+      canvas.height = Math.max(1, Math.round(by1 - by0));
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.drawImage(
         img,
-        imgSrcX,
-        imgSrcY,
-        imgSrcW,
-        imgSrcH,
+        bx0,
+        by0,
+        bx1 - bx0,
+        by1 - by0,
         0,
         0,
         canvas.width,
         canvas.height
       );
       const newDataUrl = canvas.toDataURL("image/png");
+      // Back to layer units so the on-canvas size and place stay the same
+      const cu0 = (bx0 - map.originX) / map.kx;
+      const cu1 = (bx1 - map.originX) / map.kx;
+      const cv0 = (by0 - map.originY) / map.ky;
+      const cv1 = (by1 - map.originY) / map.ky;
+      const du0 = flipH ? layer.width - cu1 : cu0;
+      const dv0 = flipV ? layer.height - cv1 : cv0;
       pushHistory("Crop");
       updateLayer(cropRect.layerId, {
         dataUrl: newDataUrl,
-        x: clampedX,
-        y: clampedY,
-        width: canvas.width,
-        height: canvas.height,
+        x: layer.x + du0 * layer.scaleX,
+        y: layer.y + dv0 * layer.scaleY,
+        width: cu1 - cu0,
+        height: cv1 - cv0,
       });
       setCropRect(null);
       setActiveTool("select");
@@ -433,6 +545,7 @@ export function KonvaCanvas({
   useEffect(() => {
     if (!cropRect) return;
     const handler = (e: KeyboardEvent) => {
+      if (!isEditorTabActive()) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Enter") {
@@ -487,7 +600,22 @@ export function KonvaCanvas({
         img.onload = () => {
           addImageLayer(result.dataUrl, img.width, img.height);
           const newId = useEditorStore.getState().activeLayerIds[0];
-          if (newId) updateLayer(newId, { x: layer.x, y: layer.y });
+          if (newId) {
+            // Same on-canvas box as the source, not the bitmap's pixel size
+            // (background removal keeps the source's aspect) (B13)
+            const src = layer as ImageLayerType;
+            updateLayer(newId, {
+              x: src.x,
+              y: src.y,
+              width: src.width,
+              height: src.height,
+              rotation: src.rotation,
+              scaleX: src.scaleX,
+              scaleY: src.scaleY,
+              ...(src.flipHorizontal ? { flipHorizontal: true } : {}),
+              ...(src.flipVertical ? { flipVertical: true } : {}),
+            });
+          }
           const message =
             result.kind === "gemini-only"
               ? "Background replaced with color"
@@ -508,8 +636,11 @@ export function KonvaCanvas({
     [layers, addImageLayer, updateLayer]
   );
 
+  // Returns true when something was pasted from the OS clipboard, false when it
+  // held nothing usable (plain text, no image), so the caller can fall back to
+  // the internal layer clipboard (B22).
   const pasteFromOsClipboard = useCallback(
-    async (offsetX?: number, offsetY?: number) => {
+    async (offsetX?: number, offsetY?: number): Promise<boolean> => {
       try {
         const items = await navigator.clipboard.read();
         for (const item of items) {
@@ -525,7 +656,7 @@ export function KonvaCanvas({
                 y: offsetY ?? (height - h) / 2,
               });
             }
-            return;
+            return true;
           }
           if (item.types.includes("text/plain")) {
             const blob = await item.getType("text/plain");
@@ -541,7 +672,7 @@ export function KonvaCanvas({
                   y: offsetY ?? (height - h) / 2,
                 });
               }
-              return;
+              return true;
             }
           }
           const imageType = item.types.find((t) => t.startsWith("image/"));
@@ -576,11 +707,12 @@ export function KonvaCanvas({
             }
           };
           img.src = url;
-          return;
+          return true;
         }
       } catch {
         // clipboard API not available or denied
       }
+      return false;
     },
     [addImageLayer, addSvgLayer, updateLayer, width, height]
   );
@@ -595,8 +727,12 @@ export function KonvaCanvas({
         osClipboardHasContent = items.length > 0;
       } catch {}
 
-      if (osClipboardHasContent) {
-        await pasteFromOsClipboard(offsetX, offsetY);
+      // When the OS clipboard holds only something we cannot paste (plain
+      // text, a URL), fall through to the internal layer clipboard (B22).
+      if (
+        osClipboardHasContent &&
+        (await pasteFromOsClipboard(offsetX, offsetY))
+      ) {
         return;
       }
 
@@ -634,6 +770,7 @@ export function KonvaCanvas({
 
   useEffect(() => {
     const handleViewShortcuts = (e: KeyboardEvent) => {
+      if (!isEditorTabActive()) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.shiftKey && (e.key === "r" || e.key === "R")) {
@@ -653,6 +790,7 @@ export function KonvaCanvas({
     const handleKeyDown = (e: KeyboardEvent) => {
       const isV = e.key === "v" || e.key === "V";
       if (!(isV && (e.ctrlKey || e.metaKey))) return;
+      if (!isEditorTabActive()) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       e.preventDefault();
@@ -672,6 +810,7 @@ export function KonvaCanvas({
         setBrushOpacity,
       } = useEditorStore.getState();
       if (activeTool !== "brush" && activeTool !== "eraser") return;
+      if (!isEditorTabActive()) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
 
@@ -730,6 +869,15 @@ export function KonvaCanvas({
   const handleTextDblClick = useCallback(
     (id: string) => {
       setActiveLayers([id]);
+      // Remember the text before editing so the edit becomes one undo step
+      // that goes back to exactly this text (B26).
+      const startLayer = useEditorStore
+        .getState()
+        .layers.find((l) => l.id === id);
+      textEditStartRef.current = {
+        id,
+        text: startLayer?.type === "text" ? startLayer.text : "",
+      };
       setEditingId(id);
       setTimeout(() => {
         if (textAreaRef.current) {
@@ -741,10 +889,29 @@ export function KonvaCanvas({
     [setActiveLayers]
   );
 
-  const handleTextBlur = useCallback(() => {
+  // Ends a text edit (blur, Shift+Enter, Escape). Keystrokes are written to the
+  // store without history; here, if the text changed, the pre-edit text is put
+  // back for a moment so pushHistory snapshots the state BEFORE the edit, then
+  // the typed text is re-applied. Unchanged text adds no history entry.
+  // Idempotent: the ref is cleared on the first call.
+  const finishTextEdit = useCallback(() => {
     setEditingId(null);
+    const start = textEditStartRef.current;
+    textEditStartRef.current = null;
+    if (!start) return;
+    const current = useEditorStore
+      .getState()
+      .layers.find((l) => l.id === start.id);
+    if (!current || current.type !== "text" || current.text === start.text) {
+      return;
+    }
+    const finalText = current.text;
+    updateLayer(start.id, { text: start.text });
     pushHistory("Edit Text");
-  }, [pushHistory]);
+    updateLayer(start.id, { text: finalText });
+  }, [pushHistory, updateLayer]);
+
+  const handleTextBlur = finishTextEdit;
 
   // Wire up startPendingGuideRef so ImageEditor rulers can trigger guide creation
   useEffect(() => {
@@ -1060,6 +1227,7 @@ export function KonvaCanvas({
   useEffect(() => {
     if (!magicSelection) return;
     const handler = (e: KeyboardEvent) => {
+      if (!isEditorTabActive()) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       const isCtrlOrMeta = e.ctrlKey || e.metaKey;
@@ -1610,36 +1778,78 @@ export function KonvaCanvas({
         layerH = height;
       }
 
-      const canvas = document.createElement("canvas");
-      canvas.width = layerW;
-      canvas.height = layerH;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
+      // Paint into the target's bitmap at its natural size, never into a
+      // canvas the size of the on-screen box (B46).
+      let sourceImg: HTMLImageElement | null = null;
       if (existingDataUrl) {
         const cached = imageCache.current.get(existingDataUrl);
-        if (cached?.complete) {
-          ctx.drawImage(cached, 0, 0);
+        if (cached?.complete && cached.naturalWidth > 0) {
+          sourceImg = cached;
         } else {
           const tmpImg = new window.Image();
           tmpImg.crossOrigin = "anonymous";
           tmpImg.src = existingDataUrl;
-          if (tmpImg.complete) ctx.drawImage(tmpImg, 0, 0);
+          if (tmpImg.complete && tmpImg.naturalWidth > 0) sourceImg = tmpImg;
+        }
+        if (!sourceImg) {
+          // Not decoded yet: skip the stroke instead of replacing the
+          // picture with an empty canvas.
+          sileo.info({ title: "Image is still loading, try again" });
+          return;
         }
       }
 
+      let paintMapping: PaintBitmapMapping | null = null;
+      let canvasW = layerW;
+      let canvasH = layerH;
+      if (targetLayer && sourceImg) {
+        canvasW = sourceImg.naturalWidth;
+        canvasH = sourceImg.naturalHeight;
+        const m = getLayerBitmapMapping(targetLayer, canvasW, canvasH);
+        paintMapping = {
+          ...m,
+          flipH:
+            targetLayer.type === "image"
+              ? (targetLayer.flipHorizontal ?? false)
+              : false,
+          flipV:
+            targetLayer.type === "image"
+              ? (targetLayer.flipVertical ?? false)
+              : false,
+          layerW,
+          layerH,
+        };
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      if (sourceImg) {
+        ctx.drawImage(sourceImg, 0, 0);
+      }
+
       paintCanvas.current = canvas;
+      paintMappingRef.current = paintMapping;
 
       const cp0 = toCanvasPos(pos);
-      const localPos = worldToLocal(cp0.x, cp0.y, {
-        x: layerX,
-        y: layerY,
-        rotation: layerRotation,
-        scaleX: layerScaleX,
-        scaleY: layerScaleY,
-      });
+      const localPos = localToPaintBitmap(
+        worldToLocal(cp0.x, cp0.y, {
+          x: layerX,
+          y: layerY,
+          rotation: layerRotation,
+          scaleX: layerScaleX,
+          scaleY: layerScaleY,
+        }),
+        paintMapping
+      );
       const avgScale = Math.sqrt(Math.abs(layerScaleX * layerScaleY));
-      const localRadius = Math.max(1, brushSize / 2 / avgScale);
+      const bitmapScale = paintMapping
+        ? Math.sqrt(Math.abs(paintMapping.kx * paintMapping.ky))
+        : 1;
+      const localRadius = Math.max(1, (brushSize / 2 / avgScale) * bitmapScale);
 
       applyBrushStroke(
         ctx,
@@ -1662,6 +1872,8 @@ export function KonvaCanvas({
         width: layerW,
         height: layerH,
         targetLayerId,
+        flipH: paintMapping?.flipH ?? false,
+        flipV: paintMapping?.flipV ?? false,
       });
     },
     [activeTool, width, height, brushSize, worldToLocal, applyBrushStroke]
@@ -1681,11 +1893,18 @@ export function KonvaCanvas({
       if (!ctx) return;
 
       const cp1 = toCanvasPos(pos);
-      const localPos = worldToLocal(cp1.x, cp1.y, paintPreviewProps);
+      const paintMapping = paintMappingRef.current;
+      const localPos = localToPaintBitmap(
+        worldToLocal(cp1.x, cp1.y, paintPreviewProps),
+        paintMapping
+      );
       const avgScale = Math.sqrt(
         Math.abs(paintPreviewProps.scaleX * paintPreviewProps.scaleY)
       );
-      const localRadius = Math.max(1, brushSize / 2 / avgScale);
+      const bitmapScale = paintMapping
+        ? Math.sqrt(Math.abs(paintMapping.kx * paintMapping.ky))
+        : 1;
+      const localRadius = Math.max(1, (brushSize / 2 / avgScale) * bitmapScale);
 
       applyBrushStroke(
         ctx,
@@ -1721,6 +1940,7 @@ export function KonvaCanvas({
     }
 
     paintCanvas.current = null;
+    paintMappingRef.current = null;
     lastBrushPos.current = null;
     setPaintPreviewProps(null);
   }, [paintPreviewProps, addDrawLayer, updateLayer, pushHistory]);
@@ -2515,7 +2735,8 @@ export function KonvaCanvas({
           });
         }
       });
-      pushHistory("Transform");
+      // History for the transform is pushed once in the Transformer's
+      // onTransformStart (before the change), not here after it.
     }
   };
 
@@ -2545,7 +2766,9 @@ export function KonvaCanvas({
       onDragStart: handleDragStart,
       onDragMove: handleDragMove,
       onDragEnd: handleDragEnd,
-      onTransformStart: () => pushHistory("Transform"),
+      // Konva fires transformstart on every attached node; history is pushed
+      // once by the Transformer itself (see onTransformStart on <Transformer>).
+      onTransformStart: noopTransformStart,
       onTransform: handleTextTransform,
       onTransformEnd: handleTransformEnd,
       onSelect: (id: string) => {
@@ -2722,10 +2945,20 @@ export function KonvaCanvas({
                 height={paintPreviewProps.height}
                 image={paintCanvas.current as unknown as HTMLImageElement}
                 listening={false}
+                offsetX={paintPreviewProps.flipH ? paintPreviewProps.width : 0}
+                offsetY={paintPreviewProps.flipV ? paintPreviewProps.height : 0}
                 ref={paintPreviewNodeRef}
                 rotation={paintPreviewProps.rotation}
-                scaleX={paintPreviewProps.scaleX}
-                scaleY={paintPreviewProps.scaleY}
+                scaleX={
+                  paintPreviewProps.flipH
+                    ? -paintPreviewProps.scaleX
+                    : paintPreviewProps.scaleX
+                }
+                scaleY={
+                  paintPreviewProps.flipV
+                    ? -paintPreviewProps.scaleY
+                    : paintPreviewProps.scaleY
+                }
                 width={paintPreviewProps.width}
                 x={paintPreviewProps.x}
                 y={paintPreviewProps.y}
@@ -3167,6 +3400,7 @@ export function KonvaCanvas({
             }
             onTransform={handleTransformerTransform}
             onTransformEnd={onTransformerEnd}
+            onTransformStart={() => pushHistory("Transform")}
             ref={transformerRef}
             rotateAnchorOffset={28}
             rotateEnabled={true}
@@ -3180,8 +3414,11 @@ export function KonvaCanvas({
         editingId &&
         (() => {
           const editingNode = stageRef.current?.findOne(`#${editingId}`);
+          // The node's own origin (text box top-left, the rotation pivot),
+          // not its axis-aligned client rect, which includes background
+          // padding, stroke and shadow and is wrong once rotated (B27)
           const nodeRect = editingNode
-            ? editingNode.getClientRect({ relativeTo: stageRef.current! })
+            ? editingNode.getAbsolutePosition()
             : null;
           return (
             <textarea
@@ -3194,11 +3431,10 @@ export function KonvaCanvas({
               }}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
-                  setEditingId(null);
+                  finishTextEdit();
                 } else if (e.key === "Enter" && e.shiftKey) {
                   e.preventDefault();
-                  setEditingId(null);
-                  pushHistory("Edit Text");
+                  finishTextEdit();
                 }
               }}
               ref={textAreaRef}
@@ -3224,10 +3460,11 @@ export function KonvaCanvas({
                   : "normal",
                 color: editingLayer.fill,
                 lineHeight: editingLayer.lineHeight ?? 1,
-                letterSpacing: `${editingLayer.letterSpacing ?? 0}px`,
+                letterSpacing: `${(editingLayer.letterSpacing ?? 0) * scale}px`,
                 transform: `rotate(${editingLayer.rotation}deg)`,
                 transformOrigin: "top left",
                 textAlign: editingLayer.align ?? "left",
+                textTransform: editingLayer.textTransform ?? "none",
               }}
               value={editingLayer.text}
             />
@@ -3418,16 +3655,11 @@ export function KonvaCanvas({
                       scaleY: 1,
                     });
                   })}
-                  {menuItem("Center on Canvas", () => {
-                    const l = layers.find((lay) => lay.id === cm.layerId!);
-                    if (!l) return;
-                    const { w: lw, h: lh } = getLayerDimensions(l);
-                    pushHistory("Center on Canvas");
-                    updateLayer(cm.layerId!, {
-                      x: (width - lw * l.scaleX) / 2,
-                      y: (height - lh * l.scaleY) / 2,
-                    });
-                  })}
+                  {/* True visual box: right for text height, rotation and
+                      centred shapes (B28, B30) */}
+                  {menuItem("Center on Canvas", () =>
+                    alignLayers([cm.layerId!], ["center", "middle"])
+                  )}
                   {menuItem("Fit to Canvas", () => {
                     const l = layers.find((lay) => lay.id === cm.layerId!);
                     if (!l) return;
