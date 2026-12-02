@@ -1,8 +1,6 @@
-import { Button } from "@repo/ui/button";
-import { Input } from "@repo/ui/input";
-import { Label } from "@repo/ui/label";
 import { useForm } from "@tanstack/react-form";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { sileo } from "sileo";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -11,6 +9,7 @@ import Loader from "./loader";
 
 /** One input of an auth form: its value key, label, input type and rule. */
 export interface AuthFieldSpec<Name extends string> {
+  autoComplete: string;
   label: string;
   name: Name;
   rule: z.ZodType<string, string>;
@@ -21,14 +20,16 @@ export const emailField: AuthFieldSpec<"email"> = {
   name: "email",
   label: "Email",
   type: "email",
-  rule: z.email("Invalid email address"),
+  autoComplete: "email",
+  rule: z.email("Enter a valid email address"),
 };
 
 export const passwordField: AuthFieldSpec<"password"> = {
   name: "password",
   label: "Password",
   type: "password",
-  rule: z.string().min(8, "Password must be at least 8 characters"),
+  autoComplete: "current-password",
+  rule: z.string().min(8, "Use at least 8 characters"),
 };
 
 /** The fetch callbacks handed to the better-auth call. */
@@ -40,6 +41,8 @@ export interface AuthCallbacks {
 }
 
 interface AuthFormProps<Name extends string> {
+  /** One line under the title, in the box office window. */
+  blurb: ReactNode;
   fields: readonly AuthFieldSpec<Name>[];
   onSwitch: () => void;
   submit: (
@@ -49,15 +52,17 @@ interface AuthFormProps<Name extends string> {
   submitLabel: string;
   successTitle: string;
   switchLabel: string;
-  title: string;
+  title: ReactNode;
 }
 
 /**
- * The sign in and sign up page: a titled form of `fields`, validated on submit
- * by their rules, then `submit` runs the auth call. Success goes to the
- * dashboard; either outcome shows a toast and plays a sound.
+ * The sign in and sign up page: a box office window with the title, and the
+ * counter with a form of `fields`, validated on submit by their rules. Then
+ * `submit` runs the auth call. Success goes to the dashboard; either outcome
+ * shows a toast and plays a sound.
  */
 export function AuthForm<Name extends string>({
+  blurb,
   fields,
   onSwitch,
   submit,
@@ -95,76 +100,86 @@ export function AuthForm<Name extends string>({
     },
   });
 
-  if (isPending) {
-    return <Loader />;
-  }
-
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center font-bold text-3xl">{title}</h1>
+    <section className="ac-stage">
+      <div className="bh-wrap ac-box">
+        <div className="ac-window bh-velvet bh-on-velvet">
+          <span className="bh-eyebrow">Box office</span>
+          <h1 className="bh-display ac-title">{title}</h1>
+          <p className="ac-blurb">{blurb}</p>
+        </div>
 
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          sounds.click();
-          form.handleSubmit();
-        }}
-      >
-        {fields.map((spec) => {
-          const name: string = spec.name;
-          return (
-            <div key={name}>
-              <form.Field name={name}>
-                {(field) => (
-                  <div className="space-y-2">
-                    <Label htmlFor={field.name}>{spec.label}</Label>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      type={spec.type}
-                      value={field.state.value}
-                    />
-                    {field.state.meta.errors.map((error) => (
-                      <p className="text-red-500" key={error?.message}>
-                        {error?.message}
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </form.Field>
-            </div>
-          );
-        })}
+        <div className="ac-counter">
+          {isPending ? (
+            <Loader />
+          ) : (
+            <>
+              <form
+                className="ac-form"
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  sounds.click();
+                  form.handleSubmit();
+                }}
+              >
+                {fields.map((spec) => {
+                  const name: string = spec.name;
+                  return (
+                    <form.Field key={name} name={name}>
+                      {(field) => (
+                        <label className="ac-field" htmlFor={field.name}>
+                          <span>{spec.label}</span>
+                          <input
+                            aria-invalid={
+                              field.state.meta.errors.length > 0 || undefined
+                            }
+                            autoComplete={spec.autoComplete}
+                            id={field.name}
+                            name={field.name}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            type={spec.type ?? "text"}
+                            value={field.state.value}
+                          />
+                          {field.state.meta.errors.map((error) => (
+                            <em key={error?.message}>{error?.message}</em>
+                          ))}
+                        </label>
+                      )}
+                    </form.Field>
+                  );
+                })}
 
-        <form.Subscribe>
-          {(state) => (
-            <Button
-              className="w-full"
-              disabled={!state.canSubmit || state.isSubmitting}
-              type="submit"
-            >
-              {state.isSubmitting ? "Submitting..." : submitLabel}
-            </Button>
+                <form.Subscribe>
+                  {(state) => (
+                    <button
+                      className="bh-btn ac-submit"
+                      data-look="velvet"
+                      disabled={!state.canSubmit || state.isSubmitting}
+                      type="submit"
+                    >
+                      {state.isSubmitting ? "One moment..." : submitLabel}
+                    </button>
+                  )}
+                </form.Subscribe>
+              </form>
+
+              <button
+                className="ac-switch"
+                onClick={() => {
+                  sounds.click();
+                  onSwitch();
+                }}
+                type="button"
+              >
+                {switchLabel}
+              </button>
+            </>
           )}
-        </form.Subscribe>
-      </form>
-
-      <div className="mt-4 text-center">
-        <Button
-          className="text-indigo-600 hover:text-indigo-800"
-          onClick={() => {
-            sounds.click();
-            onSwitch();
-          }}
-          variant="link"
-        >
-          {switchLabel}
-        </Button>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

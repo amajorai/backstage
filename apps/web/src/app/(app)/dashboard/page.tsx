@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import { DashboardTabs } from "./dashboard-tabs";
+import Dashboard from "./dashboard";
+import { SettingsTab } from "./settings-tab";
+
+export const metadata: Metadata = { title: "Your account" };
 
 export default async function DashboardPage() {
   const session = await authClient.getSession({
@@ -21,14 +25,23 @@ export default async function DashboardPage() {
     },
   });
 
-  return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-6">
-        <h1 className="font-bold text-2xl">Dashboard</h1>
-        <p className="text-muted-foreground">Welcome, {session.user.name}</p>
-      </div>
+  const firstName = session.user.name.split(" ")[0] || session.user.name;
 
-      <DashboardTabs customerState={customerState} session={session} />
-    </div>
+  return (
+    <>
+      <section className="ac-room-head bh-velvet bh-on-velvet">
+        <div className="bh-wrap">
+          <span className="bh-eyebrow">Your dressing room</span>
+          <h1 className="bh-display ac-title">
+            Hello, <em>{firstName}.</em>
+          </h1>
+          <p className="ac-room-email">{session.user.email}</p>
+        </div>
+      </section>
+      <div className="bh-wrap ac-room">
+        <Dashboard customerState={customerState} />
+        <SettingsTab />
+      </div>
+    </>
   );
 }

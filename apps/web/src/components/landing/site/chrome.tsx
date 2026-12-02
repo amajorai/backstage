@@ -52,6 +52,8 @@ const FOOTER_COLUMNS = [
       ["https://amajor.ai", "A Major"],
       ["mailto:hello@amajor.ai", "Contact"],
       ["https://twitter.com/amajor_ai", "X"],
+      ["/privacy", "Privacy"],
+      ["/credits", "Credits"],
     ],
   },
 ] as const;

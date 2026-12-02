@@ -1,39 +1,81 @@
 "use client";
-import { Button } from "@repo/ui/button";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { PRICE } from "@/components/landing/content";
 import { authClient } from "@/lib/auth-client";
 import * as sounds from "@/lib/sounds";
 
+/** The parts of Polar's customer state this card reads. */
+interface CustomerState {
+  activeSubscriptions?: readonly unknown[];
+  grantedBenefits?: readonly unknown[];
+}
+
+/**
+ * The ticket card: whether this account owns Backstage, the way to its
+ * receipts and license key, and signing out.
+ */
 export default function Dashboard({
   customerState,
-  session,
 }: {
-  customerState: ReturnType<typeof authClient.customer.state>;
-  session: typeof authClient.$Infer.Session;
+  customerState: CustomerState | null | undefined;
 }) {
-  const hasProSubscription = customerState?.activeSubscriptions?.length! > 0;
+  const router = useRouter();
+  // A one-time purchase grants benefits (the license key) rather than a
+  // subscription, so either one means the account owns Backstage.
+  const owns =
+    (customerState?.activeSubscriptions?.length ?? 0) > 0 ||
+    (customerState?.grantedBenefits?.length ?? 0) > 0;
 
   return (
-    <>
-      <p>Plan: {hasProSubscription ? "Pro" : "Free"}</p>
-      {hasProSubscription ? (
-        <Button
-          onClick={async () => {
+    <section className="ac-card ac-ticket-card" data-owned={owns ? "" : undefined}>
+      <span className="bh-sign ac-card-kicker">Your ticket</span>
+      <h2 className="bh-display bh-h3">
+        {owns ? "Backstage, yours for good." : "No ticket yet."}
+      </h2>
+      <p className="ac-card-body">
+        {owns
+          ? "Your receipts and license key are in your Polar portal. Paste the key into the app, on every computer you personally use."
+          : `Pay $${PRICE} once and Backstage is yours for good, with a year of updates.`}
+      </p>
+      <div className="bh-cta-row">
+        {owns ? (
+          <button
+            className="bh-btn"
+            data-look="velvet"
+            onClick={async () => {
+              sounds.click();
+              await authClient.customer.portal();
+            }}
+            type="button"
+          >
+            Receipts and license key
+          </button>
+        ) : (
+          <Link
+            className="bh-btn"
+            data-look="velvet"
+            href="/#pricing"
+            onClick={sounds.click}
+          >
+            Buy for ${PRICE}
+          </Link>
+        )}
+        <button
+          className="bh-btn"
+          data-look="quiet"
+          onClick={() => {
             sounds.click();
-            await authClient.customer.portal();
+            authClient.signOut({
+              fetchOptions: { onSuccess: () => router.push("/") },
+            });
           }}
+          type="button"
         >
-          Manage Subscription
-        </Button>
-      ) : (
-        <Button
-          onClick={async () => {
-            sounds.click();
-            await authClient.checkout({ slug: "pro" });
-          }}
-        >
-          Upgrade to Pro
-        </Button>
-      )}
-    </>
+          Sign out
+        </button>
+      </div>
+    </section>
   );
 }

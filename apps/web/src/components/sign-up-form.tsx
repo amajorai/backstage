@@ -10,10 +10,15 @@ import {
 const nameField: AuthFieldSpec<"name"> = {
   name: "name",
   label: "Name",
-  rule: z.string().min(2, "Name must be at least 2 characters"),
+  autoComplete: "name",
+  rule: z.string().min(2, "Use at least 2 characters"),
 };
 
-const FIELDS = [nameField, emailField, passwordField];
+const FIELDS = [
+  nameField,
+  emailField,
+  { ...passwordField, autoComplete: "new-password" },
+];
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -22,6 +27,7 @@ export default function SignUpForm({
 }) {
   return (
     <AuthForm
+      blurb="Your account opens your receipts and license key in one place. The app itself never asks you to sign in."
       fields={FIELDS}
       onSwitch={onSwitchToSignIn}
       submit={(value, callbacks) =>
@@ -30,10 +36,14 @@ export default function SignUpForm({
           callbacks
         )
       }
-      submitLabel="Sign Up"
-      successTitle="Sign up successful"
-      switchLabel="Already have an account? Sign In"
-      title="Create Account"
+      submitLabel="Create account"
+      successTitle="Your account is ready"
+      switchLabel="Already have an account? Sign in"
+      title={
+        <>
+          Join the <em>company.</em>
+        </>
+      }
     />
   );
 }
