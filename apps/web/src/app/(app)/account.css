@@ -41,7 +41,11 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
 .ac-stage {
   padding: clamp(112px, 15svh, 150px) 0 clamp(72px, 9vw, 120px);
   background:
-    radial-gradient(60% 50% at 30% 0%, color-mix(in oklab, var(--velvet) 16%, transparent), transparent 70%),
+    radial-gradient(
+      60% 50% at 30% 0%,
+      color-mix(in oklab, var(--velvet) 16%, transparent),
+      transparent 70%
+    ),
     var(--bg);
 }
 .ac-box {
@@ -78,7 +82,11 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
       transparent 0 26px,
       rgb(233 179 71 / 0.38) 26px 29px
     ),
-    radial-gradient(80% 90% at 50% 0%, rgb(255 230 190 / 0.22), rgb(20 0 4 / 0.35));
+    radial-gradient(
+      80% 90% at 50% 0%,
+      rgb(255 230 190 / 0.22),
+      rgb(20 0 4 / 0.35)
+    );
 }
 .ac-blurb {
   max-width: 26em;
@@ -262,7 +270,7 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
   border-radius: 0 16px 16px 0;
   background:
     radial-gradient(circle, rgb(42 16 19 / 0.28) 1.5px, transparent 2px) 0 0 /
-      6px 12px repeat-y,
+    6px 12px repeat-y,
     var(--cream);
   -webkit-mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000);
   mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000);
@@ -371,7 +379,11 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
 }
 .ac-ticket-card[data-owned] {
   background:
-    radial-gradient(80% 120% at 100% 0%, color-mix(in oklab, var(--brass) 22%, transparent), transparent 70%),
+    radial-gradient(
+      80% 120% at 100% 0%,
+      color-mix(in oklab, var(--brass) 22%, transparent),
+      transparent 70%
+    ),
     var(--bg-2);
 }
 .ac-settings {

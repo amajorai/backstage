@@ -56,7 +56,9 @@ export default async function SuccessPage({
 
           <div aria-label="Your ticket" className="ac-ticket" role="img">
             <div className="ac-ticket-main">
-              <span className="bh-sign ac-ticket-kind">Admit one, for good</span>
+              <span className="bh-sign ac-ticket-kind">
+                Admit one, for good
+              </span>
               <span className="ac-ticket-mark">
                 <CurtainMark size={34} />
               </span>
@@ -90,8 +92,8 @@ export default async function SuccessPage({
           </ol>
           {checkoutId ? (
             <p className="ac-checkout">
-              Checkout reference <span>{checkoutId}</span>. Quote it if you
-              ever write to us at{" "}
+              Checkout reference <span>{checkoutId}</span>. Quote it if you ever
+              write to us at{" "}
               <a href="mailto:hello@amajor.ai">hello@amajor.ai</a>.
             </p>
           ) : null}

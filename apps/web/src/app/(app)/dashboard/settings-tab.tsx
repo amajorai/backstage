@@ -9,7 +9,10 @@ import {
   setAnalyticsEnabled,
   setPerfMonitoringEnabled,
 } from "@/lib/analytics-prefs";
-import * as sounds from "@/lib/sounds";
+import {
+  switchOff as playSwitchOff,
+  switchOn as playSwitchOn,
+} from "@/lib/sounds";
 import { getSoundsEnabled, setSoundsEnabled } from "@/lib/sounds-prefs";
 
 interface Setting {
@@ -72,9 +75,9 @@ export function SettingsTab() {
     setValues((current) => ({ ...current, [setting.id]: enabled }));
     setting.apply(enabled);
     if (enabled) {
-      sounds.switchOn();
+      playSwitchOn();
     } else {
-      sounds.switchOff();
+      playSwitchOff();
     }
     sileo.success({
       title: `${setting.title} ${enabled ? "on" : "off"}`,

@@ -17,7 +17,11 @@
   border-radius: 16px;
   color: #2a1013;
   background:
-    radial-gradient(80% 90% at 50% -20%, rgb(255 244 220 / 0.9), transparent 70%),
+    radial-gradient(
+      80% 90% at 50% -20%,
+      rgb(255 244 220 / 0.9),
+      transparent 70%
+    ),
     repeating-linear-gradient(
       90deg,
       #e9cf9f 0 64px,

@@ -20,7 +20,8 @@ export const metadata = pageMetadata({
   path: "/privacy",
 });
 
-const PARAKEET_FILES = "https://huggingface.co/ysdede/parakeet-tdt-0.6b-v3-onnx";
+const PARAKEET_FILES =
+  "https://huggingface.co/ysdede/parakeet-tdt-0.6b-v3-onnx";
 
 const SCENES = [
   ["on-your-machine", "On your machine"],
@@ -42,8 +43,8 @@ export default function PrivacyPage() {
           <>
             <p>
               Backstage runs on your own machine. Your recordings, edits and
-              transcripts stay there. This page lists every time the app or
-              this site sends something out, what goes, and how to stop it.
+              transcripts stay there. This page lists every time the app or this
+              site sends something out, what goes, and how to stop it.
             </p>
             <p>Last updated {UPDATED}</p>
           </>
@@ -62,8 +63,8 @@ export default function PrivacyPage() {
             <Scene id="on-your-machine" index={1} title="On your machine">
               <p>
                 Your recordings, video projects, images, exports, transcripts
-                and captions are files on your own disk. We have no server
-                that stores them, and the app never uploads them on its own.
+                and captions are files on your own disk. We have no server that
+                stores them, and the app never uploads them on its own.
               </p>
               <p>
                 Transcription, captions, silence cuts and filler word cuts run
@@ -90,8 +91,8 @@ export default function PrivacyPage() {
                 ]}
               />
               <p>
-                Your audio, and the text these models write, never go to us,
-                to the people who made the models, or to analytics.
+                Your audio, and the text these models write, never go to us, to
+                the people who made the models, or to analytics.
               </p>
             </Scene>
 
@@ -140,10 +141,10 @@ export default function PrivacyPage() {
                 ]}
               />
               <p>
-                Background removal and image search also fetch their model
-                files the first time you use them. Logo search sends the words
-                you type to svgl.app, and animated emoji load from GitHub when
-                you open them. You can delete the downloaded speech models in
+                Background removal and image search also fetch their model files
+                the first time you use them. Logo search sends the words you
+                type to svgl.app, and animated emoji load from GitHub when you
+                open them. You can delete the downloaded speech models in
                 Settings, under Local AI.
               </p>
             </Scene>
@@ -154,9 +155,9 @@ export default function PrivacyPage() {
               title="The filler word license check"
             >
               <p>
-                Uhm comes with a license from Desert Ant Labs. To count how
-                many devices use it, their toolkit checks the license about
-                once a month while you use filler word detection.
+                Uhm comes with a license from Desert Ant Labs. To count how many
+                devices use it, their toolkit checks the license about once a
+                month while you use filler word detection.
               </p>
               <div className="hn-callsheet">
                 <span className="bh-sign">What the check sends</span>
@@ -168,15 +169,15 @@ export default function PrivacyPage() {
                   <li>Your platform</li>
                 </ul>
                 <p>
-                  It never sends audio or text, and the install ID is not
-                  linked to your name or account.
+                  It never sends audio or text, and the install ID is not linked
+                  to your name or account.
                 </p>
               </div>
               <p>
                 If you never use filler word detection, the toolkit never loads
                 and no check is made. If the check cannot connect, filler word
-                detection waits until you are back online. Everything else
-                keeps working.
+                detection waits until you are back online. Everything else keeps
+                working.
               </p>
             </Scene>
 
@@ -191,26 +192,25 @@ export default function PrivacyPage() {
               <ul className="hn-list">
                 <li>
                   <strong>Straight to the provider.</strong> The request goes
-                  from your machine to Google, under Google's terms. It does
-                  not pass through us.
+                  from your machine to Google, under Google's terms. It does not
+                  pass through us.
                 </li>
                 <li>
-                  <strong>Your key stays locked.</strong> It is stored
-                  encrypted on your machine, with its lock in your system
-                  keychain. Remove it any time in Settings.
+                  <strong>Your key stays locked.</strong> It is stored encrypted
+                  on your machine, with its lock in your system keychain. Remove
+                  it any time in Settings.
                 </li>
                 <li>
-                  <strong>Agents you connect</strong>, such as Claude Code,
-                  talk to Backstage over a private connection on your own
-                  machine, locked with a token. They can use Backstage's tools,
-                  including your transcripts, and send what they read to their
-                  own AI provider.
+                  <strong>Agents you connect</strong>, such as Claude Code, talk
+                  to Backstage over a private connection on your own machine,
+                  locked with a token. They can use Backstage's tools, including
+                  your transcripts, and send what they read to their own AI
+                  provider.
                 </li>
               </ul>
               <p>
-                More providers, including models that run on your own
-                computer, are on the way. This page will say so when they
-                ship.
+                More providers, including models that run on your own computer,
+                are on the way. This page will say so when they ship.
               </p>
             </Scene>
 
@@ -221,9 +221,9 @@ export default function PrivacyPage() {
                   <strong>Product analytics</strong>, with PostHog: which
                   screens you open and which buttons you click, so we can see
                   what to fix. A click can include the label of what you
-                  clicked. Transcript words and captions are never captured,
-                  and your sessions are never recorded. On by default. Switch
-                  it off in Settings, under Analytics &amp; Telemetry.
+                  clicked. Transcript words and captions are never captured, and
+                  your sessions are never recorded. On by default. Switch it off
+                  in Settings, under Analytics &amp; Telemetry.
                 </li>
                 <li>
                   <strong>Diagnostic logging</strong>, with Axiom: app logs and
@@ -235,9 +235,9 @@ export default function PrivacyPage() {
               <h3>On this site</h3>
               <ul className="hn-list">
                 <li>
-                  The public pages, such as the home page, the download page
-                  and this one, load no analytics. The home page asks GitHub
-                  for the star count, straight from your browser.
+                  The public pages, such as the home page, the download page and
+                  this one, load no analytics. The home page asks GitHub for the
+                  star count, straight from your browser.
                 </li>
                 <li>
                   The account pages (sign in, your account and the page after
@@ -264,15 +264,15 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Your license key.</strong> When you activate a key,
-                  the app sends the key and a device label (the word Desktop
-                  and the time) to Polar. It checks the key with Polar when the
-                  app starts. Deactivating frees the device.
+                  the app sends the key and a device label (the word Desktop and
+                  the time) to Polar. It checks the key with Polar when the app
+                  starts. Deactivating frees the device.
                 </li>
                 <li>
                   <strong>An account on this site.</strong> Your name, email
-                  address and password are kept in our database. The password
-                  is stored as a hash, never as plain text. We email you a link
-                  to confirm the address.
+                  address and password are kept in our database. The password is
+                  stored as a hash, never as plain text. We email you a link to
+                  confirm the address.
                 </li>
                 <li>
                   <strong>The download link by email.</strong> If you ask for
@@ -311,8 +311,8 @@ export default function PrivacyPage() {
                 </li>
               </ul>
               <p className="pv-sign">
-                When the app changes what it sends, we change this page and
-                the date at the top.
+                When the app changes what it sends, we change this page and the
+                date at the top.
               </p>
             </Scene>
           </div>
