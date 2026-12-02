@@ -1,4 +1,11 @@
 import {
+  drawThroughBuffer,
+  hasFill,
+  hasStroke,
+  setShadow,
+  usesKonvaBuffer,
+} from "@/lib/canvas-node-buffer";
+import {
   type ExportLayerOptions,
   fontLoadStrings,
   getExportLayers,
@@ -10,12 +17,16 @@ import {
   canvasCompositeDensity,
   composeImageLayer,
   getImageShadow,
-  type ShadowSpec,
   toDeviceShadow,
 } from "@/lib/image-layer-composite";
 import { regularPolygonPoints, starShapePoints } from "@/lib/layer-geometry";
 import { applySvgColorMap } from "@/lib/svg-color-map";
-import { layoutText, type MeasureText } from "@/lib/text-layout";
+import {
+  layoutText,
+  type MeasureText,
+  type TextBackground,
+  type TextLayout,
+} from "@/lib/text-layout";
 import type {
   AnimatedImageLayer,
   DrawLayer,
@@ -121,13 +132,6 @@ export const toCompositeLayer = (layer: BitmapLayer): CompositeLayer =>
           layer.type === "animated-image" ? layer.cornerRadius : undefined,
       };
 
-const setShadow = (ctx: CanvasRenderingContext2D, shadow: ShadowSpec): void => {
-  ctx.shadowColor = shadow.color;
-  ctx.shadowBlur = shadow.blur;
-  ctx.shadowOffsetX = shadow.offsetX;
-  ctx.shadowOffsetY = shadow.offsetY;
-};
-
 /** Device pixels per layer unit of the context's current transform. */
 const contextScale = (
   ctx: CanvasRenderingContext2D
@@ -142,7 +146,7 @@ const strokeIfSet = (
 ): void => {
   // No stroke for an empty colour, like Konva (an invalid strokeStyle would
   // keep the previous colour) (B33)
-  if (layer.strokeWidth > 0 && layer.stroke) {
+  if (hasStroke(layer)) {
     ctx.strokeStyle = layer.stroke;
     ctx.lineWidth = layer.strokeWidth;
     ctx.stroke();
@@ -150,7 +154,6 @@ const strokeIfSet = (
 };
 
 const drawShape = (ctx: CanvasRenderingContext2D, layer: ShapeLayer): void => {
-  ctx.fillStyle = layer.fill;
   ctx.beginPath();
   if (layer.shapeType === "rect") {
     // One path for fill and stroke so a rounded rect gets a rounded border
@@ -182,7 +185,12 @@ const drawShape = (ctx: CanvasRenderingContext2D, layer: ShapeLayer): void => {
     }
     ctx.closePath();
   }
-  ctx.fill();
+  // An empty fill draws nothing on canvas; as a fillStyle it would be ignored
+  // and the previous layer's colour used
+  if (hasFill(layer)) {
+    ctx.fillStyle = layer.fill;
+    ctx.fill();
+  }
   strokeIfSet(ctx, layer);
 };
 
@@ -213,61 +221,85 @@ export const applyTextFont = (
   }
 };
 
-const drawText = (
+const drawTextBackground = (
+  ctx: CanvasRenderingContext2D,
+  bg: TextBackground
+): void => {
+  ctx.fillStyle = bg.color;
+  ctx.beginPath();
+  if (bg.radius > 0) {
+    ctx.roundRect(bg.x, bg.y, bg.width, bg.height, bg.radius);
+  } else {
+    ctx.rect(bg.x, bg.y, bg.width, bg.height);
+  }
+  ctx.fill();
+};
+
+/** The glyphs with their decorations and outline, without the background. */
+const drawTextGlyphs = (
   ctx: CanvasRenderingContext2D,
   layer: TextLayer,
-  base: { sx: number; sy: number }
+  layout: TextLayout
 ): void => {
   applyTextFont(ctx, layer);
-  const layout = layoutText(layer, canvasMeasure(ctx));
-
-  if (layout.background) {
-    const bg = layout.background;
-    ctx.fillStyle = bg.color;
-    ctx.beginPath();
-    if (bg.radius > 0) {
-      ctx.roundRect(bg.x, bg.y, bg.width, bg.height, bg.radius);
-    } else {
-      ctx.rect(bg.x, bg.y, bg.width, bg.height);
-    }
-    ctx.fill();
-  }
-
-  // Glow overrides shadow; a hard shadow (offset, blur 0) shows too (B34).
-  // Konva scales shadows to the output resolution, so do the same.
-  const shadow = getImageShadow(layer);
-  if (shadow) {
-    setShadow(ctx, toDeviceShadow(shadow, base.sx, base.sy));
-  }
-
-  ctx.fillStyle = layer.fill;
-  for (const line of layout.lines) {
-    ctx.fillText(line.text, layout.anchorX, line.baseline);
-    const decoration = layer.textDecoration ?? "";
-    const offsets: number[] = [];
-    if (decoration.includes("underline")) {
-      offsets.push(layout.decorationOffset);
-    }
-    if (decoration.includes("line-through")) {
-      offsets.push(-layout.decorationOffset);
-    }
-    for (const offset of offsets) {
-      ctx.strokeStyle = layer.fill;
-      ctx.lineWidth = layout.decorationWidth;
-      ctx.beginPath();
-      ctx.moveTo(line.left, line.baseline + offset);
-      ctx.lineTo(line.left + Math.round(line.width), line.baseline + offset);
-      ctx.stroke();
+  if (hasFill(layer)) {
+    ctx.fillStyle = layer.fill;
+    for (const line of layout.lines) {
+      ctx.fillText(line.text, layout.anchorX, line.baseline);
+      const decoration = layer.textDecoration ?? "";
+      const offsets: number[] = [];
+      if (decoration.includes("underline")) {
+        offsets.push(layout.decorationOffset);
+      }
+      if (decoration.includes("line-through")) {
+        offsets.push(-layout.decorationOffset);
+      }
+      for (const offset of offsets) {
+        ctx.strokeStyle = layer.fill;
+        ctx.lineWidth = layout.decorationWidth;
+        ctx.beginPath();
+        ctx.moveTo(line.left, line.baseline + offset);
+        ctx.lineTo(line.left + Math.round(line.width), line.baseline + offset);
+        ctx.stroke();
+      }
     }
   }
-
-  if (layer.strokeWidth > 0 && layer.stroke) {
+  if (hasStroke(layer)) {
     ctx.strokeStyle = layer.stroke;
     ctx.lineWidth = layer.strokeWidth;
     for (const line of layout.lines) {
       ctx.strokeText(line.text, layout.anchorX, line.baseline);
     }
   }
+};
+
+const drawText = (
+  ctx: CanvasRenderingContext2D,
+  layer: TextLayer,
+  base: { sx: number; sy: number },
+  createCanvas: CreateCanvas
+): void => {
+  applyTextFont(ctx, layer);
+  const layout = layoutText(layer, canvasMeasure(ctx));
+  // Its own node on canvas: no shadow
+  if (layout.background) {
+    drawTextBackground(ctx, layout.background);
+  }
+
+  // Glow overrides shadow; a hard shadow (offset, blur 0) shows too (B34).
+  // Konva scales shadows to the output resolution, so do the same.
+  const spec = getImageShadow(layer);
+  const shadow = spec ? toDeviceShadow(spec, base.sx, base.sy) : null;
+  if (usesKonvaBuffer(layer, spec)) {
+    drawThroughBuffer(ctx, createCanvas, layer.opacity, shadow, (buffer) =>
+      drawTextGlyphs(buffer, layer, layout)
+    );
+    return;
+  }
+  if (shadow) {
+    setShadow(ctx, shadow);
+  }
+  drawTextGlyphs(ctx, layer, layout);
 };
 
 /**
@@ -346,9 +378,15 @@ const drawLayer = (
   }
   ctx.globalAlpha = layer.opacity;
   if (layer.type === "shape") {
-    drawShape(ctx, layer);
+    if (usesKonvaBuffer(layer, null)) {
+      drawThroughBuffer(ctx, createCanvas, layer.opacity, null, (buffer) =>
+        drawShape(buffer, layer)
+      );
+    } else {
+      drawShape(ctx, layer);
+    }
   } else if (layer.type === "text") {
-    drawText(ctx, layer, base);
+    drawText(ctx, layer, base, createCanvas);
   } else if (bitmap && layer.type === "svg") {
     ctx.drawImage(bitmap, 0, 0, layer.width, layer.height);
   } else if (bitmap && isBitmapLayer(layer)) {
