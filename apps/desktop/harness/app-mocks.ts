@@ -246,7 +246,7 @@ export const appCommand = async (
     case "plugin:fs|copy_file":
       return value(null);
     case "plugin:app|version":
-      return value("1.5.3");
+      return value("2.0.0");
     case "plugin:app|name":
       return value("Backstage");
     case "plugin:app|tauri_version":
