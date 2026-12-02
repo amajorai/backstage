@@ -1,4 +1,6 @@
 import { createStore, type StoreApi } from "zustand";
+import { planSetAsBackground } from "@/lib/layer-background";
+import { planRemoveFromGroup } from "@/lib/layer-group-move";
 import {
   type AlignEdge,
   type DistributeAxis,
@@ -871,25 +873,13 @@ export const createEditorStore = (): EditorStore =>
       setLayerAsBackground: (id) => {
         const { layers, pages, activePageIndex, canvasWidth, canvasHeight } =
           get();
-        const layerIndex = layers.findIndex((l) => l.id === id);
-        if (layerIndex === -1) return;
+        // Right above the page's locked Background rect, covering the page (B1)
+        const newLayers = planSetAsBackground(layers, id, {
+          width: canvasWidth,
+          height: canvasHeight,
+        });
+        if (!newLayers) return;
         get().pushHistory("Set Background");
-        const layer = layers[layerIndex];
-        const newLayers = layers.filter((_, i) => i !== layerIndex);
-        const updatedLayer = {
-          ...layer,
-          x: 0,
-          y: 0,
-          scaleX: 1,
-          scaleY: 1,
-          rotation: 0,
-          ...(layer.type === "image" ||
-          layer.type === "animated-image" ||
-          layer.type === "shape"
-            ? { width: canvasWidth, height: canvasHeight }
-            : {}),
-        } as Layer;
-        newLayers.unshift(updatedLayer);
         const newPages = [...pages];
         newPages[activePageIndex] = {
           ...newPages[activePageIndex],
@@ -1153,6 +1143,16 @@ export const createEditorStore = (): EditorStore =>
 
       moveLayerToGroup: (layerId, targetGroupId) => {
         const { pages, activePageIndex } = get();
+        if (!targetGroupId) {
+          // Right above the group it leaves, not on top of the page (B47)
+          const left = planRemoveFromGroup(pages[activePageIndex].layers, layerId);
+          if (!left) return;
+          get().pushHistory("Remove from Group");
+          const newPages = [...pages];
+          newPages[activePageIndex] = { ...newPages[activePageIndex], layers: left };
+          set({ pages: newPages, layers: left });
+          return;
+        }
         const layers = [...pages[activePageIndex].layers];
 
         const layerIdx = layers.findIndex((l) => l.id === layerId);
@@ -1160,31 +1160,20 @@ export const createEditorStore = (): EditorStore =>
         get().pushHistory("Move to Group");
 
         const [movedLayer] = layers.splice(layerIdx, 1);
+        const updatedLayer = { ...movedLayer, groupId: targetGroupId } as Layer;
 
-        let updatedLayer: Layer;
-        if (targetGroupId) {
-          updatedLayer = { ...movedLayer, groupId: targetGroupId };
-        } else {
-          const { groupId: _g, ...rest } = movedLayer;
-          updatedLayer = rest as Layer;
-        }
-
-        if (targetGroupId) {
-          // Insert just after the last child of targetGroup (or after header if no children)
-          let insertAt = -1;
-          for (let i = 0; i < layers.length; i++) {
-            if (
-              layers[i].id === targetGroupId ||
-              layers[i].groupId === targetGroupId
-            ) {
-              insertAt = i + 1;
-            }
+        // Insert just after the last child of targetGroup (or after header if no children)
+        let insertAt = -1;
+        for (let i = 0; i < layers.length; i++) {
+          if (
+            layers[i].id === targetGroupId ||
+            layers[i].groupId === targetGroupId
+          ) {
+            insertAt = i + 1;
           }
-          if (insertAt === -1) layers.push(updatedLayer);
-          else layers.splice(insertAt, 0, updatedLayer);
-        } else {
-          layers.push(updatedLayer);
         }
+        if (insertAt === -1) layers.push(updatedLayer);
+        else layers.splice(insertAt, 0, updatedLayer);
 
         const newPages = [...pages];
         newPages[activePageIndex] = { ...newPages[activePageIndex], layers };
