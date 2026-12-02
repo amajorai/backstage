@@ -14,19 +14,8 @@ export const {
   select,
   hover,
 } = createSounds(() => useAppSettingsStore.getState().soundsEnabled, {
-  delete_: {
-    source: { type: "sine", frequency: { start: 300, end: 120 } },
-    envelope: { decay: 0.12 },
-    gain: 0.2,
-  },
-  select: {
-    source: { type: "sine", frequency: { start: 600, end: 750 } },
-    envelope: { decay: 0.03 },
-    gain: 0.12,
-  },
-  hover: {
-    source: { type: "sine", frequency: 1200 },
-    envelope: { decay: 0.02 },
-    gain: 0.06,
-  },
+  delete_: { sound: "warning" },
+  select: { sound: "select" },
+  // Hover was the quietest sound; it stays a soft, short tap.
+  hover: { sound: "tap", options: { emphasis: "subtle", volume: 0.35 } },
 });

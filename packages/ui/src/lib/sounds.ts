@@ -1,81 +1,43 @@
-// The UI sounds of the desktop app and the website. Each app passes its own
-// "are sounds on" switch and may add sounds only it uses; the shared ones are
-// defined once here.
+// The UI sounds of the desktop app and the website, played by Cuelume
+// (https://cuelume.dev): cues synthesized live with Web Audio, no audio files.
+// Each app passes its own "are sounds on" switch and may add cues only it
+// uses; the shared ones are defined once here.
 
-import { defineSound, type SoundDefinition } from "@web-kits/audio";
+import { type PlayOptions, play, type SoundName, setEnabled } from "cuelume";
 
 export type PlaySound = () => void;
 
-const SHARED_SOUNDS = {
-  click: {
-    source: { type: "sine", frequency: { start: 800, end: 500 } },
-    envelope: { decay: 0.04 },
-    gain: 0.18,
-  },
-  success: {
-    layers: [
-      {
-        source: { type: "sine", frequency: 523 },
-        envelope: { attack: 0.005, decay: 0.18, sustain: 0 },
-        gain: 0.22,
-      },
-      {
-        source: { type: "sine", frequency: 784 },
-        envelope: { attack: 0.005, decay: 0.18, sustain: 0 },
-        gain: 0.18,
-        delay: 0.12,
-      },
-    ],
-  },
-  error: {
-    source: { type: "sine", frequency: { start: 220, end: 80 } },
-    envelope: { decay: 0.15 },
-    gain: 0.22,
-  },
-  dialogOpen: {
-    source: { type: "sine", frequency: { start: 350, end: 550 } },
-    envelope: { attack: 0.02, decay: 0.12 },
-    gain: 0.14,
-  },
-  dialogClose: {
-    source: { type: "sine", frequency: { start: 500, end: 320 } },
-    envelope: { decay: 0.09 },
-    gain: 0.12,
-  },
-  switchOn: {
-    source: { type: "sine", frequency: { start: 900, end: 1300 } },
-    envelope: { decay: 0.05 },
-    gain: 0.16,
-  },
-  switchOff: {
-    source: { type: "sine", frequency: { start: 700, end: 500 } },
-    envelope: { decay: 0.05 },
-    gain: 0.14,
-  },
-  download: {
-    layers: [
-      {
-        source: { type: "sine", frequency: { start: 420, end: 160 } },
-        envelope: { decay: 0.07 },
-        gain: 0.28,
-      },
-      {
-        source: { type: "triangle", frequency: { start: 600, end: 220 } },
-        envelope: { decay: 0.09 },
-        gain: 0.14,
-      },
-    ],
-  },
-} satisfies Record<string, SoundDefinition>;
+/** One of our sounds: the Cuelume cue it plays and how. */
+export interface Cue {
+  options?: PlayOptions;
+  sound: SoundName;
+}
 
-export type SharedSoundName = keyof typeof SHARED_SOUNDS;
+const SHARED_CUES = {
+  click: { sound: "tap" },
+  success: { sound: "success" },
+  error: { sound: "error" },
+  dialogOpen: { sound: "open" },
+  dialogClose: { sound: "close" },
+  switchOn: { sound: "toggle" },
+  switchOff: { sound: "toggle", options: { direction: "back" } },
+  download: { sound: "ready", options: { emphasis: "strong" } },
+} satisfies Record<string, Cue>;
 
-/** `play` runs only while `isEnabled()` says sounds are on, checked per call. */
+export type SharedSoundName = keyof typeof SHARED_CUES;
+
+/**
+ * `play` runs only while `isEnabled()` says sounds are on, checked per call.
+ * Cuelume's own switch follows it, so turning sounds off also silences a cue
+ * that is still ringing.
+ */
 export const guardSound =
-  (isEnabled: () => boolean, play: PlaySound): PlaySound =>
+  (isEnabled: () => boolean, playCue: PlaySound): PlaySound =>
   () => {
-    if (isEnabled()) {
-      play();
+    const on = isEnabled();
+    setEnabled(on);
+    if (on) {
+      playCue();
     }
   };
 
@@ -86,15 +48,12 @@ export const guardSound =
  */
 export const createSounds = <Extra extends string = never>(
   isEnabled: () => boolean,
-  extra?: Record<Extra, SoundDefinition>
+  extra?: Record<Extra, Cue>
 ): Record<SharedSoundName | Extra, PlaySound> => {
-  const definitions: Record<string, SoundDefinition> = {
-    ...SHARED_SOUNDS,
-    ...extra,
-  };
+  const cues: Record<string, Cue> = { ...SHARED_CUES, ...extra };
   const sounds: Record<string, PlaySound> = {};
-  for (const [name, definition] of Object.entries(definitions)) {
-    sounds[name] = guardSound(isEnabled, defineSound(definition));
+  for (const [name, cue] of Object.entries(cues)) {
+    sounds[name] = guardSound(isEnabled, () => play(cue.sound, cue.options));
   }
   return sounds as Record<SharedSoundName | Extra, PlaySound>;
 };
