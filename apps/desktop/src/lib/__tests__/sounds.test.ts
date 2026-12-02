@@ -42,11 +42,7 @@ describe("createSounds", () => {
 
   test("adds the app's own sounds next to the shared ones", () => {
     const sounds = createSounds(() => false, {
-      hover: {
-        source: { type: "sine", frequency: 1200 },
-        envelope: { decay: 0.02 },
-        gain: 0.06,
-      },
+      hover: { sound: "tap", options: { emphasis: "subtle" } },
     });
     expect(Object.keys(sounds).sort()).toEqual(
       [...SHARED_NAMES, "hover"].sort()
