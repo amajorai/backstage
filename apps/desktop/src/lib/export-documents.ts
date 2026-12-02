@@ -105,6 +105,13 @@ export const needsBakedBitmap = (layer: CompositeLayer): boolean =>
   !!layer.flipVertical ||
   (layer.fillMode ?? "stretch") !== "stretch";
 
+/**
+ * SVG 1.1 viewers must read PNG and JPEG only (WebP, GIF, AVIF or a blob URL
+ * may show as an empty box), so any other source is embedded as a PNG.
+ */
+export const isPortableImageHref = (src: string): boolean =>
+  /^data:image\/(png|jpeg|jpg)[;,]/i.test(src);
+
 /** href per bitmap and svg layer: the source, or the composite as a PNG. */
 const resolveBitmaps = async (
   layers: Layer[],
@@ -125,7 +132,7 @@ const resolveBitmaps = async (
     if (!src) {
       continue;
     }
-    if (!needsBakedBitmap(composite)) {
+    if (!needsBakedBitmap(composite) && isPortableImageHref(src)) {
       hrefs.set(layer.id, src);
       continue;
     }

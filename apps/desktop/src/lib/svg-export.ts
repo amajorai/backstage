@@ -8,7 +8,11 @@
  * paint, animated frames) are embedded as data URLs; when the canvas shows
  * them changed (flip, fill mode, adjustments, rounded corners) the caller
  * passes the composited bitmap. SVG layers are embedded as SVG images, so
- * they stay vector too. Shadows become feDropShadow filters.
+ * they stay vector too.
+ *
+ * The markup is SVG 1.1, so print tools and SVG libraries read it as browsers
+ * do: colours as hex plus fill-, stroke- and flood-opacity (lib/svg-paint.ts),
+ * shadows and glows from SVG 1.1 filter primitives (lib/svg-shadow.ts).
  *
  * buildSvg is pure: bitmaps and text measuring come in through options.
  */
@@ -19,7 +23,18 @@ import {
   regularPolygonPoints,
   starShapePoints,
 } from "@/lib/layer-geometry";
-import { layoutText, type MeasureText } from "@/lib/text-layout";
+import { svgPaintAttrs } from "@/lib/svg-paint";
+import {
+  type Box,
+  layerScale,
+  localShadow,
+  shadowRegion,
+} from "@/lib/svg-shadow";
+import {
+  layoutText,
+  type MeasureText,
+  type TextLayout,
+} from "@/lib/text-layout";
 import type { Layer, ShapeLayer, TextLayer } from "@/stores/use-editor-store";
 
 export interface SvgBuildOptions {
@@ -80,7 +95,10 @@ const element = (tag: string, values: Attrs, children?: string): string =>
 
 const strokeAttrs = (layer: { stroke: string; strokeWidth: number }): Attrs =>
   layer.strokeWidth > 0 && layer.stroke
-    ? { stroke: layer.stroke, "stroke-width": layer.strokeWidth }
+    ? {
+        ...svgPaintAttrs("stroke", layer.stroke),
+        "stroke-width": layer.strokeWidth,
+      }
     : {};
 
 const pointsAttr = (points: readonly Point[]): string =>
@@ -128,7 +146,7 @@ const rectElement = (
 };
 
 const shapeElement = (layer: ShapeLayer): string => {
-  const paint = { fill: layer.fill, ...strokeAttrs(layer) };
+  const paint = { ...svgPaintAttrs("fill", layer.fill), ...strokeAttrs(layer) };
   if (layer.shapeType === "rect") {
     return rectElement(layer.width, layer.height, layer.cornerRadius, paint);
   }
@@ -173,11 +191,28 @@ const ANCHORS: Record<string, string> = {
   right: "end",
 };
 
-/** Text lines (and their decorations) without the background. */
-const textBody = (
+/** A box around the glyphs, with a font size of room for overhangs. */
+const textBounds = (layer: TextLayer, layout: TextLayout): Box => {
+  const margin = layer.fontSize + (layer.strokeWidth || 0);
+  const left = Math.min(0, ...layout.lines.map((l) => l.left));
+  const right = Math.max(
+    layer.width ?? 0,
+    ...layout.lines.map((l) => l.left + l.width)
+  );
+  const bottom = layout.lines.at(-1)?.baseline ?? 0;
+  return {
+    x: left - margin,
+    y: -margin,
+    width: right - left + 2 * margin,
+    height: bottom + 2 * margin,
+  };
+};
+
+/** The background box and, apart, the text lines with their decorations. */
+const textParts = (
   layer: TextLayer,
   measure: MeasureText
-): { bg: string; body: string } => {
+): { bg: string; body: string; bounds: Box } => {
   const layout = layoutText(layer, measure);
   const bg = layout.background
     ? rectElement(
@@ -187,7 +222,7 @@ const textBody = (
         {
           x: layout.background.x,
           y: layout.background.y,
-          fill: layout.background.color,
+          ...svgPaintAttrs("fill", layout.background.color),
         }
       )
     : "";
@@ -204,7 +239,7 @@ const textBody = (
     "text",
     {
       ...fontAttrs(layer),
-      fill: layer.fill,
+      ...svgPaintAttrs("fill", layer.fill),
       ...strokeAttrs(layer),
       "text-anchor": ANCHORS[layer.align ?? "left"],
       "xml:space": "preserve",
@@ -228,27 +263,67 @@ const textBody = (
           y1: line.baseline + offset,
           x2: line.left + Math.round(line.width),
           y2: line.baseline + offset,
-          stroke: layer.fill,
+          ...svgPaintAttrs("stroke", layer.fill),
           "stroke-width": layout.decorationWidth,
         })
       );
     }
   }
-  return { bg, body: text + lines.join("") };
+  return { bg, body: text + lines.join(""), bounds: textBounds(layer, layout) };
 };
 
-/** feDropShadow for a canvas shadow (canvas blur = 2 x Gaussian sigma). */
-const shadowFilter = (id: string, shadow: ShadowSpec): string =>
-  element(
+/**
+ * A canvas shadow from SVG 1.1 filter primitives (feDropShadow is SVG 2 and
+ * many SVG 1.1 tools skip it): blur the alpha, move it, colour it, put the
+ * drawing on top. sRGB blending, as the canvas blends.
+ */
+const shadowFilter = (
+  id: string,
+  shadow: ShadowSpec,
+  layer: Layer,
+  bounds: Box
+): string => {
+  const local = localShadow(shadow, layer);
+  const blurred = local.sigmaX > 0 || local.sigmaY > 0;
+  const deviation =
+    local.sigmaX === local.sigmaY
+      ? svgNumber(local.sigmaX)
+      : `${svgNumber(local.sigmaX)} ${svgNumber(local.sigmaY)}`;
+  return element(
     "filter",
-    { id, x: "-50%", y: "-50%", width: "200%", height: "200%" },
-    element("feDropShadow", {
-      dx: shadow.offsetX,
-      dy: shadow.offsetY,
-      stdDeviation: shadow.blur / 2,
-      "flood-color": shadow.color,
-    })
+    {
+      id,
+      filterUnits: "userSpaceOnUse",
+      ...shadowRegion(bounds, local),
+      "color-interpolation-filters": "sRGB",
+    },
+    (blurred
+      ? element("feGaussianBlur", {
+          in: "SourceAlpha",
+          stdDeviation: deviation,
+          result: "blur",
+        })
+      : "") +
+      element("feOffset", {
+        in: blurred ? "blur" : "SourceAlpha",
+        dx: local.dx,
+        dy: local.dy,
+        result: "offset",
+      }) +
+      element("feFlood", svgPaintAttrs("flood", shadow.color)) +
+      element("feComposite", {
+        in2: "offset",
+        operator: "in",
+        result: "shadow",
+      }) +
+      element(
+        "feMerge",
+        {},
+        element("feMergeNode", { in: "shadow" }) +
+          element("feMergeNode", { in: "SourceGraphic" })
+      )
   );
+};
 
 const layerTransform = (layer: Layer): string => {
   const parts: string[] = [];
@@ -258,28 +333,42 @@ const layerTransform = (layer: Layer): string => {
   if (layer.rotation) {
     parts.push(`rotate(${svgNumber(layer.rotation)})`);
   }
-  // Konva draws text unscaled (scale is folded into width and font size)
-  const sx = layer.type === "text" ? 1 : layer.scaleX || 1;
-  const sy = layer.type === "text" ? 1 : layer.scaleY || 1;
+  const { sx, sy } = layerScale(layer);
   if (sx !== 1 || sy !== 1) {
     parts.push(`scale(${svgNumber(sx)} ${svgNumber(sy)})`);
   }
   return parts.join(" ");
 };
 
-/** The inner markup of one layer, or "" when it draws nothing. */
+/** The layer's opacity attribute value, or undefined when opaque. */
+const opacityOf = (layer: Layer): number | undefined =>
+  layer.opacity !== 1 ? layer.opacity : undefined;
+
+/** The markup in a `<g>` with these attributes, or as is when all are empty. */
+const group = (values: Attrs, markup: string): string =>
+  attrs(values) ? element("g", values, markup) : markup;
+
+/**
+ * The markup of one layer inside its transform, or "" when it draws nothing.
+ * `addFilter` registers a shadow filter for a box and returns its url().
+ */
 const layerContent = (
   layer: Layer,
   options: SvgBuildOptions,
-  filterRef: string | undefined
+  addFilter: (bounds: Box) => string | undefined
 ): string => {
   if (layer.type === "shape") {
     return shapeElement(layer);
   }
   if (layer.type === "text") {
-    const { bg, body } = textBody(layer, options.measureText(layer));
-    // The background has no shadow on canvas, only the glyphs
-    return bg + (filterRef ? element("g", { filter: filterRef }, body) : body);
+    const { bg, body, bounds } = textParts(layer, options.measureText(layer));
+    // Konva draws the background and the text as two nodes, each at the
+    // layer's opacity, and only the glyphs cast the shadow
+    const opacity = opacityOf(layer);
+    return (
+      (bg ? group({ opacity }, bg) : "") +
+      group({ filter: addFilter(bounds), opacity }, body)
+    );
   }
   if (layer.type === "group") {
     return "";
@@ -293,7 +382,7 @@ const layerContent = (
     width: layer.width,
     height: layer.height,
     preserveAspectRatio: "none",
-    filter: filterRef,
+    filter: addFilter({ x: 0, y: 0, width: layer.width, height: layer.height }),
   });
 };
 
@@ -311,24 +400,19 @@ export const buildSvg = (
       layer.type === "text" || layer.type === "image"
         ? getImageShadow(layer)
         : null;
-    let filterRef: string | undefined;
-    if (shadow) {
+    const addFilter = (bounds: Box): string | undefined => {
+      if (!shadow) {
+        return undefined;
+      }
       const id = `shadow-${defs.length + 1}`;
-      defs.push(shadowFilter(id, shadow));
-      filterRef = `url(#${id})`;
-    }
-    const content = layerContent(layer, options, filterRef);
+      defs.push(shadowFilter(id, shadow, layer, bounds));
+      return `url(#${id})`;
+    };
+    const content = layerContent(layer, options, addFilter);
     if (content) {
-      body.push(
-        element(
-          "g",
-          {
-            transform: layerTransform(layer),
-            opacity: layer.opacity !== 1 && layer.opacity,
-          },
-          content
-        )
-      );
+      // Text sets its opacity per node (layerContent)
+      const opacity = layer.type === "text" ? undefined : opacityOf(layer);
+      body.push(group({ transform: layerTransform(layer), opacity }, content));
     }
   }
   const defsMarkup = defs.length > 0 ? `<defs>${defs.join("")}</defs>` : "";
