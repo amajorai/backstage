@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "../utils/cn";
+import { clampQuestionIndex } from "./question-header";
 
 export type QuestionOption = {
   id: string;
@@ -71,7 +72,7 @@ export function QuestionPrompt({
   const [customText, setCustomText] = useState("");
   const [textValue, setTextValue] = useState("");
   const resolvedTotal = totalQuestions ?? questions.length;
-  const clampedIndex = Math.max(1, Math.min(questionIndex, resolvedTotal));
+  const clampedIndex = clampQuestionIndex(questionIndex, resolvedTotal);
   const activeQuestion = questions[clampedIndex - 1];
   const customEnabled = activeQuestion?.allowCustom ?? false;
   const showNav =

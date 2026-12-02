@@ -1,15 +1,30 @@
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
-import { type AcpToolCall, dispatchAcpToolCall } from "@/lib/acp-tools";
+import {
+  BOUND_TOOL_DOMAINS,
+  dispatchAgentToolCall,
+  TOOL_CALL_EVENT,
+} from "@/lib/agent-tools";
+import type { AgentToolCall } from "@/lib/agent-tools/types";
 
+/**
+ * Runs the tool calls of agents (the in-app chat and external ones that come
+ * in over the MCP bridge). Mount it once, in the main window only: every
+ * mounted copy would answer the same call.
+ */
 export function useAcpToolRunner() {
   useEffect(() => {
-    const unlistenPromise = listen<AcpToolCall>("acp-tool-call", (event) => {
-      dispatchAcpToolCall(event.payload).catch(() => {});
+    const unlistenPromise = listen<AgentToolCall>(TOOL_CALL_EVENT, (event) => {
+      dispatchAgentToolCall(event.payload).catch(() => undefined);
     });
+    // The video tools are served by this build: tell Rust to list them.
+    invoke("agent_tools_set_domains", {
+      domains: [...BOUND_TOOL_DOMAINS],
+    }).catch(() => undefined);
 
     return () => {
-      unlistenPromise.then((unlisten) => unlisten());
+      unlistenPromise.then((unlisten) => unlisten()).catch(() => undefined);
     };
   }, []);
 }

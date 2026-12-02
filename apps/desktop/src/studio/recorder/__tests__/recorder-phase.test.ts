@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   eventFromNativePhase,
   hasSession,
+  opensRecorderDialog,
   showsRecordingBar,
   transition,
 } from "@/studio/recorder/recorder-phase";
@@ -41,6 +42,15 @@ describe("recorder phases", () => {
     expect(showsRecordingBar("paused")).toBe(true);
     expect(showsRecordingBar("finishing")).toBe(true);
     expect(showsRecordingBar("countdown")).toBe(false);
+  });
+
+  test("a countdown brings the record dialog up once", () => {
+    // Restart on the recording bar: recording, setup, then the countdown.
+    expect(opensRecorderDialog("setup", "countdown")).toBe(true);
+    expect(opensRecorderDialog("countdown", "countdown")).toBe(false);
+    expect(opensRecorderDialog("countdown", "recording")).toBe(false);
+    expect(opensRecorderDialog("recording", "setup")).toBe(false);
+    expect(opensRecorderDialog("countdown", "error")).toBe(false);
   });
 
   test("native status changes map to events", () => {

@@ -1,3 +1,9 @@
+//! Bearer-token helpers from #24. The bridge (`http_bridge`) uses `new_token`
+//! and `valid_token`; its own `guard` middleware replaces `protect`, adding
+//! Host and Origin checks and in-app session tokens on top. `protect` stays
+//! with its test as the reference for "every route needs the bearer".
+#![cfg_attr(not(test), allow(dead_code))]
+
 use axum::{
     extract::{Request, State},
     http::{header::AUTHORIZATION, StatusCode},

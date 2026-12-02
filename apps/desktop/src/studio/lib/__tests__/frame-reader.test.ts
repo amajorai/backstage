@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createDecoderReader } from "@/studio/lib/frame-reader";
-import type { ByteSource, Mp4VideoTrack } from "@/studio/lib/mp4-demux";
+import { createDecoderReader } from "@/studio/lib/frame-reader/decoder-reader";
+import type { ByteSource } from "@/studio/lib/mp4-demux";
+import type { Mp4VideoTrack } from "@/studio/lib/mp4-demux/track";
 
 // A stand-in for the WebCodecs decoder that behaves like a hardware decoder:
 // it hands out at most POOL frames and waits until one is closed, and a flush
@@ -82,12 +83,13 @@ class FakeDecoder extends EventTarget {
       return;
     }
     this.scheduled = true;
-    setTimeout(() => {
+    // A microtask, not a timer: the decoder still answers asynchronously.
+    queueMicrotask(() => {
       this.scheduled = false;
       if (this.state === "configured") {
         this.pump();
       }
-    }, 0);
+    });
   }
 
   private pump(): void {

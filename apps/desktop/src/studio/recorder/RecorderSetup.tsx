@@ -1,6 +1,8 @@
 import { Button } from "@repo/ui/button";
 import { Kbd } from "@repo/ui/kbd";
-import { Mic, RotateCcw, TriangleAlert, Video } from "lucide-react";
+import { Switch } from "@repo/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { Mic, RotateCcw, TriangleAlert, Video, Volume2 } from "lucide-react";
 import * as sounds from "@/lib/sounds";
 import {
   SegmentedField,
@@ -12,12 +14,11 @@ import { DeviceSelect } from "@/studio/recorder/DeviceSelect";
 import { LevelMeter } from "@/studio/recorder/LevelMeter";
 import { SourcePicker } from "@/studio/recorder/SourcePicker";
 import { useMediaDevices } from "@/studio/recorder/use-media-devices";
-import {
-  type CountdownSeconds,
-  type RecorderFps,
-  recorderStore,
-  useRecorder,
-} from "@/studio/stores/recorder-store";
+import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
+import type {
+  CountdownSeconds,
+  RecorderFps,
+} from "@/studio/stores/recorder-store/types";
 
 interface RecorderSetupProps {
   capabilities: CaptureCapabilities;
@@ -43,6 +44,50 @@ const toCountdown = (value: string): CountdownSeconds => {
   return value === "5" ? 5 : 3;
 };
 
+/**
+ * Why the system audio switch is off on this computer. Rust records the
+ * sound the computer plays through WASAPI loopback, which exists on Windows
+ * only; `capabilities.systemAudio` is false on macOS and Linux.
+ */
+const SYSTEM_AUDIO_UNAVAILABLE =
+  "Recording the sound your computer plays works on Windows only. Your microphone is recorded.";
+
+const SYSTEM_AUDIO_HINT =
+  "Records the sound your computer plays, such as video calls, music and app sounds.";
+
+interface SystemAudioRowProps {
+  available: boolean;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}
+
+/** System audio: a working switch where Rust can capture it, an honest note where not. */
+const SystemAudioRow = ({
+  available,
+  checked,
+  onCheckedChange,
+}: SystemAudioRowProps) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
+          <Volume2 aria-hidden="true" className="size-3.5" />
+          System audio
+        </span>
+        <Switch
+          aria-label="Record system audio"
+          checked={available && checked}
+          disabled={!available}
+          onCheckedChange={onCheckedChange}
+        />
+      </div>
+    </TooltipTrigger>
+    <TooltipContent className="max-w-64">
+      {available ? SYSTEM_AUDIO_HINT : SYSTEM_AUDIO_UNAVAILABLE}
+    </TooltipContent>
+  </Tooltip>
+);
+
 /** The setup surface: source, camera, microphone, options and Start. */
 export const RecorderSetup = ({
   capabilities,
@@ -54,6 +99,7 @@ export const RecorderSetup = ({
   const target = useRecorder((state) => state.target);
   const fps = useRecorder((state) => state.fps);
   const countdownSeconds = useRecorder((state) => state.countdownSeconds);
+  const systemAudio = useRecorder((state) => state.systemAudio);
   const cameraDeviceId = useRecorder((state) => state.cameraDeviceId);
   const microphoneDeviceId = useRecorder((state) => state.microphoneDeviceId);
   const cameraStream = useRecorder((state) => state.cameraStream);
@@ -145,6 +191,12 @@ export const RecorderSetup = ({
             )}
           </DeviceSelect>
 
+          <SystemAudioRow
+            available={capabilities.systemAudio}
+            checked={systemAudio}
+            onCheckedChange={actions.setSystemAudio}
+          />
+
           <SegmentedField
             label="Frame rate"
             onChange={(value) => actions.setFps(toFps(value))}
@@ -168,7 +220,7 @@ export const RecorderSetup = ({
           while you record. Nothing leaves your computer.
         </p>
         <Button
-          className="shrink-0 gap-2"
+          className="shrink-0 gap-2 rounded-full bg-red-600 pr-2.5 pl-4 text-white shadow-[0_0_0_4px_rgb(239_68_68/0.16)] hover:bg-red-700 disabled:shadow-none"
           disabled={!canStart}
           onClick={() => {
             sounds.click();
@@ -176,14 +228,9 @@ export const RecorderSetup = ({
           }}
           size="lg"
         >
-          <span
-            aria-hidden="true"
-            className="size-2.5 rounded-full bg-red-500 shadow-[0_0_0_3px_rgb(239_68_68/0.25)]"
-          />
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-white" />
           Start recording
-          <Kbd className="bg-primary-foreground/15 text-primary-foreground">
-            Enter
-          </Kbd>
+          <Kbd className="bg-white/20 text-white">Enter</Kbd>
         </Button>
       </footer>
     </>

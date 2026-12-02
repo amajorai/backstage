@@ -13,6 +13,7 @@ import {
   IconCircleX as XCircle,
 } from "@tabler/icons-react";
 import type React from "react";
+import { isAwaitingOutput } from "../utils/format-tool";
 
 export type ToolVariant = "simple" | "collapsible";
 
@@ -47,6 +48,34 @@ function getDisplayPath(filePath: string): string {
   return filePath;
 }
 
+/** Title that reads `pending` while the tool runs and `done` afterwards. */
+function byState(pending: string, done: string): ToolMeta["title"] {
+  return (part) => (isAwaitingOutput(part) ? pending : done);
+}
+
+function truncate(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
+}
+
+/** Last path segment of the part's `file_path` input. */
+function inputFileName(part: any): string {
+  const filePath: string = part.input?.file_path || "";
+  if (!filePath) return "";
+  return filePath.split("/").pop() || "";
+}
+
+/** One-line command with home paths shortened, as shown in tool rows. */
+function commandSummary(command: string): string {
+  if (!command) return "";
+  const normalized = command
+    .replace(/\\\s*\n\s*/g, " ")
+    .trim()
+    .replace(/\/(?:Users|home|root)\/[^\s"']+/g, (match: string) =>
+      getDisplayPath(match)
+    );
+  return truncate(normalized, 50);
+}
+
 function calculateDiffStats(oldString: string, newString: string) {
   const oldLines = oldString.split("\n");
   const newLines = newString.split("\n");
@@ -68,40 +97,22 @@ function calculateDiffStats(oldString: string, newString: string) {
   return { addedLines, removedLines };
 }
 
+const subagentMeta: ToolMeta = {
+  icon: Sparkles,
+  title: (part) => {
+    const subagentType = part.input?.subagent_type || "Agent";
+    return isAwaitingOutput(part)
+      ? `Running ${subagentType}`
+      : `${subagentType} completed`;
+  },
+  subtitle: (part) => truncate(part.input?.description || "", 50),
+  variant: "simple",
+};
+
 export const toolRegistry: Record<string, ToolMeta> = {
-  "tool-Task": {
-    icon: Sparkles,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      const subagentType = part.input?.subagent_type || "Agent";
-      return isPending
-        ? `Running ${subagentType}`
-        : `${subagentType} completed`;
-    },
-    subtitle: (part) => {
-      const desc = part.input?.description || "";
-      return desc.length > 50 ? desc.slice(0, 47) + "..." : desc;
-    },
-    variant: "simple",
-  },
-  // Agent tool — renamed from "Task" in claude-agent-sdk 0.2.63+
-  "tool-Agent": {
-    icon: Sparkles,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      const subagentType = part.input?.subagent_type || "Agent";
-      return isPending
-        ? `Running ${subagentType}`
-        : `${subagentType} completed`;
-    },
-    subtitle: (part) => {
-      const desc = part.input?.description || "";
-      return desc.length > 50 ? desc.slice(0, 47) + "..." : desc;
-    },
-    variant: "simple",
-  },
+  "tool-Task": subagentMeta,
+  // Agent tool: renamed from "Task" in claude-agent-sdk 0.2.63+
+  "tool-Agent": subagentMeta,
   "tool-Skill": {
     icon: Sparkles,
     title: () => "Skill",
@@ -111,115 +122,67 @@ export const toolRegistry: Record<string, ToolMeta> = {
   "tool-Grep": {
     icon: Search,
     title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      if (isPending) return "Grepping";
+      if (isAwaitingOutput(part)) return "Grepping";
       const numFiles = part.output?.numFiles || 0;
       return numFiles > 0 ? `Grepped ${numFiles} files` : "No matches";
     },
     subtitle: (part) => {
       const pattern = part.input?.pattern || "";
       const path = part.input?.path || "";
-      if (path) {
-        const combined = `${pattern} in ${getDisplayPath(path)}`;
-        return combined.length > 40 ? combined.slice(0, 37) + "..." : combined;
-      }
-      return pattern.length > 40 ? pattern.slice(0, 37) + "..." : pattern;
+      return truncate(
+        path ? `${pattern} in ${getDisplayPath(path)}` : pattern,
+        40
+      );
     },
     variant: "simple",
   },
   "tool-Glob": {
     icon: FolderSearch,
     title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      if (isPending) return "Exploring files";
+      if (isAwaitingOutput(part)) return "Exploring files";
       const numFiles = part.output?.numFiles || 0;
       return numFiles > 0 ? `Found ${numFiles} files` : "No files found";
     },
-    subtitle: (part) => {
-      const pattern = part.input?.pattern || "";
-      return pattern.length > 40 ? pattern.slice(0, 37) + "..." : pattern;
-    },
+    subtitle: (part) => truncate(part.input?.pattern || "", 40),
     variant: "simple",
   },
   "tool-Read": {
     icon: Eye,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Reading" : "Read";
-    },
-    subtitle: (part) => {
-      const filePath = part.input?.file_path || "";
-      if (!filePath) return "";
-      return filePath.split("/").pop() || "";
-    },
+    title: byState("Reading", "Read"),
+    subtitle: inputFileName,
     variant: "simple",
   },
   "tool-Edit": {
     icon: FileCode2,
-    title: (part) => {
-      const filePath = part.input?.file_path || "";
-      if (!filePath) return "Edit";
-      return filePath.split("/").pop() || "Edit";
-    },
+    title: (part) => inputFileName(part) || "Edit",
     subtitle: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      if (isPending) return "";
+      if (isAwaitingOutput(part)) return "";
       const oldString = part.input?.old_string || "";
       const newString = part.input?.new_string || "";
-      if (!(oldString || newString)) return "";
-      if (oldString !== newString) {
-        const { addedLines, removedLines } = calculateDiffStats(
-          oldString,
-          newString
-        );
-        return `+${addedLines} -${removedLines}`;
-      }
-      return "";
+      if (oldString === newString) return "";
+      const { addedLines, removedLines } = calculateDiffStats(
+        oldString,
+        newString
+      );
+      return `+${addedLines} -${removedLines}`;
     },
     variant: "simple",
   },
   "tool-Write": {
     icon: FilePlus,
     title: () => "Create",
-    subtitle: (part) => {
-      const filePath = part.input?.file_path || "";
-      if (!filePath) return "";
-      return filePath.split("/").pop() || "";
-    },
+    subtitle: inputFileName,
     variant: "simple",
   },
   "tool-Bash": {
     icon: Terminal,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Running command" : "Ran command";
-    },
-    subtitle: (part) => {
-      const command = part.input?.command || "";
-      if (!command) return "";
-      let normalized = command.replace(/\\\s*\n\s*/g, " ").trim();
-      normalized = normalized.replace(
-        /\/(?:Users|home|root)\/[^\s"']+/g,
-        (match: string) => getDisplayPath(match)
-      );
-      return normalized.length > 50
-        ? normalized.slice(0, 47) + "..."
-        : normalized;
-    },
+    title: byState("Running command", "Ran command"),
+    subtitle: (part) => commandSummary(part.input?.command || ""),
     variant: "simple",
   },
   "tool-WebFetch": {
     icon: Globe,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Fetching" : "Fetched";
-    },
+    title: byState("Fetching", "Fetched"),
     subtitle: (part) => {
       const url = part.input?.url || "";
       try {
@@ -232,25 +195,17 @@ export const toolRegistry: Record<string, ToolMeta> = {
   },
   "tool-WebSearch": {
     icon: Search,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Searching web" : "Searched web";
-    },
-    subtitle: (part) => {
-      const query = part.input?.query || "";
-      return query.length > 40 ? query.slice(0, 37) + "..." : query;
-    },
+    title: byState("Searching web", "Searched web"),
+    subtitle: (part) => truncate(part.input?.query || "", 40),
     variant: "collapsible",
   },
   "tool-TodoWrite": {
     icon: ListTodo,
     title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      const action = part.input?.action || "update";
-      if (isPending) return action === "add" ? "Adding todo" : "Updating todos";
-      return action === "add" ? "Added todo" : "Updated todos";
+      const isAdd = (part.input?.action || "update") === "add";
+      if (isAwaitingOutput(part))
+        return isAdd ? "Adding todo" : "Updating todos";
+      return isAdd ? "Added todo" : "Updated todos";
     },
     subtitle: (part) => {
       const todos = part.input?.todos || [];
@@ -262,10 +217,8 @@ export const toolRegistry: Record<string, ToolMeta> = {
   "tool-PlanWrite": {
     icon: Sparkles,
     title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
       const action = part.input?.action || "create";
-      if (isPending) {
+      if (isAwaitingOutput(part)) {
         if (action === "create") return "Creating plan";
         if (action === "approve") return "Approving plan";
         return "Updating plan";
@@ -280,57 +233,28 @@ export const toolRegistry: Record<string, ToolMeta> = {
   },
   "tool-ExitPlanMode": {
     icon: LogOut,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Finishing plan" : "Plan complete";
-    },
+    title: byState("Finishing plan", "Plan complete"),
     variant: "simple",
   },
   "tool-NotebookEdit": {
     icon: FileCode2,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Editing notebook" : "Edited notebook";
-    },
-    subtitle: (part) => {
-      const filePath = part.input?.file_path || "";
-      if (!filePath) return "";
-      return filePath.split("/").pop() || "";
-    },
+    title: byState("Editing notebook", "Edited notebook"),
+    subtitle: inputFileName,
     variant: "simple",
   },
   "tool-BashOutput": {
     icon: Terminal,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Getting output" : "Command output";
-    },
+    title: byState("Getting output", "Command output"),
     subtitle: (part) => {
       const output = part.output;
       if (typeof output === "string" && output.trim()) return output.trim();
-      const command = part.input?.command || "";
-      if (!command) return "";
-      let normalized = command.replace(/\\\s*\n\s*/g, " ").trim();
-      normalized = normalized.replace(
-        /\/(?:Users|home|root)\/[^\s"']+/g,
-        (match: string) => getDisplayPath(match)
-      );
-      return normalized.length > 50
-        ? normalized.slice(0, 47) + "..."
-        : normalized;
+      return commandSummary(part.input?.command || "");
     },
     variant: "simple",
   },
   "tool-KillShell": {
     icon: XCircle,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Stopping shell" : "Shell stopped";
-    },
+    title: byState("Stopping shell", "Shell stopped"),
     subtitle: (part) => {
       const pid = part.input?.pid;
       return typeof pid === "number" ? `pid ${pid}` : "";
@@ -339,21 +263,13 @@ export const toolRegistry: Record<string, ToolMeta> = {
   },
   "tool-cloning": {
     icon: GitBranch,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Cloning repo" : "Repo cloned";
-    },
+    title: byState("Cloning repo", "Repo cloned"),
     subtitle: (part) => part.input?.repo ?? "",
     variant: "simple",
   },
   "tool-Thinking": {
     icon: Sparkles,
-    title: (part) => {
-      const isPending =
-        part.state !== "output-available" && part.state !== "output-error";
-      return isPending ? "Thinking..." : "Thought";
-    },
+    title: byState("Thinking...", "Thought"),
     variant: "collapsible",
   },
 };

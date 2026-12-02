@@ -24,14 +24,15 @@ interface GradientPreset {
 }
 
 const GRADIENT_PRESETS: readonly GradientPreset[] = [
-  { name: "Indigo to pink", from: "#4f46e5", to: "#ec4899", angle: 135 },
-  { name: "Sky to violet", from: "#0ea5e9", to: "#8b5cf6", angle: 135 },
-  { name: "Sunset", from: "#f97316", to: "#db2777", angle: 135 },
-  { name: "Mint", from: "#10b981", to: "#0ea5e9", angle: 135 },
-  { name: "Peach", from: "#fda4af", to: "#fde68a", angle: 135 },
-  { name: "Night", from: "#0f172a", to: "#334155", angle: 180 },
-  { name: "Lime", from: "#84cc16", to: "#14b8a6", angle: 135 },
-  { name: "Graphite", from: "#18181b", to: "#52525b", angle: 135 },
+  // The Backstage stage palette, shared with the landing page's editor demo.
+  { name: "Velvet", from: "#5c0a1c", to: "#c21a34", angle: 160 },
+  { name: "Brass", from: "#7a4f12", to: "#e0a640", angle: 150 },
+  { name: "Dusk", from: "#0d1f36", to: "#2f5d8a", angle: 170 },
+  { name: "Gels", from: "#0e6f78", to: "#f2b84b", angle: 135 },
+  { name: "Footlights", from: "#2d2126", to: "#c2553a", angle: 180 },
+  { name: "Paper", from: "#e9dcc2", to: "#fbf5e9", angle: 180 },
+  { name: "Ink", from: "#141012", to: "#2d2126", angle: 180 },
+  { name: "Graphite", from: "#18181b", to: "#3f3f46", angle: 160 },
 ];
 
 const TYPE_OPTIONS = [
@@ -113,8 +114,15 @@ export const BackgroundSection = () => {
       {background.type === "gradient" && (
         <>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-muted-foreground text-xs">
-              Presets
+            <legend className="mb-2 flex w-full items-baseline justify-between text-muted-foreground text-xs">
+              <span>Presets</span>
+              <span className="text-foreground">
+                {GRADIENT_PRESETS.find(
+                  (preset) =>
+                    preset.from === background.from &&
+                    preset.to === background.to
+                )?.name ?? "Custom"}
+              </span>
             </legend>
             <div className="grid grid-cols-4 gap-2">
               {GRADIENT_PRESETS.map((preset) => {
@@ -126,9 +134,9 @@ export const BackgroundSection = () => {
                     aria-label={preset.name}
                     aria-pressed={active}
                     className={cn(
-                      "aspect-square rounded-lg border border-border transition-transform hover:scale-105",
+                      "aspect-[4/3] rounded-md border border-foreground/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] transition-transform hover:-translate-y-px",
                       active &&
-                        "ring-2 ring-primary ring-offset-1 ring-offset-background"
+                        "ring-2 ring-foreground ring-offset-2 ring-offset-background"
                     )}
                     key={preset.name}
                     onClick={() => {
@@ -192,7 +200,7 @@ export const BackgroundSection = () => {
             Choose another image
           </Button>
           <p
-            className="truncate text-[11px] text-muted-foreground"
+            className="truncate text-muted-foreground text-xs"
             title={background.path}
           >
             {background.path}

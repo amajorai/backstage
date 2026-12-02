@@ -211,7 +211,8 @@ export const trimClipStart = (
   sourceStart: number
 ): Clip[] =>
   clips.map((clip, index) => {
-    if (clip.id !== clipId) {
+    // NaN passes through clamp, so it is refused here: the clip stays as it was.
+    if (clip.id !== clipId || Number.isNaN(sourceStart)) {
       return clip;
     }
     const min = index > 0 ? clips[index - 1].sourceEnd : 0;
@@ -234,7 +235,7 @@ export const trimClipEnd = (
   sourceDurationMs: number
 ): Clip[] =>
   clips.map((clip, index) => {
-    if (clip.id !== clipId) {
+    if (clip.id !== clipId || Number.isNaN(sourceEnd)) {
       return clip;
     }
     const max =
@@ -251,7 +252,7 @@ export const setClipSpeed = (
   speed: number
 ): Clip[] =>
   clips.map((clip) =>
-    clip.id === clipId
+    clip.id === clipId && !Number.isNaN(speed)
       ? { ...clip, speed: clamp(speed, MIN_CLIP_SPEED, MAX_CLIP_SPEED) }
       : clip
   );

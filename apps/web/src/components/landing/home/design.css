@@ -1,0 +1,112 @@
+/* ── Design demo: one title across the template wall ──────────────────── */
+.bh-wall {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.bh-wall-input {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 560px;
+  padding: 6px 6px 6px 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-2);
+  transition: border-color 0.2s ease;
+}
+.bh-wall-input:focus-within {
+  border-color: var(--velvet);
+}
+.bh-wall-input span {
+  color: var(--fg-3);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.bh-wall-input input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.bh-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(10px, 1.4vw, 18px);
+}
+.bh-th {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.08),
+    0 18px 36px -22px rgb(0 0 0 / 0.6);
+  transition: transform 0.35s var(--ease);
+}
+.bh-th:hover {
+  transform: translateY(-4px) rotate(-0.6deg);
+}
+.bh-th-title {
+  position: absolute;
+  left: 7%;
+  top: 50%;
+  width: 56%;
+  z-index: 1;
+  transform: translateY(-58%);
+  font-size: 11cqw;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 0.4cqw 0 rgb(0 0 0 / 0.12);
+}
+.bh-th-rule {
+  position: absolute;
+  left: 7%;
+  bottom: 13%;
+  width: 16%;
+  height: 1.8cqw;
+  border-radius: 2cqw;
+  background: currentColor;
+}
+.bh-th-disc {
+  position: absolute;
+  right: -4%;
+  top: 8%;
+  width: 52%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.bh-th-person {
+  position: absolute;
+  inset: 12% 0 -2%;
+  width: 100%;
+  height: 90%;
+}
+.bh-th[data-flip] .bh-th-title,
+.bh-th[data-flip] .bh-th-rule {
+  left: auto;
+  right: 7%;
+  text-align: right;
+}
+.bh-th[data-flip] .bh-th-disc {
+  right: auto;
+  left: -4%;
+}
+
+@media (max-width: 900px) {
+  .bh-wall-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

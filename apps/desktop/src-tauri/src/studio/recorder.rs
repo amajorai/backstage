@@ -31,7 +31,9 @@ use tokio::process::{Child, ChildStdin, ChildStdout};
 use super::capture::{self, CaptureInfo, CaptureTarget, Encoder, EncoderCache, InputPlan, ResolvedTarget};
 use super::cursor_tracker::CursorTracker;
 use super::ffmpeg::{self, ffmpeg_command, ProgressParser, ReadyBinary, StderrTail, StdinMode};
+use super::global_hotkeys::{self, GlobalHotkeys};
 use super::media::{self, RecordingResult, VideoTrackSource};
+use super::system_audio::{self, SystemAudioCapture};
 use super::{lock, now_epoch_ms, uuid_v4, StudioError, StudioResult, StudioState};
 
 pub const RECORDING_STATUS_EVENT: &str = "studio-recording-status";
@@ -64,6 +66,9 @@ pub struct StartRecordingOptions {
     pub project_name: String,
     #[serde(default)]
     pub bake_cursor: Option<bool>,
+    /// Record the sound the computer plays (Windows only; see `system_audio.rs`).
+    #[serde(default)]
+    pub system_audio: Option<bool>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -74,6 +79,14 @@ pub struct RecordingSession {
     pub project_dir: String,
     pub started_at_epoch_ms: f64,
     pub capture: CaptureInfo,
+    /// True while system audio is being recorded for this session.
+    pub system_audio: bool,
+    /// Why system audio is not recorded although it was asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system_audio_error: Option<String>,
+    /// The system-wide pause and stop keys and whether each could be registered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hotkeys: Option<GlobalHotkeys>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -174,6 +187,7 @@ struct Session {
     segments: Vec<FinishedSegment>,
     current: Option<RunningSegment>,
     tracker: Option<CursorTracker>,
+    system_audio: Option<SystemAudioCapture>,
 }
 
 impl Session {
@@ -197,6 +211,11 @@ impl Session {
         if let Some(tracker) = self.tracker.as_ref() {
             tracker.close_span(duration_ms);
             tracker.set_active(false);
+        }
+        // The system audio span ends at the same length, so the next span
+        // starts on the frame the next segment starts on.
+        if let Some(audio) = self.system_audio.as_ref() {
+            audio.close_span(duration_ms);
         }
         self.segments.push(finished);
     }
@@ -607,6 +626,74 @@ pub(crate) fn remove_project_dir(app: &AppHandle, dir: &Path) {
 }
 
 // ---------------------------------------------------------------------------
+// System audio and global hotkeys (both blocking, so off the async threads)
+// ---------------------------------------------------------------------------
+
+/// Starts system audio capture into the project folder. A failure never
+/// stops the recording; it comes back as a sentence for the user.
+async fn start_system_audio(
+    app: &AppHandle,
+    project_dir: &Path,
+) -> (Option<SystemAudioCapture>, Option<String>) {
+    let path = project_dir.join(system_audio::SYSTEM_AUDIO_FILE);
+    let emitter = app.clone();
+    let on_lost: Box<dyn Fn(String) + Send> = Box::new(move |message: String| {
+        let _ = emitter.emit(system_audio::SYSTEM_AUDIO_LOST_EVENT, message);
+    });
+    let started =
+        tauri::async_runtime::spawn_blocking(move || SystemAudioCapture::start(path, on_lost)).await;
+    match started {
+        Ok(Ok(capture)) => (Some(capture), None),
+        Ok(Err(message)) => (None, Some(message)),
+        Err(error) => (None, Some(format!("System audio could not start: {error}"))),
+    }
+}
+
+/// Stops system audio and deletes its file (cancel, failed start).
+async fn discard_system_audio(capture: Option<SystemAudioCapture>) {
+    if let Some(capture) = capture {
+        let _ = tauri::async_runtime::spawn_blocking(move || capture.discard()).await;
+    }
+}
+
+/// Stops system audio and returns its track and warning.
+async fn finish_system_audio(
+    capture: Option<SystemAudioCapture>,
+    start_error: Option<String>,
+) -> system_audio::SystemAudioOutcome {
+    let Some(capture) = capture else {
+        return system_audio::SystemAudioOutcome {
+            track: None,
+            warning: start_error,
+        };
+    };
+    match tauri::async_runtime::spawn_blocking(move || capture.finish()).await {
+        Ok(outcome) => outcome,
+        Err(error) => system_audio::SystemAudioOutcome {
+            track: None,
+            warning: Some(format!("System audio could not be saved: {error}")),
+        },
+    }
+}
+
+/// Registers the system-wide keys. None when the registration itself could
+/// not run; the bar then shows the in-app keys.
+async fn register_hotkeys(app: &AppHandle) -> Option<GlobalHotkeys> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || global_hotkeys::register_for_recording(&handle))
+        .await
+        .ok()
+}
+
+async fn unregister_hotkeys(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        global_hotkeys::unregister_for_recording(&handle)
+    })
+    .await;
+}
+
+// ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
 
@@ -618,6 +705,7 @@ async fn start_session(
     target: ResolvedTarget,
     plans: Vec<InputPlan>,
     bake_cursor: bool,
+    system_audio: bool,
 ) -> StudioResult<Session> {
     let chosen = capture::choose_encoder(encoders, &binary.path).await?;
     let (project_id, project_dir) = super::create_project_dir(app)?;
@@ -629,6 +717,13 @@ async fn start_session(
         None
     } else {
         CursorTracker::start(project_dir.join(CURSOR_FILE), target.pointer_rect).ok()
+    };
+    // System audio starts before ffmpeg too: it keeps a few seconds of
+    // pre-roll, and its first span opens at frame 0 once that is known.
+    let (audio, audio_error) = if system_audio {
+        start_system_audio(app, &project_dir).await
+    } else {
+        (None, None)
     };
 
     let width = target.info.rect.width;
@@ -684,6 +779,7 @@ async fn start_session(
         if let Some(tracker) = tracker {
             let _ = tauri::async_runtime::spawn_blocking(move || tracker.finish(false)).await;
         }
+        discard_system_audio(audio).await;
         remove_project_dir(app, &project_dir);
         if aborted {
             return Err(StudioError::new("The recording was cancelled before it started."));
@@ -696,12 +792,18 @@ async fn start_session(
     if let Some(tracker) = tracker.as_ref() {
         tracker.open_span(segment.first.instant, 0.0);
     }
+    if let Some(audio) = audio.as_ref() {
+        audio.open_span(segment.first.instant, 0.0);
+    }
     let info = RecordingSession {
         session_id: uuid_v4(),
         project_id,
         project_dir: project_dir.to_string_lossy().into_owned(),
         started_at_epoch_ms: segment.first.epoch_ms.round(),
         capture: target.info.clone(),
+        system_audio: audio.is_some(),
+        system_audio_error: audio_error,
+        hotkeys: None,
     };
     Ok(Session {
         info,
@@ -714,6 +816,7 @@ async fn start_session(
         segments: Vec::new(),
         current: Some(segment),
         tracker,
+        system_audio: audio,
     })
 }
 
@@ -759,10 +862,14 @@ pub async fn studio_start_recording(
         target,
         plans,
         bake_cursor,
+        options.system_audio.unwrap_or(false),
     )
     .await;
     match started {
-        Ok(session) => {
+        Ok(mut session) => {
+            // The control lock is held, so a stop or cancel cannot run
+            // between this and the session becoming visible.
+            session.info.hotkeys = register_hotkeys(&app).await;
             let info = session.info.clone();
             publish(&shared, Phase::Recording, Some(&session));
             *control = Some(session);
@@ -841,6 +948,9 @@ pub async fn studio_resume_recording(
             if let Some(tracker) = session.tracker.as_ref() {
                 tracker.open_span(segment.first.instant, base_ms);
             }
+            if let Some(audio) = session.system_audio.as_ref() {
+                audio.open_span(segment.first.instant, base_ms);
+            }
             session.current = Some(segment);
             publish(&shared, Phase::Recording, Some(&*session));
             Ok(emit_status(&app, &shared))
@@ -869,6 +979,15 @@ pub async fn studio_resume_recording(
 /// Joins the segments into `display.mp4`, writes `cursor.json`, and reads the
 /// real size, frame rate and length back from the finished file.
 async fn finalize(session: &mut Session) -> StudioResult<RecordingResult> {
+    // Every span is closed (the last segment is booked), so the track is
+    // complete. It is finished first: a failure below must not leave the
+    // device open.
+    let audio = finish_system_audio(
+        session.system_audio.take(),
+        session.info.system_audio_error.clone(),
+    )
+    .await;
+
     let cursor_written = match session.tracker.take() {
         // The write of a long track takes a moment: off the async threads.
         Some(tracker) => tauri::async_runtime::spawn_blocking(move || tracker.finish(true))
@@ -994,6 +1113,8 @@ async fn finalize(session: &mut Session) -> StudioResult<RecordingResult> {
             None
         },
         capture: session.info.capture.clone(),
+        system_audio: audio.track,
+        system_audio_warning: audio.warning,
     })
 }
 
@@ -1007,6 +1128,7 @@ pub async fn studio_stop_recording(
     let Some(mut session) = control.take() else {
         return Err(StudioError::new("No recording is running."));
     };
+    unregister_hotkeys(&app).await;
     publish(&shared, Phase::Stopping, Some(&session));
     emit_status(&app, &shared);
 
@@ -1044,6 +1166,7 @@ pub async fn studio_cancel_recording(
     let Some(mut session) = control.take() else {
         return Ok(());
     };
+    unregister_hotkeys(&app).await;
     publish(&shared, Phase::Stopping, Some(&session));
     emit_status(&app, &shared);
 
@@ -1062,6 +1185,7 @@ pub async fn studio_cancel_recording(
     if let Some(tracker) = session.tracker.take() {
         let _ = tauri::async_runtime::spawn_blocking(move || tracker.finish(false)).await;
     }
+    discard_system_audio(session.system_audio.take()).await;
     // Camera and microphone chunk files of this project may still be open;
     // an open file cannot be deleted on Windows.
     state.chunks.close_in_dir(&session.project_dir);
@@ -1100,6 +1224,10 @@ pub(crate) async fn shutdown(shared: SharedRecorder) {
     if let Some(tracker) = session.tracker.take() {
         let _ = tauri::async_runtime::spawn_blocking(move || tracker.finish(true)).await;
     }
+    // The track's header is written, so the file stays playable next to the
+    // segments. The system-wide keys are freed with the process.
+    let _ = finish_system_audio(session.system_audio.take(), None).await;
     shared.generation.fetch_add(1, Ordering::SeqCst);
     publish(&shared, Phase::Idle, None);
 }
+#[cfg(test)] #[path = "recorder_tests.rs"] mod tests;

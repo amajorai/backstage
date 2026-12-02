@@ -5,33 +5,23 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@repo/ui/tooltip";
-import { Copy, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { KonvaCanvas } from "@/components/editor/KonvaCanvas";
-import { StaticPageCanvas } from "@/components/editor/StaticPageCanvas";
+import { Plus } from "lucide-react";
+import { useRef } from "react";
+import { PageActions } from "@/components/editor/page-views/page-actions";
+import { PageCanvas } from "@/components/editor/page-views/page-canvas";
+import type {
+  ActiveCanvasProps,
+  PageListProps,
+} from "@/components/editor/page-views/types";
+import { useElementSize } from "@/hooks/use-element-size";
 import * as sounds from "@/lib/sounds";
-import type { Page } from "@/stores/use-editor-store";
 
-interface VerticalScrollViewProps {
-  pages: Page[];
-  activePageIndex: number;
-  canvasWidth: number;
-  canvasHeight: number;
-  setActivePage: (index: number) => void;
-  addPage: () => void;
-  duplicatePage: (index: number) => void;
-  removePage: (index: number) => void;
-  exportRef: React.MutableRefObject<(() => string) | null>;
-  startPendingGuideRef: React.MutableRefObject<
-    ((type: "h" | "v") => void) | null
-  >;
-  showGrid: boolean;
-  isDark: boolean;
-}
+type VerticalScrollViewProps = PageListProps & ActiveCanvasProps;
 
 const PADDING = 48;
 const GAP = 40;
 
+/** Pages stacked in a scrolling column, fitted to the view width. */
 export function VerticalScrollView({
   pages,
   activePageIndex,
@@ -41,25 +31,13 @@ export function VerticalScrollView({
   addPage,
   duplicatePage,
   removePage,
-  exportRef,
-  startPendingGuideRef,
-  showGrid,
-  isDark,
+  ...canvasProps
 }: VerticalScrollViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [containerWidth, setContainerWidth] = useState(800);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width);
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { width: containerWidth } = useElementSize(containerRef, {
+    width: 800,
+    height: 0,
+  });
 
   const scale = Math.min((containerWidth - PADDING * 2) / canvasWidth, 1);
   const pageDisplayWidth = canvasWidth * scale;
@@ -78,6 +56,10 @@ export function VerticalScrollView({
         <TooltipProvider>
           {pages.map((page, index) => {
             const isActive = index === activePageIndex;
+            const activate = () => {
+              sounds.click();
+              setActivePage(index);
+            };
             return (
               <div className="group flex flex-col items-center" key={page.id}>
                 <div className="mb-2 text-center font-medium text-neutral-400 text-xs">
@@ -85,14 +67,7 @@ export function VerticalScrollView({
                 </div>
                 <div
                   className="relative"
-                  onClick={
-                    isActive
-                      ? undefined
-                      : () => {
-                          sounds.click();
-                          setActivePage(index);
-                        }
-                  }
+                  onClick={isActive ? undefined : activate}
                   style={{
                     width: pageDisplayWidth,
                     height: pageDisplayHeight,
@@ -105,69 +80,25 @@ export function VerticalScrollView({
                     cursor: isActive ? "default" : "pointer",
                   }}
                 >
-                  {isActive ? (
-                    <KonvaCanvas
-                      height={canvasHeight}
-                      isDark={isDark}
-                      onExportRef={exportRef}
-                      panOffset={{ x: 0, y: 0 }}
-                      scale={scale}
-                      showGrid={showGrid}
-                      startPendingGuideRef={startPendingGuideRef}
-                      width={canvasWidth}
-                      workspaceHeight={pageDisplayHeight}
-                      workspaceWidth={pageDisplayWidth}
-                    />
-                  ) : (
-                    <StaticPageCanvas
-                      canvasHeight={canvasHeight}
-                      canvasWidth={canvasWidth}
-                      layers={page.layers}
-                      onClick={() => {
-                        sounds.click();
-                        setActivePage(index);
-                      }}
-                      scale={scale}
-                    />
-                  )}
-
-                  <div className="absolute right-0 bottom-0 left-0 flex justify-center gap-0.5 p-1 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          className="h-5 w-5"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            sounds.click();
-                            duplicatePage(index);
-                          }}
-                          size="icon-sm"
-                          variant="secondary"
-                        >
-                          <Copy className="size-3" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Duplicate page</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          className="h-5 w-5"
-                          disabled={pages.length <= 1}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            sounds.delete_();
-                            removePage(index);
-                          }}
-                          size="icon-sm"
-                          variant="secondary"
-                        >
-                          <Trash2 className="size-3 text-destructive" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Delete page</TooltipContent>
-                    </Tooltip>
-                  </div>
+                  <PageCanvas
+                    {...canvasProps}
+                    canvasHeight={canvasHeight}
+                    canvasWidth={canvasWidth}
+                    isActive={isActive}
+                    onActivate={activate}
+                    page={page}
+                    scale={scale}
+                    workspaceHeight={pageDisplayHeight}
+                    workspaceWidth={pageDisplayWidth}
+                  />
+                  <PageActions
+                    className="absolute right-0 bottom-0 left-0 flex justify-center gap-0.5 p-1 opacity-0 transition-opacity group-hover:opacity-100"
+                    duplicatePage={duplicatePage}
+                    index={index}
+                    pageCount={pages.length}
+                    removePage={removePage}
+                    stopPropagation
+                  />
                 </div>
               </div>
             );

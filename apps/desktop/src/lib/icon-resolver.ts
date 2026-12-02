@@ -207,9 +207,6 @@ export const ICON_CATEGORIES = {
   ],
 } as const;
 
-// Flatten categories for quick lookups
-const _CATEGORIZED_ICONS = Object.values(ICON_CATEGORIES).flat();
-
 // Get ALL Lucide icon names dynamically
 const ALL_LUCIDE_KEYS = Object.keys(LucideIcons).filter(
   (key) =>

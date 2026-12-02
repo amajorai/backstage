@@ -1,0 +1,351 @@
+// Wire format of a collaboration session.
+//
+// Every message is one frame:
+//   4 bytes  magic "BKCL"
+//   2 bytes  protocol version (big endian)
+//   4 bytes  header length N (big endian)
+//   N bytes  header, UTF-8 JSON ({ type, ...fields })
+//   rest     binary payload (Loro bytes or an encoded version vector)
+//
+// The version sits before anything else, so a peer can always tell that a
+// frame comes from an incompatible app and say so, instead of failing on a
+// field it does not understand. The `reject` header is frozen: every version
+// reads it, whatever protocol the frame carries.
+
+import { COLLAB_DOC_SCHEMA_VERSION } from "@/collab/schema";
+
+/**
+ * Wire protocol. Bump when a message changes in a way an older peer would
+ * misread. Peers must speak the same protocol.
+ */
+export const COLLAB_PROTOCOL_VERSION = 1;
+
+const MAGIC = [0x42, 0x4b, 0x43, 0x4c] as const; // "BKCL"
+const PREFIX_BYTES = 10;
+
+export type SessionRole = "host" | "guest";
+
+/** Who a peer is, as shown to the others. */
+export interface PeerIdentity {
+  name: string;
+  /** CSS color of the peer's avatar, cursor and playhead. */
+  color: string;
+}
+
+/** What a peer is looking at. Ephemeral: never stored in the document. */
+export interface PresenceState {
+  /** Playhead in output time (ms), null when unknown. */
+  playheadMs: number | null;
+  selection: { kind: "clip" | "zoom"; id: string } | null;
+  /** Pointer over the editor, normalized to the hovered area (0 to 1). */
+  cursor: { area: "timeline" | "preview"; x: number; y: number } | null;
+  /** Free text such as "trimming", shown as a hint next to the avatar. */
+  activity?: string;
+}
+
+export type RejectCode = "protocol" | "schema" | "role";
+
+export type CollabMessage =
+  | {
+      type: "hello";
+      protocol: number;
+      docSchema: number;
+      role: SessionRole;
+      user: PeerIdentity;
+      /** Encoded Loro version vector of the sender's document. */
+      version: Uint8Array;
+    }
+  | {
+      type: "reject";
+      code: RejectCode;
+      reason: string;
+      protocol: number;
+      docSchema: number;
+    }
+  | {
+      type: "update";
+      /** Peer that made the change (the host relays others' updates). */
+      origin: string;
+      /** Loro update bytes. */
+      bytes: Uint8Array;
+    }
+  | {
+      type: "snapshot-request";
+      /** Version the requester has; null asks for a full snapshot. */
+      version: Uint8Array | null;
+    }
+  | {
+      type: "snapshot";
+      /** Loro snapshot, or the updates since the requested version. */
+      bytes: Uint8Array;
+    }
+  | {
+      type: "presence";
+      peerId: string;
+      user: PeerIdentity;
+      /** Increases with each presence the peer sends; older ones are ignored. */
+      seq: number;
+      state: PresenceState;
+    }
+  | { type: "bye"; peerId: string };
+
+export type CollabMessageType = CollabMessage["type"];
+
+/** A frame that is not a collaboration message at all, or is damaged. */
+export class CollabProtocolError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CollabProtocolError";
+  }
+}
+
+/** A peer runs an app whose collaboration protocol or layout differs. */
+export class CollabVersionError extends Error {
+  readonly code: RejectCode;
+  readonly local: number;
+  readonly remote: number;
+
+  constructor(code: RejectCode, local: number, remote: number) {
+    super(describeIncompatibility(code, local, remote));
+    this.name = "CollabVersionError";
+    this.code = code;
+    this.local = local;
+    this.remote = remote;
+  }
+}
+
+const describeIncompatibility = (
+  code: RejectCode,
+  local: number,
+  remote: number
+): string => {
+  if (code === "role") {
+    return "Both apps tried to host the same session. Only one teammate can host.";
+  }
+  const what =
+    code === "protocol" ? "collaboration protocol" : "project document format";
+  const newer = remote > local ? "the other app is newer" : "this app is newer";
+  return `Cannot join: the other app uses ${what} ${remote}, this app uses ${local} (${newer}). Update Backstage on both computers to the same version.`;
+};
+
+/**
+ * Checks a peer's hello. Returns the error to report (and to send back as a
+ * `reject`), or null when the peer can join.
+ */
+export const checkHello = (
+  hello: Extract<CollabMessage, { type: "hello" }>,
+  localRole: SessionRole
+): CollabVersionError | null => {
+  if (hello.protocol !== COLLAB_PROTOCOL_VERSION) {
+    return new CollabVersionError(
+      "protocol",
+      COLLAB_PROTOCOL_VERSION,
+      hello.protocol
+    );
+  }
+  if (hello.docSchema !== COLLAB_DOC_SCHEMA_VERSION) {
+    return new CollabVersionError(
+      "schema",
+      COLLAB_DOC_SCHEMA_VERSION,
+      hello.docSchema
+    );
+  }
+  if (hello.role === localRole) {
+    return new CollabVersionError("role", 0, 0);
+  }
+  return null;
+};
+
+// ---------------------------------------------------------------------------
+// Encoding
+// ---------------------------------------------------------------------------
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const EMPTY = new Uint8Array(0);
+
+/** Splits a message into its JSON header and its binary payload. */
+const splitMessage = (
+  message: CollabMessage
+): { header: Record<string, unknown>; payload: Uint8Array } => {
+  switch (message.type) {
+    case "hello": {
+      const { version, ...header } = message;
+      return { header, payload: version };
+    }
+    case "update": {
+      const { bytes, ...header } = message;
+      return { header, payload: bytes };
+    }
+    case "snapshot-request": {
+      const { version, ...header } = message;
+      return {
+        header: { ...header, hasVersion: version !== null },
+        payload: version ?? EMPTY,
+      };
+    }
+    case "snapshot": {
+      const { bytes, ...header } = message;
+      return { header, payload: bytes };
+    }
+    default:
+      return { header: { ...message }, payload: EMPTY };
+  }
+};
+
+/** Encodes a message as one frame. `protocol` is only overridden by tests. */
+export const encodeMessage = (
+  message: CollabMessage,
+  protocol: number = COLLAB_PROTOCOL_VERSION
+): Uint8Array => {
+  const { header, payload } = splitMessage(message);
+  const headerBytes = encoder.encode(JSON.stringify(header));
+  const frame = new Uint8Array(
+    PREFIX_BYTES + headerBytes.length + payload.length
+  );
+  frame.set(MAGIC, 0);
+  const view = new DataView(frame.buffer);
+  view.setUint16(4, protocol);
+  view.setUint32(6, headerBytes.length);
+  frame.set(headerBytes, PREFIX_BYTES);
+  frame.set(payload, PREFIX_BYTES + headerBytes.length);
+  return frame;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const requireString = (
+  header: Record<string, unknown>,
+  key: string
+): string => {
+  const value = header[key];
+  if (typeof value !== "string") {
+    throw new CollabProtocolError(`Message field "${key}" is missing`);
+  }
+  return value;
+};
+
+const requireNumber = (
+  header: Record<string, unknown>,
+  key: string
+): number => {
+  const value = header[key];
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new CollabProtocolError(`Message field "${key}" is missing`);
+  }
+  return value;
+};
+
+const readIdentity = (value: unknown): PeerIdentity => {
+  if (!isRecord(value)) {
+    throw new CollabProtocolError('Message field "user" is missing');
+  }
+  return {
+    name: requireString(value, "name"),
+    color: requireString(value, "color"),
+  };
+};
+
+const readPresence = (value: unknown): PresenceState => {
+  if (!isRecord(value)) {
+    throw new CollabProtocolError('Message field "state" is missing');
+  }
+  return value as unknown as PresenceState;
+};
+
+const readRole = (value: unknown): SessionRole => {
+  if (value !== "host" && value !== "guest") {
+    throw new CollabProtocolError('Message field "role" is invalid');
+  }
+  return value;
+};
+
+const readRejectCode = (value: unknown): RejectCode =>
+  value === "schema" || value === "role" ? value : "protocol";
+
+const buildMessage = (
+  header: Record<string, unknown>,
+  payload: Uint8Array
+): CollabMessage => {
+  switch (header.type) {
+    case "hello":
+      return {
+        type: "hello",
+        protocol: requireNumber(header, "protocol"),
+        docSchema: requireNumber(header, "docSchema"),
+        role: readRole(header.role),
+        user: readIdentity(header.user),
+        version: payload,
+      };
+    case "update":
+      return {
+        type: "update",
+        origin: requireString(header, "origin"),
+        bytes: payload,
+      };
+    case "snapshot-request":
+      return {
+        type: "snapshot-request",
+        version: header.hasVersion === true ? payload : null,
+      };
+    case "snapshot":
+      return { type: "snapshot", bytes: payload };
+    case "presence":
+      return {
+        type: "presence",
+        peerId: requireString(header, "peerId"),
+        user: readIdentity(header.user),
+        seq: requireNumber(header, "seq"),
+        state: readPresence(header.state),
+      };
+    case "bye":
+      return { type: "bye", peerId: requireString(header, "peerId") };
+    default:
+      throw new CollabProtocolError(
+        `Unknown message type "${String(header.type)}"`
+      );
+  }
+};
+
+/**
+ * Decodes a frame. Throws `CollabVersionError` for a frame of another
+ * protocol version (except `reject`, which every version reads) and
+ * `CollabProtocolError` for anything malformed.
+ */
+export const decodeMessage = (frame: Uint8Array): CollabMessage => {
+  if (frame.length < PREFIX_BYTES || MAGIC.some((b, i) => frame[i] !== b)) {
+    throw new CollabProtocolError("Not a Backstage collaboration message");
+  }
+  const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+  const protocol = view.getUint16(4);
+  const headerLength = view.getUint32(6);
+  const headerEnd = PREFIX_BYTES + headerLength;
+  if (headerEnd > frame.length) {
+    throw new CollabProtocolError("Collaboration message is truncated");
+  }
+  let header: unknown;
+  try {
+    header = JSON.parse(
+      decoder.decode(frame.subarray(PREFIX_BYTES, headerEnd))
+    );
+  } catch {
+    throw new CollabProtocolError("Collaboration message header is damaged");
+  }
+  if (!isRecord(header)) {
+    throw new CollabProtocolError("Collaboration message header is damaged");
+  }
+  if (header.type === "reject") {
+    return {
+      type: "reject",
+      code: readRejectCode(header.code),
+      reason: typeof header.reason === "string" ? header.reason : "",
+      protocol: typeof header.protocol === "number" ? header.protocol : 0,
+      docSchema: typeof header.docSchema === "number" ? header.docSchema : 0,
+    };
+  }
+  if (protocol !== COLLAB_PROTOCOL_VERSION) {
+    throw new CollabVersionError("protocol", COLLAB_PROTOCOL_VERSION, protocol);
+  }
+  return buildMessage(header, frame.slice(headerEnd));
+};

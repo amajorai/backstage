@@ -3,7 +3,6 @@ import { Input } from "@repo/ui/input";
 import { Skeleton } from "@repo/ui/skeleton";
 import { Toaster } from "@repo/ui/sonner";
 import { Switch } from "@repo/ui/switch";
-import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -32,6 +31,7 @@ import {
   downloadAndInstall,
   useUpdateStore,
 } from "@/hooks/use-app-updater";
+import { useBriaModels } from "@/hooks/use-bria-models";
 import { getGeminiApiKey, setGeminiApiKey } from "@/lib/gemini-store";
 import { getHfToken, setHfToken } from "@/lib/hf-store";
 import * as sounds from "@/lib/sounds";
@@ -571,12 +571,6 @@ function YoutubeKeyStep() {
   );
 }
 
-interface BriaModelStatus {
-  exists: boolean;
-  path: string;
-  size_bytes: number;
-}
-
 const PROVIDERS: {
   value: BgRemovalProvider;
   label: string;
@@ -604,90 +598,20 @@ const PROVIDERS: {
 
 function BgRemovalStep() {
   const { bgRemovalProvider, setBgRemovalProvider } = useAppSettingsStore();
-  const [isBriaAvailable, setIsBriaAvailable] = useState(false);
-  const [briaStatus, setBriaStatus] = useState<BriaModelStatus | null>(null);
-  const [briaV2Status, setBriaV2Status] = useState<BriaModelStatus | null>(
-    null
-  );
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [isDownloadingV2, setIsDownloadingV2] = useState(false);
-  const [downloadPct, setDownloadPct] = useState<number | null>(null);
-  const [downloadPctV2, setDownloadPctV2] = useState<number | null>(null);
+  const bria = useBriaModels();
+  const isBriaAvailable = bria.available;
+  const { status: briaStatus, downloading: isDownloading } = bria.v1;
+  const { status: briaV2Status, downloading: isDownloadingV2 } = bria.v2;
+  const downloadPct = bria.v1.percent;
+  const downloadPctV2 = bria.v2.percent;
   const [hfToken, setHfTokenValue] = useState("");
   const [hfTokenSaved, setHfTokenSaved] = useState(false);
 
   useEffect(() => {
-    invoke<boolean>("is_bria_available")
-      .then(setIsBriaAvailable)
-      .catch(() => setIsBriaAvailable(false));
     getHfToken().then((t) => {
       if (t) setHfTokenSaved(true);
     });
   }, []);
-
-  const loadStatuses = useCallback(async () => {
-    try {
-      const s = await invoke<BriaModelStatus>("bria_model_status");
-      setBriaStatus(s);
-    } catch {}
-    try {
-      const s2 = await invoke<BriaModelStatus>("bria_v2_model_status");
-      setBriaV2Status(s2);
-    } catch {}
-  }, []);
-
-  useEffect(() => {
-    if (!isBriaAvailable) return;
-    loadStatuses();
-  }, [isBriaAvailable, loadStatuses]);
-
-  useEffect(() => {
-    const p1 = listen<{ downloaded: number; total: number }>(
-      "bria-download-progress",
-      (e) => {
-        if (e.payload.total > 0)
-          setDownloadPct(
-            Math.round((e.payload.downloaded / e.payload.total) * 100)
-          );
-      }
-    );
-    const p2 = listen<{ downloaded: number; total: number }>(
-      "bria-v2-download-progress",
-      (e) => {
-        if (e.payload.total > 0)
-          setDownloadPctV2(
-            Math.round((e.payload.downloaded / e.payload.total) * 100)
-          );
-      }
-    );
-    return () => {
-      p1.then((u) => u());
-      p2.then((u) => u());
-    };
-  }, []);
-
-  const handleDownload = useCallback(async () => {
-    setIsDownloading(true);
-    setDownloadPct(null);
-    try {
-      await invoke("download_bria_model");
-      await loadStatuses();
-    } catch {}
-    setIsDownloading(false);
-    setDownloadPct(null);
-  }, [loadStatuses]);
-
-  const handleDownloadV2 = useCallback(async () => {
-    setIsDownloadingV2(true);
-    setDownloadPctV2(null);
-    try {
-      const token = await getHfToken();
-      await invoke("download_bria_v2_model", { hfToken: token ?? undefined });
-      await loadStatuses();
-    } catch {}
-    setIsDownloadingV2(false);
-    setDownloadPctV2(null);
-  }, [loadStatuses]);
 
   const handleSaveHfToken = useCallback(async () => {
     if (!hfToken.trim()) return;
@@ -744,16 +668,24 @@ function BgRemovalStep() {
         >
           <div className="flex-1 pr-4">
             <p className="font-medium text-sm">BRIA RMBG-1.4 Model</p>
-            <p className="mt-0.5 text-muted-foreground text-xs">
-              {briaStatus === null
+            <p
+              className={`mt-0.5 text-xs ${bria.v1.error ? "text-destructive" : "text-muted-foreground"}`}
+              role={bria.v1.error ? "alert" : undefined}
+            >
+              {bria.v1.error ??
+                (briaStatus === null
                 ? "Checking..."
                 : briaStatus.exists
                   ? `Downloaded (${(briaStatus.size_bytes / 1024 / 1024).toFixed(0)} MB)`
-                  : "Not downloaded yet (~176 MB)"}
+                  : "Not downloaded yet (~176 MB)")}
             </p>
           </div>
           {!briaStatus?.exists && (
-            <Button disabled={isDownloading} onClick={handleDownload} size="sm">
+            <Button
+              disabled={isDownloading}
+              onClick={() => bria.v1.download()}
+              size="sm"
+            >
               {isDownloading ? (
                 <>
                   <Loader2 className="mr-1.5 size-3 animate-spin" />
@@ -833,18 +765,22 @@ function BgRemovalStep() {
           <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
             <div className="flex-1 pr-4">
               <p className="font-medium text-sm">BRIA RMBG-2.0 Model</p>
-              <p className="mt-0.5 text-muted-foreground text-xs">
-                {briaV2Status === null
+              <p
+                className={`mt-0.5 text-xs ${bria.v2.error ? "text-destructive" : "text-muted-foreground"}`}
+                role={bria.v2.error ? "alert" : undefined}
+              >
+                {bria.v2.error ??
+                  (briaV2Status === null
                   ? "Checking..."
                   : briaV2Status.exists
                     ? `Downloaded (${(briaV2Status.size_bytes / 1024 / 1024).toFixed(0)} MB)`
-                    : "Not downloaded yet (~890 MB)"}
+                    : "Not downloaded yet (~890 MB)")}
               </p>
             </div>
             {!briaV2Status?.exists && (
               <Button
                 disabled={isDownloadingV2 || !hfTokenSaved}
-                onClick={handleDownloadV2}
+                onClick={() => bria.v2.download()}
                 size="sm"
               >
                 {isDownloadingV2 ? (

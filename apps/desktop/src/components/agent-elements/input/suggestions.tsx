@@ -11,6 +11,29 @@ export type SuggestionItem = {
   className?: string;
 };
 
+/** Suggestion chips as a plain list, or with class overrides. */
+export type InputSuggestions =
+  | SuggestionItem[]
+  | {
+      items: SuggestionItem[];
+      className?: string;
+      itemClassName?: string;
+    };
+
+/** Normalizes either suggestions shape to items plus optional classes. */
+export function resolveSuggestions(suggestions: InputSuggestions | undefined): {
+  items: SuggestionItem[];
+  className?: string;
+  itemClassName?: string;
+} {
+  if (Array.isArray(suggestions)) return { items: suggestions };
+  return {
+    items: suggestions?.items ?? [],
+    className: suggestions?.className,
+    itemClassName: suggestions?.itemClassName,
+  };
+}
+
 export type SuggestionsProps = {
   items: SuggestionItem[];
   onSelect: (item: SuggestionItem) => void;

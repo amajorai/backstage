@@ -1,22 +1,13 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 import type * as React from "react";
-import { createContext, useContext } from "react";
 import { cn } from "@/lib/utils";
+import {
+  dialogOverlayClassName,
+  useDialogContainer,
+  useHasDialogContainer,
+} from "../../lib/dialog-container";
 import { Button } from "./button";
-
-const DialogContainerContext =
-  createContext<React.RefObject<HTMLElement | null> | null>(null);
-
-function getActiveDialogContainer() {
-  if (typeof document === "undefined") {
-    return undefined;
-  }
-  const containers = document.querySelectorAll<HTMLElement>(
-    "[data-dialog-container='active']"
-  );
-  return containers.item(containers.length - 1) ?? undefined;
-}
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -27,12 +18,7 @@ function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
 }
 
 function DialogPortal({ container, ...props }: DialogPrimitive.Portal.Props) {
-  const containerRef = useContext(DialogContainerContext);
-  const activeContainer =
-    container ??
-    (containerRef?.current
-      ? (containerRef as React.RefObject<HTMLElement | null>)
-      : getActiveDialogContainer());
+  const activeContainer = useDialogContainer(container);
 
   return (
     <DialogPrimitive.Portal
@@ -51,16 +37,10 @@ function DialogOverlay({
   className,
   ...props
 }: DialogPrimitive.Backdrop.Props) {
-  const containerRef = useContext(DialogContainerContext);
+  const insideContainer = useHasDialogContainer();
   return (
     <DialogPrimitive.Backdrop
-      className={cn(
-        "data-open:fade-in-0 data-closed:fade-out-0 right-0 bottom-0 left-0 isolate z-50 bg-black/30 duration-100 data-closed:animate-out data-open:animate-in supports-backdrop-filter:backdrop-blur-sm",
-        containerRef?.current || getActiveDialogContainer()
-          ? "absolute top-0 rounded-[inherit]"
-          : "fixed top-[var(--titlebar-height,0px)]",
-        className
-      )}
+      className={cn(dialogOverlayClassName(insideContainer), className)}
       data-slot="dialog-overlay"
       {...props}
     />
@@ -75,10 +55,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
 }) {
-  const containerRef = useContext(DialogContainerContext);
-  const hasScopedContainer = Boolean(
-    containerRef?.current || getActiveDialogContainer()
-  );
+  const hasScopedContainer = useHasDialogContainer();
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -181,7 +158,6 @@ function DialogDescription({
 export {
   Dialog,
   DialogClose,
-  DialogContainerContext,
   DialogContent,
   DialogDescription,
   DialogFooter,

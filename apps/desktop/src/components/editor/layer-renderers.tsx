@@ -1,14 +1,5 @@
 import type Konva from "konva";
-import { Blur } from "konva/lib/filters/Blur";
-import { Brighten } from "konva/lib/filters/Brighten";
-import { Contrast } from "konva/lib/filters/Contrast";
-import { Enhance } from "konva/lib/filters/Enhance";
-import { Grayscale } from "konva/lib/filters/Grayscale";
-import { HSL } from "konva/lib/filters/HSL";
-import { Invert } from "konva/lib/filters/Invert";
-import { Sepia } from "konva/lib/filters/Sepia";
-import type { Filter } from "konva/lib/Node";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Ellipse,
   Group,
@@ -18,7 +9,19 @@ import {
   Star,
   Text,
 } from "react-konva";
-import { applySvgColorMap } from "@/components/editor/svg-properties";
+import {
+  createAdjustmentFilter,
+  hasAdjustments,
+} from "@/lib/image-adjustments";
+import {
+  canvasCompositeDensity,
+  composeImageLayer,
+  getImageDrawRect,
+  getImageShadow,
+  imageLayerNeedsComposite,
+  roundedRectPath,
+} from "@/lib/image-layer-composite";
+import { applySvgColorMap } from "@/lib/svg-color-map";
 import type {
   AnimatedImageLayer as AnimatedImageLayerType,
   DrawLayer as DrawLayerType,
@@ -48,78 +51,31 @@ interface LayerRenderProps {
   onDblClick?: (layerId: string) => void;
 }
 
-// Helper to draw a rounded rect path for clipping
-function drawRoundedRectPath(
-  ctx: {
-    beginPath(): void;
-    moveTo(x: number, y: number): void;
-    lineTo(x: number, y: number): void;
-    arcTo(x1: number, y1: number, x2: number, y2: number, r: number): void;
-    closePath(): void;
-  },
-  width: number,
-  height: number,
-  cornerRadius: number | [number, number, number, number]
-) {
-  const radii = Array.isArray(cornerRadius)
-    ? cornerRadius
-    : [cornerRadius, cornerRadius, cornerRadius, cornerRadius];
-  const [tl, tr, br, bl] = radii;
-
-  ctx.beginPath();
-  ctx.moveTo(tl, 0);
-  ctx.lineTo(width - tr, 0);
-  ctx.arcTo(width, 0, width, tr, tr);
-  ctx.lineTo(width, height - br);
-  ctx.arcTo(width, height, width - br, height, br);
-  ctx.lineTo(bl, height);
-  ctx.arcTo(0, height, 0, height - bl, bl);
-  ctx.lineTo(0, tl);
-  ctx.arcTo(0, 0, tl, 0, tl);
-  ctx.closePath();
-}
-
-function hasNoAdjustments(adj: LayerAdjustments): boolean {
-  return (
-    adj.brightness === 0 &&
-    adj.contrast === 0 &&
-    adj.hue === 0 &&
-    adj.saturation === 0 &&
-    adj.blur === 0 &&
-    (adj.sharpen ?? 0) === 0 &&
-    !adj.invert &&
-    !adj.sepia &&
-    !adj.grayscale
-  );
-}
-
+// Same pixel pipeline as the exporter (lib/image-adjustments.ts), so a
+// filtered animated or draw layer exports as it looks (B35). Image layers are
+// composited instead (lib/image-layer-composite.ts).
 function applyKonvaFilters(
   node: Konva.Image,
   adj: LayerAdjustments | undefined
 ) {
-  if (!adj || hasNoAdjustments(adj)) {
+  if (!(adj && hasAdjustments(adj))) {
     node.filters([]);
     node.clearCache();
     return;
   }
-  const filters: Filter[] = [];
-  if (adj.brightness !== 0) filters.push(Brighten);
-  if (adj.contrast !== 0) filters.push(Contrast);
-  if (adj.hue !== 0 || adj.saturation !== 0) filters.push(HSL);
-  if (adj.blur > 0) filters.push(Blur);
-  if (adj.invert) filters.push(Invert);
-  if (adj.sepia) filters.push(Sepia);
-  if (adj.grayscale) filters.push(Grayscale);
-  if ((adj.sharpen ?? 0) > 0) filters.push(Enhance);
-  node.filters(filters);
-  node.brightness(adj.brightness / 100);
-  node.contrast(adj.contrast);
-  node.hue(adj.hue);
-  node.saturation(adj.saturation / 100);
-  node.blurRadius(adj.blur);
-  node.enhance(adj.sharpen ?? 0);
-  node.cache();
+  // Cache at an explicit ratio and tell the filter, so blur and sharpen radii
+  // stay in layer units on any screen
+  const pixelRatio = window.devicePixelRatio || 1;
+  node.filters([createAdjustmentFilter(adj, pixelRatio)]);
+  node.cache({ pixelRatio });
 }
+
+const createDomCanvas = (width: number, height: number): HTMLCanvasElement => {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+};
 
 function ImageLayerComponent(
   props: LayerRenderProps & { layer: ImageLayerType }
@@ -158,69 +114,54 @@ function ImageLayerComponent(
     return () => img.removeEventListener("load", onLoad);
   }, [layer.dataUrl, imageCache]);
 
-  useEffect(() => {
-    const node = nodeRef.current;
-    if (!node) return;
-    applyKonvaFilters(node, layer.adjustments);
-  }, [layer.adjustments]);
-
-  const hasCornerRadius =
-    (typeof layer.cornerRadius === "number" && layer.cornerRadius > 0) ||
-    (Array.isArray(layer.cornerRadius) &&
-      layer.cornerRadius.some((r: number) => r > 0));
-
-  const hasGlow = (layer.glowSize ?? 0) > 0 && layer.glowColor;
-  const shadowColor = hasGlow
-    ? (layer.glowColor ?? layer.shadowColor)
-    : layer.shadowColor;
-  const shadowBlur = hasGlow ? (layer.glowSize ?? 0) : (layer.shadowBlur ?? 0);
-  const shadowOffsetX = hasGlow ? 0 : (layer.shadowOffsetX ?? 0);
-  const shadowOffsetY = hasGlow ? 0 : (layer.shadowOffsetY ?? 0);
-  const hasShadow =
-    !!shadowColor &&
-    (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0);
-
-  const flipH = layer.flipHorizontal ?? false;
-  const flipV = layer.flipVertical ?? false;
-
-  // Fill mode: compute crop or fit offset
-  const fillMode = layer.fillMode ?? "stretch";
-  let cropProp:
-    | { x: number; y: number; width: number; height: number }
-    | undefined;
-  let fitOffsetX = 0;
-  let fitOffsetY = 0;
-  let renderWidth = layer.width;
-  let renderHeight = layer.height;
-
-  if (fillMode !== "stretch" && image && image.naturalWidth) {
-    const nw = image.naturalWidth;
-    const nh = image.naturalHeight;
-    const containerAspect = layer.width / layer.height;
-    const imageAspect = nw / nh;
-
-    if (fillMode === "fill") {
-      if (imageAspect > containerAspect) {
-        const srcH = nh;
-        const srcW = nh * containerAspect;
-        cropProp = { x: (nw - srcW) / 2, y: 0, width: srcW, height: srcH };
-      } else {
-        const srcW = nw;
-        const srcH = nw / containerAspect;
-        cropProp = { x: 0, y: (nh - srcH) / 2, width: srcW, height: srcH };
-      }
-    } else if (fillMode === "fit") {
-      if (imageAspect > containerAspect) {
-        renderWidth = layer.width;
-        renderHeight = layer.width / imageAspect;
-        fitOffsetY = (layer.height - renderHeight) / 2;
-      } else {
-        renderHeight = layer.height;
-        renderWidth = layer.height * imageAspect;
-        fitOffsetX = (layer.width - renderWidth) / 2;
-      }
+  // Adjustments, rounded corners and shadow or glow: bake flip, fill mode,
+  // adjustments and corners into one bitmap with the exporter's code, then
+  // draw it on an Image node that carries the shadow, so the shadow follows
+  // the visible pixels (a Group draws no shadow, B40) and adjustments match
+  // the export (B35).
+  const {
+    width,
+    height,
+    cornerRadius,
+    adjustments,
+    flipHorizontal,
+    flipVertical,
+    fillMode,
+  } = layer;
+  const needsComposite = imageLayerNeedsComposite(layer);
+  const composite = useMemo(() => {
+    if (!(needsComposite && image && image.naturalWidth > 0)) {
+      return null;
     }
-  }
+    const input = {
+      width,
+      height,
+      cornerRadius,
+      adjustments,
+      flipHorizontal,
+      flipVertical,
+      fillMode,
+    };
+    return composeImageLayer(
+      image,
+      image.naturalWidth,
+      image.naturalHeight,
+      input,
+      canvasCompositeDensity(input, image.naturalWidth, image.naturalHeight),
+      createDomCanvas
+    );
+  }, [
+    needsComposite,
+    image,
+    width,
+    height,
+    cornerRadius,
+    adjustments,
+    flipHorizontal,
+    flipVertical,
+    fillMode,
+  ]);
+  const shadow = getImageShadow(layer);
 
   const draggable = !layer.locked && activeTool === "select" && isActive;
   const commonGroupProps = {
@@ -239,52 +180,55 @@ function ImageLayerComponent(
     onTransformStart,
     onTransformEnd: (e: Konva.KonvaEventObject<Event>) =>
       onTransformEnd(e, layer),
-    shadowColor: hasShadow ? shadowColor : undefined,
-    shadowBlur: hasShadow ? shadowBlur : undefined,
-    shadowOffsetX: hasShadow ? shadowOffsetX : undefined,
-    shadowOffsetY: hasShadow ? shadowOffsetY : undefined,
-    shadowEnabled: hasShadow,
   };
 
-  const innerGroupProps = {
-    clipFunc: hasCornerRadius
-      ? (ctx: {
-          beginPath(): void;
-          moveTo(x: number, y: number): void;
-          lineTo(x: number, y: number): void;
-          arcTo(
-            x1: number,
-            y1: number,
-            x2: number,
-            y2: number,
-            r: number
-          ): void;
-          closePath(): void;
-        }) =>
-          drawRoundedRectPath(
-            ctx,
-            layer.width,
-            layer.height,
-            layer.cornerRadius
-          )
-      : undefined,
-    scaleX: flipH ? -1 : 1,
-    scaleY: flipV ? -1 : 1,
-    offsetX: flipH ? layer.width : 0,
-    offsetY: flipV ? layer.height : 0,
-  };
+  if (needsComposite) {
+    return (
+      <Group {...commonGroupProps}>
+        <Image
+          height={layer.height}
+          image={composite ?? undefined}
+          ref={nodeRef}
+          shadowBlur={shadow?.blur}
+          shadowColor={shadow?.color}
+          shadowEnabled={shadow !== null}
+          shadowOffsetX={shadow?.offsetX}
+          shadowOffsetY={shadow?.offsetY}
+          width={layer.width}
+        />
+      </Group>
+    );
+  }
+
+  // Plain image: draw the bitmap directly (full resolution at any zoom).
+  // Fill mode: "fill" crops, "fit" letterboxes (same rect as the exporter).
+  const flipH = flipHorizontal ?? false;
+  const flipV = flipVertical ?? false;
+  const rect =
+    image && image.naturalWidth > 0
+      ? getImageDrawRect(layer, image.naturalWidth, image.naturalHeight)
+      : null;
+  const cropProp =
+    rect && (fillMode ?? "stretch") === "fill"
+      ? { x: rect.sx, y: rect.sy, width: rect.sw, height: rect.sh }
+      : undefined;
 
   return (
     <Group {...commonGroupProps}>
-      <Group {...innerGroupProps}>
+      <Group
+        offsetX={flipH ? layer.width : 0}
+        offsetY={flipV ? layer.height : 0}
+        scaleX={flipH ? -1 : 1}
+        scaleY={flipV ? -1 : 1}
+      >
         <Image
           crop={cropProp}
-          height={renderHeight}
+          height={rect?.dh ?? layer.height}
           image={image ?? undefined}
           ref={nodeRef}
-          width={renderWidth}
-          x={fitOffsetX}
-          y={fitOffsetY}
+          width={rect?.dw ?? layer.width}
+          x={rect?.dx ?? 0}
+          y={rect?.dy ?? 0}
         />
       </Group>
     </Group>
@@ -301,11 +245,18 @@ function applyTextTransform(
   text: string,
   transform?: TextLayerType["textTransform"]
 ): string {
-  if (!transform || transform === "none") return text;
-  if (transform === "uppercase") return text.toUpperCase();
-  if (transform === "lowercase") return text.toLowerCase();
-  if (transform === "capitalize")
+  if (!transform || transform === "none") {
+    return text;
+  }
+  if (transform === "uppercase") {
+    return text.toUpperCase();
+  }
+  if (transform === "lowercase") {
+    return text.toLowerCase();
+  }
+  if (transform === "capitalize") {
     return text.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
   return text;
 }
 
@@ -334,19 +285,7 @@ function TextLayerComponent(
         height: textRef.current.height(),
       });
     }
-  }, [
-    layer.text,
-    layer.fontSize,
-    layer.fontFamily,
-    layer.fontStyle,
-    layer.lineHeight,
-    layer.letterSpacing,
-    layer.backgroundColor,
-    layer.textTransform,
-    // width affects how text wraps, which changes the measured height the
-    // background rect must cover — so a resize/reflow must recompute bgSize.
-    layer.width,
-  ]);
+  }, [layer.backgroundColor]);
 
   const displayText = applyTextTransform(layer.text, layer.textTransform);
   const padding = layer.backgroundPadding ?? 4;
@@ -578,7 +517,7 @@ function AnimatedImageLayerComponent({
   useEffect(() => {
     for (const frameUrl of layer.frames) {
       const cached = imageCache.current.get(frameUrl);
-      if (!(cached && cached.crossOrigin)) {
+      if (!cached?.crossOrigin) {
         const img = new window.Image();
         img.crossOrigin = "anonymous";
         img.src = frameUrl;
@@ -620,7 +559,9 @@ function AnimatedImageLayerComponent({
 
   useEffect(() => {
     const node = nodeRef.current;
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     applyKonvaFilters(node, layer.adjustments);
   }, [layer.adjustments]);
 
@@ -628,7 +569,7 @@ function AnimatedImageLayerComponent({
   const image = imageCache.current.get(currentFrameUrl);
 
   // If image not loaded yet, try to get it
-  if (!(image && image.crossOrigin)) {
+  if (!image?.crossOrigin) {
     const img = new window.Image();
     img.crossOrigin = "anonymous";
     img.src = currentFrameUrl;
@@ -668,7 +609,7 @@ function AnimatedImageLayerComponent({
   return (
     <Group
       clipFunc={(ctx) => {
-        drawRoundedRectPath(ctx, layer.width, layer.height, layer.cornerRadius);
+        roundedRectPath(ctx, layer.width, layer.height, layer.cornerRadius);
       }}
       draggable={!layer.locked && activeTool === "select" && isActive}
       id={layer.id}
@@ -719,12 +660,14 @@ function DrawLayerComponent(
 
   useEffect(() => {
     const node = nodeRef.current;
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     applyKonvaFilters(node, layer.adjustments);
   }, [layer.adjustments]);
 
   let image = imageCache.current.get(layer.dataUrl);
-  if (!(image && image.crossOrigin)) {
+  if (!image?.crossOrigin) {
     image = new window.Image();
     image.crossOrigin = "anonymous";
     // Data URLs decode asynchronously: redraw once loaded, or the paint

@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "child_process";
+import fs from "fs";
 import os from "os";
 import path from "path";
 import { Builder, By, Capabilities, until } from "selenium-webdriver";
@@ -28,6 +29,12 @@ let exitingCleanly = false;
  * Build the Tauri app in debug mode (if not already built)
  */
 export function buildApp() {
+  // CI builds the binary once in its own step. Without this, every spec file
+  // rebuilt the app (four builds of about three minutes each per run).
+  if (process.env.E2E_SKIP_BUILD === "1" && fs.existsSync(application)) {
+    console.log(`Using the existing build at ${application}`);
+    return;
+  }
   console.log("Building Tauri app in debug mode...");
   const result = spawnSync(
     "bun",

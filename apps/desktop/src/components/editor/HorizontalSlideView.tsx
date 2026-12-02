@@ -5,26 +5,20 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@repo/ui/tooltip";
-import { Copy, Plus, Trash2 } from "lucide-react";
-import { useRef } from "react";
+import { Plus } from "lucide-react";
+import type { ReactNode } from "react";
+import { PageActions } from "@/components/editor/page-views/page-actions";
+import type { PageListProps } from "@/components/editor/page-views/types";
 import { StaticPageCanvas } from "@/components/editor/StaticPageCanvas";
 import * as sounds from "@/lib/sounds";
-import type { Page } from "@/stores/use-editor-store";
 
 const STRIP_HEIGHT = 128;
 
-interface HorizontalSlideViewProps {
-  pages: Page[];
-  activePageIndex: number;
-  canvasWidth: number;
-  canvasHeight: number;
-  setActivePage: (index: number) => void;
-  addPage: () => void;
-  duplicatePage: (index: number) => void;
-  removePage: (index: number) => void;
-  children: React.ReactNode;
+interface HorizontalSlideViewProps extends PageListProps {
+  children: ReactNode;
 }
 
+/** The active page (children) above a strip of page thumbnails. */
 export function HorizontalSlideView({
   pages,
   activePageIndex,
@@ -36,8 +30,6 @@ export function HorizontalSlideView({
   removePage,
   children,
 }: HorizontalSlideViewProps) {
-  const stripRef = useRef<HTMLDivElement>(null);
-
   const thumbScale = Math.min((STRIP_HEIGHT - 36) / canvasHeight, 0.15);
   const thumbW = Math.round(canvasWidth * thumbScale);
   const thumbH = Math.round(canvasHeight * thumbScale);
@@ -58,7 +50,6 @@ export function HorizontalSlideView({
       >
         <div
           className="flex h-full items-center gap-3 overflow-x-auto px-4"
-          ref={stripRef}
           style={{ scrollbarWidth: "thin" }}
         >
           <TooltipProvider>
@@ -97,41 +88,13 @@ export function HorizontalSlideView({
                     />
                   </div>
 
-                  <div className="absolute right-0 bottom-0 left-0 flex justify-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          className="h-5 w-5"
-                          onClick={() => {
-                            sounds.click();
-                            duplicatePage(index);
-                          }}
-                          size="icon-sm"
-                          variant="secondary"
-                        >
-                          <Copy className="size-3" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Duplicate page</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          className="h-5 w-5"
-                          disabled={pages.length <= 1}
-                          onClick={() => {
-                            sounds.delete_();
-                            removePage(index);
-                          }}
-                          size="icon-sm"
-                          variant="secondary"
-                        >
-                          <Trash2 className="size-3 text-destructive" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Delete page</TooltipContent>
-                    </Tooltip>
-                  </div>
+                  <PageActions
+                    className="absolute right-0 bottom-0 left-0 flex justify-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+                    duplicatePage={duplicatePage}
+                    index={index}
+                    pageCount={pages.length}
+                    removePage={removePage}
+                  />
                 </div>
               );
             })}

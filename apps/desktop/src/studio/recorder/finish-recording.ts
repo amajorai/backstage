@@ -152,10 +152,12 @@ export const buildRecordedProject = (
       display: result.display,
       ...(input.camera ? { camera: input.camera } : {}),
       ...(input.microphone ? { microphone: input.microphone } : {}),
+      ...(result.systemAudio ? { systemAudio: result.systemAudio } : {}),
       ...(keepsCursor ? { cursorPath: result.cursorPath } : {}),
       capture: result.capture,
     },
     edit,
+    transcripts: [],
   };
 };
 
@@ -226,6 +228,12 @@ export const finishRecording = async (
         offsetMs: microphoneTrack.offsetMs,
       }
     : undefined;
+
+  // System audio is written by Rust (`system-audio.wav`); its warning says
+  // why it is missing or ended early.
+  if (result.systemAudioWarning) {
+    warnings.push(result.systemAudioWarning);
+  }
 
   let cursorTrack: CursorTrackFile | null = null;
   if (result.cursorPath) {

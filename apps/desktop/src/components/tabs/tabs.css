@@ -1,0 +1,258 @@
+/* The tab strip, split brackets, workspace panes and the tab drag. */
+
+/* ---------- Strip ---------- */
+
+.bs-tab-strip {
+  scrollbar-width: none;
+  --bs-fade-start: 0px;
+  --bs-fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--bs-fade-start),
+    #000 calc(100% - var(--bs-fade-end)),
+    transparent
+  );
+}
+
+.bs-tab-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* A soft edge tells that more tabs wait on that side. */
+.bs-tab-strip[data-fade-start] {
+  --bs-fade-start: 28px;
+}
+
+.bs-tab-strip[data-fade-end] {
+  --bs-fade-end: 28px;
+}
+
+/* A dragged tab must not be faded or clipped at the strip's ends. */
+.bs-tab-strip[data-dragging] {
+  mask-image: none;
+}
+
+/* Tabs and brackets slide out of the way of a dragged one. */
+.bs-tab-unit {
+  transition:
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out,
+    opacity 120ms ease-out;
+}
+
+.bs-tab-strip[data-snap] .bs-tab-unit {
+  transition: none;
+}
+
+.bs-tab {
+  color: var(--muted-foreground);
+}
+
+.bs-tab:hover {
+  background-color: color-mix(in oklch, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+
+/* While a tab is dragged the others do not light up under the pointer. */
+.bs-tab-strip[data-dragging] .bs-tab[data-state="idle"]:hover {
+  background-color: transparent;
+  color: var(--muted-foreground);
+}
+
+.bs-tab:focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--ring) 60%, transparent);
+  outline-offset: -2px;
+}
+
+/* The tab with the focus. */
+.bs-tab[data-state="active"],
+.bs-tab[data-state="active"]:hover {
+  background-color: var(--background);
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+/* On screen in a split, without the focus. */
+.bs-tab[data-state="on-screen"],
+.bs-tab[data-state="on-screen"]:hover {
+  background-color: color-mix(in oklch, var(--background) 60%, transparent);
+  color: var(--foreground);
+}
+
+.bs-tab[data-dragging],
+.bs-tab[data-dragging]:hover {
+  background-color: var(--background);
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent),
+    0 8px 20px rgb(0 0 0 / 0.2);
+}
+
+/* A new tab opens from nothing instead of popping in. */
+.bs-tab[data-enter] {
+  animation: bs-tab-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes bs-tab-in {
+  from {
+    min-width: 0;
+    max-width: 0;
+    padding-inline: 0;
+    opacity: 0;
+  }
+}
+
+/* ---------- Split bracket ---------- */
+
+/* The tabs of one split sit in a tray, in the order of their panes. */
+.bs-split-bracket {
+  background-color: color-mix(in oklch, var(--foreground) 5%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklch, var(--foreground) 9%, transparent);
+}
+
+/* The split on screen picks up the colour of the focused pane's outline. */
+.bs-split-bracket[data-on-screen] {
+  background-color: color-mix(in oklch, var(--primary) 9%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklch, var(--primary) 42%, transparent);
+}
+
+.bs-split-bracket[data-on-screen] .bs-split-handle {
+  color: color-mix(in oklch, var(--primary) 78%, var(--foreground));
+}
+
+/* ---------- Drag ghost ---------- */
+
+.bs-tab-ghost {
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent),
+    0 10px 26px rgb(0 0 0 / 0.24);
+}
+
+/* ---------- Workspace ---------- */
+
+/* Panes glide to their new place when a split starts, changes or ends. */
+.bs-pane {
+  transition:
+    left 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    top 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    height 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* A divider drag follows the pointer exactly. */
+.bs-workspace[data-resizing] .bs-pane {
+  transition: none;
+}
+
+/* What is inside the panes must not react to a drag passing over it. */
+.bs-workspace[data-resizing] .bs-pane,
+.bs-workspace[data-tab-dragging] .bs-pane {
+  pointer-events: none;
+}
+
+/* The pane with the focus in a split. */
+.bs-pane-focus {
+  box-shadow: inset 0 0 0 0 transparent;
+  transition: box-shadow 160ms ease-out;
+}
+
+.bs-pane-focus[data-focused] {
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklch, var(--primary) 72%, transparent);
+}
+
+/* ---------- Divider ---------- */
+
+.bs-divider-grip {
+  background-color: color-mix(in oklch, var(--foreground) 16%, transparent);
+  transition:
+    background-color 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.bs-divider:hover .bs-divider-grip,
+.bs-divider:focus-visible .bs-divider-grip,
+.bs-divider[data-active] .bs-divider-grip {
+  background-color: var(--primary);
+}
+
+.bs-divider[data-orientation="columns"]:hover .bs-divider-grip,
+.bs-divider[data-orientation="columns"][data-active] .bs-divider-grip {
+  transform: scaleY(1.5);
+}
+
+.bs-divider[data-orientation="rows"]:hover .bs-divider-grip,
+.bs-divider[data-orientation="rows"][data-active] .bs-divider-grip {
+  transform: scaleX(1.5);
+}
+
+/* ---------- Drop preview ---------- */
+
+.bs-drop-preview {
+  background-color: color-mix(in oklch, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklch, var(--primary) 70%, transparent);
+  transition:
+    left 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    top 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    height 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 120ms ease-out;
+  animation: bs-fade-in 120ms ease-out;
+}
+
+.bs-drop-label {
+  background-color: var(--background);
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--foreground) 9%, transparent),
+    0 2px 8px rgb(0 0 0 / 0.16);
+}
+
+/* ---------- Logo ---------- */
+
+.bs-tab-logo-bounce {
+  animation: bs-tab-logo-bounce 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes bs-tab-logo-bounce {
+  0% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(1.2);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+  75% {
+    transform: scale(1.1);
+  }
+  90% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bs-tab-unit,
+  .bs-pane,
+  .bs-drop-preview {
+    transition: none;
+  }
+
+  .bs-tab[data-enter],
+  .bs-drop-preview,
+  .bs-tab-logo-bounce {
+    animation: none;
+  }
+}

@@ -1,0 +1,257 @@
+/* ── App window shell: the real Backstage look, dark in both themes ───── */
+/* These rules sit in the "app" layer: above the site basics and below the
+   demos built from them, which are not layered and so always win. */
+@layer theme, base, components, utilities, site, app;
+
+@layer app {
+  .bh-app {
+    --app-bg: #0b0a0a;
+    --app-panel: #121111;
+    --app-line: rgb(255 255 255 / 0.08);
+    --app-fg: #ececea;
+    --app-dim: #8b8886;
+    --app-brass: #e9b347;
+    --app-red: #e5202e;
+
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    color-scheme: dark;
+    border-radius: 14px;
+    background: var(--app-bg);
+    color: var(--app-fg);
+    font-family: var(--font-bs-body), ui-sans-serif, system-ui, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.35;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px var(--app-line),
+      0 50px 100px -30px rgb(20 0 4 / 0.75),
+      0 24px 48px -24px rgb(0 0 0 / 0.6);
+  }
+  .bh-app-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    padding: 0 14px 0 18px;
+    border-bottom: 1px solid var(--app-line);
+    font-size: 13.5px;
+  }
+  .bh-app-top b {
+    font-weight: 650;
+  }
+  .bh-app-dim {
+    color: var(--app-dim);
+  }
+  .bh-app-spacer {
+    flex: 1;
+  }
+  .bh-app-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--app-brass);
+    color: #1b1204;
+    font-weight: 650;
+  }
+
+  /* ── A recording on its background ────────────────────────────────────── */
+  .bh-app-stage {
+    display: grid;
+    place-items: center;
+    padding: clamp(10px, 2.4vw, 22px);
+    background: #060606;
+  }
+  .bh-app-canvas {
+    width: 100%;
+    padding: var(--pad);
+    border-radius: 6px;
+    transition:
+      padding 0.25s var(--ease),
+      background 0.4s ease;
+  }
+  .bh-app-shot {
+    overflow: hidden;
+    border-radius: var(--round);
+    box-shadow: 0 20px 42px -13px rgb(0 0 0 / 0.62);
+    transition: border-radius 0.25s var(--ease);
+  }
+
+  /* ── Inspector panel ──────────────────────────────────────────────────── */
+  .bh-app-panel {
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--app-line);
+    background: var(--app-panel);
+  }
+  .bh-app-panel section {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 15px 17px;
+    border-bottom: 1px solid var(--app-line);
+  }
+  .bh-app-panel section:last-child {
+    border-bottom: 0;
+  }
+  .bh-app-panel h5 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .bh-app-panel p {
+    margin: 0;
+  }
+
+  /* ── Controls ─────────────────────────────────────────────────────────── */
+  /* Zero weight, so any class on a control can still set its own look. */
+  :where(.bh-app) :where(button, input) {
+    font: inherit;
+    color: inherit;
+  }
+  :where(.bh-app) :where(button) {
+    cursor: pointer;
+  }
+  .bh-app :is(button, input):focus-visible {
+    outline: 2px solid var(--app-brass);
+    outline-offset: 3px;
+  }
+  .bh-app-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .bh-app-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  /* One track for both kinds of slider: a drawn one and a real range input. */
+  .bh-app-meter {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 4px;
+    margin: 5px 0;
+    border-radius: 4px;
+    appearance: none;
+    background: linear-gradient(
+      90deg,
+      var(--app-brass) var(--v),
+      #2a2827 var(--v)
+    );
+  }
+  input.bh-app-meter {
+    cursor: pointer;
+  }
+  span.bh-app-meter::after,
+  .bh-app-meter::-webkit-slider-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    appearance: none;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  }
+  .bh-app-meter::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+  }
+  span.bh-app-meter::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: var(--v);
+    translate: -50% -50%;
+  }
+  .bh-app-swatches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .bh-app-swatches > * {
+    aspect-ratio: 16 / 10;
+    border: 0;
+    border-radius: 8px;
+  }
+  .bh-app-swatches > button {
+    transition: transform 0.2s var(--ease);
+  }
+  .bh-app-swatches > button:hover {
+    transform: scale(1.05);
+  }
+  .bh-app-swatches > [data-on] {
+    box-shadow:
+      0 0 0 2px var(--app-panel),
+      0 0 0 3.5px #fff;
+  }
+  .bh-app-seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 99px;
+    background: #1b1a19;
+    color: var(--app-dim);
+    font-weight: 600;
+  }
+  .bh-app-seg[data-fit] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .bh-app-seg > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border: 0;
+    border-radius: 99px;
+    background: transparent;
+  }
+  .bh-app-seg[data-fit] > * {
+    padding: 5px 0;
+  }
+  .bh-app-seg > [data-on] {
+    background: #000;
+    color: #fff;
+  }
+  /* A filled pill holds a value. An outlined one is a quiet button. */
+  .bh-app-pill {
+    padding: 7px 12px;
+    border-radius: 99px;
+    background: #1b1a19;
+    font-weight: 550;
+  }
+  .bh-app-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px;
+    border: 1px solid #2c2a29;
+    border-radius: 99px;
+    background: transparent;
+    color: var(--app-fg);
+    font-weight: 600;
+  }
+  button.bh-app-ghost:hover {
+    border-color: var(--app-brass);
+    color: var(--app-brass);
+  }
+
+  @media (max-width: 560px) {
+    .bh-app {
+      font-size: 11px;
+    }
+  }
+}

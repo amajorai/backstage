@@ -20,8 +20,11 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
+import { encodeGalleryDrag } from "@/components/gallery/folder-moves";
+import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
 import { ThumbnailActionButtons } from "@/components/gallery/ThumbnailActionButtons";
+import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
 import { setDragPreview } from "@/lib/drag-preview";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -33,21 +36,11 @@ import {
 } from "@/stores/use-gallery-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
 
-interface ThumbnailGridItemProps {
+interface ThumbnailGridItemProps extends ThumbnailActions {
   thumbnail: ThumbnailItem;
   itemIndex: number;
   onThumbnailClick: (thumbnail: ThumbnailItem) => void;
-  onExportClick: (thumbnail: ThumbnailItem) => void;
   isProcessing: boolean;
-  onRemoveBackground: (
-    e: React.MouseEvent,
-    thumbnail: ThumbnailItem
-  ) => Promise<void>;
-  onRename: (thumbnail: ThumbnailItem) => void;
-  onDelete: (thumbnail: ThumbnailItem) => void;
-  onArchive: (thumbnail: ThumbnailItem) => void;
-  onAutoRename: (thumbnail: ThumbnailItem) => Promise<void>;
-  onAddColorBackground: (thumbnail: ThumbnailItem) => void;
   onMoveToFolder: (thumbnail: ThumbnailItem) => void;
   onNewFolderClick: () => void;
   folders: Folder[];
@@ -96,14 +89,8 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
   const longPressTriggered = useRef(false);
   const [isTitleTruncated, setIsTitleTruncated] = useState(false);
   const [isTitleHovered, setIsTitleHovered] = useState(false);
-  const [contextMenuSize, setContextMenuSize] = useState<number | null>(null);
-
-  const handleContextMenuOpen = useCallback(() => {
-    setContextMenuSize(null);
-    import("@/lib/revision-storage").then(({ getProjectStorageSize }) => {
-      getProjectStorageSize(thumbnail.id).then(setContextMenuSize);
-    });
-  }, [thumbnail.id]);
+  const { sizeBytes: contextMenuSize, load: loadContextMenuSize } =
+    useProjectSize(thumbnail.id);
 
   useEffect(() => {
     const el = titleRef.current;
@@ -175,7 +162,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
     itemIndex % 2 === 0 ? "animate-wiggle" : "animate-wiggle-delayed";
 
   return (
-    <ContextMenu onOpenChange={(open) => open && handleContextMenuOpen()}>
+    <ContextMenu onOpenChange={(open) => open && loadContextMenuSize()}>
       <ContextMenuTrigger>
         <div
           className={cn(
@@ -196,7 +183,10 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
               isSelectionMode && selectedIds.has(thumbnail.id)
                 ? Array.from(selectedIds)
                 : [thumbnail.id];
-            e.dataTransfer.setData("text/plain", `t:${JSON.stringify(ids)}`);
+            e.dataTransfer.setData(
+              "text/plain",
+              encodeGalleryDrag({ kind: "thumbnails", ids })
+            );
             e.dataTransfer.effectAllowed = "move";
             setDragPreview(e.dataTransfer, {
               label:
@@ -293,8 +283,10 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
             </div>
           )}
 
-          {/* Gradient overlay with actions */}
-          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100">
+          {/* Gradient overlay with actions. It stays visible while the tile's
+              "More" menu is open: the menu is drawn outside the tile, so the
+              pointer leaves the tile to reach it. */}
+          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 has-[[data-popup-open]]:opacity-100">
             {isProcessing ? (
               <span className="absolute inset-0 flex items-center justify-center text-sm text-white">
                 Processing...
@@ -332,27 +324,11 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">
-        <div className="px-2 py-1.5">
-          <p className="break-words font-medium text-sm">{thumbnail.name}</p>
-          {thumbnail.canvasWidth && thumbnail.canvasHeight && (
-            <p className="text-muted-foreground text-xs">
-              {thumbnail.canvasWidth} × {thumbnail.canvasHeight}
-            </p>
-          )}
-          <p className="text-muted-foreground text-xs">
-            Updated {new Date(thumbnail.updatedAt).toLocaleDateString()}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Created {new Date(thumbnail.createdAt).toLocaleDateString()}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            {contextMenuSize === null
-              ? "Calculating size…"
-              : contextMenuSize === 0
-                ? "No data stored"
-                : `${(contextMenuSize / (1024 * 1024)).toFixed(1)} MB on disk`}
-          </p>
-        </div>
+        <ProjectInfo
+          nameClassName="break-words"
+          project={thumbnail}
+          sizeBytes={contextMenuSize}
+        />
         <ContextMenuSeparator />
         <ContextMenuItem
           onClick={async () => {

@@ -2,20 +2,13 @@
 
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import type * as React from "react";
-import { useContext } from "react";
 import { cn } from "@/lib/utils";
+import {
+  dialogOverlayClassName,
+  useDialogContainer,
+  useHasDialogContainer,
+} from "../../lib/dialog-container";
 import { Button } from "./button";
-import { DialogContainerContext } from "./dialog";
-
-function getActiveDialogContainer() {
-  if (typeof document === "undefined") {
-    return undefined;
-  }
-  const containers = document.querySelectorAll<HTMLElement>(
-    "[data-dialog-container='active']"
-  );
-  return containers.item(containers.length - 1) ?? undefined;
-}
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
@@ -31,12 +24,7 @@ function AlertDialogPortal({
   container,
   ...props
 }: AlertDialogPrimitive.Portal.Props) {
-  const containerRef = useContext(DialogContainerContext);
-  const activeContainer =
-    container ??
-    (containerRef?.current
-      ? (containerRef as React.RefObject<HTMLElement | null>)
-      : getActiveDialogContainer());
+  const activeContainer = useDialogContainer(container);
 
   return (
     <AlertDialogPrimitive.Portal
@@ -51,16 +39,10 @@ function AlertDialogOverlay({
   className,
   ...props
 }: AlertDialogPrimitive.Backdrop.Props) {
-  const containerRef = useContext(DialogContainerContext);
+  const insideContainer = useHasDialogContainer();
   return (
     <AlertDialogPrimitive.Backdrop
-      className={cn(
-        "data-open:fade-in-0 data-closed:fade-out-0 right-0 bottom-0 left-0 isolate z-50 bg-black/30 duration-100 data-closed:animate-out data-open:animate-in supports-backdrop-filter:backdrop-blur-sm",
-        containerRef?.current || getActiveDialogContainer()
-          ? "absolute top-0 rounded-[inherit]"
-          : "fixed top-[var(--titlebar-height,0px)]",
-        className
-      )}
+      className={cn(dialogOverlayClassName(insideContainer), className)}
       data-slot="alert-dialog-overlay"
       {...props}
     />
@@ -74,10 +56,7 @@ function AlertDialogContent({
 }: AlertDialogPrimitive.Popup.Props & {
   size?: "default" | "sm";
 }) {
-  const containerRef = useContext(DialogContainerContext);
-  const hasScopedContainer = Boolean(
-    containerRef?.current || getActiveDialogContainer()
-  );
+  const hasScopedContainer = useHasDialogContainer();
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />

@@ -6,6 +6,7 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { litertWasm } from "../vite-litert-wasm";
 import { harnessExportServer } from "./export-server";
 
 const desktopRoot = path.resolve(__dirname, "..");
@@ -17,11 +18,26 @@ export default defineConfig({
   appType: "mpa",
   publicDir: process.env.HARNESS_PUBLIC ?? path.resolve(scratch, "public"),
   cacheDir: path.resolve(scratch, "cache"),
-  plugins: [react(), harnessExportServer()],
+  plugins: [react(), harnessExportServer(), litertWasm(desktopRoot)],
   resolve: {
     alias: { "@": path.resolve(desktopRoot, "./src") },
   },
   worker: { format: "es" },
+  // Local AI: the Desert Ant SDK uses top-level await, and it and ONNX
+  // Runtime find their .wasm files next to their own scripts. Not
+  // pre-bundled (that moves the scripts, and would give parakeet.js its own
+  // copy of ONNX Runtime), and built for targets with top-level await
+  // (every webview Tauri 2 supports has it).
+  optimizeDeps: {
+    exclude: [
+      "@desert-ant-labs/core",
+      "@desert-ant-labs/uhm",
+      "onnxruntime-web",
+      "parakeet.js",
+    ],
+    esbuildOptions: { target: "esnext" },
+  },
+  build: { target: "esnext" },
   clearScreen: false,
   server: {
     port: 1430,

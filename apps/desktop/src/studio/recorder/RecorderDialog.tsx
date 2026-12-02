@@ -9,12 +9,15 @@ import {
 import { Circle, Loader2, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { logger } from "@/lib/logger";
+import { cn } from "@/lib/utils";
+import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { CaptureGate, captureBlocked } from "@/studio/recorder/CaptureGate";
 import { CountdownView } from "@/studio/recorder/CountdownView";
 import { FfmpegSetup } from "@/studio/recorder/FfmpegSetup";
 import { RecorderSetup } from "@/studio/recorder/RecorderSetup";
 import { useRecorderReadiness } from "@/studio/recorder/use-recorder-readiness";
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
+import type { StudioProject } from "@/studio/types";
 
 export interface RecorderDialogProps {
   open: boolean;
@@ -24,7 +27,11 @@ export interface RecorderDialogProps {
    * recording was stopped from the recording bar after this dialog closed.
    * Keep the dialog MOUNTED (toggle `open`) so it can report.
    */
-  onRecorded: (projectId: string, projectDir: string) => void;
+  onRecorded: (
+    projectId: string,
+    projectDir: string,
+    project: StudioProject
+  ) => void;
 }
 
 /** Elements where Enter already means something else. */
@@ -66,7 +73,11 @@ export const RecorderDialog = ({
   useEffect(
     () =>
       recorderStore.getState().onRecorded((output) => {
-        onRecordedRef.current(output.projectId, output.projectDir);
+        onRecordedRef.current(
+          output.projectId,
+          output.projectDir,
+          output.project
+        );
       }),
     []
   );
@@ -225,7 +236,10 @@ export const RecorderDialog = ({
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent
-        className="gap-5 overflow-hidden px-0 pt-6 pb-0 sm:max-w-3xl"
+        className={cn(
+          "gap-5 overflow-hidden px-0 pt-6 pb-0 sm:max-w-3xl",
+          STUDIO_ACCENT
+        )}
         onKeyDown={handleKeyDown}
         showCloseButton={showSetupChrome}
       >

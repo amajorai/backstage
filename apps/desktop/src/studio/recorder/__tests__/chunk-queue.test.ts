@@ -4,16 +4,33 @@ import {
   createChunkQueue,
 } from "@/studio/recorder/chunk-queue";
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+interface Deferred {
+  promise: Promise<void>;
+  resolve: () => void;
+}
 
-/** A Blob whose bytes take a chosen time to read. */
-const slowBlob = (text: string, delayMs: number): Blob => {
+const deferred = (): Deferred => {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
+/** Lets every pending promise callback run, without any timer. */
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 20; turn++) {
+    await Promise.resolve();
+  }
+};
+
+/** A Blob whose bytes are only readable once the test releases them. */
+const gatedBlob = (text: string, gate: Deferred): Blob => {
   const blob = new Blob([text]);
   const read = blob.arrayBuffer.bind(blob);
   Object.defineProperty(blob, "arrayBuffer", {
     value: async () => {
-      await sleep(delayMs);
+      await gate.promise;
       return await read();
     },
   });
@@ -35,7 +52,8 @@ const recordingSink = (
       return "h1";
     },
     append: async (handle, bytes) => {
-      await sleep(1);
+      // Yield once so an append is never synchronous.
+      await Promise.resolve();
       if (failures > 0) {
         failures -= 1;
         throw new Error("append failed");
@@ -54,10 +72,20 @@ describe("chunk queue", () => {
   test("writes chunks in push order even when later ones read faster", async () => {
     const { sink, written, calls } = recordingSink();
     const queue = createChunkQueue(sink);
-    queue.push(slowBlob("a", 30));
-    queue.push(slowBlob("b", 1));
+    const gateA = deferred();
+    const gateB = deferred();
+    const gateC = deferred();
+    queue.push(gatedBlob("a", gateA));
+    queue.push(gatedBlob("b", gateB));
     queue.push(new Blob([]));
-    queue.push(slowBlob("c", 10));
+    queue.push(gatedBlob("c", gateC));
+    // Release the reads in reverse order: a queue that read chunks in
+    // parallel would append c before b before a.
+    gateC.resolve();
+    await settle();
+    gateB.resolve();
+    await settle();
+    gateA.resolve();
     await queue.close();
     expect(written).toEqual(["a", "b", "c"]);
     expect(calls[0]).toBe("open");

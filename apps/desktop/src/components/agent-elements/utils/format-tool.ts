@@ -67,10 +67,14 @@ export function areToolPropsEqual(
   return true;
 }
 
+/** True until the tool part has produced output or failed. */
+export function isAwaitingOutput(part: { state?: string }): boolean {
+  return part.state !== "output-available" && part.state !== "output-error";
+}
+
 /** Get tool status from part state */
 export function getToolStatus(part: any, chatStatus?: string) {
-  const basePending =
-    part.state !== "output-available" && part.state !== "output-error";
+  const basePending = isAwaitingOutput(part);
   const isError =
     part.state === "output-error" ||
     (part.state === "output-available" && part.output?.success === false);

@@ -9,6 +9,8 @@
     "core:window:allow-minimize",
     "core:window:allow-maximize",
     "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-request-user-attention",
     "core:window:allow-set-focus",
     "core:window:allow-is-maximized",
     "core:window:allow-start-dragging",

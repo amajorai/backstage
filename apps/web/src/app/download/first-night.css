@@ -1,0 +1,35 @@
+/* ── First night ──────────────────────────────────────────────────────── */
+.sd-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(20px, 4vw, 48px);
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-steps li {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.sd-step-no {
+  display: block;
+  font-size: 3.4rem;
+  color: var(--accent);
+}
+.sd-steps h3 {
+  margin: 10px 0 8px;
+  font-size: 1.5rem;
+}
+.sd-steps p {
+  margin: 0;
+  color: var(--fg-2);
+}
+.sd-first .bh-cta-row {
+  margin-top: 44px;
+}
+
+@media (max-width: 820px) {
+  .sd-steps {
+    grid-template-columns: 1fr;
+  }
+}

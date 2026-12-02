@@ -1,6 +1,19 @@
 # @backstage/mcp-server
 
-MCP server that proxies tool calls from Claude Desktop (and other MCP clients) to the Backstage HTTP bridge running locally on port 37842.
+Stdio MCP server that forwards tool calls to the Backstage bridge on this computer. It is for MCP clients that
+only speak stdio. A client that speaks HTTP MCP does not need it: point it at `http://127.0.0.1:37842/mcp` with
+the token, as shown in Backstage under Settings, AI, Agent bridge.
+
+## What the bridge asks for
+
+- Backstage must be running with experimental features on. The bridge is off otherwise.
+- Every request needs `Authorization: Bearer <token>`. This proxy reads the token from `BACKSTAGE_MCP_TOKEN`
+  (or `BACKSTAGE_API_TOKEN`). Copy it from Settings, AI, Agent bridge, and keep it private: anyone who has it can
+  drive Backstage. If you replace the token there, update it here too.
+- The bridge only accepts the hosts `127.0.0.1:<port>` and `localhost:<port>`.
+
+The proxy refuses to start without a well-formed token or with a bridge URL that is not a local HTTP origin, so
+it never sends the token anywhere else.
 
 ## Build
 
@@ -12,9 +25,7 @@ bun run build
 
 This compiles `src/index.ts` to `dist/index.js`.
 
-## Claude Desktop Configuration
-
-Add to your `claude_desktop_config.json` under `mcpServers`:
+## Client configuration (stdio)
 
 ```json
 {
@@ -22,20 +33,18 @@ Add to your `claude_desktop_config.json` under `mcpServers`:
     "backstage": {
       "command": "node",
       "args": ["/absolute/path/to/packages/mcp-server/dist/index.js"],
-      "env": { "BACKSTAGE_API_TOKEN": "<copy from Backstage Settings>" }
+      "env": {
+        "BACKSTAGE_MCP_TOKEN": "<token from Backstage settings>"
+      }
     }
   }
 }
 ```
 
-Backstage must be running for tool calls to succeed. The server will start but requests will fail until the app is open.
+Backstage must be running for tool calls to succeed. The server will start but requests will fail until the app is
+open.
 
-## Environment Variables
-
-- `BACKSTAGE_API_TOKEN` - Required bearer token. Copy the authenticated configuration from Backstage Settings; keep it private. The token persists across app restarts in encrypted storage.
-- `BACKSTAGE_API_URL` - Override the default bridge URL (`http://127.0.0.1:37842`). Only local HTTP origins are accepted. Useful if Backstage is configured to use a non-default port.
-
-Example:
+Example with another port:
 
 ```json
 {
@@ -45,9 +54,16 @@ Example:
       "args": ["/path/to/dist/index.js"],
       "env": {
         "BACKSTAGE_API_URL": "http://127.0.0.1:9000",
-        "BACKSTAGE_API_TOKEN": "<copy from Backstage Settings>"
+        "BACKSTAGE_MCP_TOKEN": "<token from Backstage settings>"
       }
     }
   }
 }
 ```
+
+## Environment variables
+
+- `BACKSTAGE_MCP_TOKEN` (required): the access token of the bridge. `BACKSTAGE_API_TOKEN` is accepted under the
+  old name. The token persists across app restarts in encrypted storage, until you replace it in Settings.
+- `BACKSTAGE_API_URL` (optional): bridge address, default `http://127.0.0.1:37842`. Only local HTTP origins are
+  accepted. Change it when Backstage uses another port, for example `http://127.0.0.1:9000`.

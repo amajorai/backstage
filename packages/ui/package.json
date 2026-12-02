@@ -7,14 +7,20 @@
     ".": {
       "default": "./src/index.ts"
     },
-    "./globals.css": {
-      "default": "./src/globals.css"
+    "./theme.css": {
+      "default": "./src/theme.css"
     },
     "./tailwind.css": {
       "default": "./src/tailwind.css"
     },
     "./utils": {
       "default": "./src/lib/utils.ts"
+    },
+    "./sounds": {
+      "default": "./src/lib/sounds.ts"
+    },
+    "./dialog-container": {
+      "default": "./src/lib/dialog-container.ts"
     },
     "./hooks/*": {
       "default": "./src/hooks/*.ts"
@@ -32,6 +38,7 @@
     "@base-ui/react": "^1.4.1",
     "@fontsource-variable/geist": "^5.2.9",
     "@fontsource-variable/inter": "^5.2.8",
+    "@web-kits/audio": "^0.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

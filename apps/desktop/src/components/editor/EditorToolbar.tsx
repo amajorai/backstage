@@ -31,9 +31,21 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import * as sounds from "@/lib/sounds";
+import {
+  useEditorStore,
+  useEditorStoreApi,
+} from "@/stores/editor-store-context";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
-import { useEditorStore } from "@/stores/use-editor-store";
 import { LogoPicker } from "./LogoPicker";
+
+// The polygon entries of the Add Shape menu, in menu order
+const POLYGON_SHAPES = [
+  { label: "Triangle", sides: 3 },
+  { label: "Diamond", sides: 4 },
+  { label: "Pentagon", sides: 5 },
+  { label: "Hexagon", sides: 6 },
+  { label: "Octagon", sides: 8 },
+] as const;
 
 // The picker renders every Lucide and HugeIcons glyph; load it on first open.
 const IconPicker = lazy(() =>
@@ -75,6 +87,7 @@ export function EditorToolbar({
   onShowLogoPickerChange,
   onUpscaleLayer,
 }: EditorToolbarProps) {
+  const editorStore = useEditorStoreApi();
   // Mount the lazy icon picker on first open, then keep it mounted so its
   // close animation still plays.
   const [iconPickerMounted, setIconPickerMounted] = useState(false);
@@ -105,17 +118,22 @@ export function EditorToolbar({
   const canRemoveBg = activeLayer?.type === "image" && !isProcessing;
   const canAiGenerate = !isProcessing;
 
-  const handleAddText = () => {
-    sounds.click();
-    addTextLayer("Your Text");
-    const newLayerId = useEditorStore.getState().activeLayerIds[0];
+  // Moves the layer just added (the active one) near the canvas centre
+  const centreNewLayer = (halfHeight: number) => {
+    const newLayerId = editorStore.getState().activeLayerIds[0];
     if (newLayerId) {
       updateLayer(newLayerId, {
         x: canvasWidth / 2 - 100,
-        y: canvasHeight / 2 - 24,
+        y: canvasHeight / 2 - halfHeight,
       });
     }
     setActiveTool("select");
+  };
+
+  const handleAddText = () => {
+    sounds.click();
+    addTextLayer("Your Text");
+    centreNewLayer(24);
   };
 
   const handleAddShape = (
@@ -124,14 +142,7 @@ export function EditorToolbar({
   ) => {
     sounds.click();
     addShapeLayer(shapeType, options);
-    const newLayerId = useEditorStore.getState().activeLayerIds[0];
-    if (newLayerId) {
-      updateLayer(newLayerId, {
-        x: canvasWidth / 2 - 100,
-        y: canvasHeight / 2 - 75,
-      });
-    }
-    setActiveTool("select");
+    centreNewLayer(75);
   };
 
   const isBrushActive = activeTool === "brush";
@@ -226,31 +237,14 @@ export function EditorToolbar({
                 <DropdownMenuItem onClick={() => handleAddShape("ellipse")}>
                   Ellipse
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("polygon", { sides: 3 })}
-                >
-                  Triangle
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("polygon", { sides: 4 })}
-                >
-                  Diamond
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("polygon", { sides: 5 })}
-                >
-                  Pentagon
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("polygon", { sides: 6 })}
-                >
-                  Hexagon
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("polygon", { sides: 8 })}
-                >
-                  Octagon
-                </DropdownMenuItem>
+                {POLYGON_SHAPES.map(({ label, sides }) => (
+                  <DropdownMenuItem
+                    key={label}
+                    onClick={() => handleAddShape("polygon", { sides })}
+                  >
+                    {label}
+                  </DropdownMenuItem>
+                ))}
                 <DropdownMenuItem onClick={() => handleAddShape("star")}>
                   Star
                 </DropdownMenuItem>

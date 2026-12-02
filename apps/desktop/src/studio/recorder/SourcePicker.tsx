@@ -183,7 +183,7 @@ export const SourcePicker = ({
     >
       <div
         aria-label="Source"
-        className="flex gap-1 self-start rounded-2xl bg-muted/60 p-1"
+        className="flex gap-1 self-start rounded-full bg-muted/60 p-1"
         role="tablist"
       >
         {tabs.map((tab) => {
@@ -192,7 +192,7 @@ export const SourcePicker = ({
             <button
               aria-selected={selected}
               className={cn(
-                "flex h-8 select-none items-center gap-1.5 rounded-xl px-3 text-sm transition-colors disabled:opacity-50",
+                "flex h-8 select-none items-center gap-1.5 rounded-full px-3.5 font-medium text-sm transition-colors disabled:opacity-50",
                 selected
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"

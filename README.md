@@ -1,14 +1,11 @@
-<table width="100%">
-  <tr>
-    <td align="center" width="120">
-      <img src="apps/desktop/app-icon.png" alt="Logo" width="100" style="border-radius: 20%;"/>
-    </td>
-    <td align="right">
-      <h1>🎭 Backstage</h1>
-      <h3 style="margin-top: -10px;">The open-source YouTube thumbnail studio</h3>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/logo-dark.svg">
+    <img src=".github/logo-light.svg" alt="Backstage" height="72">
+  </picture>
+</p>
+
+<h3 align="center">The open-source YouTube thumbnail studio</h3>
 
 **Backstage** is a free, open-source desktop app for making YouTube thumbnails that actually get clicks. Everything runs on your machine.
 

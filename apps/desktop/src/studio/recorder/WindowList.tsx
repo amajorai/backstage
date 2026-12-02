@@ -102,7 +102,7 @@ export const WindowList = ({
                     {item.appName}
                   </span>
                 </span>
-                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+                <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
                   {item.width} x {item.height}
                 </span>
               </button>

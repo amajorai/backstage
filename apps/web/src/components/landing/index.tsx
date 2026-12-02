@@ -1,55 +1,47 @@
 "use client";
 
 import { PolarEmbedCheckout } from "@polar-sh/checkout/embed";
-import { Anton, Instrument_Serif } from "next/font/google";
-import { useEffect } from "react";
-import "@/styles/landing.css";
-import { FAQ, FinalCta, Pricing } from "./closing";
-import { Hero, MarqueeBand, StageIntro } from "./hero";
-import { CompareTable, Money, OpenSource, Privacy } from "./proof";
-import { Scenes } from "./scenes";
-import { Footer, Grain, Nav, useGitHubData } from "./support";
+import { useEffect, useState } from "react";
+import { download as playDownload } from "@/lib/sounds";
+import { AgentsSection } from "./home/agents";
+import { DesignSection } from "./home/design";
+import { EditSection } from "./home/edit";
+import { Faq } from "./home/faq";
+import { Hero } from "./home/hero";
+import { LastCall } from "./home/last-call";
+import { Pricing } from "./home/pricing";
+import { Promises } from "./home/promises";
+import { RecordSection } from "./home/record";
+import { DownloadEmailDialog } from "./site/download-dialog";
+import { SiteFrame } from "./site/site-frame";
 
-const anton = Anton({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-anton",
-});
-
-const instrumentSerif = Instrument_Serif({
-  weight: "400",
-  style: "italic",
-  subsets: ["latin"],
-  variable: "--font-serif-accent",
-});
-
+/** The home page: the product in four sections, then the price. */
 export default function LandingPage() {
-  const { stars } = useGitHubData();
+  const [showDownload, setShowDownload] = useState(false);
 
   useEffect(() => {
     PolarEmbedCheckout.init();
   }, []);
 
+  const openDownload = () => {
+    playDownload();
+    setShowDownload(true);
+  };
+
   return (
-    <div
-      className={`${anton.variable} ${instrumentSerif.variable} dark landing-root min-h-screen overflow-x-hidden bg-[#050505] pb-20 font-sans text-white md:pb-0`}
-    >
-      <StageIntro />
-      <Grain />
-      <Nav stars={stars} />
-      <main>
-        <Hero />
-        <MarqueeBand />
-        <Scenes />
-        <Money />
-        <Privacy />
-        <CompareTable />
-        <OpenSource />
-        <Pricing />
-        <FAQ />
-        <FinalCta />
-      </main>
-      <Footer />
-    </div>
+    <>
+      <SiteFrame cta={{ label: "Download", onClick: openDownload }}>
+        <Hero onDownload={openDownload} />
+        <RecordSection />
+        <EditSection />
+        <DesignSection />
+        <AgentsSection />
+        <Promises />
+        <Pricing onDownload={openDownload} />
+        <Faq />
+        <LastCall onDownload={openDownload} />
+      </SiteFrame>
+      <DownloadEmailDialog onOpenChange={setShowDownload} open={showDownload} />
+    </>
   );
 }

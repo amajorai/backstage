@@ -80,6 +80,12 @@ pub struct RecordingResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cursor_path: Option<String>,
     pub capture: CaptureInfo,
+    /// The sound the computer played (`system-audio.wav`), when it was recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system_audio: Option<AudioTrackSource>,
+    /// Why system audio is missing or ended early, as a sentence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system_audio_warning: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -715,6 +721,8 @@ pub async fn studio_import_video(
             monitor_name: None,
             window_title: None,
         },
+        system_audio: None,
+        system_audio_warning: None,
     })
 }
 
@@ -858,3 +866,4 @@ pub async fn studio_audio_peaks(
     }
     Ok(peaks)
 }
+#[cfg(test)] #[path = "media_tests.rs"] mod tests;

@@ -1,61 +1,71 @@
-﻿import { Button } from "@repo/ui/button";
+import { Button } from "@repo/ui/button";
 import type { ReactNode } from "react";
 import * as sounds from "@/lib/sounds";
+import { cn } from "@/lib/utils";
 
-interface EmptyStateProps {
-  /** Icon to display */
-  icon: ReactNode;
-  /** Main title text */
-  title: string;
-  /** Description text */
-  description: string;
-  /** Optional action button or node */
-  action?:
-    | ReactNode
-    | {
-        label: string;
-        icon?: ReactNode;
-        onClick: () => void;
-      };
+interface EmptyStateAction {
+  label: string;
+  icon?: ReactNode;
+  onClick: () => void;
 }
 
-function isValidAction(
-  action: any
-): action is { label: string; icon?: ReactNode; onClick: () => void } {
+interface EmptyStateProps {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  /** A ghost button (with the click sound), or any node such as a menu. */
+  action?: ReactNode | EmptyStateAction;
+  /** Replaces the full-height layout, for example with a fixed height. */
+  className?: string;
+  descriptionClassName?: string;
+}
+
+function isButtonAction(action: unknown): action is EmptyStateAction {
   return typeof action === "object" && action !== null && "onClick" in action;
 }
 
-/**
- * Empty state component for galleries and pages without content.
- */
+/** Empty state component for galleries and pages without content. */
 export function EmptyState({
   icon,
   title,
   description,
   action,
+  className,
+  descriptionClassName,
 }: EmptyStateProps) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4">
+    <div
+      className={cn(
+        "flex h-full flex-col items-center justify-center gap-4",
+        className
+      )}
+    >
       <div className="text-muted-foreground opacity-40">{icon}</div>
       <div className="text-center">
         <p className="font-medium">{title}</p>
-        <p className="mt-1 text-muted-foreground text-sm">{description}</p>
+        <p
+          className={cn(
+            "mt-1 text-muted-foreground text-sm",
+            descriptionClassName
+          )}
+        >
+          {description}
+        </p>
       </div>
-      {action &&
-        (isValidAction(action) ? (
-          <Button
-            onClick={() => {
-              sounds.click();
-              action.onClick();
-            }}
-            variant="ghost"
-          >
-            {action.icon}
-            {action.label}
-          </Button>
-        ) : (
-          action
-        ))}
+      {isButtonAction(action) ? (
+        <Button
+          onClick={() => {
+            sounds.click();
+            action.onClick();
+          }}
+          variant="ghost"
+        >
+          {action.icon}
+          {action.label}
+        </Button>
+      ) : (
+        action
+      )}
     </div>
   );
 }

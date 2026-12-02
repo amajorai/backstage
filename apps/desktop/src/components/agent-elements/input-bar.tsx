@@ -1,50 +1,25 @@
 "use client";
 
 import type { ChatStatus } from "ai";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { cn } from "./utils/cn";
-
-type InputConfig = {
-  inputBarPlaceholder: string;
-  attachmentButtonPosition: "left" | "right";
-  attachmentPreviewStyle: "thumbnail" | "chip" | "hidden";
-};
-
-const DEFAULT_INPUT_CONFIG: InputConfig = {
-  inputBarPlaceholder: "Send a message...",
-  attachmentButtonPosition: "left",
-  attachmentPreviewStyle: "thumbnail",
-};
-
-import {
-  IconChevronDown,
-  IconChevronUp,
-  IconMessageCircleQuestion,
-  IconX,
-} from "@tabler/icons-react";
+import { memo, useCallback } from "react";
 import { AttachmentButton } from "./input/attachment-button";
-import { FileAttachment } from "./input/file-attachment";
-import { useInputTyping } from "./input/input-typing";
+import { AttachmentList } from "./input/attachment-list";
+import { hasInfoBar, InfoBar, type InfoBarConfig } from "./input/info-bar";
+import {
+  type TypingAnimationConfig,
+  useInputTyping,
+} from "./input/input-typing";
+import { QuestionBar } from "./input/question-bar";
 import { SendButton } from "./input/send-button";
-import { type SuggestionItem, Suggestions } from "./input/suggestions";
-import type {
-  QuestionAnswer,
-  QuestionConfig,
-} from "./question/question-prompt";
-import { QuestionPrompt } from "./question/question-prompt";
-
-export type AttachedImage = {
-  id: string;
-  filename: string;
-  url: string;
-  size?: number;
-};
-
-export type AttachedFile = {
-  id: string;
-  filename: string;
-  size?: number;
-};
+import {
+  type InputSuggestions,
+  resolveSuggestions,
+  type SuggestionItem,
+  Suggestions,
+} from "./input/suggestions";
+import { useChatInput } from "./input/use-chat-input";
+import type { AttachedFile, AttachedImage, QuestionBarConfig } from "./types";
+import { cn } from "./utils/cn";
 
 export type InputBarProps = {
   onSend: (message: { role: "user"; content: string }) => void;
@@ -73,48 +48,11 @@ export type InputBarProps = {
   onChange?: (value: string) => void;
   disabled?: boolean;
   autoFocus?: boolean;
-  suggestions?:
-    | SuggestionItem[]
-    | {
-        items: SuggestionItem[];
-        className?: string;
-        itemClassName?: string;
-      };
+  suggestions?: InputSuggestions;
 
-  // Typing animation
-  typingAnimation?: {
-    text: string;
-    duration: number;
-    image?: string;
-    isActive: boolean;
-    onComplete: () => void;
-  };
-
-  infoBar?: {
-    title?: string;
-    description?: string;
-    onClose?: () => void;
-    position?: "top" | "bottom";
-    /** Optional primary action rendered on the right (e.g. "Upgrade"). */
-    action?: {
-      label: string;
-      onClick: () => void;
-    };
-  };
-
-  questionBar?: {
-    id: string;
-    questions: QuestionConfig[];
-    questionIndex?: number;
-    totalQuestions?: number;
-    onPreviousQuestion?: () => void;
-    onNextQuestion?: () => void;
-    submitLabel?: string;
-    skipLabel?: string;
-    allowSkip?: boolean;
-    onSubmit: (answer: QuestionAnswer) => void;
-    onSkip?: () => void;
-  };
+  typingAnimation?: TypingAnimationConfig;
+  infoBar?: InfoBarConfig;
+  questionBar?: QuestionBarConfig;
 
   /** Content rendered on the left of the toolbar, next to the attachment button. */
   leftActions?: React.ReactNode;
@@ -126,7 +64,7 @@ export const InputBar = memo(function InputBar({
   onSend,
   status,
   onStop,
-  placeholder,
+  placeholder = "Send a message...",
   className,
   onAttach,
   attachedImages = [],
@@ -136,68 +74,30 @@ export const InputBar = memo(function InputBar({
   onPaste,
   isDragOver,
   enableImagePreview = true,
-  value: controlledValue,
-  onChange: controlledOnChange,
+  value,
+  onChange,
   disabled,
   autoFocus,
-  suggestions = [],
+  suggestions,
   typingAnimation,
   infoBar,
   questionBar,
   leftActions,
   rightActions,
 }: InputBarProps) {
-  const [internalInput, setInternalInput] = useState("");
-  const [isInfoBarOpen, setIsInfoBarOpen] = useState(true);
-  const [dismissedQuestionId, setDismissedQuestionId] = useState<string | null>(
-    null
-  );
-  const [questionBarIndex, setQuestionBarIndex] = useState(1);
-  const isControlled = controlledValue !== undefined;
-  const input = isControlled ? controlledValue : internalInput;
-  const setInput = useCallback(
-    (v: string) => {
-      if (isControlled) {
-        controlledOnChange?.(v);
-      } else {
-        setInternalInput(v);
-      }
-    },
-    [isControlled, controlledOnChange]
-  );
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const config = DEFAULT_INPUT_CONFIG;
-
+  const { input, setInput, textareaRef, focusAtEnd } = useChatInput({
+    value,
+    onChange,
+    autoFocus,
+  });
+  const typing = useInputTyping(typingAnimation);
   const isStreaming = status === "streaming" || status === "submitted";
-  const isTyping = typingAnimation?.isActive ?? false;
-
-  const { displayedText, showImage } = useInputTyping(
-    typingAnimation?.text ?? "",
-    typingAnimation?.duration ?? 2000,
-    isTyping,
-    typingAnimation?.onComplete ?? (() => {})
-  );
-
-  const effectivePlaceholder = placeholder ?? config.inputBarPlaceholder;
-
-  const showAttach = Boolean(onAttach);
-  const attachRight = config.attachmentButtonPosition === "right";
-
-  // Auto-resize textarea
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "0";
-    const nextHeight = Math.min(el.scrollHeight, 120);
-    el.style.height = `${nextHeight}px`;
-    el.style.overflowY = el.scrollHeight > 120 ? "auto" : "hidden";
-    el.style.overflowX = "hidden";
-  }, [input]);
-
-  useEffect(() => {
-    if (!autoFocus) return;
-    textareaRef.current?.focus();
-  }, [autoFocus]);
+  const hasInput = input.trim().length > 0;
+  const showInfoBar = hasInfoBar(infoBar);
+  const infoBarAtBottom = infoBar?.position === "bottom";
+  const infoBarNode =
+    showInfoBar && infoBar ? <InfoBar config={infoBar} /> : null;
+  const suggestionConfig = resolveSuggestions(suggestions);
 
   const handleSubmit = useCallback(() => {
     const trimmed = input.trim();
@@ -206,217 +106,36 @@ export const InputBar = memo(function InputBar({
     setInput("");
   }, [input, isStreaming, disabled, onSend, setInput]);
 
-  const handleInfoBarClose = useCallback(() => {
-    setIsInfoBarOpen(false);
-    infoBar?.onClose?.();
-  }, [infoBar]);
-
-  const infoBarPosition = infoBar?.position ?? "top";
-  const shouldShowInfoBar = Boolean(
-    infoBar && (infoBar.title || infoBar.description)
-  );
-  const infoBarData = infoBar ?? {};
-
-  const infoBarNode = shouldShowInfoBar ? (
-    <div
-      className={cn(
-        "flex h-[34px] items-center justify-between gap-3 px-3",
-        "overflow-hidden transition-all duration-150 ease-out",
-        isInfoBarOpen ? "max-h-[34px] opacity-100" : "max-h-0 opacity-0",
-        infoBarPosition === "top"
-          ? "rounded-t-an-input-border-radius"
-          : "rounded-b-an-input-border-radius"
-      )}
-    >
-      <div className="min-w-0 truncate text-an-foreground text-xs">
-        {infoBarData.title && (
-          <span className="font-medium">{infoBarData.title}</span>
-        )}
-        {infoBarData.description && (
-          <span className="text-an-foreground-muted/80">
-            {infoBarData.title
-              ? ` ${infoBarData.description}`
-              : infoBarData.description}
-          </span>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {infoBarData.action && (
-          <button
-            className="h-6 rounded-[4px] bg-an-primary-color px-2 font-medium text-an-send-button-color text-xs transition-[background-color,transform] duration-150 hover:bg-an-primary-color/90 active:scale-[0.98]"
-            onClick={infoBarData.action.onClick}
-            type="button"
-          >
-            {infoBarData.action.label}
-          </button>
-        )}
-        {infoBarData.onClose && (
-          <button
-            aria-label="Close"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-an-foreground-muted/70 hover:bg-an-background-secondary hover:text-an-foreground"
-            onClick={handleInfoBarClose}
-            type="button"
-          >
-            <IconX className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        )}
-      </div>
-    </div>
-  ) : null;
-
-  const shouldShowQuestionBar = Boolean(
-    questionBar && questionBar.id !== dismissedQuestionId
-  );
-  const questionBarData = questionBar;
-  const questionSet = questionBarData?.questions ?? [];
-  const hasQuestions = questionSet.length > 0;
-  const derivedTotal = hasQuestions ? questionSet.length : 1;
-  const totalQuestions = questionBarData?.totalQuestions ?? derivedTotal;
-  const hasExternalQuestionNavigation = Boolean(
-    questionBarData?.onPreviousQuestion || questionBarData?.onNextQuestion
-  );
-  const questionIndex = hasExternalQuestionNavigation
-    ? (questionBarData?.questionIndex ?? 1)
-    : questionBarIndex;
-  const clampedQuestionIndex = Math.max(
-    1,
-    Math.min(questionIndex, totalQuestions)
-  );
-  const activeQuestion = hasQuestions
-    ? questionSet[clampedQuestionIndex - 1]
-    : undefined;
-  const showQuestionNavigation = totalQuestions > 1;
-  const canGoPrev = clampedQuestionIndex > 1;
-  const canGoNext = clampedQuestionIndex < totalQuestions;
-
-  const handleQuestionPrevious = useCallback(() => {
-    if (!canGoPrev) return;
-    if (questionBarData?.onPreviousQuestion) {
-      questionBarData.onPreviousQuestion();
-      return;
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
     }
-    setQuestionBarIndex((prev) => Math.max(1, prev - 1));
-  }, [canGoPrev, questionBarData]);
+  };
 
-  const handleQuestionNext = useCallback(() => {
-    if (!canGoNext) return;
-    if (questionBarData?.onNextQuestion) {
-      questionBarData.onNextQuestion();
-      return;
-    }
-    setQuestionBarIndex((prev) => Math.min(totalQuestions, prev + 1));
-  }, [canGoNext, questionBarData, totalQuestions]);
-
-  const questionBarNode =
-    shouldShowQuestionBar && activeQuestion ? (
-      <div
-        className={cn(
-          "mx-auto w-full max-w-[calc(100%-24px)] border-border border-x border-t",
-          !shouldShowInfoBar || infoBarPosition === "bottom"
-            ? "rounded-t-an-input-border-radius"
-            : null
-        )}
-      >
-        <div className="flex h-7 items-center justify-between border-border border-b px-3 text-an-tool-color-muted text-xs">
-          <div className="inline-flex items-center gap-1.5">
-            <IconMessageCircleQuestion className="h-3.5 w-3.5" />
-            Question
-          </div>
-          {showQuestionNavigation && (
-            <div className="inline-flex items-center gap-1">
-              <button
-                aria-label="Previous question"
-                className="inline-flex size-5 items-center justify-center rounded-[4px] hover:bg-an-background-secondary disabled:opacity-40"
-                disabled={!canGoPrev}
-                onClick={handleQuestionPrevious}
-                type="button"
-              >
-                <IconChevronUp className="h-3.5 w-3.5" />
-              </button>
-              <span>
-                {clampedQuestionIndex} of {totalQuestions}
-              </span>
-              <button
-                aria-label="Next question"
-                className="inline-flex size-5 items-center justify-center rounded-[4px] hover:bg-an-background-secondary disabled:opacity-40"
-                disabled={!canGoNext}
-                onClick={handleQuestionNext}
-                type="button"
-              >
-                <IconChevronDown className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-        </div>
-        <QuestionPrompt
-          allowSkip={questionBarData!.allowSkip}
-          key={`${clampedQuestionIndex}-${activeQuestion?.title ?? "question"}`}
-          onSkip={() => {
-            questionBarData!.onSkip?.();
-          }}
-          onSubmit={(answer) => {
-            questionBarData!.onSubmit(answer);
-            setDismissedQuestionId(questionBarData!.id);
-          }}
-          questionIndex={clampedQuestionIndex}
-          questions={questionSet}
-          skipLabel={questionBarData!.skipLabel}
-          submitLabel={questionBarData!.submitLabel}
-          totalQuestions={totalQuestions}
-        />
-      </div>
-    ) : null;
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        handleSubmit();
-      }
-    },
-    [handleSubmit]
-  );
-
-  const hasInput = input.trim().length > 0;
-  const hasContextItems = attachedImages.length > 0 || attachedFiles.length > 0;
-  const showContextItems =
-    hasContextItems && config.attachmentPreviewStyle !== "hidden";
-  const imageDisplayMode =
-    config.attachmentPreviewStyle === "thumbnail" ? "image-only" : "chip";
-
-  const handleContainerClick = useCallback((e: React.MouseEvent) => {
+  const handleContainerClick = (e: React.MouseEvent) => {
     if (
       e.target === e.currentTarget ||
       !(e.target as HTMLElement).closest("button, textarea")
     ) {
       textareaRef.current?.focus();
     }
-  }, []);
+  };
 
-  const handleSuggestionSelect = useCallback(
-    (item: SuggestionItem) => {
-      if (disabled || isStreaming) return;
-      setInput(item.value ?? item.label);
-      requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (!el) return;
-        el.focus();
-        const end = el.value.length;
-        el.setSelectionRange(end, end);
-      });
-    },
-    [disabled, isStreaming, setInput]
-  );
+  const handleSendClick = () => {
+    if (isStreaming) onStop();
+    else if (hasInput) handleSubmit();
+  };
 
-  const suggestionItems = Array.isArray(suggestions)
-    ? suggestions
-    : (suggestions?.items ?? []);
-  const suggestionsClassName = Array.isArray(suggestions)
-    ? undefined
-    : suggestions?.className;
-  const suggestionItemClassName = Array.isArray(suggestions)
-    ? undefined
-    : suggestions?.itemClassName;
+  const handleSuggestionSelect = (item: SuggestionItem) => {
+    if (disabled || isStreaming) return;
+    setInput(item.value ?? item.label);
+    focusAtEnd();
+  };
+
+  let sendState: "idle" | "typing" | "streaming" = "idle";
+  if (isStreaming) sendState = "streaming";
+  else if (hasInput && !disabled) sendState = "typing";
 
   return (
     <div className={cn("shrink-0 px-3 pb-3", className)}>
@@ -424,13 +143,16 @@ export const InputBar = memo(function InputBar({
         <div
           className={cn(
             "flex flex-col gap-0",
-            shouldShowInfoBar
+            showInfoBar
               ? "rounded-an-input-border-radius bg-an-background-tertiary"
               : null
           )}
         >
-          {infoBarPosition === "top" && infoBarNode}
-          {questionBarNode}
+          {infoBarAtBottom ? null : infoBarNode}
+          <QuestionBar
+            config={questionBar}
+            roundedTop={!showInfoBar || infoBarAtBottom}
+          />
           <div
             className={cn(
               "relative cursor-text rounded-an-input-border-radius bg-an-input-background shadow-2xs ring-1 ring-foreground/10",
@@ -438,67 +160,30 @@ export const InputBar = memo(function InputBar({
             )}
             onClick={handleContainerClick}
           >
-            {/* Context items (attached images/files) */}
-            <div
-              className={cn(
-                "grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 ease-out",
-                showContextItems && "grid-rows-[1fr]"
-              )}
-            >
-              <div className="overflow-hidden">
-                {showContextItems && (
-                  <div className="flex flex-wrap items-center gap-[6px] px-an-context-padding pt-an-context-padding pb-0.5">
-                    {attachedImages.map((img) => (
-                      <FileAttachment
-                        display={imageDisplayMode}
-                        enableImagePreview={enableImagePreview}
-                        filename={img.filename}
-                        id={img.id}
-                        isImage
-                        key={img.id}
-                        onRemove={
-                          onRemoveImage
-                            ? () => onRemoveImage(img.id)
-                            : undefined
-                        }
-                        size={img.size}
-                        url={img.url}
-                      />
-                    ))}
-                    {attachedFiles.map((file) => (
-                      <FileAttachment
-                        filename={file.filename}
-                        id={file.id}
-                        key={file.id}
-                        onRemove={
-                          onRemoveFile ? () => onRemoveFile(file.id) : undefined
-                        }
-                        size={file.size}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+            <AttachmentList
+              enableImagePreview={enableImagePreview}
+              files={attachedFiles}
+              images={attachedImages}
+              onRemoveFile={onRemoveFile}
+              onRemoveImage={onRemoveImage}
+            />
 
-            {/* Typing animation image */}
-            {isTyping && typingAnimation?.image && showImage && (
+            {typing.image && (
               <div className="flex flex-wrap gap-2 px-3 pt-3">
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md">
                   <img
                     alt=""
                     className="h-full w-full object-cover"
-                    src={typingAnimation.image}
+                    src={typing.image}
                   />
                 </div>
               </div>
             )}
 
-            {/* Text input or typing animation text */}
             <div className="min-h-[44px] pt-3 pr-3 pb-0 pl-3.5">
-              {isTyping ? (
+              {typing.isTyping ? (
                 <div className="w-full text-[14px] text-an-foreground-muted leading-[1.6]">
-                  <span>{displayedText}</span>
+                  <span>{typing.displayedText}</span>
                   <span className="ml-px inline-block h-[1em] w-[2px] animate-an-blink bg-an-foreground align-text-bottom" />
                 </div>
               ) : (
@@ -513,7 +198,7 @@ export const InputBar = memo(function InputBar({
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     onPaste={onPaste}
-                    placeholder={effectivePlaceholder}
+                    placeholder={placeholder}
                     ref={textareaRef}
                     rows={1}
                     value={input}
@@ -523,53 +208,27 @@ export const InputBar = memo(function InputBar({
               )}
             </div>
 
-            {/* Toolbar */}
             <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
               <div className="flex min-w-0 items-center gap-1">
-                {!attachRight && showAttach && onAttach && (
-                  <AttachmentButton onClick={onAttach} />
-                )}
+                {onAttach && <AttachmentButton onClick={onAttach} />}
                 {leftActions}
               </div>
               <div className="flex items-center gap-1">
                 {rightActions}
-                {attachRight && showAttach && onAttach && (
-                  <AttachmentButton onClick={onAttach} />
-                )}
-                {/* Send / Stop button */}
-                <div
-                  className="cursor-pointer"
-                  onClick={() => {
-                    if (isStreaming) {
-                      onStop();
-                    } else if (hasInput) {
-                      handleSubmit();
-                    }
-                  }}
-                >
-                  <SendButton
-                    state={
-                      isStreaming
-                        ? "streaming"
-                        : hasInput && !disabled
-                          ? "typing"
-                          : "idle"
-                    }
-                  />
+                <div className="cursor-pointer" onClick={handleSendClick}>
+                  <SendButton state={sendState} />
                 </div>
               </div>
             </div>
           </div>
-          {suggestionItems.length > 0 && (
-            <Suggestions
-              className={cn("mt-4 px-3", suggestionsClassName)}
-              disabled={disabled || isStreaming}
-              itemClassName={suggestionItemClassName}
-              items={suggestionItems}
-              onSelect={handleSuggestionSelect}
-            />
-          )}
-          {infoBarPosition === "bottom" && infoBarNode}
+          <Suggestions
+            className={cn("mt-4 px-3", suggestionConfig.className)}
+            disabled={disabled || isStreaming}
+            itemClassName={suggestionConfig.itemClassName}
+            items={suggestionConfig.items}
+            onSelect={handleSuggestionSelect}
+          />
+          {infoBarAtBottom ? infoBarNode : null}
         </div>
       </div>
     </div>

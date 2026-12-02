@@ -1,0 +1,168 @@
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/select";
+import { useCallback, useEffect, useState } from "react";
+import { sileo } from "sileo";
+import {
+  type AgentToolPolicy,
+  type CallerPolicy,
+  getToolPolicy,
+  POLICY_CLASSES,
+  POLICY_MODE_LABELS,
+  type PolicyCallerKey,
+  type PolicyClass,
+  type PolicyMode,
+  setToolPolicy,
+} from "@/lib/agent-permissions";
+import * as sounds from "@/lib/sounds";
+
+const CALLERS: { key: PolicyCallerKey; label: string; help: string }[] = [
+  {
+    key: "external",
+    label: "Agents from outside",
+    help: "Claude Code, the Claude Agent SDK, Ryu and anything else that connects with the access token",
+  },
+  {
+    key: "inApp",
+    label: "The assistant in Backstage",
+    help: "The agent you chat with in the assistant panel",
+  },
+];
+
+interface PolicySelectProps {
+  caller: PolicyCallerKey;
+  modes: PolicyMode[];
+  onChange: (
+    caller: PolicyCallerKey,
+    policyClass: PolicyClass,
+    mode: PolicyMode
+  ) => void;
+  policyClass: PolicyClass;
+  value: PolicyMode;
+}
+
+function PolicySelect({
+  caller,
+  policyClass,
+  modes,
+  value,
+  onChange,
+}: PolicySelectProps) {
+  return (
+    <Select
+      onValueChange={(next) => {
+        sounds.click();
+        onChange(caller, policyClass, next as PolicyMode);
+      }}
+      value={value}
+    >
+      <SelectTrigger className="w-28" size="sm">
+        <SelectValue>{POLICY_MODE_LABELS[value]}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {modes.map((mode) => (
+          <SelectItem key={mode} value={mode}>
+            {POLICY_MODE_LABELS[mode]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** What agents may do without asking: one choice per caller and kind of tool. */
+export function AgentPolicySettings() {
+  const [policy, setPolicy] = useState<AgentToolPolicy | null>(null);
+
+  useEffect(() => {
+    let disposed = false;
+    getToolPolicy()
+      .then((loaded) => {
+        if (!disposed) {
+          setPolicy(loaded);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
+  const handleChange = useCallback(
+    async (
+      caller: PolicyCallerKey,
+      policyClass: PolicyClass,
+      mode: PolicyMode
+    ) => {
+      const classPatch: Partial<CallerPolicy> = {};
+      classPatch[policyClass] = mode;
+      const patch: Partial<Record<PolicyCallerKey, Partial<CallerPolicy>>> = {};
+      patch[caller] = classPatch;
+      try {
+        setPolicy(await setToolPolicy(patch));
+      } catch (error) {
+        sileo.error({
+          title: "Could not save the permission",
+          description: String(error),
+        });
+      }
+    },
+    []
+  );
+
+  if (!policy) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-2">
+      <h3 className="pl-2 font-medium text-muted-foreground text-xs">
+        What agents may do
+      </h3>
+      {CALLERS.map((caller) => (
+        <section
+          className="space-y-2 rounded-lg bg-muted/50 px-4 py-3"
+          key={caller.key}
+        >
+          <header>
+            <h4 className="font-medium text-sm">{caller.label}</h4>
+            <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
+              {caller.help}
+            </p>
+          </header>
+          <ul className="space-y-2">
+            {POLICY_CLASSES.map((info) => (
+              <li
+                className="flex items-center justify-between gap-4"
+                key={info.id}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm">{info.label}</p>
+                  <p className="text-muted-foreground text-xs leading-snug">
+                    {info.help}
+                  </p>
+                </div>
+                <PolicySelect
+                  caller={caller.key}
+                  modes={info.modes}
+                  onChange={handleChange}
+                  policyClass={info.id}
+                  value={policy[caller.key][info.id]}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="pl-4 text-muted-foreground text-xs leading-snug">
+        "Ask me" shows a prompt in this window and waits two minutes for your
+        answer. Every tool call is written to the agent log with its name and
+        result, without its content.
+      </p>
+    </div>
+  );
+}

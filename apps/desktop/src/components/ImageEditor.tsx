@@ -1,4 +1,4 @@
-﻿import {
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -30,6 +30,7 @@ import { HistoryPanel } from "@/components/editor/HistoryPanel";
 import { HorizontalSlideView } from "@/components/editor/HorizontalSlideView";
 import { KonvaCanvas } from "@/components/editor/KonvaCanvas";
 import { LayersPanel } from "@/components/editor/LayersPanel";
+import { placeResultOverSource } from "@/components/editor/new-layer-placement";
 import { PageCarousel } from "@/components/editor/PageCarousel";
 import { PropertiesPanel } from "@/components/editor/PropertiesPanel";
 import { QuickAiEditDialog } from "@/components/editor/QuickAiEditDialog";
@@ -58,20 +59,28 @@ import {
   saveRecovery,
 } from "@/lib/revision-storage";
 import * as sounds from "@/lib/sounds";
+import {
+  useEditorStore,
+  useEditorStoreApi,
+} from "@/stores/editor-store-context";
+import {
+  applyEditorSnapshot,
+  isEditorStoreLoaded,
+  markEditorStoreLoaded,
+} from "@/stores/editor-store-registry";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import type {
   EditorSnapshot,
   ImageLayer,
   Page,
 } from "@/stores/use-editor-store";
-import { useEditorStore } from "@/stores/use-editor-store";
 import {
   type Layer as GalleryLayer,
   type ThumbnailItem,
   useGalleryStore,
 } from "@/stores/use-gallery-store";
 import { useRevisionStore } from "@/stores/use-revision-store";
-import { isEditorTabActive, useTabsStore } from "@/stores/use-tabs-store";
+import { isEditorTabFocused, useTabsStore } from "@/stores/use-tabs-store";
 
 // Arrow-key nudge (P1): 1 px, 10 px with Shift; a burst is one undo step
 const NUDGE_DIRECTIONS: Record<string, { x: number; y: number }> = {
@@ -81,43 +90,6 @@ const NUDGE_DIRECTIONS: Record<string, { x: number; y: number }> = {
   ArrowDown: { x: 0, y: 1 },
 };
 const NUDGE_LARGE_STEP = 10;
-
-/**
- * Places the layer just added by addImageLayer (the active layer) on top of
- * the image it was made from: same on-canvas width, position, rotation, scale
- * and flip, height from the result's own aspect, centred on the source box.
- * Used for upscale, background removal and AI edit results, which were added
- * at (0,0) at bitmap size (B13). updateLayer pushes no history, so the add and
- * the placement stay one undo step.
- */
-const placeResultOverSource = (
-  source: ImageLayer,
-  resultWidth: number,
-  resultHeight: number
-): void => {
-  const state = useEditorStore.getState();
-  const newId = state.activeLayerIds[0];
-  if (!newId || newId === source.id) return;
-  // Prefer the source's current state (it may have moved while processing)
-  const current = state.layers.find((l) => l.id === source.id);
-  const src = current?.type === "image" ? current : source;
-  const newW = src.width;
-  const newH =
-    resultWidth > 0 ? (src.width * resultHeight) / resultWidth : src.height;
-  const dy = ((src.height - newH) / 2) * src.scaleY;
-  const rad = (src.rotation * Math.PI) / 180;
-  state.updateLayer(newId, {
-    x: src.x - dy * Math.sin(rad),
-    y: src.y + dy * Math.cos(rad),
-    width: newW,
-    height: newH,
-    rotation: src.rotation,
-    scaleX: src.scaleX,
-    scaleY: src.scaleY,
-    ...(src.flipHorizontal ? { flipHorizontal: true } : {}),
-    ...(src.flipVertical ? { flipVertical: true } : {}),
-  });
-};
 
 interface ImageEditorProps {
   tabId: string;
@@ -138,6 +110,8 @@ export function ImageEditor({
   onAiGenerate,
   onOpenSettings,
 }: ImageEditorProps) {
+  // This tab's own store: every image tab has one (see EditorStoreProvider)
+  const editorStore = useEditorStoreApi();
   const theme = useAppSettingsStore((s) => s.theme);
   const isDark =
     theme === "dark" ||
@@ -166,7 +140,7 @@ export function ImageEditor({
     >
   >(new Map());
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const activeToastIdsRef = useRef<Set<string | number>>(new Set());
+  const activeToastIdsRef = useRef<Set<string>>(new Set());
   const [isDraggingFilesOnEditor, setIsDraggingFilesOnEditor] = useState(false);
   const editorDragCounterRef = useRef(0);
   const [projectId, setProjectId] = useState<string | null>(thumbnail.id);
@@ -411,26 +385,23 @@ export function ImageEditor({
       });
     }
 
+    // The tab's store outlives this component. When it already holds the
+    // tab's work (the editor was remounted), keep that work as it is.
+    if (isEditorStoreLoaded(tabId)) {
+      const live = editorStore.getState();
+      setCanvasSize({ width: live.canvasWidth, height: live.canvasHeight });
+      const entry = useTabsStore.getState().tabs.find((t) => t.id === tabId);
+      if (entry?.kind === "project") {
+        setSavedHistoryIndex(entry.savedHistoryIndex);
+      }
+      setIsLoadingEditor(false);
+      return;
+    }
+    markEditorStoreLoaded(tabId);
+
     // Restore editor store from snapshot, or load fresh from disk
     if (snapshot) {
-      useEditorStore.setState({
-        pages: snapshot.pages,
-        activePageIndex: snapshot.activePageIndex,
-        layers: snapshot.layers,
-        activeLayerIds: snapshot.activeLayerIds,
-        activeTool: snapshot.activeTool,
-        canvasWidth: snapshot.canvasWidth,
-        canvasHeight: snapshot.canvasHeight,
-        brushSize: snapshot.brushSize,
-        brushColor: snapshot.brushColor,
-        brushOpacity: snapshot.brushOpacity,
-        magicSelectTolerance: snapshot.magicSelectTolerance,
-        historyPast: snapshot.historyPast,
-        historyFuture: snapshot.historyFuture,
-        historyIndex: snapshot.historyIndex,
-        showRulers: snapshot.showRulers,
-        showGrid: snapshot.showGrid,
-      });
+      applyEditorSnapshot(editorStore, snapshot);
       setCanvasSize({
         width: snapshot.canvasWidth,
         height: snapshot.canvasHeight,
@@ -456,7 +427,7 @@ export function ImageEditor({
 
           const initialLayers = pages[0].layers;
 
-          useEditorStore.setState({
+          editorStore.setState({
             pages,
             activePageIndex: 0,
             layers: initialLayers,
@@ -468,7 +439,7 @@ export function ImageEditor({
             width: thumbnail.canvasWidth || 1280,
             height: thumbnail.canvasHeight || 720,
           });
-          const loadedHistoryIndex = useEditorStore.getState().historyIndex;
+          const loadedHistoryIndex = editorStore.getState().historyIndex;
           setSavedHistoryIndex(loadedHistoryIndex);
           useTabsStore.getState().markTabSaved(tabId, loadedHistoryIndex);
           // Check for crash recovery
@@ -489,7 +460,7 @@ export function ImageEditor({
             const w = img.naturalWidth;
             const h = img.naturalHeight;
             // Resize canvas and Background layer without pushing a history entry
-            useEditorStore.setState((state) => {
+            editorStore.setState((state) => {
               const resized = state.pages.map((p) => ({
                 ...p,
                 layers: p.layers.map((l) =>
@@ -510,7 +481,7 @@ export function ImageEditor({
             });
             addImageLayer(fullImageUrl, w, h);
             setCanvasSize({ width: w, height: h });
-            const loadedHistoryIndex = useEditorStore.getState().historyIndex;
+            const loadedHistoryIndex = editorStore.getState().historyIndex;
             setSavedHistoryIndex(loadedHistoryIndex);
             useTabsStore.getState().markTabSaved(tabId, loadedHistoryIndex);
             // Check for crash recovery (new projects may also have a recovery)
@@ -536,6 +507,7 @@ export function ImageEditor({
 
     loadProject();
   }, [
+    editorStore,
     tabId,
     snapshot,
     thumbnail.id,
@@ -566,14 +538,14 @@ export function ImageEditor({
       autoSaveTimerRef.current = null;
       // Saved in the meantime: nothing to recover
       if (
-        useEditorStore.getState().historyIndex === savedHistoryIndexRef.current
+        editorStore.getState().historyIndex === savedHistoryIndexRef.current
       ) {
         return;
       }
-      const pages = useEditorStore.getState().pages;
+      const pages = editorStore.getState().pages;
       await saveRecovery(projectId, pages);
     }, 60_000);
-  }, [historyIndex, savedHistoryIndex, projectId]);
+  }, [historyIndex, savedHistoryIndex, projectId, editorStore]);
 
   // Drop a pending recovery save when the project or tab changes, or on
   // unmount, so one project's pages are never written as another's recovery
@@ -622,7 +594,7 @@ export function ImageEditor({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
       // Editor hidden behind another tab: leave Space to that page (B11)
-      if (!isEditorTabActive()) return;
+      if (!isEditorTabFocused(tabId)) return;
       const tag = (document.activeElement as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       e.preventDefault();
@@ -640,7 +612,7 @@ export function ImageEditor({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, []);
+  }, [tabId]);
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
@@ -812,7 +784,7 @@ export function ImageEditor({
             parseSvgDimensions(svgString);
           const maxSize = Math.min(canvasSize.width, canvasSize.height) * 0.4;
           const scale = Math.min(1, maxSize / Math.max(svgWidth, svgHeight));
-          useEditorStore
+          editorStore
             .getState()
             .addSvgLayer(svgString, svgWidth * scale, svgHeight * scale);
           continue;
@@ -842,7 +814,7 @@ export function ImageEditor({
         });
       }
     },
-    [addImageLayer, addThumbnail, canvasSize]
+    [addImageLayer, addThumbnail, canvasSize, editorStore]
   );
 
   const handleUpscaleLayer = useCallback(
@@ -895,7 +867,12 @@ export function ImageEditor({
           finalDataUrl = resizeCanvas.toDataURL("image/png");
         }
         addImageLayer(finalDataUrl, finalW, finalH);
-        placeResultOverSource(activeLayer as ImageLayer, finalW, finalH);
+        placeResultOverSource(
+          editorStore,
+          activeLayer as ImageLayer,
+          finalW,
+          finalH
+        );
         sileo.success({
           title: `Upscaled ${scale}× — new layer added`,
           id: toastId,
@@ -910,7 +887,7 @@ export function ImageEditor({
         setIsProcessing(false);
       }
     },
-    [activeLayerId, layers, addImageLayer]
+    [activeLayerId, layers, addImageLayer, editorStore]
   );
 
   const runBgRemoval = useCallback(
@@ -944,7 +921,9 @@ export function ImageEditor({
         const img = new window.Image();
         img.onload = () => {
           addImageLayer(result.dataUrl, img.width, img.height);
-          if (source) placeResultOverSource(source, img.width, img.height);
+          if (source) {
+            placeResultOverSource(editorStore, source, img.width, img.height);
+          }
         };
         img.src = result.dataUrl;
         const message =
@@ -965,7 +944,7 @@ export function ImageEditor({
         setIsProcessing(false);
       }
     },
-    [addImageLayer]
+    [addImageLayer, editorStore]
   );
 
   const handleRemoveBackground = useCallback(async () => {
@@ -1075,7 +1054,7 @@ export function ImageEditor({
       const ox = du0 * srcLayer.scaleX;
       const oy = dv0 * srcLayer.scaleY;
       const rad = (srcLayer.rotation * Math.PI) / 180;
-      const store = useEditorStore.getState();
+      const store = editorStore.getState();
       store.pushHistory("Smart Crop");
       store.updateLayer(srcLayer.id, {
         dataUrl: newDataUrl,
@@ -1087,7 +1066,7 @@ export function ImageEditor({
       sileo.success({ title: "Invisible borders removed" });
     };
     img.src = (activeLayer as ImageLayer).dataUrl;
-  }, [activeLayerId, layers]);
+  }, [activeLayerId, layers, editorStore]);
 
   const handleAddColorBackground = useCallback(
     async (color: string, extraPrompt: string) => {
@@ -1131,6 +1110,7 @@ export function ImageEditor({
         img.onload = () => {
           addImageLayer(resultDataUrl, img.width, img.height);
           placeResultOverSource(
+            editorStore,
             activeLayer as ImageLayer,
             img.width,
             img.height
@@ -1149,7 +1129,7 @@ export function ImageEditor({
         setIsProcessing(false);
       }
     },
-    [activeLayerId, layers, addImageLayer]
+    [activeLayerId, layers, addImageLayer, editorStore]
   );
 
   const handleQuickAiEdit = useCallback(
@@ -1192,6 +1172,7 @@ export function ImageEditor({
         img.onload = () => {
           addImageLayer(resultDataUrl, img.width, img.height);
           placeResultOverSource(
+            editorStore,
             activeLayer as ImageLayer,
             img.width,
             img.height
@@ -1213,7 +1194,7 @@ export function ImageEditor({
         setIsProcessing(false);
       }
     },
-    [activeLayerId, layers, addImageLayer]
+    [activeLayerId, layers, addImageLayer, editorStore]
   );
 
   const handleSave = useCallback(async () => {
@@ -1223,7 +1204,7 @@ export function ImageEditor({
     setIsSaving(true);
     try {
       const previewDataUrl = exportRef.current();
-      const pages = useEditorStore.getState().pages;
+      const pages = editorStore.getState().pages;
       const savedId = await saveProject(
         projectId,
         projectName,
@@ -1234,7 +1215,7 @@ export function ImageEditor({
         { pages }
       );
       sileo.success({ title: "Project saved" });
-      const newHistoryIndex = useEditorStore.getState().historyIndex;
+      const newHistoryIndex = editorStore.getState().historyIndex;
       setSavedHistoryIndex(newHistoryIndex);
       useTabsStore.getState().markTabSaved(tabId, newHistoryIndex);
       await createRevision(savedId, pages);
@@ -1253,6 +1234,8 @@ export function ImageEditor({
     canvasSize,
     isSaving,
     createRevision,
+    editorStore,
+    tabId,
   ]);
 
   const handleSaveAsNew = useCallback(async () => {
@@ -1267,18 +1250,18 @@ export function ImageEditor({
       layers as unknown as GalleryLayer[],
       canvasSize.width,
       canvasSize.height,
-      { pages: useEditorStore.getState().pages }
+      { pages: editorStore.getState().pages }
     );
     setProjectId(newId);
     setProjectName(`${projectName} (Copy)`);
     sileo.success({ title: "Saved as new project" });
-  }, [saveProject, projectName, layers, canvasSize]);
+  }, [saveProject, projectName, layers, canvasSize, editorStore]);
 
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // The editor stays mounted (hidden) behind page tabs: no shortcuts then (B11)
-      if (!isEditorTabActive()) return;
+      if (!isEditorTabFocused(tabId)) return;
       // Ignore if typing in an input, a select or a contentEditable, or when
       // focus is inside an open dialog or menu (B12)
       const focused = document.activeElement;
@@ -1300,7 +1283,7 @@ export function ImageEditor({
       if (isCtrlOrMeta) {
         if (e.key === "s" && e.shiftKey) {
           e.preventDefault();
-          const { activeLayerIds, layers: ls } = useEditorStore.getState();
+          const { activeLayerIds, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === activeLayerIds[0]);
           if (al?.type === "image") {
             const imgLayer = al as ImageLayer;
@@ -1318,11 +1301,11 @@ export function ImageEditor({
           redo();
         } else if (e.key === "c") {
           e.preventDefault();
-          useEditorStore.getState().copyLayers();
+          editorStore.getState().copyLayers();
         } else if (e.key === "d" || e.key === "D") {
           e.preventDefault();
           // One undo step for the whole selection, groups copied whole (B5)
-          const { activeLayerIds, duplicateLayers } = useEditorStore.getState();
+          const { activeLayerIds, duplicateLayers } = editorStore.getState();
           duplicateLayers(activeLayerIds);
         } else if (e.key === "e" || e.key === "E") {
           e.preventDefault();
@@ -1330,7 +1313,7 @@ export function ImageEditor({
         }
       } else if (Object.hasOwn(NUDGE_DIRECTIONS, e.key)) {
         const { activeLayerIds, activeTool, nudgeLayers } =
-          useEditorStore.getState();
+          editorStore.getState();
         if (activeLayerIds.length === 0 || activeTool !== "select") return;
         e.preventDefault();
         const step = e.shiftKey ? NUDGE_LARGE_STEP : 1;
@@ -1338,9 +1321,9 @@ export function ImageEditor({
         nudgeLayers(activeLayerIds, dir.x * step, dir.y * step);
       } else if (e.key === "Backspace" || e.key === "Delete") {
         // Let KonvaCanvas handle Delete when magic select is active
-        if (useEditorStore.getState().activeTool === "magic-select") return;
+        if (editorStore.getState().activeTool === "magic-select") return;
         e.preventDefault();
-        const { activeLayerIds, removeLayers } = useEditorStore.getState();
+        const { activeLayerIds, removeLayers } = editorStore.getState();
         if (activeLayerIds.length > 0) {
           removeLayers(activeLayerIds);
         }
@@ -1349,7 +1332,7 @@ export function ImageEditor({
         // the rulers / grid toggles in KonvaCanvas (B23)
         if (e.shiftKey || e.altKey) return;
         // Tool shortcuts
-        const store = useEditorStore.getState();
+        const store = editorStore.getState();
 
         if (e.key.toLowerCase() === "v") {
           e.preventDefault();
@@ -1359,7 +1342,7 @@ export function ImageEditor({
           e.preventDefault();
           store.addTextLayer("Your Text");
           // Center the new layer (fresh getState: `store` is the pre-add snapshot)
-          const newId = useEditorStore.getState().activeLayerIds[0];
+          const newId = editorStore.getState().activeLayerIds[0];
           if (newId) {
             store.updateLayer(newId, {
               x: store.canvasWidth / 2 - 100,
@@ -1372,7 +1355,7 @@ export function ImageEditor({
           e.preventDefault();
           store.addShapeLayer("rect");
           // Center the new layer (fresh getState: `store` is the pre-add snapshot)
-          const newId = useEditorStore.getState().activeLayerIds[0];
+          const newId = editorStore.getState().activeLayerIds[0];
           if (newId) {
             store.updateLayer(newId, {
               x: store.canvasWidth / 2 - 100,
@@ -1385,7 +1368,7 @@ export function ImageEditor({
           e.preventDefault();
           store.addShapeLayer("ellipse");
           // Center the new layer (fresh getState: `store` is the pre-add snapshot)
-          const newId = useEditorStore.getState().activeLayerIds[0];
+          const newId = editorStore.getState().activeLayerIds[0];
           if (newId) {
             store.updateLayer(newId, {
               x: store.canvasWidth / 2 - 100,
@@ -1404,7 +1387,7 @@ export function ImageEditor({
           sileo.info({ title: "Eraser Tool (E)" });
         } else if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
-          const { activeLayerIds: ids, layers: ls } = useEditorStore.getState();
+          const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") {
             store.setActiveTool("crop");
@@ -1414,7 +1397,7 @@ export function ImageEditor({
           }
         } else if (e.key.toLowerCase() === "w") {
           e.preventDefault();
-          const { activeLayerIds: ids, layers: ls } = useEditorStore.getState();
+          const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") {
             store.setActiveTool("magic-select");
@@ -1442,13 +1425,13 @@ export function ImageEditor({
           }
         } else if (e.key.toLowerCase() === "x") {
           e.preventDefault();
-          const { activeLayerIds: ids, layers: ls } = useEditorStore.getState();
+          const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") handleRemoveBackground();
           else sileo.info({ title: "Select an image layer first" });
         } else if (e.key.toLowerCase() === "q") {
           e.preventDefault();
-          const { activeLayerIds: ids, layers: ls } = useEditorStore.getState();
+          const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") handleSmartCrop();
           else sileo.info({ title: "Select an image layer first" });
@@ -1457,13 +1440,13 @@ export function ImageEditor({
           onAiGenerate();
         } else if (e.key.toLowerCase() === "p") {
           e.preventDefault();
-          const { activeLayerIds: ids, layers: ls } = useEditorStore.getState();
+          const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") setShowColorBgDialog(true);
           else sileo.info({ title: "Select an image layer first" });
         } else if (e.key.toLowerCase() === "z" && !e.metaKey && !e.ctrlKey) {
           e.preventDefault();
-          const { activeLayerIds: ids, layers: ls } = useEditorStore.getState();
+          const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") setShowQuickAiEditDialog(true);
           else sileo.info({ title: "Select an image layer first" });
@@ -1481,6 +1464,8 @@ export function ImageEditor({
     onAiGenerate,
     onExport,
     addThumbnail,
+    editorStore,
+    tabId,
   ]);
 
   const handleNameChange = useCallback(
@@ -1505,81 +1490,88 @@ export function ImageEditor({
   const effectiveScale = fitScale * zoom;
 
   // Helper to apply a single layer spec from AI-generated Konva JSON
-  const applyLayerSpec = useCallback((spec: KonvaLayerSpec) => {
-    const store = useEditorStore.getState();
+  const applyLayerSpec = useCallback(
+    (spec: KonvaLayerSpec) => {
+      const store = editorStore.getState();
 
-    if (spec.type === "text" && spec.text) {
-      store.addTextLayer(spec.text);
-      const id = useEditorStore.getState().activeLayerIds[0];
-      if (id) {
-        store.updateLayer(id, {
-          name: spec.name || "Text",
-          x: spec.x ?? 50,
-          y: spec.y ?? 50,
-          fontSize: spec.fontSize ?? 32,
-          fontFamily: spec.fontFamily ?? "Inter",
-          fontStyle: spec.fontStyle ?? "normal",
-          fill: spec.fill ?? "#1f2937",
-        });
-      }
-    } else if (spec.type === "shape") {
-      store.addShapeLayer(spec.shapeType ?? "rect");
-      const id = useEditorStore.getState().activeLayerIds[0];
-      if (id) {
-        store.updateLayer(id, {
-          name: spec.name || "Shape",
-          x: spec.x ?? 0,
-          y: spec.y ?? 0,
-          width: spec.width ?? 200,
-          height: spec.height ?? 200,
-          fill: spec.fill ?? "#3b82f6",
-          stroke: spec.stroke ?? "",
-          strokeWidth: spec.strokeWidth ?? 0,
-          cornerRadius: spec.cornerRadius ?? 0,
-        });
-      }
-    } else if (spec.type === "icon" && spec.iconKeyword) {
-      const iconResult = getLoadedIconResolver()?.resolveIconToDataUrl(
-        spec.iconKeyword,
-        spec.iconSize || 64,
-        spec.iconColor || spec.fill || "#000000"
-      );
-      if (iconResult) {
-        store.addImageLayer(
-          iconResult.dataUrl,
-          spec.width || 64,
-          spec.height || 64
+      if (spec.type === "text" && spec.text) {
+        store.addTextLayer(spec.text);
+        const id = editorStore.getState().activeLayerIds[0];
+        if (id) {
+          store.updateLayer(id, {
+            name: spec.name || "Text",
+            x: spec.x ?? 50,
+            y: spec.y ?? 50,
+            fontSize: spec.fontSize ?? 32,
+            fontFamily: spec.fontFamily ?? "Inter",
+            fontStyle: spec.fontStyle ?? "normal",
+            fill: spec.fill ?? "#1f2937",
+          });
+        }
+      } else if (spec.type === "shape") {
+        store.addShapeLayer(spec.shapeType ?? "rect");
+        const id = editorStore.getState().activeLayerIds[0];
+        if (id) {
+          store.updateLayer(id, {
+            name: spec.name || "Shape",
+            x: spec.x ?? 0,
+            y: spec.y ?? 0,
+            width: spec.width ?? 200,
+            height: spec.height ?? 200,
+            fill: spec.fill ?? "#3b82f6",
+            stroke: spec.stroke ?? "",
+            strokeWidth: spec.strokeWidth ?? 0,
+            cornerRadius: spec.cornerRadius ?? 0,
+          });
+        }
+      } else if (spec.type === "icon" && spec.iconKeyword) {
+        const iconResult = getLoadedIconResolver()?.resolveIconToDataUrl(
+          spec.iconKeyword,
+          spec.iconSize || 64,
+          spec.iconColor || spec.fill || "#000000"
         );
-        const id = useEditorStore.getState().activeLayerIds[0];
-        if (id) {
-          store.updateLayer(id, {
-            name: spec.name || `Icon: ${spec.iconKeyword}`,
-            x: spec.x ?? 0,
-            y: spec.y ?? 0,
-          });
+        if (iconResult) {
+          store.addImageLayer(
+            iconResult.dataUrl,
+            spec.width || 64,
+            spec.height || 64
+          );
+          const id = editorStore.getState().activeLayerIds[0];
+          if (id) {
+            store.updateLayer(id, {
+              name: spec.name || `Icon: ${spec.iconKeyword}`,
+              x: spec.x ?? 0,
+              y: spec.y ?? 0,
+            });
+          }
+        }
+      } else if (spec.type === "emoji" && spec.emojiKeyword) {
+        const emojiData = getLoadedIconResolver()?.resolveFormattedEmoji(
+          spec.emojiKeyword
+        );
+        if (emojiData) {
+          store.addImageLayer(
+            emojiData.url,
+            spec.width || 64,
+            spec.height || 64
+          );
+          const id = editorStore.getState().activeLayerIds[0];
+          if (id) {
+            store.updateLayer(id, {
+              name: spec.name || `Emoji: ${spec.emojiKeyword}`,
+              x: spec.x ?? 0,
+              y: spec.y ?? 0,
+            });
+          }
         }
       }
-    } else if (spec.type === "emoji" && spec.emojiKeyword) {
-      const emojiData = getLoadedIconResolver()?.resolveFormattedEmoji(
-        spec.emojiKeyword
-      );
-      if (emojiData) {
-        store.addImageLayer(emojiData.url, spec.width || 64, spec.height || 64);
-        const id = useEditorStore.getState().activeLayerIds[0];
-        if (id) {
-          store.updateLayer(id, {
-            name: spec.name || `Emoji: ${spec.emojiKeyword}`,
-            x: spec.x ?? 0,
-            y: spec.y ?? 0,
-          });
-        }
-      }
-    }
-  }, []);
+    },
+    [editorStore]
+  );
 
   // Get current canvas context for template mode
   const getCanvasContext = useCallback((): CanvasContext => {
-    const store = useEditorStore.getState();
+    const store = editorStore.getState();
     const currentPage = store.pages[store.activePageIndex];
     return {
       width: canvasSize.width,
@@ -1593,7 +1585,7 @@ export function ImageEditor({
         height: "height" in l ? l.height : undefined,
       })),
     };
-  }, [canvasSize]);
+  }, [canvasSize, editorStore]);
 
   const handleGenerateCarousel = useCallback(
     async (config: CarouselGeneratorConfig) => {
@@ -1636,7 +1628,7 @@ export function ImageEditor({
         // on-demand icon resolver is loaded before applying any slide.
         await loadIconResolver();
 
-        const state = useEditorStore.getState();
+        const state = editorStore.getState();
         const isPage0Empty =
           state.pages.length === 1 &&
           (state.pages[0].layers.length === 0 ||
@@ -1651,7 +1643,7 @@ export function ImageEditor({
             if (i === 0 && isPage0Empty) {
               // Reuse page 0
             } else {
-              useEditorStore.getState().addPage();
+              editorStore.getState().addPage();
             }
 
             // Apply each layer spec from the AI
@@ -1661,12 +1653,12 @@ export function ImageEditor({
           } else {
             // Template mode: Duplicate current page and update matching layers
             if (i > 0) {
-              useEditorStore.getState().duplicatePage(state.activePageIndex);
+              editorStore.getState().duplicatePage(state.activePageIndex);
             }
 
             const currentPage =
-              useEditorStore.getState().pages[
-                useEditorStore.getState().activePageIndex
+              editorStore.getState().pages[
+                editorStore.getState().activePageIndex
               ];
 
             // Update layers by matching names
@@ -1675,7 +1667,7 @@ export function ImageEditor({
                 (l) => l.name === update.name
               );
               if (targetLayer && update.text) {
-                useEditorStore.getState().updateLayer(targetLayer.id, {
+                editorStore.getState().updateLayer(targetLayer.id, {
                   text: update.text,
                   fill:
                     update.fill ||
@@ -1687,7 +1679,7 @@ export function ImageEditor({
         }
 
         // Go back to first page
-        useEditorStore.getState().setActivePage(0);
+        editorStore.getState().setActivePage(0);
 
         sileo.success({
           title: `Generated ${slides.length} slides!`,
@@ -1704,23 +1696,26 @@ export function ImageEditor({
         setIsProcessing(false);
       }
     },
-    [canvasSize, applyLayerSpec, getCanvasContext]
+    [canvasSize, applyLayerSpec, getCanvasContext, editorStore]
   );
   const [showCarouselGenerator, setShowCarouselGenerator] = useState(false);
 
-  const handleAddIcon = useCallback((dataUrl: string) => {
-    const img = new window.Image();
-    img.onload = () => {
-      useEditorStore
-        .getState()
-        .addImageLayer(dataUrl, img.naturalWidth, img.naturalHeight);
-      const id = useEditorStore.getState().activeLayerIds[0];
-      if (id) {
-        useEditorStore.getState().updateLayer(id, { name: "Icon" });
-      }
-    };
-    img.src = dataUrl;
-  }, []);
+  const handleAddIcon = useCallback(
+    (dataUrl: string) => {
+      const img = new window.Image();
+      img.onload = () => {
+        editorStore
+          .getState()
+          .addImageLayer(dataUrl, img.naturalWidth, img.naturalHeight);
+        const id = editorStore.getState().activeLayerIds[0];
+        if (id) {
+          editorStore.getState().updateLayer(id, { name: "Icon" });
+        }
+      };
+      img.src = dataUrl;
+    },
+    [editorStore]
+  );
 
   return (
     <div
@@ -1794,7 +1789,7 @@ export function ImageEditor({
             className="relative flex flex-1 overflow-hidden"
             onMouseDown={(e) => {
               if (editorViewMode === "single" && e.target === e.currentTarget) {
-                useEditorStore.getState().setActiveLayers([]);
+                editorStore.getState().setActiveLayers([]);
               }
             }}
             ref={containerRef}
@@ -2162,8 +2157,8 @@ export function ImageEditor({
                 if (recoveryPages) {
                   // One undoable step that also marks the doc unsaved
                   // (historyIndex moves away from savedHistoryIndex).
-                  useEditorStore.getState().pushHistory("Recover unsaved work");
-                  useEditorStore.setState({
+                  editorStore.getState().pushHistory("Recover unsaved work");
+                  editorStore.setState({
                     pages: recoveryPages,
                     layers: recoveryPages[0]?.layers ?? [],
                     activePageIndex: 0,

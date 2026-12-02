@@ -17,9 +17,17 @@ export function migrate<T>(
   let version = current.schemaVersion as number;
   while (version < currentVersion) {
     const fn = migrations[version];
-    if (!fn) break;
+    if (!fn) {
+      break;
+    }
     current = fn(current);
-    version = current.schemaVersion as number;
+    const next = current.schemaVersion as number;
+    // A step that does not raise the version would loop forever (a frozen
+    // app on load); stop there like a missing step does.
+    if (!(next > version)) {
+      break;
+    }
+    version = next;
   }
 
   return current as T;

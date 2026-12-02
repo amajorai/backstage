@@ -4,7 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Backstage",
     short_name: "Backstage",
-    description: "my pwa app",
+    description:
+      "Screen recorder, video editor and thumbnail maker in one desktop app.",
     start_url: "/new",
     display: "standalone",
     background_color: "#ffffff",
@@ -19,6 +20,18 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/favicon/web-app-manifest-512x512.png",
         sizes: "512x512",
         type: "image/png",
+      },
+      {
+        src: "/favicon/web-app-manifest-maskable-192x192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "maskable",
+      },
+      {
+        src: "/favicon/web-app-manifest-maskable-512x512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
     ],
   };

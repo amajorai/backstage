@@ -1,0 +1,412 @@
+{
+  "schemaVersion": 1,
+  "domain": "image",
+  "tools": [
+    {
+      "name": "backstage_get_projects",
+      "title": "List projects",
+      "description": "List all image projects in the gallery. Returns id, name, canvas size and timestamps.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+    },
+    {
+      "name": "backstage_get_active_project",
+      "title": "Get active project",
+      "description": "Get the project that is open in the active tab: id, name and canvas size. Returns project null when no project is open.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+    },
+    {
+      "name": "backstage_get_editor_state",
+      "title": "Get editor state",
+      "description": "Get the current editor state: canvas size, page count, selected layer ids, and every layer of the active page with its properties and its bounds { x, y, width, height, rotation } in canvas pixels. Layers are listed bottom first.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+    },
+    {
+      "name": "backstage_open_project",
+      "title": "Open project",
+      "description": "Open a project in the editor by its id.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": { "projectId": { "type": "string", "minLength": 1, "maxLength": 200 } },
+        "required": ["projectId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_create_project",
+      "title": "Create project",
+      "description": "Create a new blank project with the given name and optional canvas size, then open it in the editor. Returns projectId.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 60000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "width": { "type": "integer", "minimum": 16, "maximum": 8192, "description": "Canvas width in pixels (default 1280)" },
+          "height": { "type": "integer", "minimum": 16, "maximum": 8192, "description": "Canvas height in pixels (default 720)" }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_save_project",
+      "title": "Save project",
+      "description": "Save the active project to disk and update its preview. This overwrites the saved version of the project.",
+      "executor": "webview",
+      "risk": "destructive",
+      "timeoutMs": 60000,
+      "inputSchema": {
+        "type": "object",
+        "properties": { "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." } },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_navigate",
+      "title": "Navigate",
+      "description": "Show another page of the app.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "string", "enum": ["gallery", "ai-generate", "ai-projects", "trash", "settings", "explore", "my-channel", "archive"] }
+        },
+        "required": ["page"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_set_canvas_size",
+      "title": "Resize canvas",
+      "description": "Resize the canvas of the active project. Layers keep their position, so content can end up outside the canvas. Common sizes: 1280x720, 1920x1080, 1080x1920, 1080x1080.",
+      "executor": "webview",
+      "risk": "destructive",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "width": { "type": "integer", "minimum": 16, "maximum": 8192 },
+          "height": { "type": "integer", "minimum": 16, "maximum": 8192 },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["width", "height"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_set_background_color",
+      "title": "Set background color",
+      "description": "Set the canvas background color. Updates the full-canvas rectangle at the bottom of the layer stack, or creates one when there is none. Returns layerId.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "color": { "type": "string", "minLength": 1, "maxLength": 64, "description": "CSS color, for example #101820" },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["color"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_add_text_layer",
+      "title": "Add text layer",
+      "description": "Add a text layer to the active page. Returns layerId.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "maxLength": 20000 },
+          "x": { "type": "number", "minimum": -100000, "maximum": 100000, "description": "Left edge in canvas pixels" },
+          "y": { "type": "number", "minimum": -100000, "maximum": 100000, "description": "Top edge in canvas pixels" },
+          "width": { "type": "number", "minimum": 1, "maximum": 100000, "description": "Width of the text box in pixels" },
+          "rotation": { "type": "number", "minimum": -360, "maximum": 360 },
+          "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+          "name": { "type": "string", "maxLength": 200 },
+          "fontSize": { "type": "number", "minimum": 1, "maximum": 2000, "description": "Font size in pixels (default 48)" },
+          "fontFamily": { "type": "string", "maxLength": 200 },
+          "fontStyle": { "type": "string", "enum": ["normal", "bold", "italic", "bold italic"] },
+          "fill": { "type": "string", "maxLength": 64, "description": "Text color, for example #ffffff" },
+          "stroke": { "type": "string", "maxLength": 64 },
+          "strokeWidth": { "type": "number", "minimum": 0, "maximum": 500 },
+          "align": { "type": "string", "enum": ["left", "center", "right"] },
+          "lineHeight": { "type": "number", "minimum": 0.1, "maximum": 10 },
+          "letterSpacing": { "type": "number", "minimum": -200, "maximum": 1000 },
+          "shadowColor": { "type": "string", "maxLength": 64 },
+          "shadowBlur": { "type": "number", "minimum": 0, "maximum": 500 },
+          "shadowOffsetX": { "type": "number", "minimum": -2000, "maximum": 2000 },
+          "shadowOffsetY": { "type": "number", "minimum": -2000, "maximum": 2000 },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_add_shape_layer",
+      "title": "Add shape layer",
+      "description": "Add a shape layer (rectangle, ellipse, polygon or star) to the active page. Returns layerId.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "shapeType": { "type": "string", "enum": ["rect", "ellipse", "polygon", "star"] },
+          "x": { "type": "number", "minimum": -100000, "maximum": 100000 },
+          "y": { "type": "number", "minimum": -100000, "maximum": 100000 },
+          "width": { "type": "number", "minimum": 1, "maximum": 100000 },
+          "height": { "type": "number", "minimum": 1, "maximum": 100000 },
+          "rotation": { "type": "number", "minimum": -360, "maximum": 360 },
+          "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+          "name": { "type": "string", "maxLength": 200 },
+          "fill": { "type": "string", "maxLength": 64 },
+          "stroke": { "type": "string", "maxLength": 64 },
+          "strokeWidth": { "type": "number", "minimum": 0, "maximum": 500 },
+          "cornerRadius": { "type": "number", "minimum": 0, "maximum": 50000 },
+          "sides": { "type": "integer", "minimum": 3, "maximum": 64, "description": "Polygon only" },
+          "starPoints": { "type": "integer", "minimum": 3, "maximum": 64, "description": "Star only" },
+          "innerRadiusRatio": { "type": "number", "minimum": 0.05, "maximum": 0.95, "description": "Star only" },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["shapeType"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_add_image_layer",
+      "title": "Add image layer",
+      "description": "Add an image layer to the active page from exactly one source: a file path on this computer, an http(s) URL, or base64 data. The image keeps its aspect ratio when only width or only height is given. Returns layerId and the layer size.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 60000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "description": "Give exactly one of path, url or base64.",
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 4096, "description": "Absolute path of a png, jpg, webp or gif file" },
+              "url": { "type": "string", "minLength": 8, "maxLength": 4096, "description": "http or https URL of an image" },
+              "base64": { "type": "string", "minLength": 4, "maxLength": 8000000, "description": "Image bytes in base64, without a data: prefix" },
+              "mimeType": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp", "image/gif"], "description": "Needed with base64" }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "x": { "type": "number", "minimum": -100000, "maximum": 100000 },
+          "y": { "type": "number", "minimum": -100000, "maximum": 100000 },
+          "width": { "type": "number", "minimum": 1, "maximum": 100000 },
+          "height": { "type": "number", "minimum": 1, "maximum": 100000 },
+          "name": { "type": "string", "maxLength": 200 },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["source"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_update_layer",
+      "title": "Update layer",
+      "description": "Update properties of one layer. Every layer accepts x, y, rotation, opacity, visible, locked, name. Text layers also accept text, width, fontSize, fontFamily, fontStyle, fill, stroke, strokeWidth, align, lineHeight, letterSpacing, textDecoration, textTransform, shadowColor, shadowBlur, shadowOffsetX, shadowOffsetY, backgroundColor, backgroundPadding, backgroundCornerRadius. Shape layers also accept width, height, fill, stroke, strokeWidth, cornerRadius, sides, starPoints, innerRadiusRatio. Image layers also accept width, height, cornerRadius, flipHorizontal, flipVertical, shadowColor, shadowBlur, shadowOffsetX, shadowOffsetY. A property that does not belong to the layer's type is refused.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "layerId": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "updates": {
+            "type": "object",
+            "properties": {
+              "x": { "type": "number", "minimum": -100000, "maximum": 100000 },
+              "y": { "type": "number", "minimum": -100000, "maximum": 100000 },
+              "rotation": { "type": "number", "minimum": -360, "maximum": 360 },
+              "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+              "visible": { "type": "boolean" },
+              "locked": { "type": "boolean" },
+              "name": { "type": "string", "maxLength": 200 },
+              "width": { "type": "number", "minimum": 1, "maximum": 100000 },
+              "height": { "type": "number", "minimum": 1, "maximum": 100000 },
+              "text": { "type": "string", "maxLength": 20000 },
+              "fontSize": { "type": "number", "minimum": 1, "maximum": 2000 },
+              "fontFamily": { "type": "string", "maxLength": 200 },
+              "fontStyle": { "type": "string", "enum": ["normal", "bold", "italic", "bold italic"] },
+              "fill": { "type": "string", "maxLength": 64 },
+              "stroke": { "type": "string", "maxLength": 64 },
+              "strokeWidth": { "type": "number", "minimum": 0, "maximum": 500 },
+              "align": { "type": "string", "enum": ["left", "center", "right"] },
+              "lineHeight": { "type": "number", "minimum": 0.1, "maximum": 10 },
+              "letterSpacing": { "type": "number", "minimum": -200, "maximum": 1000 },
+              "textDecoration": { "type": "string", "enum": ["", "underline", "line-through", "underline line-through"] },
+              "textTransform": { "type": "string", "enum": ["none", "uppercase", "lowercase", "capitalize"] },
+              "shadowColor": { "type": "string", "maxLength": 64 },
+              "shadowBlur": { "type": "number", "minimum": 0, "maximum": 500 },
+              "shadowOffsetX": { "type": "number", "minimum": -2000, "maximum": 2000 },
+              "shadowOffsetY": { "type": "number", "minimum": -2000, "maximum": 2000 },
+              "backgroundColor": { "type": "string", "maxLength": 64 },
+              "backgroundPadding": { "type": "number", "minimum": 0, "maximum": 2000 },
+              "backgroundCornerRadius": { "type": "number", "minimum": 0, "maximum": 2000 },
+              "cornerRadius": { "type": "number", "minimum": 0, "maximum": 50000 },
+              "sides": { "type": "integer", "minimum": 3, "maximum": 64 },
+              "starPoints": { "type": "integer", "minimum": 3, "maximum": 64 },
+              "innerRadiusRatio": { "type": "number", "minimum": 0.05, "maximum": 0.95 },
+              "flipHorizontal": { "type": "boolean" },
+              "flipVertical": { "type": "boolean" }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["layerId", "updates"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_remove_layer",
+      "title": "Remove layer",
+      "description": "Remove a layer from the active page by its id. The user can undo it.",
+      "executor": "webview",
+      "risk": "destructive",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "layerId": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["layerId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_duplicate_layer",
+      "title": "Duplicate layer",
+      "description": "Create a copy of a layer. Returns layerId of the copy (and layerIds when a group with children was copied).",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "layerId": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["layerId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_move_layer",
+      "title": "Move layer in the stack",
+      "description": "Move a layer one step up or down in the stacking order.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "layerId": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "direction": { "type": "string", "enum": ["up", "down"] },
+          "projectId": { "type": "string", "maxLength": 200, "description": "When given, the call fails unless this project is the active tab." }
+        },
+        "required": ["layerId", "direction"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_select_layers",
+      "title": "Select layers",
+      "description": "Select one or more layers by id, so the user sees them in the properties panel. An empty list clears the selection.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "layerIds": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 200 }, "maxItems": 500 }
+        },
+        "required": ["layerIds"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_undo",
+      "title": "Undo",
+      "description": "Undo the last editor action.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+    },
+    {
+      "name": "backstage_redo",
+      "title": "Redo",
+      "description": "Redo an editor action that was undone.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+    },
+    {
+      "name": "backstage_export_canvas",
+      "title": "Export canvas",
+      "description": "Render a page at full resolution to a PNG file in Backstage's own export folder and return its path, width, height and size in bytes. The folder cannot be chosen. To look at the canvas, use backstage_screenshot_canvas instead.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 60000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Name hint without folder or extension. Backstage adds a time stamp and .png." },
+          "pageIndex": { "type": "integer", "minimum": 0, "maximum": 999, "description": "Page to render, counted from 0 (default: the active page)" }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_screenshot_canvas",
+      "title": "Screenshot canvas",
+      "description": "Look at the canvas. Returns a page as one image, scaled down so its long edge is at most maxEdge pixels, together with canvasWidth, canvasHeight, imageWidth, imageHeight and scale (image pixels per canvas pixel), so a position in the image can be mapped back to canvas pixels by dividing by scale. With showLayerBounds the image has a numbered box around every visible layer (or only around layerIds), and the answer lists which number is which layer id.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 60000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "maxEdge": { "type": "integer", "minimum": 256, "maximum": 1568, "description": "Long edge of the returned image in pixels (default 1024)" },
+          "format": { "type": "string", "enum": ["jpeg", "png"], "description": "Default jpeg. png is larger and keeps transparency." },
+          "quality": { "type": "number", "minimum": 0.3, "maximum": 1, "description": "JPEG quality (default 0.8)" },
+          "showLayerBounds": { "type": "boolean", "description": "Draw a numbered box around each layer" },
+          "layerIds": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 200 }, "maxItems": 200, "description": "With showLayerBounds: only box these layers" },
+          "pageIndex": { "type": "integer", "minimum": 0, "maximum": 999, "description": "Page to show, counted from 0 (default: the active page)" }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

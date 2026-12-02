@@ -32,7 +32,8 @@ import {
 } from "@/lib/layer-geometry";
 import { click as playClick } from "@/lib/sounds";
 import { measureTextLayer } from "@/lib/text-measure";
-import { type Layer, useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStoreApi } from "@/stores/editor-store-context";
+import type { Layer } from "@/stores/use-editor-store";
 
 /**
  * Arrange and Position for any selection (P1): align and distribute buttons,
@@ -219,17 +220,18 @@ function ArrangeButtons({
   unitCount,
   showDistribute,
 }: ArrangeButtonsProps) {
+  const editorStore = useEditorStoreApi();
   const alignTarget = unitCount === 1 ? " to page" : "";
   const canDistribute = unitCount >= MIN_UNITS_TO_DISTRIBUTE;
 
   const align = (edge: AlignEdge) => {
     playClick();
-    useEditorStore.getState().alignLayers(activeLayerIds, [edge]);
+    editorStore.getState().alignLayers(activeLayerIds, [edge]);
   };
 
   const distribute = (axis: DistributeAxis, mode: DistributeMode) => {
     playClick();
-    useEditorStore.getState().distributeLayers(activeLayerIds, axis, mode);
+    editorStore.getState().distributeLayers(activeLayerIds, axis, mode);
   };
 
   return (

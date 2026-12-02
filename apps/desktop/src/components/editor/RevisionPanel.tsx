@@ -1,4 +1,4 @@
-﻿import {
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -15,7 +15,7 @@ import { sileo } from "sileo";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStoreApi } from "@/stores/editor-store-context";
 import { useRevisionStore } from "@/stores/use-revision-store";
 
 interface RevisionPanelProps {
@@ -24,8 +24,15 @@ interface RevisionPanelProps {
 }
 
 export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
-  const { revisions, isLoading, restoreRevision, deleteRevision } =
-    useRevisionStore();
+  const editorStore = useEditorStoreApi();
+  const {
+    revisions: allRevisions,
+    isLoading,
+    restoreRevision,
+    deleteRevision,
+  } = useRevisionStore();
+  // The store holds the revisions of every image tab that loaded them
+  const revisions = allRevisions.filter((r) => r.projectId === projectId);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
 
@@ -37,8 +44,8 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
     }
     // Push first so the history entry holds the state being replaced (undo
     // goes back to the pre-restore work), then apply the revision.
-    useEditorStore.getState().pushHistory("Restore revision");
-    useEditorStore.setState({
+    editorStore.getState().pushHistory("Restore revision");
+    editorStore.setState({
       pages,
       activePageIndex: 0,
       layers: pages[0]?.layers ?? [],

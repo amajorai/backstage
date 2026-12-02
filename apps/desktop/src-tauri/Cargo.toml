@@ -57,6 +57,10 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "net", "
 axum = { version = "0.8" }
 subtle = "2"
 tauri-plugin-deep-link = "2"
+# System-wide recorder hotkeys, registered from Rust only while a recording
+# runs. Pinned to 2.3.1, the newest release that fits the locked tauri 2.9.5
+# (2.3.2 and 2.4.x need tauri 2.10 or 2.12).
+tauri-plugin-global-shortcut = "=2.3.1"
 
 [features]
 default = ["local-embeddings"]
@@ -67,6 +71,9 @@ bria = ["dep:futures-util", "dep:image"]
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
+# Studio: system audio through WASAPI loopback (an input stream on the default
+# output device). Windows only, so Linux needs no ALSA headers.
+cpal = "=0.18.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
@@ -78,3 +85,6 @@ keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 # Used by the embedding acceptance test to synthesize WebP fixtures (the format
 # preview thumbnails are stored in) so the test exercises the real decode path.
 image = { version = "0.25", features = ["webp"] }
+# The bridge auth test drives the router with `ServiceExt::oneshot`. tower is
+# already in the tree through axum; it is named here so the test compiles.
+tower = { version = "0.5", features = ["util"] }

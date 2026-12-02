@@ -1,11 +1,8 @@
 import { memo } from "react";
 import { useToolComplete } from "../hooks/use-tool-complete";
 import { TextShimmer } from "../text-shimmer";
-import type { StepState, TimelineStep } from "../types/timeline";
-import {
-  mapToolInvocationToStep,
-  mapToolStateToStepState,
-} from "../utils/tool-adapters";
+import type { StepState, ToolCallStep } from "../types/timeline";
+import { mapToolPartToStep } from "../utils/tool-adapters";
 import { type ToolApproval, ToolApprovalFooter } from "./tool-approval-footer";
 
 function extractCommandSummary(cmd: string): string {
@@ -18,7 +15,7 @@ function extractCommandSummary(cmd: string): string {
 }
 
 export type BashToolTerminalCardProps = {
-  step: Extract<TimelineStep, { type: "tool-call" }>;
+  step: ToolCallStep;
   state: StepState;
   onComplete: () => void;
   approval?: ToolApproval;
@@ -98,24 +95,7 @@ export const BashTool = memo(function BashTool({ part }: BashToolProps) {
   const approval = (part.input?.approval ?? part.args?.approval) as
     | ToolApproval
     | undefined;
-  const step = mapToolInvocationToStep(part.toolCallId ?? part.id ?? "bash", {
-    toolName: "Bash",
-    args: part.input ?? part.args ?? {},
-    state:
-      part.state === "output-available"
-        ? "result"
-        : part.state === "input-streaming"
-          ? "partial-call"
-          : "call",
-    result: part.output ?? part.result,
-  });
-  const stepState = mapToolStateToStepState(
-    part.state === "output-available"
-      ? "result"
-      : part.state === "input-streaming"
-        ? "partial-call"
-        : "call"
-  );
+  const { step, stepState } = mapToolPartToStep(part, "Bash", "bash");
   const noop = () => {};
 
   return (

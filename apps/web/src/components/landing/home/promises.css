@@ -1,0 +1,45 @@
+/* ── The fine print ───────────────────────────────────────────────────── */
+.bh-promises-title {
+  max-width: 11em;
+  margin-bottom: clamp(48px, 6vw, 80px);
+}
+.bh-promises {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bh-promises li {
+  padding: 28px 28px 8px 0;
+  border-top: 2px solid var(--fg);
+}
+.bh-promises li + li {
+  padding-left: 28px;
+  border-left: 1px solid var(--line);
+}
+.bh-promises p {
+  margin: 16px 0 0;
+  color: var(--fg-2);
+}
+@media (max-width: 900px) {
+  .bh-promises {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 40px;
+  }
+  .bh-promises li:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+@media (max-width: 560px) {
+  .bh-promises {
+    grid-template-columns: 1fr;
+  }
+  .bh-promises li,
+  .bh-promises li + li {
+    padding: 22px 0 0;
+    border-left: 0;
+  }
+}

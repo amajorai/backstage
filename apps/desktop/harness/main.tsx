@@ -54,6 +54,101 @@ window.__harness.runExport = async (settings) => {
   }
 };
 
+// Local AI on the open project, with the real engines (Silero, Parakeet, Uhm):
+//   await window.__harness.localAi.findSilences()
+//   await window.__harness.localAi.transcribe()
+// Each step reports its wall time. Results stay in the page.
+const localAiModules = () =>
+  Promise.all([
+    import("../src/studio/lib/open-editors"),
+    import("../src/studio/ai/actions"),
+    import("../src/studio/ai/ai-editor-store"),
+    import("../src/studio/ai/engines/live"),
+    import("../src/studio/ai/engines/desert-ant-client"),
+    import("../src/studio/ai/engines/parakeet-client"),
+  ]);
+
+const openDemo = async () => {
+  const [editors, actions, aiStores, live, desertAnt, parakeet] =
+    await localAiModules();
+  const id = new URLSearchParams(window.location.search).get("id");
+  const editor = editors.openEditorFor(id ?? "localai-demo");
+  if (!editor) {
+    throw new Error(
+      "The demo project is not open yet (or pass ?id=<project id>)"
+    );
+  }
+  return {
+    editor,
+    ai: aiStores.aiStoreFor(editor),
+    actions,
+    context: live.liveAiContext,
+    desertAnt,
+    parakeet,
+  };
+};
+
+const timed = async <T,>(work: () => Promise<T>) => {
+  const started = performance.now();
+  const value = await work();
+  return { ms: Math.round(performance.now() - started), value };
+};
+
+window.__harness.localAi = {
+  findSilences: async () => {
+    const { editor, ai, actions, context } = await openDemo();
+    const result = await timed(() => actions.findSilences(editor, ai, context));
+    return { ...result, silences: ai.getState().silences };
+  },
+  cutSilences: async () => {
+    const { editor, ai, actions } = await openDemo();
+    return await Promise.resolve(actions.cutSilences(editor, ai));
+  },
+  loadParakeet: async () => {
+    const { parakeet } = await openDemo();
+    return await timed(() => parakeet.downloadParakeet());
+  },
+  transcribe: async () => {
+    const { editor, ai, actions, context } = await openDemo();
+    const result = await timed(() => actions.transcribe(editor, ai, context));
+    return {
+      ms: result.ms,
+      wordCount: result.value.wordCount,
+      model: result.value.transcript.model,
+      realtimeFactor: result.value.realtimeFactor,
+      text: result.value.transcript.words.map((word) => word.text).join(" "),
+    };
+  },
+  /** `"wasm"` or `"webgpu"` for the next Parakeet load, null for automatic. */
+  parakeetBackend: async (backend: "webgpu" | "wasm" | null) => {
+    const { parakeet } = await openDemo();
+    await parakeet.forceParakeetBackend(backend);
+    return backend;
+  },
+  loadUhm: async () => {
+    const { desertAnt } = await openDemo();
+    return await timed(() => desertAnt.downloadUhm());
+  },
+  findFillers: async () => {
+    const { editor, ai, actions, context } = await openDemo();
+    const result = await timed(() => actions.findFillers(editor, ai, context));
+    return { ...result, fillers: ai.getState().fillers };
+  },
+  captionsOn: async () => {
+    const { editor, actions } = await openDemo();
+    actions.updateCaptions(editor, { enabled: true }, "Captions on");
+    await editor.getState().save();
+    return await Promise.resolve(editor.getState().edit.captions);
+  },
+  subtitles: async () => {
+    const { editor, actions } = await openDemo();
+    return await Promise.resolve({
+      srt: actions.subtitleFile(editor, "srt"),
+      vtt: actions.subtitleFile(editor, "vtt"),
+    });
+  },
+};
+
 const start = async (): Promise<void> => {
   const { VideoEditor } = await import("../src/studio/components/VideoEditor");
   const rootElement = document.getElementById("root");

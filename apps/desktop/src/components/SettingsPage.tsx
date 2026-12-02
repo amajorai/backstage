@@ -39,7 +39,6 @@ import JSZip from "jszip";
 import {
   ArrowLeft,
   Check,
-  Copy,
   Download,
   ExternalLink,
   Loader2,
@@ -54,27 +53,23 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { sileo } from "sileo";
+import { LocalAiSettings } from "@/components/settings/LocalAiSettings";
+import { McpBridgeSettings } from "@/components/settings/McpBridgeSettings";
 import {
   getSeasonDisplayEmoji,
   SEASONS,
   type SeasonalTheme,
 } from "@/components/snow-flakes";
-import {
-  ColorPicker,
-  ColorPickerAlphaSlider,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
-  ColorPickerSwatch,
-  ColorPickerTrigger,
-} from "@/components/ui/color-picker";
+import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
+import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
+import { ColorPickerSwatch } from "@/components/ui/color-picker/swatch";
 import {
   checkForUpdate,
   downloadAndInstall,
   useUpdateStore,
 } from "@/hooks/use-app-updater";
+import { type BriaModelState, useBriaModels } from "@/hooks/use-bria-models";
+import type { BriaModel } from "@/lib/bria-models";
 import {
   APP_DATA_DIRS,
   APP_DATA_FILES,
@@ -108,7 +103,13 @@ import {
   removeYoutubeApiKey,
   setYoutubeApiKey,
 } from "@/lib/youtube-store";
-import { useAppSettingsStore } from "@/stores/use-app-settings-store";
+import {
+  type AcpAgent,
+  type AcpAgentEnvVar,
+  type BgRemovalProvider,
+  type BgRemovalQuality,
+  useAppSettingsStore,
+} from "@/stores/use-app-settings-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
@@ -162,7 +163,9 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
 
       {/* Bottom bar */}
       <div className="mx-1 mb-1 shrink-0">
-        <div className="relative flex h-12 items-center bg-muted px-4">
+        {/* Sized by its own width, not the window's: in a split pane the
+            tabs tighten, Feedback drops its label, and the tabs scroll last. */}
+        <div className="@container/settingsbar relative flex h-12 items-center bg-muted px-4">
           <Button
             aria-label="Close settings"
             disabled={isTransferring}
@@ -178,10 +181,10 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
             <ArrowLeft className="size-4" />
           </Button>
           {/* Centered tabs */}
-          <div className="absolute left-1/2 flex -translate-x-1/2 gap-1">
+          <div className="@max-[34rem]/settingsbar:static absolute left-1/2 @max-[34rem]/settingsbar:mx-1 flex @max-[34rem]/settingsbar:min-w-0 @max-[34rem]/settingsbar:flex-1 -translate-x-1/2 @max-[34rem]/settingsbar:translate-x-0 gap-1 @max-[34rem]/settingsbar:overflow-x-auto [scrollbar-width:none]">
             {TABS.map((tab) => (
               <button
-                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                className={`shrink-0 rounded-md @max-[46rem]/settingsbar:px-2 px-3 py-1.5 text-sm transition-colors ${
                   activeTab === tab.value
                     ? "bg-muted-foreground/15 font-medium text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -203,7 +206,8 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                className="ml-auto gap-1.5 text-muted-foreground hover:text-foreground"
+                aria-label="Feedback"
+                className="ml-auto shrink-0 gap-1.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   sounds.click();
                   // biome-ignore lint/suspicious/noExplicitAny: userjot sdk
@@ -223,7 +227,9 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
                 variant="ghost"
               >
                 <MessageSquareText className="size-4" />
-                Feedback
+                <span className="@max-[46rem]/settingsbar:hidden">
+                  Feedback
+                </span>
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top">
@@ -1086,10 +1092,11 @@ function AiSettings() {
     <div className="space-y-6">
       <h2 className="pl-2 font-semibold text-lg">AI</h2>
       <GeminiKeySection hasKey={hasGeminiKey} onKeyChange={setHasGeminiKey} />
+      <LocalAiSettings />
       {experimentalFeaturesEnabled && <EmbeddingSettings />}
       <ProcessingSettings hasGeminiKey={hasGeminiKey} />
       {experimentalFeaturesEnabled && <AgentSettings />}
-      {experimentalFeaturesEnabled && <McpServerSettings />}
+      {experimentalFeaturesEnabled && <McpBridgeSettings />}
     </div>
   );
 }
@@ -1346,12 +1353,6 @@ const BG_PROVIDER_OPTIONS: {
   },
 ];
 
-interface BriaModelStatus {
-  exists: boolean;
-  path: string;
-  size_bytes: number;
-}
-
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
   const mb = bytes / (1024 * 1024);
@@ -1376,22 +1377,22 @@ const GEMINI_BG_MODELS: { value: string; label: string }[] = [
 interface BriaModelRowProps {
   title: string;
   downloadSizeMb: string;
-  briaStatus: BriaModelStatus | null;
-  isDownloading: boolean;
-  downloadProgress: { downloaded: number; total: number } | null;
-  downloadPercent: number | null;
+  model: BriaModelState;
   onDownload: () => void;
 }
 
 function BriaModelRow({
   title,
   downloadSizeMb,
-  briaStatus,
-  isDownloading,
-  downloadProgress,
-  downloadPercent,
+  model,
   onDownload,
 }: BriaModelRowProps) {
+  const {
+    status: briaStatus,
+    downloading: isDownloading,
+    progress: downloadProgress,
+    percent: downloadPercent,
+  } = model;
   let description = "Checking status…";
   if (briaStatus !== null) {
     description = briaStatus.exists
@@ -1470,7 +1471,6 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
     setBgRemovalGeminiAutoRemove,
   } = useAppSettingsStore();
 
-  const [isBriaAvailable, setIsBriaAvailable] = useState(false);
 
   // HuggingFace token (for gated models like RMBG-2.0)
   const [hfToken, setHfTokenState] = useState("");
@@ -1495,119 +1495,16 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
     }
   }, [hfToken]);
 
-  // RMBG-1.4 state
-  const [briaStatus, setBriaStatus] = useState<BriaModelStatus | null>(null);
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState<{
-    downloaded: number;
-    total: number;
-  } | null>(null);
-
-  // RMBG-2.0 state
-  const [briaV2Status, setBriaV2Status] = useState<BriaModelStatus | null>(
-    null
-  );
-  const [isDownloadingV2, setIsDownloadingV2] = useState(false);
-  const [downloadProgressV2, setDownloadProgressV2] = useState<{
-    downloaded: number;
-    total: number;
-  } | null>(null);
-
-  useEffect(() => {
-    invoke<boolean>("is_bria_available")
-      .then(setIsBriaAvailable)
-      .catch(() => setIsBriaAvailable(false));
-  }, []);
-
-  const loadBriaStatus = useCallback(async () => {
-    try {
-      const status = await invoke<BriaModelStatus>("bria_model_status");
-      setBriaStatus(status);
-    } catch {
-      // not available outside Tauri, safe to ignore
+  const bria = useBriaModels();
+  const isBriaAvailable = bria.available;
+  const downloadModel = async (model: BriaModel, name: string) => {
+    const failure = await bria[model].download();
+    if (failure === null) {
+      sileo.success({ title: `${name} model downloaded` });
+    } else {
+      sileo.error({ title: `${name} download failed`, description: failure });
     }
-  }, []);
-
-  const loadBriaV2Status = useCallback(async () => {
-    try {
-      const status = await invoke<BriaModelStatus>("bria_v2_model_status");
-      setBriaV2Status(status);
-    } catch {
-      // not available outside Tauri, safe to ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    loadBriaStatus();
-    loadBriaV2Status();
-  }, [loadBriaStatus, loadBriaV2Status]);
-
-  useEffect(() => {
-    const unlistenPromise = listen<{ downloaded: number; total: number }>(
-      "bria-download-progress",
-      (event) => {
-        setDownloadProgress(event.payload);
-      }
-    );
-    return () => {
-      unlistenPromise.then((unlisten) => unlisten());
-    };
-  }, []);
-
-  useEffect(() => {
-    const unlistenPromise = listen<{ downloaded: number; total: number }>(
-      "bria-v2-download-progress",
-      (event) => {
-        setDownloadProgressV2(event.payload);
-      }
-    );
-    return () => {
-      unlistenPromise.then((unlisten) => unlisten());
-    };
-  }, []);
-
-  const handleDownload = useCallback(async () => {
-    setIsDownloading(true);
-    setDownloadProgress(null);
-    try {
-      await invoke("download_bria_model");
-      await loadBriaStatus();
-      sileo.success({ title: "BRIA RMBG-1.4 model downloaded successfully" });
-    } catch (error) {
-      sileo.error({ title: `Download failed: ${error}` });
-    } finally {
-      setIsDownloading(false);
-      setDownloadProgress(null);
-    }
-  }, [loadBriaStatus]);
-
-  const handleDownloadV2 = useCallback(async () => {
-    setIsDownloadingV2(true);
-    setDownloadProgressV2(null);
-    try {
-      const token = await getHfToken();
-      await invoke("download_bria_v2_model", { hfToken: token ?? undefined });
-      await loadBriaV2Status();
-      sileo.success({ title: "BRIA RMBG-2.0 model downloaded successfully" });
-    } catch (error) {
-      sileo.error({ title: `Download failed: ${error}` });
-    } finally {
-      setIsDownloadingV2(false);
-      setDownloadProgressV2(null);
-    }
-  }, [loadBriaV2Status]);
-
-  const downloadPercent =
-    downloadProgress && downloadProgress.total > 0
-      ? Math.round((downloadProgress.downloaded / downloadProgress.total) * 100)
-      : null;
-
-  const downloadPercentV2 =
-    downloadProgressV2 && downloadProgressV2.total > 0
-      ? Math.round(
-          (downloadProgressV2.downloaded / downloadProgressV2.total) * 100
-        )
-      : null;
+  };
 
   return (
     <div className="space-y-6">
@@ -1746,12 +1643,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
           {bgRemovalProvider === "briaai" && (
             <FramePanel className="px-4 py-3">
               <BriaModelRow
-                briaStatus={briaStatus}
-                downloadPercent={downloadPercent}
-                downloadProgress={downloadProgress}
                 downloadSizeMb="176 MB"
-                isDownloading={isDownloading}
-                onDownload={handleDownload}
+                model={bria.v1}
+                onDownload={() => downloadModel("v1", "BRIA RMBG-1.4")}
                 title="BRIA RMBG-1.4 Model"
               />
             </FramePanel>
@@ -1832,12 +1726,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
               <div className="mx-4 h-px bg-border" />
               <div className="px-4 py-3">
                 <BriaModelRow
-                  briaStatus={briaV2Status}
-                  downloadPercent={downloadPercentV2}
-                  downloadProgress={downloadProgressV2}
                   downloadSizeMb="~890 MB"
-                  isDownloading={isDownloadingV2}
-                  onDownload={handleDownloadV2}
+                  model={bria.v2}
+                  onDownload={() => downloadModel("v2", "BRIA RMBG-2.0")}
                   title="BRIA RMBG-2.0 Model"
                 />
               </div>
@@ -1929,17 +1820,7 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
                     <ColorPickerTrigger className="h-9 w-12 px-1">
                       <ColorPickerSwatch className="size-full rounded" />
                     </ColorPickerTrigger>
-                    <ColorPickerContent>
-                      <ColorPickerArea className="h-40 w-full rounded-md border" />
-                      <div className="flex gap-2">
-                        <ColorPickerHueSlider />
-                        <ColorPickerAlphaSlider />
-                      </div>
-                      <div className="flex gap-2">
-                        <ColorPickerInput />
-                        <ColorPickerEyeDropper />
-                      </div>
-                    </ColorPickerContent>
+                    <ColorPickerPanel layout="inline" />
                   </ColorPicker>
                 </div>
               </div>
@@ -3014,178 +2895,6 @@ async function addDirToZip(
       zip.file(zipPath, readFile(fullPath));
     }
   }
-}
-
-const DEFAULT_MCP_PORT = 37_842;
-
-function McpServerSettings() {
-  const { mcpPort, setMcpPort } = useAppSettingsStore();
-  const [bridgeRunning, setBridgeRunning] = useState<boolean | null>(null);
-  const [bridgeConfiguration, setBridgeConfiguration] = useState<{
-    url: string;
-    token: string;
-    configuredPort: number;
-  } | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const poll = async () => {
-      try {
-        const configuration = await invoke<{
-          url: string;
-          token: string;
-          configuredPort: number;
-        }>("mcp_bridge_configuration");
-        setBridgeConfiguration(configuration);
-        const res = await fetch(`${configuration.url}/api/tools`, {
-          headers: { Authorization: `Bearer ${configuration.token}` },
-          signal: controller.signal,
-        });
-        setBridgeRunning(res.ok);
-      } catch (err) {
-        if ((err as Error)?.name === "AbortError") return;
-        setBridgeRunning(false);
-      }
-    };
-
-    poll();
-    const id = setInterval(poll, 5000);
-
-    return () => {
-      controller.abort();
-      clearInterval(id);
-    };
-  }, [mcpPort]);
-
-  const claudeConfig = JSON.stringify(
-    {
-      mcpServers: {
-        backstage: {
-          command: "node",
-          args: ["/path/to/backstage-mcp/dist/index.js"],
-          env: {
-            BACKSTAGE_API_URL:
-              bridgeConfiguration?.url ?? `http://127.0.0.1:${mcpPort}`,
-            BACKSTAGE_API_TOKEN:
-              bridgeConfiguration?.token ?? "<bridge not ready>",
-          },
-        },
-      },
-    },
-    null,
-    2
-  );
-
-  const handleCopy = async () => {
-    if (!bridgeConfiguration || bridgeConfiguration.configuredPort !== mcpPort)
-      return;
-    await navigator.clipboard.writeText(claudeConfig);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handlePortChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const port = Number.parseInt(e.target.value, 10);
-    if (!Number.isNaN(port) && port >= 1025 && port <= 65_534) {
-      setMcpPort(port);
-    }
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="mb-3 flex items-center justify-between pr-2 pl-2">
-        <p className="font-medium text-muted-foreground text-xs">MCP Server</p>
-        <Badge variant="destructive">Experimental</Badge>
-      </div>
-      <div className="space-y-2">
-        <SettingRow
-          description={
-            bridgeRunning === null
-              ? "Checking status..."
-              : bridgeRunning
-                ? "Running"
-                : "Stopped"
-          }
-          title={
-            <span className="flex items-center gap-2">
-              MCP Bridge
-              <span
-                aria-label={
-                  bridgeRunning === null
-                    ? "Checking"
-                    : bridgeRunning
-                      ? "Running"
-                      : "Stopped"
-                }
-                className={`inline-block size-2 rounded-full ${
-                  bridgeRunning === null
-                    ? "bg-muted-foreground"
-                    : bridgeRunning
-                      ? "bg-green-500"
-                      : "bg-red-500"
-                }`}
-                role="status"
-              />
-            </span>
-          }
-        >
-          <div className="flex items-center gap-2">
-            <label
-              className="text-muted-foreground text-xs"
-              htmlFor="mcp-port-input"
-            >
-              Port
-            </label>
-            <Input
-              className="w-24"
-              id="mcp-port-input"
-              max={65_534}
-              min={1025}
-              onChange={handlePortChange}
-              type="number"
-              value={mcpPort}
-            />
-          </div>
-        </SettingRow>
-        <p className="pl-4 text-muted-foreground text-xs">
-          Port changes require app restart before copying the updated client
-          configuration
-        </p>
-      </div>
-      <div className="space-y-2">
-        <p className="pl-2 font-medium text-muted-foreground text-xs">
-          Claude Desktop config
-        </p>
-        <div className="relative rounded-lg bg-muted/50">
-          <pre className="overflow-x-auto px-4 py-3 font-mono text-xs">
-            {claudeConfig}
-          </pre>
-          <button
-            aria-label="Copy config to clipboard"
-            className="absolute top-2 right-2 flex items-center gap-1 rounded-md px-2 py-1 text-muted-foreground text-xs transition-colors hover:bg-muted hover:text-foreground"
-            disabled={
-              !bridgeConfiguration ||
-              bridgeConfiguration.configuredPort !== mcpPort
-            }
-            onClick={() => {
-              sounds.click();
-              handleCopy();
-            }}
-            type="button"
-          >
-            {copied ? (
-              <Check className="size-3.5" />
-            ) : (
-              <Copy className="size-3.5" />
-            )}
-            {copied ? "Copied" : "Copy"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // Each agent speaks ACP differently. Claude Code and Codex have no native ACP

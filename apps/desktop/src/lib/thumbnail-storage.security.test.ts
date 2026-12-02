@@ -1,13 +1,22 @@
 import { expect, mock, test } from "bun:test";
-import { join as nodeJoin } from "node:path";
+import { posix } from "node:path";
+
+// The fixture paths are POSIX style, so join them the same way on every OS.
+const nodeJoin = posix.join;
 
 const operations: { name: string; path: string; target?: string }[] = [];
 const files = new Map<string, Uint8Array>();
+// bun applies module mocks to the whole test run, so keep the real exports
+// that other modules import and replace only what this test needs.
+const realPath = await import("@tauri-apps/api/path");
+const realFs = await import("@tauri-apps/plugin-fs");
 mock.module("@tauri-apps/api/path", () => ({
+  ...realPath,
   appDataDir: () => Promise.resolve("/fixture/app"),
   join: (...parts: string[]) => Promise.resolve(nodeJoin(...parts)),
 }));
 mock.module("@tauri-apps/plugin-fs", () => ({
+  ...realFs,
   exists: (path: string) => {
     operations.push({ name: "exists", path });
     return Promise.resolve(true);
@@ -27,22 +36,25 @@ mock.module("@tauri-apps/plugin-fs", () => ({
     operations.push({ name: "rename", path, target });
   },
 }));
+// Same rule for our own modules: keep the real pure helpers (data URL
+// conversion, schema migration) so later test files that import them are not
+// handed a fake, and replace only the parts that touch the disk or console.
+const realFsUtils = await import("@/lib/fs-utils");
+const realLogger = await import("@/lib/logger");
 mock.module("@/lib/fs-utils", () => ({
+  ...realFsUtils,
   ensureDir: (path: string) => {
     operations.push({ name: "mkdir", path });
   },
-  bytesToDataUrl: () => "data:image/webp;base64,AA==",
-  dataUrlToBytes: () => new Uint8Array(),
 }));
 mock.module("@/lib/logger", () => ({
+  ...realLogger,
   logger: {
+    ...realLogger.logger,
     error: () => undefined,
     warn: () => undefined,
     info: () => undefined,
   },
-}));
-mock.module("@/lib/schema-migration", () => ({
-  migrate: (value: unknown) => value,
 }));
 const storage = await import("./thumbnail-storage");
 test("traversal and absolute identifiers never reach thumbnail or trash filesystem operations", async () => {

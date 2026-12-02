@@ -167,6 +167,7 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
   setSeasonalEffectsEnabled: async (enabled: boolean) => {
     try {
       const store = await load(SETTINGS_STORE_NAME, {
+        defaults: {},
         autoSave: true,
       });
       await store.set(SEASONAL_EFFECTS_ENABLED_FIELD, enabled);
@@ -183,6 +184,7 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
   setTheme: async (theme: AppTheme) => {
     try {
       const store = await load(SETTINGS_STORE_NAME, {
+        defaults: {},
         autoSave: true,
       });
       await store.set(THEME_FIELD, theme);
@@ -539,6 +541,18 @@ export const useAppSettingsStore = create<AppSettingsState>()((set, _get) => ({
       await store.set(EXPERIMENTAL_FEATURES_FIELD, enabled);
       await store.save();
       set({ experimentalFeaturesEnabled: enabled });
+      // The local MCP bridge listens only while the agent feature is on.
+      // Stopping is the part that must not be skipped, so it gets its own
+      // error path instead of sharing the "failed to save" one.
+      try {
+        const { setBridgeEnabled } = await import("@/lib/mcp-bridge");
+        await setBridgeEnabled(enabled);
+      } catch (bridgeError) {
+        logger.error(
+          { err: bridgeError },
+          "[Settings] Failed to start or stop the MCP bridge"
+        );
+      }
     } catch (error) {
       logger.error(
         { err: error },

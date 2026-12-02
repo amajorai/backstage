@@ -1,13 +1,13 @@
 import { useId } from "react";
 import {
   ColorPicker,
-  ColorPickerArea,
   ColorPickerContent,
-  ColorPickerEyeDropper,
-  ColorPickerHueSlider,
-  ColorPickerInput,
   ColorPickerTrigger,
 } from "@/components/ui/color-picker";
+import { ColorPickerArea } from "@/components/ui/color-picker/area";
+import { ColorPickerEyeDropper } from "@/components/ui/color-picker/eye-dropper";
+import { ColorPickerInput } from "@/components/ui/color-picker/input";
+import { ColorPickerHueSlider } from "@/components/ui/color-picker/sliders";
 import { useHistoryTransaction } from "@/studio/components/use-history-transaction";
 
 interface ColorFieldProps {

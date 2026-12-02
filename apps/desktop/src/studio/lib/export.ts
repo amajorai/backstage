@@ -1,13 +1,10 @@
 // Export: composes every output frame with the same compositor the preview
-// uses, encodes it, and pipes the result to ffmpeg (Rust, `studio_export_*`),
-// which muxes the video with the cut and mixed audio.
-//
-// Two encoder sinks:
-// - WebCodecs H.264 (Annex B). ffmpeg copies the stream into MP4 untouched.
-// - JPEG frames, for webviews without WebCodecs (WebKitGTK). ffmpeg encodes.
+// uses, encodes it (`export-sink.ts`), and pipes the result to ffmpeg (Rust,
+// `studio_export_*`), which muxes the video with the cut and mixed audio.
 
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
+import { cueAt, projectCaptionCues } from "@/studio/ai/captions";
 import {
   drawFrame,
   type FrameSources,
@@ -20,17 +17,13 @@ import {
   type ExportPlan,
   type ExportSettings,
   frameTimeAt,
-  h264CodecCandidates,
   planExport,
 } from "@/studio/lib/export-plan";
-import { type FrameReader, openFrameReader } from "@/studio/lib/frame-reader";
-import {
-  type ExportVideoInput,
-  exportCancel,
-  exportFinish,
-  exportStart,
-  exportWrite,
-} from "@/studio/lib/native";
+import { type FrameSink, openFrameSink } from "@/studio/lib/export-sink";
+import { openFrameReader } from "@/studio/lib/frame-reader";
+import type { FrameReader } from "@/studio/lib/frame-reader/types";
+import { loadImage } from "@/studio/lib/media-element";
+import { exportCancel, exportFinish, exportStart } from "@/studio/lib/native";
 import type { CursorTrackFile, StudioProject } from "@/studio/types";
 
 export interface ExportProgressInfo {
@@ -56,263 +49,6 @@ export class ExportCancelledError extends Error {
     this.name = "ExportCancelledError";
   }
 }
-
-const MEDIA_LOAD_TIMEOUT_MS = 20_000;
-/** Longest wait for one encoder "dequeue" event before checking again. */
-const ENCODER_WAIT_MS = 250;
-const KEYFRAME_INTERVAL_SECONDS = 2;
-const JPEG_QUALITY = 0.92;
-/** Encoded chunks allowed to wait for ffmpeg before the render loop pauses. */
-const MAX_PENDING_WRITES = 6;
-const MAX_ENCODE_QUEUE = 3;
-
-// ---------------------------------------------------------------------------
-// Media loading and frame-accurate seeking
-// ---------------------------------------------------------------------------
-
-const waitForEvent = (
-  target: EventTarget,
-  successEvent: string,
-  timeoutMs: number,
-  what: string
-): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const cleanup = (): void => {
-      clearTimeout(timer);
-      target.removeEventListener(successEvent, onSuccess);
-      target.removeEventListener("error", onError);
-    };
-    const onSuccess = (): void => {
-      cleanup();
-      resolve();
-    };
-    const onError = (): void => {
-      cleanup();
-      reject(new Error(`${what} failed`));
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error(`${what} timed out`));
-    }, timeoutMs);
-    target.addEventListener(successEvent, onSuccess, { once: true });
-    target.addEventListener("error", onError, { once: true });
-  });
-
-const loadImage = async (url: string): Promise<HTMLImageElement> => {
-  const image = new Image();
-  image.crossOrigin = "anonymous";
-  const loaded = waitForEvent(
-    image,
-    "load",
-    MEDIA_LOAD_TIMEOUT_MS,
-    "Loading the background image"
-  );
-  image.src = url;
-  await loaded;
-  return image;
-};
-
-/**
- * Resolves when `target` fires `name`, or after `maxMs` as a safety net. The
- * render loop waits on events, not on a polling timer: timers of a hidden or
- * minimized window are throttled to one per second or less, which would slow
- * an export to a crawl as soon as the user looks at another window.
- */
-const nextEvent = (
-  target: EventTarget,
-  name: string,
-  maxMs: number
-): Promise<void> =>
-  new Promise((resolve) => {
-    const done = (): void => {
-      clearTimeout(timer);
-      target.removeEventListener(name, done);
-      resolve();
-    };
-    const timer = setTimeout(done, maxMs);
-    target.addEventListener(name, done, { once: true });
-  });
-
-// ---------------------------------------------------------------------------
-// Encoder sinks
-// ---------------------------------------------------------------------------
-
-interface FrameSink {
-  readonly videoInput: ExportVideoInput;
-  /** Called once the ffmpeg job exists. */
-  attach: (jobId: string) => void;
-  /** Encodes the canvas as frame `index`. Resolves when it may be drawn again. */
-  push: (canvas: OffscreenCanvas, index: number) => Promise<void>;
-  /** Flushes the encoder and waits until ffmpeg has taken every byte. */
-  finish: () => Promise<void>;
-  close: () => void;
-}
-
-/** Serializes writes to ffmpeg and remembers the first failure. */
-const createWriter = () => {
-  let jobId: string | null = null;
-  let chain: Promise<void> = Promise.resolve();
-  let pending = 0;
-  let failure: Error | null = null;
-
-  const write = (bytes: Uint8Array): void => {
-    pending += 1;
-    chain = chain
-      .then(async () => {
-        if (failure || !jobId) {
-          return;
-        }
-        await exportWrite(jobId, bytes);
-      })
-      .catch((error: unknown) => {
-        failure = error instanceof Error ? error : new Error(String(error));
-      })
-      .finally(() => {
-        pending -= 1;
-      });
-  };
-
-  return {
-    attach: (id: string): void => {
-      jobId = id;
-    },
-    write,
-    pending: (): number => pending,
-    /** Waits for everything queued so far; throws the first write failure. */
-    drain: async (): Promise<void> => {
-      await chain;
-      if (failure) {
-        throw failure;
-      }
-    },
-    check: (): void => {
-      if (failure) {
-        throw failure;
-      }
-    },
-  };
-};
-
-const pickH264Config = async (
-  plan: ExportPlan
-): Promise<VideoEncoderConfig | null> => {
-  if (
-    typeof VideoEncoder === "undefined" ||
-    typeof VideoFrame === "undefined"
-  ) {
-    return null;
-  }
-  for (const codec of h264CodecCandidates(plan.width, plan.height, plan.fps)) {
-    const config: VideoEncoderConfig = {
-      codec,
-      width: plan.width,
-      height: plan.height,
-      bitrate: plan.videoBitrate,
-      framerate: plan.fps,
-      latencyMode: "quality",
-      avc: { format: "annexb" },
-    };
-    try {
-      const support = await VideoEncoder.isConfigSupported(config);
-      if (support.supported) {
-        return config;
-      }
-    } catch {
-      // An unknown codec string rejects on some engines: try the next one.
-    }
-  }
-  return null;
-};
-
-const createH264Sink = (
-  config: VideoEncoderConfig,
-  plan: ExportPlan
-): FrameSink => {
-  const writer = createWriter();
-  let encoderFailure: Error | null = null;
-  const encoder = new VideoEncoder({
-    output: (chunk) => {
-      const bytes = new Uint8Array(chunk.byteLength);
-      chunk.copyTo(bytes);
-      writer.write(bytes);
-    },
-    error: (error) => {
-      encoderFailure = error;
-    },
-  });
-  encoder.configure(config);
-
-  const frameDurationUs = 1_000_000 / plan.fps;
-  const keyframeEvery = Math.round(plan.fps * KEYFRAME_INTERVAL_SECONDS);
-
-  const throwIfFailed = (): void => {
-    if (encoderFailure) {
-      throw encoderFailure;
-    }
-    writer.check();
-  };
-
-  return {
-    videoInput: "h264",
-    attach: writer.attach,
-    push: async (canvas, index) => {
-      throwIfFailed();
-      const frame = new VideoFrame(canvas, {
-        timestamp: Math.round(index * frameDurationUs),
-        duration: Math.round(frameDurationUs),
-      });
-      try {
-        encoder.encode(frame, { keyFrame: index % keyframeEvery === 0 });
-      } finally {
-        frame.close();
-      }
-      // Back-pressure: do not render faster than the encoder and ffmpeg take.
-      while (encoder.encodeQueueSize > MAX_ENCODE_QUEUE) {
-        throwIfFailed();
-        await nextEvent(encoder, "dequeue", ENCODER_WAIT_MS);
-      }
-      if (writer.pending() > MAX_PENDING_WRITES) {
-        await writer.drain();
-      }
-      throwIfFailed();
-    },
-    finish: async () => {
-      await encoder.flush();
-      throwIfFailed();
-      await writer.drain();
-    },
-    close: () => {
-      if (encoder.state !== "closed") {
-        encoder.close();
-      }
-    },
-  };
-};
-
-const createJpegSink = (): FrameSink => {
-  const writer = createWriter();
-  return {
-    videoInput: "mjpeg",
-    attach: writer.attach,
-    push: async (canvas) => {
-      writer.check();
-      const blob = await canvas.convertToBlob({
-        type: "image/jpeg",
-        quality: JPEG_QUALITY,
-      });
-      writer.write(new Uint8Array(await blob.arrayBuffer()));
-      if (writer.pending() > MAX_PENDING_WRITES) {
-        await writer.drain();
-      }
-    },
-    finish: () => writer.drain(),
-    close: () => undefined,
-  };
-};
-
-// ---------------------------------------------------------------------------
-// The export
-// ---------------------------------------------------------------------------
 
 interface LoadedMedia {
   display: FrameReader;
@@ -350,7 +86,10 @@ const loadMedia = async (
       );
     }
     if (edit.frame.background.type === "image") {
-      background = await loadImage(await urlOf(edit.frame.background.path));
+      background = await loadImage(
+        await urlOf(edit.frame.background.path),
+        "Loading the background image"
+      );
     }
   } catch (error) {
     display.close();
@@ -358,6 +97,25 @@ const loadMedia = async (
     throw error;
   }
   return { display, camera, background };
+};
+
+/**
+ * Cancels the ffmpeg job as soon as `signal` aborts, also while the render
+ * loop is not running: during the encoder flush and while ffmpeg finishes
+ * the file (the two GIF passes can take minutes). Returns the unsubscribe.
+ */
+const cancelJobOnAbort = (
+  signal: AbortSignal | undefined,
+  jobId: string
+): (() => void) => {
+  if (!signal) {
+    return () => undefined;
+  }
+  const cancel = (): void => {
+    exportCancel(jobId).catch(() => undefined);
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  return () => signal.removeEventListener("abort", cancel);
 };
 
 /**
@@ -399,13 +157,18 @@ export const exportProject = async (
     sources.display.durationMs
   );
 
+  // Captions are burned in with the same lines the preview shows.
+  const captions = edit.captions?.enabled
+    ? projectCaptionCues(project, edit)
+    : [];
+
   const media = await loadMedia(project, projectDir, signal);
   let sink: FrameSink | null = null;
   let jobId: string | null = null;
+  let stopCancelOnAbort: () => void = () => undefined;
 
   try {
-    const h264Config = await pickH264Config(plan);
-    sink = h264Config ? createH264Sink(h264Config, plan) : createJpegSink();
+    sink = await openFrameSink(plan);
     const audio = buildAudioEditList(project, (fileName) =>
       // ffmpeg reads these itself, so they are file system paths, not URLs.
       isAbsolutePath(fileName)
@@ -424,6 +187,7 @@ export const exportProject = async (
       audio,
     });
     sink.attach(jobId);
+    stopCancelOnAbort = cancelJobOnAbort(signal, jobId);
 
     for (let index = 0; index < plan.totalFrames; index++) {
       throwIfCancelled();
@@ -461,7 +225,8 @@ export const exportProject = async (
         layout,
         edit,
         frameSources,
-        frameStateAt(edit, sampler, time.sourceMs)
+        frameStateAt(edit, sampler, time.sourceMs),
+        cueAt(captions, time.outputMs)?.text ?? null
       );
       await sink.push(canvas, index);
       onProgress?.({
@@ -485,8 +250,11 @@ export const exportProject = async (
       // Best effort: the job may already be gone when ffmpeg itself failed.
       await exportCancel(jobId).catch(() => undefined);
     }
-    throw error;
+    // A cancel that ended the job in Rust makes the waiting call fail with
+    // Rust's sentence; the caller still gets the cancel, not a failure.
+    throw signal?.aborted ? new ExportCancelledError() : error;
   } finally {
+    stopCancelOnAbort();
     sink?.close();
     media.display.close();
     media.camera?.close();

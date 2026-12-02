@@ -1,45 +1,44 @@
-﻿import { Button } from "@repo/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
-import { Input } from "@repo/ui/input";
-import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
+﻿import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
 import { TooltipProvider } from "@repo/ui/tooltip";
 import {
   type CSSProperties,
   lazy,
+  type ReactNode,
   Suspense,
   useEffect,
   useRef,
   useState,
 } from "react";
-import { sileo } from "sileo";
+import { AgentPermissionPrompt } from "@/components/AgentPermissionPrompt";
 import { AutoRenameQueue } from "@/components/AutoRenameQueue";
 import { BackgroundRemovalQueue } from "@/components/BackgroundRemovalQueue";
 import { BottomToolbar } from "@/components/BottomToolbar";
 import { CommandPalette } from "@/components/CommandPalette";
 import { TabBar } from "@/components/editor/TabBar";
-import { FolderColorPicker } from "@/components/FolderColorPicker";
 import { Gallery } from "@/components/Gallery";
 import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";
-import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { NewFolderDialog } from "@/components/shared/NewFolderDialog";
 import { Toaster } from "@/components/ui/sonner";
 import { VersionGateModal } from "@/components/VersionGateModal";
+import {
+  type EditorRightPanel,
+  ImageTabPane,
+} from "@/components/workspace/ImageTabPane";
+import { PageFallback } from "@/components/workspace/PageFallback";
+import { Workspace, WorkspacePane } from "@/components/workspace/Workspace";
 import { useAcpToolRunner } from "@/hooks/use-acp-tool-runner";
 import { useAppUpdater } from "@/hooks/use-app-updater";
+import { useMountedImageTabs } from "@/hooks/use-mounted-image-tabs";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
 import { useWindowBounds } from "@/hooks/use-window-bounds";
 import { setAxiomLoggingEnabled } from "@/lib/logger";
 import { runMigrations } from "@/lib/migration";
 import { initPostHog, trackPage } from "@/lib/posthog";
 import * as sounds from "@/lib/sounds";
+import { peekEditorStore } from "@/stores/editor-store-registry";
+import { visibleTabIds } from "@/stores/tab-splits";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
-import { type Layer, useEditorStore } from "@/stores/use-editor-store";
+import type { Layer } from "@/stores/use-editor-store";
 import { useFolderStore } from "@/stores/use-folder-store";
 import {
   type ThumbnailItem,
@@ -48,7 +47,10 @@ import {
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useNavigationStore } from "@/stores/use-navigation-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
-import { useTabsStore } from "@/stores/use-tabs-store";
+import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
+import { StudioHost } from "@/studio/StudioHost";
+import { openRecorder } from "@/studio/stores/studio-ui-store";
+import { importVideoFromDisk } from "@/studio/studio-actions";
 
 // Pages and heavy dialogs load on first use so startup only parses the
 // gallery shell. Each one pulls large dependencies (Konva, recharts, the
@@ -77,9 +79,6 @@ const GeminiImagePage = lazy(() =>
     default: m.GeminiImagePage,
   }))
 );
-const ImageEditor = lazy(() =>
-  import("@/components/ImageEditor").then((m) => ({ default: m.ImageEditor }))
-);
 const LicenseActivation = lazy(() =>
   import("@/components/LicenseActivation").then((m) => ({
     default: m.LicenseActivation,
@@ -106,32 +105,14 @@ const VideoExtractor = lazy(() =>
     default: m.VideoExtractor,
   }))
 );
+const VideoTabPane = lazy(() =>
+  import("@/studio/components/VideoTabs").then((m) => ({
+    default: m.VideoTabPane,
+  }))
+);
 const ChatPanel = lazy(() =>
   import("@/components/GlobalChat").then((m) => ({ default: m.ChatPanel }))
 );
-
-/** Quiet placeholder while a page chunk loads: the same card the page sits
- * in, with a spinner that only fades in if loading takes noticeably long. */
-function PageFallback({
-  bare = false,
-  screen = false,
-}: {
-  bare?: boolean;
-  screen?: boolean;
-}) {
-  let frame =
-    "relative mx-1 mb-1 flex flex-1 items-center justify-center overflow-hidden rounded-xl border-2 border-border bg-background";
-  if (screen) {
-    frame = "flex h-screen items-center justify-center bg-muted";
-  } else if (bare) {
-    frame = "flex h-full min-h-0 flex-1 items-center justify-center";
-  }
-  return (
-    <div className={frame}>
-      <div className="bs-delayed-spinner size-5 rounded-full border-2 border-muted-foreground/40 border-t-transparent" />
-    </div>
-  );
-}
 
 export type ViewMode = "3" | "4" | "5" | "row";
 export type Page =
@@ -163,10 +144,12 @@ export default function App() {
   const [showExtractor, setShowExtractor] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [newFolderColor, setNewFolderColor] = useState<string | null>(null);
   const [exportingThumbnail, setExportingThumbnail] =
     useState<ThumbnailItem | null>(null);
+  // The image tab whose live editor the single export reads, if any
+  const [exportingFromTabId, setExportingFromTabId] = useState<string | null>(
+    null
+  );
   const [exportingThumbnails, setExportingThumbnails] = useState<
     ThumbnailItem[]
   >([]);
@@ -179,9 +162,8 @@ export default function App() {
   const [remixSourceUrl, setRemixSourceUrl] = useState<string | null>(null);
   const [remixTitle, setRemixTitle] = useState<string | null>(null);
   const [openAiProjectId, setOpenAiProjectId] = useState<string | null>(null);
-  const [editorRightPanel, setEditorRightPanel] = useState<
-    "settings" | "ai-generate" | null
-  >(null);
+  const [editorRightPanel, setEditorRightPanel] =
+    useState<EditorRightPanel | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   // The chat panel (markdown, syntax highlighting, diff viewer) is only
   // downloaded the first time the assistant is opened, then stays mounted.
@@ -195,26 +177,34 @@ export default function App() {
   const isGalleryLoaded = useGalleryStore((s) => s.isLoaded);
 
   const tabs = useTabsStore((s) => s.tabs);
+  const splits = useTabsStore((s) => s.splits);
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const openTab = useTabsStore((s) => s.openTab);
   const openPageTab = useTabsStore((s) => s.openPageTab);
 
-  // The tab strip is the single source of truth for what's on screen. `page` and
-  // `editorVisible` are derived from the active tab so every existing
-  // `page === X && !editorVisible` guard below keeps working unchanged.
+  // The tab strip is the single source of truth for what's on screen: the
+  // active tab, or every tab of its split. Each tab on screen gets a pane in
+  // the workspace below.
   const activeTab = tabs.find((t) => t.id === activeTabId);
-  const editorVisible = activeTab?.kind === "project";
+  const shownTabIds = visibleTabIds(splits, activeTabId);
   const page: Page = activeTab?.kind === "page" ? activeTab.page : "gallery";
 
-  // Keep the editor mounted for the most recently active project tab even while
-  // a page tab is showing, so switching back preserves its in-memory UI state
-  // (per-tab chrome, scroll, selection) instead of remounting from a snapshot.
-  const lastProjectTabIdRef = useRef<string | null>(null);
-  if (activeTab?.kind === "project") {
-    lastProjectTabIdRef.current = activeTab.id;
-  }
-  const editorTabRaw = tabs.find((t) => t.id === lastProjectTabIdRef.current);
-  const editorTab = editorTabRaw?.kind === "project" ? editorTabRaw : undefined;
+  // One editor per image tab, kept mounted while its tab is open; two images
+  // in one split are two editors side by side
+  const imageTabs = tabs.filter(
+    (t): t is ProjectTabEntry => t.kind === "project"
+  );
+  const mountedImageTabs = useMountedImageTabs(
+    imageTabs.map((t) => t.id),
+    shownTabIds
+  );
+
+  // The gallery never unmounts, so its scroll position and selection survive
+  // every tab change; without a Home tab on screen its pane is hidden.
+  const galleryTab = tabs.find(
+    (t) => t.kind === "page" && t.page === "gallery"
+  );
+  const showGallery = galleryTab ? shownTabIds.includes(galleryTab.id) : false;
 
   // Latches true once the app first renders its main UI. The full-screen loader
   // is only for the initial load; an in-flight `isValidating` from an
@@ -233,7 +223,7 @@ export default function App() {
   // Export the user intended before hitting the license gate. Replayed once the
   // license activates so they land straight in the export dialog they wanted.
   const pendingExportRef = useRef<
-    | { kind: "single"; thumbnail: ThumbnailItem }
+    | { kind: "single"; thumbnail: ThumbnailItem; fromTabId: string | null }
     | { kind: "multi"; thumbnails: ThumbnailItem[] }
     | null
   >(null);
@@ -264,7 +254,9 @@ export default function App() {
   }, [loadStoredLicense, loadSettings]);
 
   useEffect(() => {
-    if (!isInitialLoadDone) return;
+    if (!isInitialLoadDone) {
+      return;
+    }
     initPostHog(analyticsEnabled);
     setAxiomLoggingEnabled(loggingEnabled);
   }, [isInitialLoadDone, analyticsEnabled, loggingEnabled]);
@@ -275,18 +267,23 @@ export default function App() {
 
   // Restore persisted tabs once gallery and settings are ready
   useEffect(() => {
-    if (!(isInitialLoadDone && isGalleryLoaded)) return;
+    if (!(isInitialLoadDone && isGalleryLoaded)) {
+      return;
+    }
     void useTabsStore.getState().restorePersistedTabs();
   }, [isInitialLoadDone, isGalleryLoaded]);
 
   // Once the license activates while the gate is open, close it and replay the
   // export the user was reaching for.
   useEffect(() => {
-    if (!(isValidated && licenseGateOpen)) return;
+    if (!(isValidated && licenseGateOpen)) {
+      return;
+    }
     closeLicenseGate();
     const pending = pendingExportRef.current;
     pendingExportRef.current = null;
     if (pending?.kind === "single") {
+      setExportingFromTabId(pending.fromTabId);
       setExportingThumbnail(pending.thumbnail);
     } else if (pending?.kind === "multi") {
       setExportingThumbnails(pending.thumbnails);
@@ -298,7 +295,9 @@ export default function App() {
 
   const { pendingPage, clearPending } = useNavigationStore();
   useEffect(() => {
-    if (!pendingPage) return;
+    if (!pendingPage) {
+      return;
+    }
     if (pendingPage === "ai-generate") {
       // Generate needs its source state primed or the full-page block renders
       // blank; mirror handleOpenAiGenerateFromGallery here.
@@ -335,12 +334,18 @@ export default function App() {
   // Route an export request through the license gate. Activated users go
   // straight to the export dialog; everyone else sees the activation page and
   // their export is replayed once they activate.
-  const requestExportThumbnail = (thumbnail: ThumbnailItem) => {
+  // `fromTabId` is the image tab that asked, so the export uses its live
+  // (maybe unsaved) work instead of what is on disk.
+  const requestExportThumbnail = (
+    thumbnail: ThumbnailItem,
+    fromTabId: string | null = null
+  ) => {
     if (isValidated) {
+      setExportingFromTabId(fromTabId);
       setExportingThumbnail(thumbnail);
       return;
     }
-    pendingExportRef.current = { kind: "single", thumbnail };
+    pendingExportRef.current = { kind: "single", thumbnail, fromTabId };
     openLicenseGate();
   };
 
@@ -368,13 +373,17 @@ export default function App() {
     openTab(thumbnail);
   };
 
-  const handleOpenAiGenerate = () => {
-    const { layers, canvasWidth, canvasHeight } = useEditorStore.getState();
+  const handleOpenAiGenerate = (tabId: string) => {
+    const store = peekEditorStore(tabId);
+    if (!store) {
+      return;
+    }
+    const { layers, canvasWidth, canvasHeight } = store.getState();
     setAiEditorLayers(layers);
     setAiCanvasWidth(canvasWidth);
     setAiCanvasHeight(canvasHeight);
     setAiGenerateSource("editor");
-    setEditorRightPanel("ai-generate");
+    setEditorRightPanel({ kind: "ai-generate", tabId });
   };
 
   const handleOpenAiGenerateFromGallery = () => {
@@ -463,14 +472,6 @@ export default function App() {
     }
   };
 
-  const handleSaveAiLayer = (dataUrl: string) => {
-    const img = new window.Image();
-    img.onload = () => {
-      useEditorStore.getState().addImageLayer(dataUrl, img.width, img.height);
-    };
-    img.src = dataUrl;
-  };
-
   const handleSaveAiImage = async (dataUrl: string) => {
     const { addThumbnail } = useGalleryStore.getState();
     await addThumbnail(dataUrl, "AI Generated");
@@ -480,11 +481,78 @@ export default function App() {
     "relative mx-1 flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background";
   const contentClassWithBottom = `${contentClass} mb-1`;
 
-  const editorThumbnail = editorTab
-    ? thumbnails.find((t) => t.id === editorTab.thumbnailId)
-    : null;
+  const editorAi = {
+    canvasWidth: aiCanvasWidth,
+    canvasHeight: aiCanvasHeight,
+    editorLayers: aiEditorLayers,
+    onClose: handleCloseAiGenerate,
+    onSaveAsImage: handleSaveAiImage,
+  };
 
-  const showGallery = page === "gallery" && !editorVisible;
+  // What a page tab shows. Home is not here: the gallery has its own pane
+  // that never unmounts.
+  const renderPage = (p: Page): ReactNode => {
+    switch (p) {
+      case "ai-generate":
+        return (
+          <GeminiImagePage
+            canvasHeight={aiCanvasHeight}
+            canvasWidth={aiCanvasWidth}
+            editorLayers={null}
+            fullPage
+            onClose={handleCloseAiGenerate}
+            onSaveAsImage={handleSaveAiImage}
+            onSaveAsLayer={undefined}
+            onSettings={() => openPageTab("settings")}
+            remixSourceUrl={remixSourceUrl ?? undefined}
+            remixTitle={remixTitle ?? undefined}
+          />
+        );
+      case "ai-projects":
+        return (
+          <div
+            className={contentClassWithBottom}
+            data-dialog-container="active"
+          >
+            {openAiProjectId ? (
+              <AiProjectPage
+                onClose={() => setOpenAiProjectId(null)}
+                onSettings={() => openPageTab("settings")}
+                projectId={openAiProjectId}
+              />
+            ) : (
+              <AiProjectsGallery
+                onOpenProject={(id) => setOpenAiProjectId(id)}
+              />
+            )}
+          </div>
+        );
+      case "explore":
+        return (
+          <ExplorePage
+            onClose={() => openPageTab("gallery")}
+            onRemix={handleRemix}
+            onSettings={() => openPageTab("settings")}
+          />
+        );
+      case "my-channel":
+        return (
+          <MyChannelPage
+            onClose={() => openPageTab("gallery")}
+            onRemix={handleRemix}
+            onSettings={() => openPageTab("settings")}
+          />
+        );
+      case "trash":
+        return <TrashPage onClose={() => openPageTab("gallery")} />;
+      case "archive":
+        return <ArchivePage onClose={() => openPageTab("gallery")} />;
+      case "settings":
+        return <SettingsPage onClose={() => openPageTab("gallery")} />;
+      default:
+        return null;
+    }
+  };
 
   return (
     <TooltipProvider>
@@ -511,14 +579,14 @@ export default function App() {
             onPageChange={goToPage}
           />
 
-          <div className="flex min-h-0 flex-1 overflow-hidden">
-            {/* Main content column — shrinks when the chat panel is open */}
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* Gallery — always mounted so scroll/state survives navigation */}
+          {/* Main content — shrinks when the chat panel is open. One pane per
+            tab on screen; a split shows several side by side. */}
+          <Workspace>
+            {/* Gallery — always mounted so scroll/state survives navigation */}
+            <WorkspacePane tabId={galleryTab?.id}>
               <div
                 className={contentClass}
                 data-dialog-container={showGallery ? "active" : undefined}
-                style={{ display: showGallery ? "flex" : "none" }}
               >
                 <Gallery
                   onAddVideoClick={() => setShowExtractor(true)}
@@ -529,144 +597,6 @@ export default function App() {
                   viewMode={viewMode}
                 />
               </div>
-
-              {/* Editor — stays mounted while a project tab exists; right panel for settings / AI */}
-              {editorTab && editorThumbnail && (
-                <div
-                  className="mx-1 mb-1 flex flex-1 overflow-hidden"
-                  style={{ display: editorVisible ? "flex" : "none" }}
-                >
-                  <div
-                    className="relative flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background"
-                    data-dialog-container={editorVisible ? "active" : undefined}
-                  >
-                    <Suspense fallback={<PageFallback bare />}>
-                      <ImageEditor
-                        onAiGenerate={handleOpenAiGenerate}
-                        onClose={() => openPageTab("gallery")}
-                        onExport={() => requestExportThumbnail(editorThumbnail)}
-                        onOpenSettings={() =>
-                          setEditorRightPanel((panel) =>
-                            panel === "settings" ? null : "settings"
-                          )
-                        }
-                        snapshot={editorTab.snapshot}
-                        tabId={editorTab.id}
-                        thumbnail={editorThumbnail}
-                      />
-                    </Suspense>
-                  </div>
-
-                  {editorRightPanel && (
-                    <ResizablePanel
-                      className="ml-1"
-                      defaultWidth={600}
-                      maxWidth={1100}
-                      minWidth={400}
-                      side="right"
-                    >
-                      <Suspense fallback={<PageFallback bare />}>
-                        {editorRightPanel === "settings" ? (
-                          <SettingsPage
-                            onClose={() => setEditorRightPanel(null)}
-                          />
-                        ) : (
-                          <div className="flex h-full flex-col overflow-hidden rounded-xl border-2 border-border bg-background">
-                            <GeminiImagePage
-                              canvasHeight={aiCanvasHeight}
-                              canvasWidth={aiCanvasWidth}
-                              editorLayers={aiEditorLayers}
-                              onClose={handleCloseAiGenerate}
-                              onSaveAsImage={handleSaveAiImage}
-                              onSaveAsLayer={handleSaveAiLayer}
-                              onSettings={() => setEditorRightPanel("settings")}
-                            />
-                          </div>
-                        )}
-                      </Suspense>
-                    </ResizablePanel>
-                  )}
-                </div>
-              )}
-
-              <Suspense fallback={<PageFallback />}>
-                {/* AI Generate — full page from gallery or remix */}
-                {page === "ai-generate" &&
-                  (aiGenerateSource === "gallery" ||
-                    aiGenerateSource === "remix") && (
-                    <GeminiImagePage
-                      canvasHeight={aiCanvasHeight}
-                      canvasWidth={aiCanvasWidth}
-                      editorLayers={null}
-                      fullPage
-                      onClose={handleCloseAiGenerate}
-                      onSaveAsImage={handleSaveAiImage}
-                      onSaveAsLayer={undefined}
-                      onSettings={() => openPageTab("settings")}
-                      remixSourceUrl={remixSourceUrl ?? undefined}
-                      remixTitle={remixTitle ?? undefined}
-                    />
-                  )}
-
-                {/* AI Projects */}
-                {page === "ai-projects" &&
-                  !editorVisible &&
-                  (openAiProjectId ? (
-                    <div
-                      className={contentClassWithBottom}
-                      data-dialog-container="active"
-                    >
-                      <AiProjectPage
-                        onClose={() => setOpenAiProjectId(null)}
-                        onSettings={() => openPageTab("settings")}
-                        projectId={openAiProjectId}
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      className={contentClassWithBottom}
-                      data-dialog-container="active"
-                    >
-                      <AiProjectsGallery
-                        onOpenProject={(id) => setOpenAiProjectId(id)}
-                      />
-                    </div>
-                  ))}
-
-                {/* Explore */}
-                {page === "explore" && !editorVisible && (
-                  <ExplorePage
-                    onClose={() => openPageTab("gallery")}
-                    onRemix={handleRemix}
-                    onSettings={() => openPageTab("settings")}
-                  />
-                )}
-
-                {/* My Channel */}
-                {page === "my-channel" && !editorVisible && (
-                  <MyChannelPage
-                    onClose={() => openPageTab("gallery")}
-                    onRemix={handleRemix}
-                    onSettings={() => openPageTab("settings")}
-                  />
-                )}
-
-                {/* Trash */}
-                {page === "trash" && !editorVisible && (
-                  <TrashPage onClose={() => openPageTab("gallery")} />
-                )}
-
-                {/* Archive */}
-                {page === "archive" && !editorVisible && (
-                  <ArchivePage onClose={() => openPageTab("gallery")} />
-                )}
-
-                {/* Settings */}
-                {page === "settings" && !editorVisible && (
-                  <SettingsPage onClose={() => openPageTab("gallery")} />
-                )}
-              </Suspense>
-
               {showGallery && (
                 <div className="mx-1 mb-1">
                   <BottomToolbar
@@ -682,8 +612,66 @@ export default function App() {
                   />
                 </div>
               )}
-            </div>
-          </div>
+            </WorkspacePane>
+
+            {/* Image editors: one per image tab, each stays mounted while
+              its tab is open; right panel for settings / AI */}
+            {imageTabs.map((tab) => {
+              const thumbnail = thumbnails.find(
+                (t) => t.id === tab.thumbnailId
+              );
+              return thumbnail && mountedImageTabs.has(tab.id) ? (
+                <ImageTabPane
+                  ai={editorAi}
+                  key={tab.id}
+                  onAiGenerate={handleOpenAiGenerate}
+                  onClose={() => openPageTab("gallery")}
+                  onExport={requestExportThumbnail}
+                  onRightPanelChange={setEditorRightPanel}
+                  rightPanel={
+                    editorRightPanel?.tabId === tab.id
+                      ? editorRightPanel.kind
+                      : null
+                  }
+                  tab={tab}
+                  thumbnail={thumbnail}
+                  visible={shownTabIds.includes(tab.id)}
+                />
+              ) : null;
+            })}
+
+            {/* Video editors: each stays mounted while its tab is open */}
+            {tabs.map((tab) =>
+              tab.kind === "video" ? (
+                <WorkspacePane key={tab.id} tabId={tab.id}>
+                  <Suspense
+                    fallback={
+                      shownTabIds.includes(tab.id) ? <PageFallback /> : null
+                    }
+                  >
+                    <VideoTabPane
+                      isActive={tab.id === activeTabId}
+                      isVisible={shownTabIds.includes(tab.id)}
+                      tab={tab}
+                    />
+                  </Suspense>
+                </WorkspacePane>
+              ) : null
+            )}
+
+            {/* Every other page loads when its tab comes on screen */}
+            {tabs.map((tab) =>
+              tab.kind === "page" &&
+              tab.page !== "gallery" &&
+              shownTabIds.includes(tab.id) ? (
+                <WorkspacePane key={tab.id} tabId={tab.id}>
+                  <Suspense fallback={<PageFallback />}>
+                    {renderPage(tab.page)}
+                  </Suspense>
+                </WorkspacePane>
+              ) : null
+            )}
+          </Workspace>
 
           <Suspense fallback={null}>
             {showExtractor && (
@@ -691,9 +679,16 @@ export default function App() {
             )}
             {exportingThumbnail && (
               <ExportDialog
-                onClose={() => setExportingThumbnail(null)}
+                liveEditor={
+                  exportingFromTabId
+                    ? peekEditorStore(exportingFromTabId)
+                    : undefined
+                }
+                onClose={() => {
+                  setExportingThumbnail(null);
+                  setExportingFromTabId(null);
+                }}
                 thumbnail={exportingThumbnail}
-                useCurrentEditorState={editorVisible}
               />
             )}
             {exportingThumbnails.length > 0 && (
@@ -718,76 +713,26 @@ export default function App() {
             onOpenChange={setNewProjectOpen}
             open={newProjectOpen}
           />
-          <Dialog
+          <NewFolderDialog
+            onCreate={(name, color) =>
+              useFolderStore.getState().createFolder(name, color)
+            }
             onOpenChange={(open) => {
               open ? sounds.dialogOpen() : sounds.dialogClose();
               setNewFolderOpen(open);
-              if (!open) {
-                setNewFolderName("");
-                setNewFolderColor(null);
-              }
             }}
             open={newFolderOpen}
-          >
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>New Folder</DialogTitle>
-              </DialogHeader>
-              <Input
-                autoFocus
-                onChange={(e) => setNewFolderName(e.target.value)}
-                onKeyDown={async (e) => {
-                  if (e.key === "Enter" && newFolderName.trim()) {
-                    await useFolderStore
-                      .getState()
-                      .createFolder(newFolderName.trim(), newFolderColor);
-                    sileo.success({
-                      title: `Folder "${newFolderName.trim()}" created`,
-                    });
-                    setNewFolderName("");
-                    setNewFolderColor(null);
-                    setNewFolderOpen(false);
-                  }
-                }}
-                placeholder="Folder name"
-                value={newFolderName}
-              />
-              <FolderColorPicker
-                onChange={setNewFolderColor}
-                value={newFolderColor}
-              />
-              <DialogFooter>
-                <DialogClose
-                  render={<Button onClick={sounds.click} variant="ghost" />}
-                >
-                  Cancel
-                </DialogClose>
-                <Button
-                  disabled={!newFolderName.trim()}
-                  onClick={async () => {
-                    if (!newFolderName.trim()) return;
-                    sounds.success();
-                    await useFolderStore
-                      .getState()
-                      .createFolder(newFolderName.trim(), newFolderColor);
-                    sileo.success({
-                      title: `Folder "${newFolderName.trim()}" created`,
-                    });
-                    setNewFolderName("");
-                    setNewFolderColor(null);
-                    setNewFolderOpen(false);
-                  }}
-                >
-                  Create
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+            title="New Folder"
+          />
           <CommandPalette
             onAddVideo={() => setShowExtractor(true)}
             onAiGenerate={handleOpenAiGenerateFromGallery}
+            onImportVideo={() => {
+              importVideoFromDisk().catch(() => undefined);
+            }}
             onNewFolder={() => setNewFolderOpen(true)}
             onNewProject={() => setNewProjectOpen(true)}
+            onNewRecording={openRecorder}
             onOpenChange={setCommandOpen}
             onPageChange={goToPage}
             open={commandOpen}
@@ -798,6 +743,8 @@ export default function App() {
           <UpdateChecker />
           <VersionGateModal />
           <WindowBoundsManager />
+          <AgentPermissionPrompt />
+          <StudioHost />
         </div>
         <Sidebar
           className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"

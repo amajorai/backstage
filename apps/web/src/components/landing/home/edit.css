@@ -1,0 +1,31 @@
+/* ── Edit demo: live background, padding, corners and zoom ────────────── */
+.bh-dr {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+}
+.bh-dr-zoom {
+  transform-origin: 88% 19%;
+  transition: transform 0.9s var(--ease);
+}
+.bh-dr-zoom[data-zoomed] {
+  transform: scale(1.9);
+}
+@media (max-width: 900px) {
+  .bh-dr {
+    grid-template-columns: 1fr;
+  }
+  .bh-dr .bh-app-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-left: 0;
+    border-top: 1px solid var(--app-line);
+  }
+  .bh-dr .bh-app-panel section:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 560px) {
+  .bh-dr .bh-app-panel {
+    grid-template-columns: 1fr;
+  }
+}

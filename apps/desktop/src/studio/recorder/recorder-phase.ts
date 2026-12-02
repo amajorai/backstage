@@ -31,6 +31,8 @@ export type RecorderEvent =
   | "finished"
   /** The session was thrown away during recording. */
   | "discard"
+  /** The take was thrown away to record again with the same setup. */
+  | "restart"
   | "fail";
 
 const TRANSITIONS: Record<
@@ -47,6 +49,7 @@ const TRANSITIONS: Record<
   stop: { from: ["recording", "paused"], to: "finishing" },
   finished: { from: ["finishing"], to: "idle" },
   discard: { from: ["recording", "paused"], to: "idle" },
+  restart: { from: ["recording", "paused"], to: "setup" },
   fail: {
     from: ["setup", "countdown", "recording", "paused", "finishing"],
     to: "error",
@@ -72,6 +75,16 @@ export const hasSession = (phase: RecorderPhase): boolean =>
 /** True while the recording bar must be on screen. */
 export const showsRecordingBar = (phase: RecorderPhase): boolean =>
   phase === "recording" || phase === "paused" || phase === "finishing";
+
+/**
+ * True when the record dialog must come up for this phase change: a
+ * countdown that began without it (Restart on the recording bar) shows in
+ * the dialog, where Escape cancels it.
+ */
+export const opensRecorderDialog = (
+  before: RecorderPhase,
+  after: RecorderPhase
+): boolean => after === "countdown" && before !== "countdown";
 
 /**
  * What a native status means for the recorder phase. The native side can

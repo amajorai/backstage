@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { TitleBar } from "@/components/TitleBar";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
-import { useEditorStore } from "@/stores/use-editor-store";
+import { useEditorStore } from "@/stores/editor-store-context";
 import { ToolOptionsBar } from "./ToolOptionsBar";
 
 interface EditorHeaderProps {
@@ -24,9 +24,6 @@ interface EditorHeaderProps {
 
 export function EditorHeader({
   projectName,
-  hasUnsavedChanges,
-  onClose,
-  onShowConfirmClose,
   onNameChange,
   onOpenSettings,
 }: EditorHeaderProps) {
@@ -41,15 +38,6 @@ export function EditorHeader({
       nameInputRef.current.style.width = `${measureRef.current.scrollWidth}px`;
     }
   }, [editValue, isEditingName]);
-
-  const handleBack = () => {
-    sounds.click();
-    if (hasUnsavedChanges) {
-      onShowConfirmClose();
-    } else {
-      onClose();
-    }
-  };
 
   return (
     <TitleBar
