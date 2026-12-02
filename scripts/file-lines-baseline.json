@@ -17,7 +17,7 @@
   "apps/desktop/src/components/editor/layer-renderers.tsx": 827,
   "apps/desktop/src/components/editor/LayersPanel.tsx": 989,
   "apps/desktop/src/components/editor/TabBar.tsx": 1089,
-  "apps/desktop/src/components/ExportDialog.tsx": 1484,
+  "apps/desktop/src/components/ExportDialog.tsx": 1274,
   "apps/desktop/src/components/GeminiImagePage.tsx": 1430,
   "apps/desktop/src/components/ImageEditor.tsx": 2185,
   "apps/desktop/src/components/OnboardingPage.tsx": 1466,

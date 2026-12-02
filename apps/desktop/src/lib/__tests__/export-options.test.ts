@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  currentPageScopeLabel,
+  effectiveLayerScope,
   formatPageSelection,
   getOutputSize,
   getResolutionPresets,
+  layerScopePage,
   parsePageRange,
   selectLayers,
   selectPageIndices,
@@ -177,5 +180,25 @@ describe("page and layer scope", () => {
       "bg",
       "title",
     ]);
+  });
+  test("Layer Export applies to the one page an export covers", () => {
+    // Three pages: the layer list of page 1 says nothing about pages 2 and 3
+    expect(layerScopePage(selectPageIndices("all", 3, 0, []))).toBeNull();
+    expect(layerScopePage(selectPageIndices("current", 3, 2, []))).toBe(2);
+    expect(layerScopePage(selectPageIndices("custom", 3, 0, [1]))).toBe(1);
+    expect(layerScopePage(selectPageIndices("custom", 3, 0, [0, 2]))).toBeNull();
+    expect(layerScopePage([])).toBeNull();
+  });
+
+  test("several pages export every layer whatever was picked before", () => {
+    expect(effectiveLayerScope("single", null)).toBe("composite");
+    expect(effectiveLayerScope("select", null)).toBe("composite");
+    expect(effectiveLayerScope("single", 1)).toBe("single");
+    expect(effectiveLayerScope("composite", 0)).toBe("composite");
+  });
+
+  test("the current page scope names the page, the cover is page 1", () => {
+    expect(currentPageScopeLabel(0)).toBe("Current (Cover)");
+    expect(currentPageScopeLabel(2)).toBe("Current (page 3)");
   });
 });
