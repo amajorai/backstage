@@ -136,6 +136,14 @@ const audioPeaks = async (path: string, buckets: number): Promise<number[]> => {
   return peaks;
 };
 
+type ExtraHandler = (
+  cmd: string,
+  record: Record<string, unknown>
+) => Promise<{ value: unknown } | undefined>;
+
+// The whole-app page (app.html) answers more commands; see app-mocks.ts.
+let extraHandler: ExtraHandler | undefined;
+
 const handle = async (
   cmd: string,
   args: unknown,
@@ -143,6 +151,10 @@ const handle = async (
 ): Promise<unknown> => {
   state.calls.push({ cmd, at: Date.now() });
   const record = (args ?? {}) as Record<string, unknown>;
+  const extra = await extraHandler?.(cmd, record);
+  if (extra) {
+    return extra.value;
+  }
   switch (cmd) {
     case "plugin:path|join":
       return normalize((record.paths as string[]).join("/"));
@@ -202,7 +214,8 @@ const handle = async (
   return null;
 };
 
-export const installTauriMocks = (): void => {
+export const installTauriMocks = (extra?: ExtraHandler): void => {
+  extraHandler = extra;
   mockWindows("main");
   mockIPC(() => null, { shouldMockEvents: true });
   const internals = (
