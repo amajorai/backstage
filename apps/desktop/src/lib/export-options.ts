@@ -208,9 +208,14 @@ export const effectiveLayerScope = (
   layerPage: number | null
 ): LayerScope => (layerPage === null ? "composite" : scope);
 
-/** Label of the "current page" export scope: the cover is page 1. */
+/**
+ * Label of the "current page" export scope, next to "All pages" and "Custom
+ * range": the cover is page 1.
+ */
 export const currentPageScopeLabel = (currentPageIndex: number): string =>
-  currentPageIndex <= 0 ? "Current (Cover)" : `Current (page ${currentPageIndex + 1})`;
+  currentPageIndex <= 0
+    ? "Current page (cover)"
+    : `Current page (${currentPageIndex + 1})`;
 
 /** The layers of a page the "Layer Export" choice keeps, in stack order. */
 export const selectLayers = <T>(

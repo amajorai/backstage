@@ -186,7 +186,9 @@ describe("page and layer scope", () => {
     expect(layerScopePage(selectPageIndices("all", 3, 0, []))).toBeNull();
     expect(layerScopePage(selectPageIndices("current", 3, 2, []))).toBe(2);
     expect(layerScopePage(selectPageIndices("custom", 3, 0, [1]))).toBe(1);
-    expect(layerScopePage(selectPageIndices("custom", 3, 0, [0, 2]))).toBeNull();
+    expect(
+      layerScopePage(selectPageIndices("custom", 3, 0, [0, 2]))
+    ).toBeNull();
     expect(layerScopePage([])).toBeNull();
   });
 
@@ -197,8 +199,8 @@ describe("page and layer scope", () => {
     expect(effectiveLayerScope("composite", 0)).toBe("composite");
   });
 
-  test("the current page scope names the page, the cover is page 1", () => {
-    expect(currentPageScopeLabel(0)).toBe("Current (Cover)");
-    expect(currentPageScopeLabel(2)).toBe("Current (page 3)");
+  test("the current page scope reads as a phrase: cover for page 1, else its number", () => {
+    expect(currentPageScopeLabel(0)).toBe("Current page (cover)");
+    expect(currentPageScopeLabel(2)).toBe("Current page (3)");
   });
 });

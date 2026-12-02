@@ -25,8 +25,8 @@ import {
   type UpscaleScale,
 } from "@/components/export-upscale-options";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
-import { fileInFolder, pagePath, safeFileStem } from "@/lib/export-file-name";
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
+import { fileInFolder, pagePath, safeFileStem } from "@/lib/export-file-name";
 import {
   ANIMATED_FORMATS,
   currentPageScopeLabel,
@@ -347,7 +347,7 @@ export function ExportDialog({
       const toastId = isSingleFile
         ? sileo.show({ title: "Exporting...", type: "loading", duration: null })
         : sileo.show({
-            title: `Exporting ${indicesToExport.length} slides...`,
+            title: `Exporting ${indicesToExport.length} pages...`,
             type: "loading",
             duration: null,
           });
@@ -474,7 +474,7 @@ export function ExportDialog({
       sileo.success({
         title: isSingleFile
           ? "Export successful"
-          : `Successfully exported ${indicesToExport.length} slides`,
+          : `Successfully exported ${indicesToExport.length} pages`,
         id: toastId,
       } as any);
       onClose();
@@ -905,7 +905,10 @@ export function ExportDialog({
           layers={pages?.[currentPageIndex]?.layers ?? null}
           loading={isLoadingImage}
           size={originalDimensions}
-          transparent={wantsTransparentBackground(format, transparentBackground)}
+          transparent={wantsTransparentBackground(
+            format,
+            transparentBackground
+          )}
         />
       )}
 
@@ -916,7 +919,7 @@ export function ExportDialog({
             <div>
               <h3 className="font-medium text-sm">Export Scope</h3>
               <p className="text-muted-foreground text-xs">
-                {pages.length} slides detected
+                {pages.length} pages
               </p>
             </div>
           </div>
@@ -949,7 +952,7 @@ export function ExportDialog({
                 className="cursor-pointer font-normal text-xs"
                 htmlFor="scope-all"
               >
-                All Slides
+                All pages
               </Label>
             </div>
             <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
@@ -958,7 +961,7 @@ export function ExportDialog({
                 className="cursor-pointer font-normal text-xs"
                 htmlFor="scope-custom"
               >
-                Custom Range
+                Custom range
               </Label>
             </div>
           </RadioGroup>
