@@ -13,8 +13,7 @@
 }
 
 .ac-title {
-  font-size: clamp(2.8rem, 6.4vw, 5.2rem);
-  color: var(--cream);
+  font-size: clamp(2.6rem, 5.6vw, 4.6rem);
 }
 
 /* A filled secondary button, for pages that keep borders out. */
@@ -27,26 +26,10 @@
   background: color-mix(in oklab, currentColor 17%, transparent);
 }
 
-/* The box office has no velvet behind the header, so the header reads in
-   the page's own ink until it scrolls. */
-body:has(.ac-stage) .bh-nav:not([data-scrolled]) {
-  color: var(--fg);
-}
-body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
-  background: var(--velvet);
-  color: #fff6ea;
-}
-
-/* ── Box office: a velvet window and the counter beside it ────────────── */
+/* ── Box office: a yellow window and the counter beside it ────────────── */
 .ac-stage {
   padding: clamp(112px, 15svh, 150px) 0 clamp(72px, 9vw, 120px);
-  background:
-    radial-gradient(
-      60% 50% at 30% 0%,
-      color-mix(in oklab, var(--velvet) 16%, transparent),
-      transparent 70%
-    ),
-    var(--bg);
+  background: var(--bg);
 }
 .ac-box {
   display: grid;
@@ -55,38 +38,29 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
   border-radius: 24px;
   overflow: hidden;
   background: var(--bg-2);
-  box-shadow: 0 40px 80px -44px rgb(40 6 12 / 0.7);
 }
 .ac-window {
-  --arch: 132px;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   padding: clamp(28px, 4vw, 48px);
-  padding-top: calc(22px + var(--arch) + 32px);
-  isolation: isolate;
+  background: var(--c-yellow);
+  color: var(--c-ink);
 }
-/* The window's arch and its brass grille, drawn over the velvet, with its
-   own room above the words. */
-.ac-window::before {
-  content: "";
-  position: absolute;
-  inset: 22px 22px auto;
-  height: var(--arch);
-  z-index: -1;
-  border-radius: 999px 999px 18px 18px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 26px,
-      rgb(233 179 71 / 0.38) 26px 29px
-    ),
-    radial-gradient(
-      80% 90% at 50% 0%,
-      rgb(255 230 190 / 0.22),
-      rgb(20 0 4 / 0.35)
-    );
+.ac-window .ac-title {
+  color: var(--c-ink);
+}
+.ac-window .bh-eyebrow {
+  color: rgb(28 26 26 / 0.66);
+}
+.ac-window .ac-blurb {
+  color: rgb(28 26 26 / 0.74);
+}
+/* Two of the cast wait by the box office window. */
+.ac-cast {
+  height: clamp(150px, 16vw, 200px);
+  margin: 0 0 auto;
 }
 .ac-blurb {
   max-width: 26em;
@@ -128,7 +102,7 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
 .ac-field input:focus-visible {
   outline: none;
   background: var(--bg-2);
-  box-shadow: 0 0 0 2px var(--brass);
+  box-shadow: 0 0 0 2px var(--fg);
 }
 .ac-field input[aria-invalid] {
   box-shadow: 0 0 0 2px var(--accent);
@@ -167,8 +141,8 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
     grid-template-columns: 1fr;
     min-height: 0;
   }
-  .ac-window {
-    --arch: 96px;
+  .ac-cast {
+    height: 130px;
   }
 }
 
@@ -180,15 +154,7 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
   padding: clamp(128px, 18svh, 176px) 0 clamp(72px, 9vw, 120px);
 }
 .ac-opening-spot {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(
-    38% 80% at 74% -10%,
-    rgb(255 236 200 / 0.28),
-    rgb(255 236 200 / 0.05) 60%,
-    transparent 80%
-  );
+  display: none;
 }
 .ac-opening-grid {
   display: grid;
@@ -248,9 +214,6 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
   width: 56px;
   height: 56px;
   margin: 8px 0 4px;
-  border-radius: 14px;
-  background: var(--velvet);
-  color: var(--cream);
 }
 .ac-ticket-main strong {
   font-size: 2.6rem;
@@ -381,7 +344,7 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
   background:
     radial-gradient(
       80% 120% at 100% 0%,
-      color-mix(in oklab, var(--brass) 22%, transparent),
+      color-mix(in oklab, var(--c-yellow) 30%, transparent),
       transparent 70%
     ),
     var(--bg-2);
@@ -422,7 +385,7 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
   font-weight: 600;
 }
 
-/* A stage light switch: brass when on. */
+/* A switch: green when on. */
 .ac-switch-toggle {
   position: relative;
   flex: none;
@@ -447,7 +410,7 @@ body:has(.ac-stage) .bh-nav:not([data-scrolled]) .bh-nav-cta {
   transition: transform 0.3s var(--ease);
 }
 .ac-switch-toggle[aria-checked="true"] {
-  background: var(--brass);
+  background: var(--c-green);
 }
 .ac-switch-toggle[aria-checked="true"] span {
   transform: translateX(22px);

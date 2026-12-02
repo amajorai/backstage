@@ -103,16 +103,19 @@ function ThumbWall() {
 export function DesignSection() {
   return (
     <Feature
+      cast="frame"
       demo={<ThumbWall />}
       eyebrow="Design"
       hint="Type your own title. Every template follows."
       id="design"
       lead="Pull a frame from your video, cut yourself out of the background on your own device, and set the title. Start from a template or a blank canvas."
+      number="03"
       points={[
         "Layers you can group, lock and align",
         "Background removal that runs on your device",
-        "Export PNG, JPEG and WebP",
+        "Export PNG, JPEG, WebP, PDF and SVG, up to 3x",
       ]}
+      tint="var(--c-blue)"
       title="Then make the thumbnail."
       wide
     />

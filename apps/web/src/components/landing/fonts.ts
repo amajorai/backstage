@@ -1,17 +1,10 @@
-import { Barlow_Condensed, Fraunces, Instrument_Sans } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 
-const display = Fraunces({
+// Headlines: a grotesk with some character, set large and tight.
+const display = Bricolage_Grotesque({
   subsets: ["latin"],
-  style: ["normal", "italic"],
-  axes: ["SOFT", "WONK", "opsz"],
+  axes: ["opsz", "wdth"],
   variable: "--font-bs-display",
-  display: "swap",
-});
-
-const label = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-bs-label",
   display: "swap",
 });
 
@@ -21,5 +14,5 @@ const body = Instrument_Sans({
   display: "swap",
 });
 
-/** Class names that load the three Backstage typefaces as CSS variables. */
-export const stageFonts = `${display.variable} ${label.variable} ${body.variable}`;
+/** Class names that load the Backstage typefaces as CSS variables. */
+export const stageFonts = `${display.variable} ${body.variable}`;

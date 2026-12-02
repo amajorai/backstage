@@ -1,4 +1,4 @@
-/* ── Curtain call: the leads bow on the lip of the stage ──────────────── */
+/* ── Curtain call: the leads take a bow in the head ───────────────────── */
 .cr-line {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -11,20 +11,6 @@
 .cr-bow {
   position: relative;
 }
-/* A pool of light on the boards under each bow. */
-.cr-bow::after {
-  content: "";
-  position: absolute;
-  inset: auto 8% -34px;
-  height: 40px;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    rgb(255 232 190 / 0.35),
-    transparent
-  );
-  pointer-events: none;
-}
 .cr-bow-card {
   position: relative;
   z-index: 1;
@@ -33,11 +19,10 @@
   gap: 6px;
   min-height: 100%;
   padding: 20px 18px 22px;
-  border-radius: 14px;
-  color: #2a1013;
-  background: var(--cream);
+  border-radius: 18px;
+  color: var(--fg);
+  background: var(--bg);
   text-decoration: none;
-  box-shadow: 0 26px 44px -26px rgb(20 0 4 / 0.8);
   transition: transform 0.45s var(--ease);
 }
 .cr-bow-card:hover {
@@ -49,19 +34,16 @@
   letter-spacing: 0.05em;
 }
 .cr-bow-name {
-  font-family: var(--font-bs-display), Georgia, serif;
-  font-weight: 720;
-  font-variation-settings:
-    "SOFT" 60,
-    "opsz" 72;
+  font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
+  font-weight: 650;
   font-size: 1.32rem;
   line-height: 1.05;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
 }
 .cr-bow-by {
   margin-top: auto;
   padding-top: 8px;
-  color: rgb(42 16 19 / 0.66);
+  color: var(--fg-3);
   font-size: 0.9rem;
 }
 /* The bow: each card dips once in turn as the page opens. */
@@ -101,7 +83,7 @@
   max-width: 14em;
 }
 
-/* The leads, one paper card each, with the license on a velvet tag. */
+/* The leads, one card each, with the license on a red tag. */
 .cr-lead-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -155,8 +137,8 @@
 .cr-lead-foot .cr-license {
   padding: 6px 12px;
   border-radius: 999px;
-  background: var(--velvet);
-  color: var(--cream);
+  background: var(--velvet-deep);
+  color: #fff;
   text-decoration: none;
 }
 @media (max-width: 760px) {

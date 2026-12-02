@@ -114,17 +114,19 @@ function AgentRun() {
 export function AgentsSection() {
   return (
     <Feature
-      backdrop="Midnight"
+      cast="bot"
       demo={<AgentRun />}
       eyebrow="Agents"
       flip
       id="agents"
       lead="Claude Code, the Claude Agent SDK and Ryu connect to Backstage on your own machine and get the same tools you have. Ask for the boring parts in plain words."
+      number="04"
       points={[
         "A local connection, protected by a token",
         "Recording, editing, image editing and export as tools",
         "Your own AI key, with no credits meter",
       ]}
+      tint="var(--c-green)"
       title="Hand the busywork to an agent."
     />
   );

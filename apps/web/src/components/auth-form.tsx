@@ -9,6 +9,7 @@ import {
   error as playError,
   success as playSuccess,
 } from "@/lib/sounds";
+import { type Placement, Scene } from "./landing/site/cast";
 import Loader from "./loader";
 
 /** One input of an auth form: its value key, label, input type and rule. */
@@ -59,6 +60,14 @@ interface AuthFormProps<Name extends string> {
   title: ReactNode;
 }
 
+// Rec and Bot wait by the box office window, with a few props.
+const BOX_OFFICE: Placement[] = [
+  { name: "rec", size: "clamp(88px, 9vw, 120px)", x: 30, y: 52, rot: -5 },
+  { name: "bot", size: "clamp(70px, 7vw, 96px)", x: 62, y: 60, delay: 0.8 },
+  { name: "play", size: "40px", x: 84, y: 26, rot: 12, delay: 1.4 },
+  { name: "dot", size: "22px", x: 8, y: 20, delay: 0.4 },
+];
+
 /**
  * The sign in and sign up page: a box office window with the title, and the
  * counter with a form of `fields`, validated on submit by their rules. Then
@@ -107,7 +116,8 @@ export function AuthForm<Name extends string>({
   return (
     <section className="ac-stage">
       <div className="bh-wrap ac-box">
-        <div className="ac-window bh-velvet bh-on-velvet">
+        <div className="ac-window">
+          <Scene className="ac-cast" items={BOX_OFFICE} />
           <span className="bh-eyebrow">Box office</span>
           <h1 className="bh-display ac-title">{title}</h1>
           <p className="ac-blurb">{blurb}</p>

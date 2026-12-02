@@ -212,17 +212,19 @@ function Recorder() {
 export function RecordSection() {
   return (
     <Feature
-      backdrop="Brass"
+      cast="rec"
       demo={<Recorder />}
       eyebrow="Record"
       hint="Press Start recording to try it."
       id="record"
       lead="Pick a screen, a window or a region. Add your camera and microphone, press Start, and the take lands in your gallery ready to edit."
+      number="01"
       points={[
         "Screen, window or any region",
         "Camera bubble and microphone",
         "Every click is tracked for automatic zooms later",
       ]}
+      tint="var(--c-red)"
       title="Record the take."
     />
   );

@@ -5,7 +5,7 @@ import { click as playClick } from "@/lib/sounds";
 
 const STEPS = [
   {
-    title: "Walk in",
+    title: "Open it",
     body: "Run the file you downloaded and open Backstage. The app is free to use.",
   },
   {
@@ -14,7 +14,7 @@ const STEPS = [
   },
   {
     title: "Keep it for good",
-    body: `Look around for as long as you like. A ticket is $${PRICE} once, and it is yours to keep.`,
+    body: `Look around for as long as you like. A license is $${PRICE} once, and it is yours to keep.`,
   },
 ] as const;
 
@@ -23,9 +23,8 @@ export function FirstNight() {
   return (
     <section className="bh-section sd-first">
       <div className="bh-wrap">
-        <span className="bh-eyebrow">First night</span>
         <h2 className="bh-display bh-h2">
-          Three steps to <em>your first show.</em>
+          Then three steps. <em>From download to your first video.</em>
         </h2>
         <ol className="sd-steps">
           {STEPS.map((step, index) => (
@@ -41,18 +40,13 @@ export function FirstNight() {
         <div className="bh-cta-row">
           <Link
             className="bh-btn"
-            data-look="velvet"
+            data-look="ink"
             href="/#pricing"
             onClick={playClick}
           >
-            Get your ticket for ${PRICE}
+            Buy for ${PRICE}
           </Link>
-          <Link
-            className="bh-btn"
-            data-look="line"
-            href="/"
-            onClick={playClick}
-          >
+          <Link className="bh-btn" href="/" onClick={playClick}>
             See what it does
           </Link>
         </div>

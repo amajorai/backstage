@@ -1,108 +1,119 @@
-/* ── Pricing: a velvet ticket ─────────────────────────────────────────── */
+/* ── Pricing: one soft card and a yellow panel with the ways in ───────── */
 .bh-pricing-head {
-  margin-bottom: 48px;
+  margin-bottom: clamp(36px, 4.4vw, 56px);
 }
-.bh-ticket {
-  --notch: 16px;
+.bh-price {
   display: grid;
-  grid-template-columns: 1fr minmax(260px, 0.42fr);
-  border-radius: 22px;
-  box-shadow: 0 40px 80px -40px rgb(60 0 12 / 0.7);
-  mask:
-    radial-gradient(
-      circle var(--notch) at calc(100% - var(--stub)) 0,
-      #0000 98%,
-      #000
-    )
-    top / 100% 51% no-repeat,
-    radial-gradient(
-      circle var(--notch) at calc(100% - var(--stub)) 100%,
-      #0000 98%,
-      #000
-    )
-    bottom / 100% 51% no-repeat;
-  --stub: max(260px, 29.6%);
+  grid-template-columns: 1fr minmax(280px, 0.44fr);
+  gap: 12px;
+  padding: 12px;
+  border-radius: 30px;
+  background: var(--bg-2);
 }
-.bh-ticket-main {
-  padding: clamp(28px, 4vw, 52px);
+.bh-price-main {
+  padding: clamp(18px, 3vw, 40px);
 }
-.bh-ticket-main .bh-eyebrow {
+.bh-price-name {
   margin: 0;
-  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--fg-2);
 }
-.bh-ticket-price {
+.bh-price-tag {
   display: flex;
   align-items: flex-end;
-  gap: 18px;
-  margin: 10px 0 30px;
+  gap: 16px;
+  margin: 8px 0 32px;
 }
-.bh-ticket-price .bh-display {
-  font-size: clamp(5rem, 11vw, 9rem);
-  line-height: 0.8;
+.bh-price-tag .bh-display {
+  font-size: clamp(4.6rem, 9vw, 7.4rem);
+  line-height: 0.82;
 }
-.bh-ticket-was {
+.bh-price-was {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-bottom: 6px;
-  color: var(--fg-2);
+  padding-bottom: 4px;
+  color: var(--fg-3);
+  font-weight: 550;
 }
-.bh-ticket-was s {
-  font-size: 1.5rem;
-  font-weight: 600;
+.bh-price-was s {
+  font-size: 1.4rem;
+  font-weight: 650;
 }
-.bh-ticket-list {
+.bh-price-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px 28px;
+  gap: 14px 28px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.bh-ticket-list li {
+.bh-price-list li {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   font-weight: 550;
+  line-height: 1.4;
 }
-.bh-ticket-list li::before {
+.bh-price-list li::before {
   content: "";
   flex: none;
-  width: 14px;
-  height: 8px;
-  margin-top: 6px;
-  border: solid var(--accent);
-  border-width: 0 0 2.5px 2.5px;
-  transform: rotate(-45deg);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.4l2.6 2.6L14 7.4' fill='none' stroke='%231c1a1a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat,
+    var(--c-green);
 }
-.bh-ticket-stub {
+.bh-price-list li:nth-child(3n + 2)::before {
+  background-color: var(--c-yellow);
+}
+.bh-price-list li:nth-child(3n)::before {
+  background-color: var(--c-pink);
+}
+.bh-price-side {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-  padding: 36px clamp(24px, 3vw, 40px);
-  border-left: 2px dashed var(--line);
-  background: rgb(40 0 8 / 0.25);
+  justify-content: flex-end;
+  gap: 10px;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 22px;
+  background: var(--c-yellow);
+  color: var(--c-ink);
 }
-.bh-ticket-stub .bh-cta-row {
-  flex-direction: column;
-  gap: 12px;
+.bh-price-side .bh-btn[data-look="ink"] {
+  background: var(--c-ink);
+  color: #fff;
 }
-.bh-ticket-stub small {
+.bh-price-try {
+  background: rgb(255 255 255 / 0.55);
+  color: var(--c-ink);
+}
+.bh-price-try:hover {
+  background: rgb(255 255 255 / 0.8);
+}
+.bh-price-side small {
   margin-top: 6px;
-  color: var(--fg-3);
   font-size: 0.85rem;
   line-height: 1.45;
+  opacity: 0.7;
+}
+.bh-price-cast {
+  align-self: center;
+  margin: 0 0 auto;
+  padding-bottom: 20px;
+  --s: clamp(110px, 10vw, 140px);
+  rotate: 7deg;
 }
 @media (max-width: 900px) {
-  .bh-ticket {
+  .bh-price {
     grid-template-columns: 1fr;
-    mask: none;
   }
-  .bh-ticket-stub {
-    border-left: 0;
-    border-top: 2px dashed var(--line);
+  .bh-price-side {
+    padding-top: 64px;
   }
-  .bh-ticket-list {
+  .bh-price-list {
     grid-template-columns: 1fr;
   }
 }

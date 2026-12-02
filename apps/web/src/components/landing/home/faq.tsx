@@ -17,7 +17,9 @@ export function Faq() {
     <section className="bh-section" id="faq">
       <div className="bh-wrap bh-faq">
         <Reveal>
-          <h2 className="bh-display bh-h2">Questions.</h2>
+          <h2 className="bh-display bh-h2">
+            Questions, <em>answered.</em>
+          </h2>
         </Reveal>
         <div className="bh-faq-list">
           {FAQ_ITEMS.map((item, i) => {

@@ -42,7 +42,7 @@ function Sheet({
           <PlatformIcon id={platform.id} />
         </span>
         <div>
-          <h2 className="bh-display">{platform.label}</h2>
+          <h3 className="bh-display">{platform.label}</h3>
           <p>{platform.requirement}</p>
         </div>
       </div>
@@ -52,7 +52,6 @@ function Sheet({
             <li key={file.url}>
               <a href={file.url} onClick={playDownload}>
                 <span>{file.kind}</span>
-                <span aria-hidden="true" className="sd-file-dots" />
                 <span className="sd-file-size">{megabytes(file.size)}</span>
                 <DownloadGlyph />
               </a>
@@ -66,7 +65,7 @@ function Sheet({
   );
 }
 
-/** Every file in the release, on one paper sheet per platform. */
+/** Every file in the release, on one coloured card per platform. */
 export function CallSheets({
   githubUrl,
   platforms,
@@ -80,10 +79,10 @@ export function CallSheets({
   yours: PlatformId | null;
 }) {
   return (
-    <section className="bh-section">
+    <section className="bh-section sd-sheets" id="files">
       <div className="bh-wrap">
         <div className="sd-sheets-head">
-          <span className="bh-eyebrow">Call sheet</span>
+          <h2 className="bh-display bh-h3">Every download</h2>
           <p>{summary}</p>
         </div>
         <div className="sd-sheet-grid">

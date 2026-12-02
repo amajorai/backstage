@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CallSheets } from "./call-sheets";
-import { DoorAlley } from "./door-alley";
+import { DownloadHero } from "./download-hero";
 import { FirstNight } from "./first-night";
 import {
   type DoorPlatform,
@@ -11,9 +11,9 @@ import {
 } from "./platforms";
 
 /**
- * The download page below the nav: the alley of doors, the call sheets and
- * the first steps. It works out which platform the visitor is on, so their
- * door stands ajar and their sheet is marked.
+ * The download page below the nav: the big button, every file and the
+ * first steps. It works out which platform the visitor is on, so the big
+ * button and the marked card are theirs.
  */
 export function StageDoor({
   githubUrl,
@@ -35,7 +35,7 @@ export function StageDoor({
 
   return (
     <div className="sd">
-      <DoorAlley
+      <DownloadHero
         githubUrl={githubUrl}
         platforms={platforms}
         version={hasRelease ? version : ""}

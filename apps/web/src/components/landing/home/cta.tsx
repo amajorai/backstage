@@ -1,14 +1,15 @@
 "use client";
 
+import { ArrowDownToLine } from "lucide-react";
 import { click as playClick } from "@/lib/sounds";
 import { CHECKOUT_URL, PRICE } from "../content";
 
-/** Opens the Polar checkout over the page. */
-export function BuyButton() {
+/** Opens the Polar checkout over the page. Grey unless it is the main act. */
+export function BuyButton({ main }: { main?: boolean }) {
   return (
     <a
       className="bh-btn"
-      data-look="cream"
+      data-look={main ? "ink" : undefined}
       data-polar-checkout
       data-polar-checkout-theme="dark"
       href={CHECKOUT_URL}
@@ -19,7 +20,7 @@ export function BuyButton() {
   );
 }
 
-/** Buy, and next to it the free way in. */
+/** The free download first, and the purchase beside it. */
 export function CtaRow({
   downloadLabel = "Download free",
   onDownload,
@@ -29,15 +30,16 @@ export function CtaRow({
 }) {
   return (
     <div className="bh-cta-row">
-      <BuyButton />
       <button
         className="bh-btn"
-        data-look="line"
+        data-look="ink"
         onClick={onDownload}
         type="button"
       >
+        <ArrowDownToLine aria-hidden="true" size={18} strokeWidth={2.2} />
         {downloadLabel}
       </button>
+      <BuyButton />
     </div>
   );
 }

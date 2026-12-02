@@ -1,10 +1,10 @@
 /*
- * The one palette for the Backstage website: velvet red for the brand,
- * cream paper, warm ink, and the brass the app uses for selection.
+ * The one palette for the Backstage website: a bright white page, warm ink,
+ * soft fills instead of borders, and the cast's colours for the drawings.
  *
  * Every colour that changes with the theme is written once with
  * light-dark(). The theme is then only a color-scheme: the visitor's system
- * by default, or the house lights switch through data-theme.
+ * by default, or the light switch through data-theme.
  */
 /* These rules sit in the "site" layer, above Tailwind's layers and below
    every page part, which is not layered. A part can then restyle a shared
@@ -15,21 +15,44 @@
   .bh {
     color-scheme: light dark;
 
-    --velvet: #b3142d;
-    --velvet-hi: #d7243f;
-    --velvet-deep: #6d0a1b;
-    --cream: #f6eddc;
+    /* The cast: the colours of the characters and of the bright cards. */
+    --c-red: #ff5a47;
+    --c-orange: #ff9a3d;
+    --c-yellow: #ffc83d;
+    --c-green: #2fc27f;
+    --c-teal: #1fc2b0;
+    --c-blue: #4f9dff;
+    --c-violet: #8d74ff;
+    --c-pink: #ff8fc6;
+    --c-ink: #1c1a1a;
+
+    /* The brand red, from the record button. */
+    --velvet: #e8462e;
+    --velvet-hi: #f45a40;
+    --velvet-deep: #b7311d;
+    /* Paper, for tickets and printed things. */
+    --cream: #fbf6ec;
+    /* The gold the app uses for selection and its Export button. */
     --brass: #e9b347;
 
-    --bg: light-dark(#f6eddc, #130d0e);
-    --bg-2: light-dark(#fffaf0, #1b1315);
-    --fg: light-dark(#1f1416, #f6eddc);
-    --fg-2: light-dark(rgb(31 20 22 / 0.74), rgb(246 237 220 / 0.72));
-    --fg-3: light-dark(rgb(31 20 22 / 0.54), rgb(246 237 220 / 0.5));
-    --line: light-dark(rgb(31 20 22 / 0.14), rgb(246 237 220 / 0.13));
-    --accent: light-dark(#b3142d, #ff6b7d);
+    --bg: light-dark(#fdfcfa, #0d0d0e);
+    --bg-2: light-dark(#f4f2ee, #19191b);
+    --bg-3: light-dark(#ebe8e2, #242427);
+    /* The soft round floors the cast stands on. */
+    --cast-disk: light-dark(#f1ede6, #1c1c1f);
+    --cast-disk-2: light-dark(#ebe6dd, #26262a);
+    --cast-limb: light-dark(#1c1a1a, #ece8e1);
+    --fg: light-dark(#151414, #f4f3f0);
+    --fg-2: light-dark(rgb(21 20 20 / 0.68), rgb(244 243 240 / 0.7));
+    --fg-3: light-dark(rgb(21 20 20 / 0.46), rgb(244 243 240 / 0.46));
+    --line: light-dark(rgb(21 20 20 / 0.08), rgb(244 243 240 / 0.09));
+    --accent: light-dark(#d9402a, #ff7a5e);
 
-    --wrap: min(1240px, 100% - 48px);
+    /* Labels used to have their own condensed face; they use the headline
+       face now. */
+    --font-bs-label: var(--font-bs-display);
+
+    --wrap: min(1180px, 100% - 48px);
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
     min-height: 100vh;
@@ -47,51 +70,34 @@
   .bh[data-theme="light"] {
     color-scheme: light;
   }
-  /* A dark area keeps the dark palette whatever the house lights are doing. */
   .bh[data-theme="dark"],
-  .bh .bh-dark,
-  .bh .bh-on-velvet {
+  .bh .bh-dark {
     color-scheme: dark;
   }
-  .bh .bh-dark,
-  .bh .bh-on-velvet {
+  .bh .bh-dark {
     color: var(--fg);
   }
 
-  /* Text on velvet: cream in both themes, a little stronger than on black.
-     --fg is set outright too: Chrome resolves the light-dark() in a custom
-     property where it is declared, so the color-scheme above alone left the
-     ink dark on velvet when the house lights were up. */
-  .bh .bh-on-velvet {
-    --fg: var(--cream);
-    --fg-2: rgb(246 237 220 / 0.82);
-    --fg-3: rgb(246 237 220 / 0.62);
-    --line: rgb(246 237 220 / 0.3);
-    --accent: #ffd9a0;
-  }
-  /* The velvet itself: a drape with folds, lit from above. */
+  /* A tinted panel for page heads. The old velvet drape is gone; the class
+     names stay so every page picks up the new look. */
   .bh-velvet {
-    background-color: var(--velvet);
-    background-image:
+    background:
       radial-gradient(
-        110% 70% at 50% -10%,
-        rgb(255 255 255 / 0.13),
-        transparent 62%
+        60% 90% at 88% 0%,
+        light-dark(rgb(255 200 61 / 0.22), rgb(255 200 61 / 0.08)),
+        transparent 70%
       ),
-      radial-gradient(90% 60% at 50% 120%, rgb(40 0 8 / 0.55), transparent 70%),
-      repeating-linear-gradient(
-        90deg,
-        rgb(40 0 8 / 0.3) 0,
-        rgb(40 0 8 / 0) 26px,
-        rgb(255 225 230 / 0.07) 46px,
-        rgb(40 0 8 / 0) 66px,
-        rgb(40 0 8 / 0.3) 92px
-      );
+      radial-gradient(
+        50% 80% at 8% 100%,
+        light-dark(rgb(255 143 198 / 0.18), rgb(255 143 198 / 0.07)),
+        transparent 70%
+      ),
+      var(--bg-2);
   }
 
   .bh ::selection {
-    background: var(--velvet);
-    color: #fff;
+    background: var(--c-yellow);
+    color: var(--c-ink);
   }
   .bh :where(a) {
     color: inherit;

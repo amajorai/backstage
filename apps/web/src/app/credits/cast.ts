@@ -126,14 +126,9 @@ export const SITE_LIBRARIES: Billing[] = [
 
 export const TYPEFACES: Billing[] = [
   [
-    "Fraunces",
+    "Bricolage Grotesque",
     "SIL Open Font License 1.1",
-    "https://fonts.google.com/specimen/Fraunces",
-  ],
-  [
-    "Barlow Condensed",
-    "SIL Open Font License 1.1",
-    "https://fonts.google.com/specimen/Barlow+Condensed",
+    "https://fonts.google.com/specimen/Bricolage+Grotesque",
   ],
   [
     "Instrument Sans",

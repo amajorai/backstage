@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CurtainMark } from "@/components/landing/site/icons";
+import { BackstageMark } from "@/components/landing/site/icons";
 
 export const metadata: Metadata = { title: "You're in" };
 
@@ -60,7 +60,7 @@ export default async function SuccessPage({
                 Admit one, for good
               </span>
               <span className="ac-ticket-mark">
-                <CurtainMark size={34} />
+                <BackstageMark size={56} />
               </span>
               <strong className="bh-display">Backstage</strong>
               <span className="ac-ticket-seat">

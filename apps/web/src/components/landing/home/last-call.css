@@ -1,14 +1,23 @@
-/* ── Last call ────────────────────────────────────────────────────────── */
+/* ── Last call: the last word, and the cast on the footer's edge ──────── */
 .bh-last {
-  padding: clamp(96px, 12vw, 168px) 0;
+  padding-top: clamp(80px, 10vw, 140px);
+  text-align: center;
 }
 .bh-last-inner {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 36px;
+  align-items: center;
+  gap: 22px;
 }
 .bh-last-title {
-  max-width: 10em;
-  font-size: clamp(3.2rem, 8vw, 7.6rem);
+  max-width: 12em;
+  font-size: clamp(2.8rem, 6vw, 5rem);
+}
+.bh-last-inner .bh-cta-row {
+  justify-content: center;
+  margin-top: 6px;
+}
+.bh-last-cast {
+  height: clamp(150px, 16vw, 210px);
+  margin-top: clamp(32px, 4vw, 56px);
 }

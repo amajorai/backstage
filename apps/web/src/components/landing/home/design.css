@@ -10,13 +10,12 @@
   gap: 14px;
   max-width: 560px;
   padding: 6px 6px 6px 20px;
-  border: 1.5px solid var(--line);
   border-radius: 999px;
-  background: var(--bg-2);
-  transition: border-color 0.2s ease;
+  background: var(--bg-3);
+  transition: box-shadow 0.2s ease;
 }
 .bh-wall-input:focus-within {
-  border-color: var(--velvet);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 45%, transparent);
 }
 .bh-wall-input span {
   color: var(--fg-3);

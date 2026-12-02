@@ -1,0 +1,84 @@
+/* ── Asks: four bright cards in a row that scrolls on small screens ───── */
+.bh-asks {
+  padding-top: 0;
+}
+.bh-asks-head .bh-h2 {
+  max-width: 18em;
+  font-size: clamp(1.9rem, 3.6vw, 3rem);
+  line-height: 1.06;
+}
+.bh-asks-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: var(--wrap);
+  margin: clamp(36px, 4vw, 56px) auto 0;
+  padding: 0;
+  list-style: none;
+}
+.bh-ask,
+.bh-ask-card {
+  height: 100%;
+}
+.bh-ask-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 330px;
+  padding: 24px 24px 22px;
+  border-radius: 26px;
+  background: var(--ask);
+  color: var(--c-ink);
+  transition: transform 0.4s var(--ease);
+}
+.bh-ask-card:hover {
+  transform: translateY(-4px) rotate(-0.6deg);
+}
+.bh-ask-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 650;
+  opacity: 0.72;
+}
+.bh-ask-text {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
+  font-size: clamp(1.45rem, 2vw, 1.8rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.bh-ask-uses {
+  margin: 0;
+  padding-top: 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  opacity: 0.66;
+}
+
+@media (max-width: 1000px) {
+  .bh-asks-row {
+    display: flex;
+    gap: 12px;
+    width: auto;
+    padding: 0 max(24px, calc((100% - 1180px) / 2)) 8px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 24px;
+    scrollbar-width: none;
+  }
+  .bh-asks-row::-webkit-scrollbar {
+    display: none;
+  }
+  .bh-asks-row li {
+    flex: none;
+    width: min(300px, 78vw);
+    scroll-snap-align: start;
+  }
+  .bh-ask-card {
+    min-height: 300px;
+  }
+}

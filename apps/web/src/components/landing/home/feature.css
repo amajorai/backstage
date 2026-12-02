@@ -1,67 +1,103 @@
-/* ── A product section: words beside a working demo ───────────────────── */
+/* ── A product chapter: words beside a working demo on a tinted set ───── */
 .bh-feature {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: clamp(40px, 6vw, 96px);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(40px, 6vw, 88px);
   align-items: center;
 }
 .bh-feature[data-flip] .bh-feature-copy {
   order: 2;
 }
-.bh-feature-copy .bh-h2 {
-  margin-bottom: 28px;
-}
-.bh-feature-text {
+.bh-feature-tag {
   display: flex;
-  flex-direction: column;
-  gap: 28px;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-weight: 600;
+  color: var(--fg-2);
 }
-.bh-feature[data-wide] {
-  grid-template-columns: 1fr;
-  gap: 56px;
-}
-.bh-feature[data-wide] .bh-feature-copy {
+.bh-feature-no {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  column-gap: clamp(32px, 5vw, 80px);
-  align-items: end;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--tint);
+  color: var(--c-ink);
+  font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: -0.02em;
 }
-.bh-feature[data-wide] .bh-feature-copy .bh-eyebrow {
-  grid-column: 1 / -1;
-}
-.bh-feature[data-wide] .bh-feature-copy .bh-h2 {
-  margin-bottom: 0;
+.bh-feature-copy .bh-h2 {
+  margin-bottom: 20px;
 }
 .bh-points {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+  margin: 32px 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--line);
 }
 .bh-points li {
   display: flex;
-  gap: 14px;
+  gap: 10px;
   align-items: baseline;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
-  font-weight: 550;
+  color: var(--fg-2);
+  font-size: 0.95rem;
+  line-height: 1.4;
 }
 .bh-points li::before {
   content: "";
   flex: none;
   width: 8px;
   height: 8px;
-  border-radius: 2px;
-  background: var(--velvet);
-  transform: translateY(-1px) rotate(45deg);
+  border-radius: 50%;
+  background: var(--tint);
+  transform: translateY(-1px);
 }
-/* A demo standing on one of the editor's own backgrounds. */
+
+/* The wide chapters: words in two columns above a full-width demo. */
+.bh-feature[data-wide] {
+  grid-template-columns: 1fr;
+  gap: 48px;
+}
+.bh-feature[data-wide] .bh-feature-copy {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  column-gap: clamp(32px, 5vw, 80px);
+  align-items: end;
+}
+.bh-feature[data-wide] .bh-feature-tag {
+  grid-column: 1 / -1;
+}
+.bh-feature[data-wide] .bh-h2 {
+  margin-bottom: 0;
+}
+.bh-feature[data-wide] .bh-points {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+}
+
+/* The set: a soft wash of the chapter's colour, with the cast on top. */
 .bh-feature-set {
-  padding: clamp(16px, 3.4vw, 48px);
-  border-radius: 22px;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  position: relative;
+  padding: clamp(18px, 3.4vw, 48px);
+  border-radius: clamp(20px, 2.4vw, 30px);
+  background: color-mix(in oklab, var(--tint) 30%, var(--bg));
+}
+.bh-feature-cast {
+  position: absolute;
+  z-index: 2;
+  top: clamp(-64px, -4.6vw, -40px);
+  right: clamp(18px, 3vw, 40px);
+  --s: clamp(70px, 6.4vw, 96px);
+}
+.bh-feature[data-flip] .bh-feature-cast {
+  right: auto;
+  left: clamp(18px, 3vw, 40px);
 }
 .bh-try {
   margin: 14px 0 0;
@@ -78,7 +114,23 @@
   .bh-feature[data-flip] .bh-feature-copy {
     order: 0;
   }
-  .bh-feature[data-wide] .bh-feature-copy .bh-h2 {
-    margin-bottom: 28px;
+  .bh-feature[data-wide] .bh-h2 {
+    margin-bottom: 20px;
+  }
+  .bh-feature[data-wide] .bh-points {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .bh-points,
+  .bh-feature[data-wide] .bh-points {
+    grid-template-columns: 1fr;
+  }
+  /* The cast stands on the edge of the set, so it never covers the demo. */
+  .bh-feature-demo {
+    padding-top: 30px;
+  }
+  .bh-feature-cast {
+    top: calc(var(--s) * -0.94);
   }
 }
