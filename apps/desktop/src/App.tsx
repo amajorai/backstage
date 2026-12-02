@@ -1,4 +1,4 @@
-﻿import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
 import { TooltipProvider } from "@repo/ui/tooltip";
 import {
   type CSSProperties,
