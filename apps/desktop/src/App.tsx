@@ -413,16 +413,16 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <SidebarProvider
-        className="h-screen min-h-0 bg-muted"
-        defaultOpen={false}
-        onOpenChange={setChatOpen}
-        open={chatOpen}
-        style={{ "--sidebar-width": "29rem" } as CSSProperties}
-      >
-        <div className="flex h-screen min-w-0 flex-1 flex-col bg-muted">
-          <TabBar onPageChange={goToPage} />
+      <div className="flex h-screen min-w-0 flex-1 flex-col bg-muted">
+        <TabBar onPageChange={goToPage} />
 
+        <SidebarProvider
+          className="relative min-h-0 flex-1 bg-muted"
+          defaultOpen={false}
+          onOpenChange={setChatOpen}
+          open={chatOpen}
+          style={{ "--sidebar-width": "29rem" } as CSSProperties}
+        >
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* Main content column — shrinks when the chat panel is open */}
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -724,17 +724,17 @@ export default function App() {
           <UpdateChecker />
           <VersionGateModal />
           <WindowBoundsManager />
-        </div>
-        <Sidebar
-          className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"
-          collapsible="offcanvas"
-          side="right"
-        >
-          <SidebarContent className="gap-0 overflow-hidden p-0">
-            <ChatPanel onClose={() => setChatOpen(false)} />
-          </SidebarContent>
-        </Sidebar>
-      </SidebarProvider>
+          <Sidebar
+            className="absolute h-full border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"
+            collapsible="offcanvas"
+            side="right"
+          >
+            <SidebarContent className="gap-0 overflow-hidden p-0">
+              <ChatPanel onClose={() => setChatOpen(false)} />
+            </SidebarContent>
+          </Sidebar>
+        </SidebarProvider>
+      </div>
     </TooltipProvider>
   );
 }
