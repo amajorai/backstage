@@ -222,7 +222,10 @@ const parentAtSlot = (
   return best?.id;
 };
 
-const withGroupId = (layer: Layer, groupId: string | undefined): Layer => {
+export const withGroupId = (
+  layer: Layer,
+  groupId: string | undefined
+): Layer => {
   if (groupId) {
     return layer.groupId === groupId ? layer : ({ ...layer, groupId } as Layer);
   }
