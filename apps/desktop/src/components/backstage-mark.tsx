@@ -1,16 +1,10 @@
-import type { SVGProps } from "react";
+import { type SVGProps, useId } from "react";
 
 // Written by the Backstage icon generator from the logo source.
-// Change the logo there and generate again instead of editing these paths.
-// One shape: the stage frame with the opening between two tied-back curtains
-// cut out. The smaller cuts part the curtains a little at the top, so the gap
-// survives at a few pixels.
-const MARK =
-  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M256 96 C250 206 202 288 132 296 C162 322 180 360 186 416 H326 C332 360 350 322 380 296 C310 288 262 206 256 96 Z";
-const MARK_SMALL =
-  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M242 96 C236 206 196 284 126 292 C156 318 170 356 176 416 H336 C342 356 356 318 386 292 C316 284 276 206 270 96 Z";
-const MARK_TINY =
-  "M140 96 H372 Q416 96 416 140 V416 H96 V140 Q96 96 140 96 Z M229 96 C223 206 198 284 128 292 C158 318 170 356 176 416 H336 C342 356 354 318 384 292 C314 284 289 206 283 96 Z";
+// Change the logo there and generate again instead of editing these shapes.
+// The camera b: a small b whose stem carries a shutter button and a
+// viewfinder, and whose bowl is a lens. At 32 px and under the viewfinder and
+// the lens glint drop out and the lens ring gets bolder, so it still reads.
 
 interface BackstageMarkProps extends SVGProps<SVGSVGElement> {
   /** Width and height in pixels. */
@@ -19,23 +13,38 @@ interface BackstageMarkProps extends SVGProps<SVGSVGElement> {
 
 /** The Backstage logo without its tile, in the current text colour. */
 export function BackstageMark({ size = 16, ...props }: BackstageMarkProps) {
-  let d = MARK;
-  if (size <= 20) {
-    d = MARK_TINY;
-  } else if (size <= 32) {
-    d = MARK_SMALL;
-  }
+  // useId has colons, which url(#...) references cannot hold.
+  const id = `bs-mark${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const small = size <= 32;
   return (
     <svg
       aria-hidden="true"
       fill="currentColor"
       height={size}
-      viewBox="88 88 336 336"
+      viewBox="56 38 416 416"
       width={size}
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
-      <path clipRule="evenodd" d={d} fillRule="evenodd" />
+      <mask
+        height="512"
+        id={id}
+        maskUnits="userSpaceOnUse"
+        width="512"
+        x="0"
+        y="0"
+      >
+        <rect fill="#fff" height="56" rx="18" width="66" x="126" y="42" />
+        <rect fill="#fff" height="378" rx="42" width="98" x="110" y="70" />
+        <circle cx="288" cy="318" fill="#fff" r="130" />
+        {small ? null : (
+          <rect fill="#000" height="46" rx="18" width="46" x="136" y="118" />
+        )}
+        <circle cx="292" cy="318" fill="#000" r={small ? 76 : 72} />
+        <circle cx="292" cy="318" fill="#fff" r={small ? 30 : 40} />
+        {small ? null : <circle cx="307" cy="303" fill="#000" r="12" />}
+      </mask>
+      <rect height="512" mask={`url(#${id})`} width="512" />
     </svg>
   );
 }
