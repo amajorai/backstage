@@ -18,7 +18,11 @@
   inset: auto 8% -34px;
   height: 40px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 232 190 / 0.35), transparent);
+  background: radial-gradient(
+    closest-side,
+    rgb(255 232 190 / 0.35),
+    transparent
+  );
   pointer-events: none;
 }
 .cr-bow-card {

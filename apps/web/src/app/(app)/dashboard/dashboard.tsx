@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PRICE } from "@/components/landing/content";
 import { authClient } from "@/lib/auth-client";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 
 /** The parts of Polar's customer state this card reads. */
 interface CustomerState {
@@ -29,7 +29,10 @@ export default function Dashboard({
     (customerState?.grantedBenefits?.length ?? 0) > 0;
 
   return (
-    <section className="ac-card ac-ticket-card" data-owned={owns ? "" : undefined}>
+    <section
+      className="ac-card ac-ticket-card"
+      data-owned={owns ? "" : undefined}
+    >
       <span className="bh-sign ac-card-kicker">Your ticket</span>
       <h2 className="bh-display bh-h3">
         {owns ? "Backstage, yours for good." : "No ticket yet."}
@@ -45,7 +48,7 @@ export default function Dashboard({
             className="bh-btn"
             data-look="velvet"
             onClick={async () => {
-              sounds.click();
+              playClick();
               await authClient.customer.portal();
             }}
             type="button"
@@ -57,7 +60,7 @@ export default function Dashboard({
             className="bh-btn"
             data-look="velvet"
             href="/#pricing"
-            onClick={sounds.click}
+            onClick={playClick}
           >
             Buy for ${PRICE}
           </Link>
@@ -66,7 +69,7 @@ export default function Dashboard({
           className="bh-btn"
           data-look="quiet"
           onClick={() => {
-            sounds.click();
+            playClick();
             authClient.signOut({
               fetchOptions: { onSuccess: () => router.push("/") },
             });

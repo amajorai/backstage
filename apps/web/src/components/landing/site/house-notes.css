@@ -304,7 +304,12 @@
   height: 18px;
   margin-left: -9px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe2a4, var(--brass) 55%, #8a6220);
+  background: radial-gradient(
+    circle at 35% 30%,
+    #ffe2a4,
+    var(--brass) 55%,
+    #8a6220
+  );
   box-shadow: 0 3px 6px rgb(0 0 0 / 0.35);
 }
 .hn-callsheet .bh-sign {

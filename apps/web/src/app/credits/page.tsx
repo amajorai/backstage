@@ -3,13 +3,7 @@ import { GITHUB_URL } from "@/components/landing/content";
 import { BillingList, HouseHead } from "@/components/landing/site/house-notes";
 import { SiteFrame } from "@/components/landing/site/site-frame";
 import { pageMetadata } from "@/lib/page-metadata";
-import {
-  APP_LIBRARIES,
-  LEADS,
-  SITE_LIBRARIES,
-  TOOLS,
-  TYPEFACES,
-} from "./cast";
+import { APP_LIBRARIES, LEADS, SITE_LIBRARIES, TOOLS, TYPEFACES } from "./cast";
 import "./credits.css";
 
 export const metadata = pageMetadata({
@@ -26,7 +20,11 @@ function CurtainCall() {
   return (
     <ol className="bh-wrap cr-line">
       {LEADS.map((lead, index) => (
-        <li className="cr-bow" key={lead.slug} style={{ "--i": index } as CSSProperties}>
+        <li
+          className="cr-bow"
+          key={lead.slug}
+          style={{ "--i": index } as CSSProperties}
+        >
           <a className="cr-bow-card" href={`#${lead.slug}`}>
             <span className="bh-sign cr-bow-role">{lead.role}</span>
             <span className="cr-bow-name">{lead.name}</span>
@@ -73,7 +71,11 @@ export default function CreditsPage() {
                 <p>{lead.part}</p>
                 {lead.note ? <p className="cr-lead-note">{lead.note}</p> : null}
                 <div className="cr-lead-foot">
-                  <a className="cr-license" href={lead.license.url} {...outside}>
+                  <a
+                    className="cr-license"
+                    href={lead.license.url}
+                    {...outside}
+                  >
                     {lead.license.name}
                   </a>
                   {lead.links.map((link) => (

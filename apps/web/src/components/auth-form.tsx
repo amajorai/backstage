@@ -4,7 +4,11 @@ import type { ReactNode } from "react";
 import { sileo } from "sileo";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
-import * as sounds from "@/lib/sounds";
+import {
+  click as playClick,
+  error as playError,
+  success as playSuccess,
+} from "@/lib/sounds";
 import Loader from "./loader";
 
 /** One input of an auth form: its value key, label, input type and rule. */
@@ -83,13 +87,13 @@ export function AuthForm<Name extends string>({
         onSuccess: () => {
           router.push("/dashboard");
           sileo.success({ title: successTitle });
-          sounds.success();
+          playSuccess();
         },
         onError: (error) => {
           sileo.error({
             title: error.error.message || error.error.statusText,
           });
-          sounds.error();
+          playError();
         },
       });
     },
@@ -120,7 +124,7 @@ export function AuthForm<Name extends string>({
                 onSubmit={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  sounds.click();
+                  playClick();
                   form.handleSubmit();
                 }}
               >
@@ -169,7 +173,7 @@ export function AuthForm<Name extends string>({
               <button
                 className="ac-switch"
                 onClick={() => {
-                  sounds.click();
+                  playClick();
                   onSwitch();
                 }}
                 type="button"
