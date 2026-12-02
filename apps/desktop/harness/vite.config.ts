@@ -17,7 +17,25 @@ export default defineConfig({
   appType: "mpa",
   publicDir: process.env.HARNESS_PUBLIC ?? path.resolve(scratch, "public"),
   cacheDir: path.resolve(scratch, "cache"),
-  plugins: [react(), harnessExportServer()],
+  plugins: [
+    react(),
+    harnessExportServer(),
+    {
+      // TEMPORARY: Security's keys.ts and provider-fetch.ts are not on this branch.
+      name: "harness-ai-stubs",
+      enforce: "pre",
+      resolveId(source: string, importer?: string) {
+        const inAi = importer?.includes("ai-providers") ?? false;
+        if (source.endsWith("ai-providers/keys") || (inAi && source === "./keys")) {
+          return path.resolve(__dirname, "ai-stubs/keys.ts");
+        }
+        if (source.endsWith("provider-fetch")) {
+          return path.resolve(__dirname, "ai-stubs/provider-fetch.ts");
+        }
+        return null;
+      },
+    },
+  ],
   resolve: {
     alias: { "@": path.resolve(desktopRoot, "./src") },
   },
