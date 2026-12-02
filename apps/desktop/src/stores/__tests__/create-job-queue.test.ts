@@ -77,9 +77,25 @@ describe("createJobQueue", () => {
     expect(stages[0]).toBe("working");
     const [bad, good] = store.getState().queue;
     expect(bad?.status).toBe("error");
-    expect(bad?.error).toBe("Error: boom");
+    expect(bad?.error).toBe("boom");
     expect(good?.status).toBe("done");
     expect(errors).toHaveLength(1);
+  });
+
+  test("regression: the error shown is the message, without an Error: prefix", async () => {
+    const store = makeQueue({
+      run: async (item) => {
+        if (item.name === "thrown text") throw "Quota reached";
+        throw new TypeError("Image not found");
+      },
+    });
+    store.getState().add(["error object", "thrown text"]);
+    await settle(store);
+
+    expect(store.getState().queue.map((i) => i.error)).toEqual([
+      "Image not found",
+      "Quota reached",
+    ]);
   });
 
   test("removes items and clears only finished ones", async () => {

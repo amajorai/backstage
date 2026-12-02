@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { Page } from "@/stores/use-editor-store";
-import { APP_DATA_DIR, installFakeTauri } from "@/test-support/fake-tauri";
+import { installFakeTauri } from "@/test-support/fake-tauri";
+import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 
 const fake = await installFakeTauri();
 const { useRevisionStore } = await import("@/stores/use-revision-store");
@@ -23,6 +24,13 @@ afterEach(async () => {
   fake.reset();
   setSystemTime();
 });
+
+// The list holds the revisions of every project an image tab loaded, so the
+// revision panel of one tab reads only its own project's part.
+const namesOf = (projectId: string) =>
+  store()
+    .revisions.filter((r) => r.projectId === projectId)
+    .map((r) => r.name);
 
 const revisionFiles = (projectId: string) =>
   [...fake.files.keys()]
@@ -58,7 +66,7 @@ describe("useRevisionStore", () => {
     await store().createRevision("p2", [page("other")], "other");
 
     await store().loadRevisions("p1");
-    expect(store().revisions.map((r) => r.name)).toEqual([
+    expect(namesOf("p1")).toEqual([
       "v11",
       "v10",
       "v9",
@@ -71,13 +79,17 @@ describe("useRevisionStore", () => {
       "v2",
     ]);
     expect(revisionFiles("p1")).toHaveLength(10);
-    const kept = new Set(store().revisions.map((r) => r.id));
+    const kept = new Set(
+      store()
+        .revisions.filter((r) => r.projectId === "p1")
+        .map((r) => r.id)
+    );
     for (const path of revisionFiles("p1")) {
       const id = path.slice(path.lastIndexOf("/") + 1, -".json".length);
       expect(kept.has(id)).toBe(true);
     }
-    await store().loadRevisions("p2");
-    expect(store().revisions.map((r) => r.name)).toEqual(["other"]);
+    expect(namesOf("p2")).toEqual(["other"]);
+    expect(store().revisions).toHaveLength(11);
   });
 
   test("when the pages cannot be written, no revision is listed", async () => {
@@ -108,6 +120,21 @@ describe("useRevisionStore", () => {
     expect(await store().restoreRevision(target?.id ?? "", "p1")).toBeNull();
   });
 
+  test("reloading one project replaces only that project's part of the list", async () => {
+    tick();
+    await store().createRevision("p1", [page("a")], "A");
+    tick();
+    await store().createRevision("p2", [page("b")], "B");
+    tick();
+    await store().createRevision("p1", [page("c")], "C");
+
+    await store().loadRevisions("p1");
+    await store().loadRevisions("p1");
+    expect(namesOf("p1")).toEqual(["C", "A"]);
+    expect(namesOf("p2")).toEqual(["B"]);
+    expect(store().revisions).toHaveLength(3);
+  });
+
   test("purging one project leaves other projects' revisions", async () => {
     tick();
     await store().createRevision("p1", [page("a")], "A");
@@ -115,7 +142,8 @@ describe("useRevisionStore", () => {
     await store().createRevision("p2", [page("b")], "B");
 
     await store().purgeProjectRevisions("p1");
-    expect(store().revisions).toEqual([]);
+    expect(namesOf("p1")).toEqual([]);
+    expect(namesOf("p2")).toEqual(["B"]);
     expect(revisionFiles("p1")).toEqual([]);
     await store().loadRevisions("p2");
     expect(store().revisions.map((r) => r.name)).toEqual(["B"]);

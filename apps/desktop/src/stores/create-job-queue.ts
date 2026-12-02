@@ -1,9 +1,12 @@
+import { messageOf } from "@/lib/error-message";
+
 export type JobStatus = "pending" | "processing" | "done" | "error";
 
 /** One entry of a job queue: the queue owns id, status and error. */
 export interface JobItem {
   id: string;
   status: JobStatus;
+  /** Why the item failed, as a sentence to show (no "Error:" prefix). */
   error?: string;
 }
 
@@ -74,7 +77,10 @@ export function createJobQueue<Item extends JobItem>(
         patchItem(pendingItem.id, { ...result, status: "done" });
       } catch (error) {
         onError?.(error);
-        patchItem(pendingItem.id, { status: "error", error: String(error) });
+        patchItem(pendingItem.id, {
+          status: "error",
+          error: messageOf(error),
+        });
       }
       set({ isProcessing: false });
 

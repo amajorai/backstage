@@ -7,18 +7,11 @@ import {
   SchemaType,
   type Tool,
 } from "@google/generative-ai";
+import { logger } from "@/lib/logger";
 import { loadIconResolver } from "./icon-resolver-lazy";
 
-const GEMINI_JSON_REGEX = /```json\n([\s\S]*?)\n```/;
-const GEMINI_CODE_BLOCK_REGEX = /```\n([\s\S]*?)\n```/;
-
-// Legacy simple slide format
-export interface CarouselSlide {
-  title: string;
-  content: string;
-  backgroundColor?: string;
-  textColor?: string;
-}
+/** A fenced block, with or without a language tag, LF or CRLF. */
+const FENCED_BLOCK_REGEX = /```[a-zA-Z]*[ \t]*\r?\n?([\s\S]*?)\r?\n?[ \t]*```/;
 
 // New Konva-compatible layer specification
 export interface KonvaLayerSpec {
@@ -144,10 +137,25 @@ async function handleToolCalls(
   return currentResponse;
 }
 
-function extractJson(text: string): string {
-  const jsonMatch = text.match(GEMINI_JSON_REGEX) ||
-    text.match(GEMINI_CODE_BLOCK_REGEX) || [null, text];
-  return jsonMatch[1] || text;
+/**
+ * The JSON in a model answer: the first fenced block (```json, ``` or any
+ * other language tag, LF or CRLF), else the whole text.
+ */
+export function extractJson(text: string): string {
+  const fenced = FENCED_BLOCK_REGEX.exec(text)?.[1];
+  return (fenced ?? text).trim();
+}
+
+/** The slides in a model answer; anything but a JSON array throws. */
+export function parseSlides(text: string | null): CarouselSlideKonva[] {
+  if (!text) {
+    throw new Error("No JSON generated after tool inputs");
+  }
+  const slides: unknown = JSON.parse(extractJson(text));
+  if (!Array.isArray(slides)) {
+    throw new Error("Gemini response is not an array");
+  }
+  return slides as CarouselSlideKonva[];
 }
 
 // Full Theme Mode with Tool Use
@@ -214,8 +222,6 @@ LAYOUT GUIDELINES:
     .startChat();
 
   try {
-    // Initial Trigger
-    console.log("Sending initial prompt to Gemini...");
     let response = await chat.sendMessage(
       `Generate the ${config.count} slides JSON. Search for icons as needed.`
     );
@@ -223,21 +229,9 @@ LAYOUT GUIDELINES:
     // Handle Function Calls (Multi-turn)
     response = await handleToolCalls(chat, response);
 
-    const finalJsonString: string | null = response.response.text();
-
-    if (!finalJsonString) {
-      throw new Error("No JSON generated after tool inputs");
-    }
-
-    const jsonStr = extractJson(finalJsonString);
-    const slides = JSON.parse(jsonStr);
-
-    if (!Array.isArray(slides)) {
-      throw new Error("Gemini response is not an array");
-    }
-    return slides as CarouselSlideKonva[];
+    return parseSlides(response.response.text());
   } catch (error) {
-    console.error("Gemini Full Mode Error:", error);
+    logger.error({ err: error }, "[Carousel] Gemini full mode failed");
     throw error;
   }
 }
@@ -293,26 +287,9 @@ JSON array of slides. Each slide contains a "layers" array with updates:
 
     response = await handleToolCalls(chat, response);
 
-    const text = response.response.text();
-    if (!text) {
-      throw new Error("No text generated");
-    }
-
-    const jsonStr = extractJson(text);
-    return JSON.parse(jsonStr) as CarouselSlideKonva[];
+    return parseSlides(response.response.text());
   } catch (error) {
-    console.error("Gemini Template Mode Error:", error);
+    logger.error({ err: error }, "[Carousel] Gemini template mode failed");
     throw error;
   }
-}
-
-// Backwards compatibility wrapper
-export function generateCarouselContent(
-  _apiKey: string,
-  _topic: string,
-  _count: number,
-  _style: string
-): Promise<CarouselSlide[]> {
-  console.warn("Using legacy generateCarouselContent");
-  return Promise.resolve([]);
 }

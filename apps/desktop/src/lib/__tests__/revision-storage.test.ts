@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { Page } from "@/stores/use-editor-store";
-import { APP_DATA_DIR, installFakeTauri } from "@/test-support/fake-tauri";
+import { installFakeTauri } from "@/test-support/fake-tauri";
+import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 
 const fake = await installFakeTauri();
 const storage = await import("@/lib/revision-storage");

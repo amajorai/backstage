@@ -4,7 +4,8 @@ import {
   installFakeBrowser,
   sourceImage,
 } from "@/test-support/fake-browser";
-import { APP_DATA_DIR, installFakeTauri } from "@/test-support/fake-tauri";
+import { installFakeTauri } from "@/test-support/fake-tauri";
+import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 import { until } from "@/test-support/until";
 
 const browser = installFakeBrowser();
@@ -289,10 +290,10 @@ describe("trash", () => {
     expect(trash().trashItems).toEqual([]);
   });
 
-  // Bug: the single delete ignores a failed trash insert (it only logs) and
-  // then deletes the gallery row, so after a restart the project is in
-  // neither list while its files sit in the trash folder.
-  test.todo("a single delete that cannot write the trash keeps the project", async () => {
+  // Regression: the single delete ignored a failed trash insert and then
+  // deleted the gallery row, so after a restart the project was in neither
+  // list while its files sat in the trash folder.
+  test("a single delete that cannot write the trash keeps the project", async () => {
     const id = await gallery().addThumbnail(sourceImage(10, 10), "Keep");
     fake.sqlFault = (query) => {
       if (query.startsWith("INSERT INTO trash")) {
@@ -301,10 +302,11 @@ describe("trash", () => {
     };
     await gallery().deleteThumbnail(id);
     fake.sqlFault = null;
-    const listed =
-      rows("SELECT id FROM thumbnails").length +
-      rows("SELECT id FROM trash").length;
-    expect(listed).toBe(1);
+    expect(ids()).toEqual([id]);
+    expect(rows("SELECT id FROM thumbnails")).toEqual([{ id }]);
+    expect(rows("SELECT id FROM trash")).toEqual([]);
+    expect(fake.readText(`${THUMBS}/${id}/full.webp`)).toBe("10x10");
+    expect(trash().trashItems).toEqual([]);
   });
 
   test("restoring from the trash puts the row back with its original times", async () => {
@@ -349,20 +351,37 @@ describe("archive", () => {
     expect(ids()).toEqual([id]);
   });
 
-  // Bug: the gallery drops the projects from its list before the archive
-  // writes them; when that write fails the archive also drops them, so they
-  // vanish from both lists until the app restarts.
-  test.todo("a failed batch archive keeps the projects in the gallery", async () => {
+  // Regression: the gallery dropped the projects from its list before the
+  // archive wrote them; when that write failed the archive also dropped them,
+  // so they vanished from both lists until the app restarted.
+  test("a failed batch archive keeps the projects in the gallery", async () => {
     const a = await gallery().addThumbnail(sourceImage(10, 10), "A");
     fake.sqlFault = (query) => {
       if (query.startsWith("UPDATE thumbnails SET archivedAt")) {
         throw new Error("database is locked");
       }
     };
-    await gallery()
-      .archiveThumbnailsBatch([a])
-      .catch(() => undefined);
+    await expect(gallery().archiveThumbnailsBatch([a])).rejects.toThrow(
+      "database is locked"
+    );
     expect(ids()).toEqual([a]);
+    expect(useArchiveStore.getState().archiveItems).toEqual([]);
+  });
+
+  test("a failed single archive keeps the project in the gallery only", async () => {
+    const a = await gallery().addThumbnail(sourceImage(10, 10), "A");
+    fake.sqlFault = (query) => {
+      if (query.startsWith("UPDATE thumbnails SET archivedAt")) {
+        throw new Error("database is locked");
+      }
+    };
+    await gallery().archiveThumbnail(a);
+    expect(ids()).toEqual([a]);
+    expect(useArchiveStore.getState().archiveItems).toEqual([]);
+    fake.sqlFault = null;
+    expect(rows("SELECT archivedAt FROM thumbnails")).toEqual([
+      { archivedAt: null },
+    ]);
   });
 });
 

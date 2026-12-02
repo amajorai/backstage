@@ -15,9 +15,22 @@ import type {
   ThumbnailItem,
 } from "./types";
 
-// Single-item actions keep the other store's single-item call (which logs
-// failures) and batch actions its batch call (which throws on failure).
+// Both modes use the other store's batch call, which puts everything back and
+// throws when its write fails. The gallery drops the projects only after that
+// write succeeded, so a failure never loses them from both lists. Single-item
+// actions then log the failure, batch actions rethrow it.
 type Mode = "single" | "batch";
+
+const settle = async (mode: Mode, message: string, write: () => Promise<void>) => {
+  try {
+    await write();
+    return true;
+  } catch (error) {
+    if (mode === "batch") throw error;
+    logger.error({ err: error }, message);
+    return false;
+  }
+};
 
 /** Moving projects between the gallery and the trash or the archive. */
 export function createTransferActions(
@@ -47,10 +60,10 @@ export function createTransferActions(
       { count: metas.length },
       "[Gallery] Moving thumbnails to trash"
     );
-    const trash = useTrashStore.getState();
-    await (mode === "single"
-      ? trash.moveToTrash(metas[0])
-      : trash.moveToTrashBatch(metas));
+    const moved = await settle(mode, "[Gallery] Failed to move to trash", () =>
+      useTrashStore.getState().moveToTrashBatch(metas)
+    );
+    if (!moved) return;
     dropFromState(ids);
     const saved = await writeOrRecordError(
       set,
@@ -63,12 +76,11 @@ export function createTransferActions(
 
   const archive = async (ids: string[], mode: Mode) => {
     const metas = pick(ids).map(toProjectMeta);
-    dropFromState(ids);
     const { useArchiveStore } = await import("@/stores/use-archive-store");
-    const store = useArchiveStore.getState();
-    await (mode === "single"
-      ? store.archiveItem(metas[0])
-      : store.archiveItemsBatch(metas));
+    const archived = await settle(mode, "[Gallery] Failed to archive", () =>
+      useArchiveStore.getState().archiveItemsBatch(metas)
+    );
+    if (archived) dropFromState(ids);
   };
 
   return {

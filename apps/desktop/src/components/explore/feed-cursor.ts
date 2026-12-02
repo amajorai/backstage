@@ -15,6 +15,12 @@ export interface FeedCursor {
   trendingIndex: number;
   /** Ids already shown, so a page never repeats a video. */
   seen: ReadonlySet<string>;
+  /**
+   * True once a search has no further page. Asking again would only fetch
+   * its first page, which adds nothing, so paging stops until the feed
+   * starts over.
+   */
+  searchDone: boolean;
 }
 
 /** The next page to ask YouTube for. */
@@ -27,7 +33,13 @@ export function startCursor(
   query: string,
   categoryId: string | undefined
 ): FeedCursor {
-  return { query, categoryId, trendingIndex: 0, seen: new Set() };
+  return {
+    query,
+    categoryId,
+    trendingIndex: 0,
+    seen: new Set(),
+    searchDone: false,
+  };
 }
 
 export function nextRequest(cursor: FeedCursor): FeedRequest {
@@ -67,6 +79,7 @@ export function applyPage(
       pageToken: page.nextPageToken,
       trendingIndex,
       seen: new Set([...seen, ...fresh.map((v) => v.id)]),
+      searchDone: Boolean(cursor.query) && !page.nextPageToken,
     },
     fresh,
   };

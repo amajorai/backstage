@@ -70,7 +70,7 @@ async function fetchAllReleases(): Promise<GitHubRelease[]> {
 }
 
 /**
- * Stable releases only — used by the license entitlement and version-gate
+ * Stable releases only, used by the license entitlement and version-gate
  * checks, which must never consider pre-releases.
  */
 export async function fetchReleases(): Promise<GitHubRelease[]> {
@@ -85,8 +85,12 @@ interface ParsedSemver {
 }
 
 function parseSemver(version: string): ParsedSemver {
-  const [core, pre] = normaliseTag(version).split("-", 2);
-  const parts = (core ?? "").split(".").map(Number);
+  // Only the first "-" ends the core: "1.4.0-rc-2" has the pre-release "rc-2".
+  const tag = normaliseTag(version);
+  const dash = tag.indexOf("-");
+  const core = dash === -1 ? tag : tag.slice(0, dash);
+  const pre = dash === -1 ? "" : tag.slice(dash + 1);
+  const parts = core.split(".").map(Number);
   return {
     major: parts[0] ?? 0,
     minor: parts[1] ?? 0,
@@ -192,7 +196,7 @@ export async function getLatestRelease(opts: {
 /**
  * Returns true if `current` was released after the `updatesUntil` window,
  * meaning the user is running a version they are not entitled to. Stable
- * channel only — beta builds are never gated by this check.
+ * channel only: beta builds are never gated by this check.
  */
 export async function isVersionOutsideEntitlement(
   currentVersion: string,
@@ -201,6 +205,6 @@ export async function isVersionOutsideEntitlement(
   const releases = await fetchReleases();
   const normalised = normaliseTag(currentVersion);
   const match = releases.find((r) => normaliseTag(r.tag_name) === normalised);
-  if (!match) return false; // can't determine — don't block
+  if (!match) return false; // can't determine, so don't block
   return new Date(match.published_at) > updatesUntil;
 }

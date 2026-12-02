@@ -1,11 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-
-interface SelectionBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+import {
+  boxOverlaps,
+  contentPoint,
+  type SelectionBox,
+  selectionBoxBetween,
+} from "@/hooks/drag-selection-geometry";
 
 interface DragSelectionOptions {
   /** Data attribute to identify selectable items (e.g., "data-thumbnail-id") */
@@ -70,10 +69,16 @@ export function useDragSelection({
       }
 
       isDragging.current = true;
-      const rect = container.getBoundingClientRect();
-      const x = e.clientX - rect.left + container.scrollLeft;
-      const y = e.clientY - rect.top + container.scrollTop;
-      startPoint.current = { x, y };
+      const scroll = () => ({
+        left: container.scrollLeft,
+        top: container.scrollTop,
+      });
+      startPoint.current = contentPoint(
+        e.clientX,
+        e.clientY,
+        container.getBoundingClientRect(),
+        scroll()
+      );
 
       // Enable selection mode if not already active
       if (!isSelectionMode) {
@@ -92,23 +97,12 @@ export function useDragSelection({
         }
 
         const rect = container.getBoundingClientRect();
-        const currentX = e.clientX - rect.left + container.scrollLeft;
-        const currentY = e.clientY - rect.top + container.scrollTop;
+        const box = selectionBoxBetween(
+          startPoint.current,
+          contentPoint(e.clientX, e.clientY, rect, scroll())
+        );
+        setSelectionBox(box);
 
-        const x = Math.min(currentX, startPoint.current.x);
-        const y = Math.min(currentY, startPoint.current.y);
-        const width = Math.abs(currentX - startPoint.current.x);
-        const height = Math.abs(currentY - startPoint.current.y);
-
-        setSelectionBox({ x, y, width, height });
-
-        // Calculate intersections
-        const boxRect = {
-          left: x,
-          top: y,
-          right: x + width,
-          bottom: y + height,
-        };
         const newSelectedIds: string[] = [];
 
         // Get all selectable elements
@@ -116,18 +110,14 @@ export function useDragSelection({
         for (const el of elements) {
           const elRect = (el as HTMLElement).getBoundingClientRect();
           // Convert to container-relative coordinates
-          const elRelLeft = elRect.left - rect.left + container.scrollLeft;
-          const elRelTop = elRect.top - rect.top + container.scrollTop;
-          const elRelRight = elRelLeft + elRect.width;
-          const elRelBottom = elRelTop + elRect.height;
+          const corner = contentPoint(elRect.left, elRect.top, rect, scroll());
+          const item = {
+            ...corner,
+            width: elRect.width,
+            height: elRect.height,
+          };
 
-          const isIntersecting =
-            boxRect.left < elRelRight &&
-            boxRect.right > elRelLeft &&
-            boxRect.top < elRelBottom &&
-            boxRect.bottom > elRelTop;
-
-          if (isIntersecting) {
+          if (boxOverlaps(box, item)) {
             const id = el.getAttribute(dataAttribute);
             if (id) {
               newSelectedIds.push(id);

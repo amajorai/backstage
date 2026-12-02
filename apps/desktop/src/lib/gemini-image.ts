@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { inlineImage } from "@/lib/inline-image";
 
 export type GeminiImageModel =
   | "gemini-3.1-flash-image-preview"
@@ -67,13 +68,8 @@ export async function generateImageWithGemini(
     text?: string;
   }[] = [];
 
-  if (inputImages && inputImages.length > 0) {
-    for (const img of inputImages) {
-      const base64Data = img.includes(",") ? img.split(",")[1] : img;
-      contentParts.push({
-        inlineData: { mimeType: inputMimeType, data: base64Data },
-      });
-    }
+  for (const img of inputImages ?? []) {
+    contentParts.push({ inlineData: inlineImage(img, inputMimeType) });
   }
 
   contentParts.push({ text: prompt });

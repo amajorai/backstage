@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { inlineImage } from "@/lib/inline-image";
 
 /**
  * Cloud embedding fallback used on builds without the local fastembed/ONNX
@@ -6,7 +7,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
  *
  * Gemini's embedding API is text-only, so images are first captioned with a
  * vision model, then the caption is embedded. `text-embedding-004` returns
- * 768-dim vectors, matching the `vec0(embedding float[768])` schema — do not
+ * 768-dim vectors, matching the `vec0(embedding float[768])` schema; do not
  * swap in a model with a different dimensionality.
  */
 const EMBEDDING_MODEL = "text-embedding-004";
@@ -21,13 +22,8 @@ export async function generateImageEmbedding(
   // Step 1: Generate rich semantic description using vision model
   const genModel = ai.getGenerativeModel({ model: DESCRIPTION_MODEL });
 
-  const commaIdx = imageDataUrl.indexOf(",");
-  const base64 = imageDataUrl.slice(commaIdx + 1);
-  const mimeType =
-    imageDataUrl.slice(0, commaIdx).match(/data:([^;]+)/)?.[1] ?? "image/webp";
-
   const descResult = await genModel.generateContent([
-    { inlineData: { data: base64, mimeType } },
+    { inlineData: inlineImage(imageDataUrl, "image/webp") },
     "Describe this image for semantic search indexing. Include: main subject and people, objects and items, colors and visual style, mood and atmosphere, setting and background, any visible text or numbers, and notable visual characteristics. Be factual, specific, and comprehensive. 100-150 words.",
   ]);
 

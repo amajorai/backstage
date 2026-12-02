@@ -20,7 +20,17 @@ export async function computeAutoAdjustments(
 
   ctx.drawImage(img, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
   const { data } = ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+  return adjustmentsFromPixels(data);
+}
 
+/**
+ * Adjustments that bring RGBA pixels toward a balanced picture: brightness
+ * toward mid grey, more contrast for a narrow histogram, saturation toward
+ * 0.35. Nearly transparent pixels do not count; none left gives no change.
+ */
+export function adjustmentsFromPixels(
+  data: Uint8ClampedArray
+): Partial<LayerAdjustments> {
   let lumaSum = 0;
   let lumaMin = 255;
   let lumaMax = 0;

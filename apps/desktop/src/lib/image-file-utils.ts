@@ -1,5 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
+import { logger } from "@/lib/logger";
 
 /** Image file extensions supported by the app */
 export const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "gif", "svg"];
@@ -139,7 +140,7 @@ export async function openAndLoadImages(): Promise<LoadedImageFile[]> {
       const dataUrl = await fileToDataUrl(data, mimeType);
       results.push({ dataUrl, fileName, kind: "raster" });
     } catch (error) {
-      console.error("Failed to load image:", error);
+      logger.error({ err: error, filePath }, "Failed to load image");
     }
   }
 
