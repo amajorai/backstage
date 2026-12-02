@@ -27,8 +27,12 @@ export function SiteFrame({
 
   return (
     <div className={`${stageFonts} bh`} data-theme={lights.theme ?? undefined}>
+      {/* Lets keyboard users jump past the nav; styled in index.css. */}
+      <a className="bh-btn bh-skip" data-look="ink" data-size="sm" href="#main">
+        Skip to content
+      </a>
       <Nav cta={cta} lights={lights} stars={stars} />
-      <main>{children}</main>
+      <main id="main">{children}</main>
       <Footer lights={lights} />
       <Toaster
         offset={24}

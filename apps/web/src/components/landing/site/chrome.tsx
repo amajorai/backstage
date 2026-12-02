@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import "./chrome.css";
 import { click as playClick } from "@/lib/sounds";
 import { GITHUB_URL, PRICE } from "../content";
-import { CurtainMark, GitHubIcon } from "./icons";
+import { BackstageMark, GitHubIcon } from "./icons";
 import type { HouseLights } from "./use-house-lights";
 
 /** The one button in the nav: a link to another page, or an action here. */
@@ -62,7 +62,7 @@ function Brand() {
   return (
     <a className="bh-brand" href="/">
       <span className="bh-brand-tile">
-        <CurtainMark size={17} />
+        <BackstageMark size={30} />
       </span>
       Backstage
     </a>
@@ -83,10 +83,10 @@ function LightsButton({ lights }: { lights: HouseLights }) {
   );
 }
 
-function CtaButton({ cta, scrolled }: { cta: NavCta; scrolled: boolean }) {
+function CtaButton({ cta }: { cta: NavCta }) {
   const look = {
     className: "bh-btn bh-nav-cta",
-    "data-look": scrolled ? "velvet" : "cream",
+    "data-look": "ink",
     "data-size": "sm",
   };
   if ("href" in cta) {
@@ -145,7 +145,7 @@ export function Nav({
           <GitHubIcon size={16} />
           {stars ? <span>{stars}</span> : null}
         </a>
-        <CtaButton cta={cta} scrolled={scrolled} />
+        <CtaButton cta={cta} />
       </div>
     </header>
   );

@@ -1,0 +1,273 @@
+/* ── Reel: two slow strips of bright tiles, each with an app panel ────── */
+.rl {
+  display: grid;
+  gap: 14px;
+  margin-top: clamp(48px, 6vw, 80px);
+  overflow: hidden;
+  mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.rl-row-track {
+  display: flex;
+  gap: 14px;
+  width: max-content;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rl-row-track {
+    animation: rl-slide 70s linear infinite;
+  }
+  .rl-row-track[data-reverse] {
+    animation-direction: reverse;
+    animation-duration: 80s;
+  }
+  .rl:hover .rl-row-track {
+    animation-play-state: paused;
+  }
+}
+@keyframes rl-slide {
+  to {
+    translate: calc(-50% - 7px) 0;
+  }
+}
+.rl-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(250px, 24vw, 320px);
+  height: clamp(200px, 19vw, 250px);
+  border-radius: 26px;
+  color: var(--c-ink);
+}
+
+/* The white panel on every tile. It looks the same in both themes. */
+.rl-panel {
+  display: grid;
+  gap: 10px;
+  width: 74%;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff;
+  color: #1c1a1a;
+  font-size: 0.84rem;
+  font-weight: 550;
+  box-shadow: 0 18px 36px -22px rgb(0 0 0 / 0.45);
+}
+.rl-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.rl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgb(28 26 26 / 0.7);
+}
+.rl-row strong {
+  color: #1c1a1a;
+}
+.rl-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1efeb;
+  text-align: center;
+}
+.rl-seg span {
+  padding: 6px 0;
+  border-radius: 8px;
+}
+.rl-seg [data-on] {
+  background: #fff;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+/* The app's own gold for its main buttons. */
+.rl-gold {
+  padding: 9px;
+  border-radius: 10px;
+  background: var(--brass);
+  font-weight: 700;
+  text-align: center;
+}
+.rl-toggle {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--brass);
+}
+.rl-toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+}
+.rl-slider {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass) var(--v), #ece9e3 var(--v));
+}
+.rl-words {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgb(28 26 26 / 0.62);
+}
+.rl-words mark {
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: var(--c-yellow);
+  color: #1c1a1a;
+}
+.rl-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.rl-swatches span {
+  aspect-ratio: 1.6;
+  border-radius: 8px;
+}
+.rl-swatches [data-on] {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1c1a1a;
+}
+.rl-layer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -6px;
+  padding: 5px 6px;
+  border-radius: 8px;
+}
+.rl-layer svg {
+  margin-left: auto;
+  opacity: 0.5;
+}
+.rl-layer[data-on] {
+  background: #fdf0d2;
+}
+.rl-layer-pic {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: #ece9e3;
+}
+.rl-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rl-step svg {
+  flex: none;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--c-green);
+  box-sizing: content-box;
+}
+.rl-step[data-busy] {
+  color: rgb(28 26 26 / 0.6);
+}
+.rl-step[data-busy] svg {
+  background: #ece9e3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rl-step[data-busy] svg {
+    animation: rl-spin 1.2s linear infinite;
+  }
+}
+@keyframes rl-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* The recording bar, as it floats over your screen. */
+.rl-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 999px;
+  background: #161414;
+  color: #fff;
+  font-size: 1.05rem;
+  box-shadow: 0 18px 36px -18px rgb(0 0 0 / 0.6);
+}
+.rl-bar strong {
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.rl-rec {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--c-red);
+}
+.rl-bar-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+}
+.rl-bar-btn[data-stop] {
+  background: var(--c-red);
+}
+
+/* A finished thumbnail. */
+.rl-thumb {
+  position: relative;
+  width: 78%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #13213f, #3b5b8f);
+  box-shadow: 0 18px 36px -22px rgb(0 0 0 / 0.5);
+}
+.rl-thumb-title {
+  position: absolute;
+  top: 12%;
+  left: 8%;
+  width: 52%;
+  color: #fff;
+  font-family: var(--font-bs-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(1rem, 1.7vw, 1.35rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.rl-thumb-me {
+  position: absolute;
+  right: 6%;
+  bottom: -18%;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50% 50% 0 0;
+  background: var(--c-yellow);
+}
+.rl-thumb-me::before {
+  content: "";
+  position: absolute;
+  top: -42%;
+  left: 22%;
+  width: 56%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c-yellow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl {
+    overflow-x: auto;
+    mask: none;
+  }
+}

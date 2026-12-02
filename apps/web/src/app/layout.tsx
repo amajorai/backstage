@@ -12,19 +12,25 @@ import {
 
 import "../index.css";
 
+// Every page sets its text in the site's own faces (landing/fonts.ts). These
+// three only reach the shared UI kit, such as the download dialog, so they
+// load when used instead of being preloaded on every page.
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+  preload: false,
 });
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  preload: false,
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {

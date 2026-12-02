@@ -78,16 +78,19 @@ function LookDemo() {
 export function EditSection() {
   return (
     <Feature
+      cast="clip"
       demo={<LookDemo />}
       eyebrow="Edit"
       hint="Change the background, padding and corners."
       id="edit"
       lead="Put the take on a background, round the corners and let the camera follow your clicks. Then cut what you don't need and export on your own machine."
+      number="02"
       points={[
         "Automatic zooms from your clicks, editable on their own track",
         "Backgrounds, padding, rounded corners and shadow",
         "Split, trim and change speed on the timeline",
       ]}
+      tint="var(--c-yellow)"
       title="Make it look produced."
       wide
     />

@@ -23,4 +23,30 @@
   html {
     @apply font-sans;
   }
+  /* The UI theme tints every outline with the ring colour at half strength,
+     which is under 3:1 on both palettes. Keyboard focus gets the full colour.
+     Any part with its own focus ring still wins: it sits in a later layer. */
+  :focus-visible {
+    outline-color: var(--ring);
+  }
+}
+
+/* The skip link: off screen until a keyboard user tabs to it, then pinned
+   above the nav in the top-left corner. Its look comes from .bh-btn. */
+.bh-skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bh-skip:focus {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
 }

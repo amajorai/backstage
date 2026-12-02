@@ -1,5 +1,5 @@
-/* The long-form pages of the site (privacy, credits): a velvet head, then
-   numbered scenes on paper. Hierarchy comes from fills, never from rules. */
+/* The long-form pages of the site (privacy, credits): a tinted head, then
+   numbered scenes. Hierarchy comes from fills, never from rules. */
 
 /* ── Head ─────────────────────────────────────────────────────────────── */
 .hn-head {
@@ -8,36 +8,9 @@
   overflow: hidden;
   padding: clamp(128px, 18svh, 176px) 0 clamp(72px, 9vw, 120px);
 }
-/* One follow spot from above the title, and the lip of the stage below. */
+/* The old follow spot and stage lip are gone; the tinted head is enough. */
 .hn-spot {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      46% 70% at 22% -8%,
-      rgb(255 236 200 / 0.24),
-      rgb(255 236 200 / 0.06) 55%,
-      transparent 75%
-    ),
-    radial-gradient(120% 50% at 50% 115%, rgb(20 0 4 / 0.6), transparent 70%);
-}
-.hn-head::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 14px;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.22), transparent 3px),
-    repeating-linear-gradient(
-      90deg,
-      #8a5a2b 0 118px,
-      #6f4520 118px 120px,
-      #956232 120px 236px,
-      #6f4520 236px 238px
-    );
-  box-shadow: 0 -14px 30px rgb(20 0 4 / 0.45);
+  display: none;
 }
 .hn-head-grid {
   display: grid;
@@ -48,8 +21,7 @@
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
 }
 .hn-title {
-  font-size: clamp(3rem, 7.4vw, 6.4rem);
-  color: var(--cream);
+  font-size: clamp(2.8rem, 6.4vw, 5.4rem);
 }
 .hn-lead {
   margin-top: 26px;
@@ -147,11 +119,11 @@
 .hn-scene-no {
   display: inline-block;
   padding: 5px 10px 4px;
-  border-radius: 6px;
-  background: var(--velvet);
-  color: var(--cream);
+  border-radius: 8px;
+  background: var(--c-yellow);
+  color: var(--c-ink);
   font-size: 0.95rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .hn-scene-title {
   margin-top: 16px;
@@ -194,17 +166,16 @@
   border-radius: 12px;
   background: var(--bg-2);
 }
-/* A small brass stage marker instead of a bullet. */
+/* A small coloured dot instead of a bullet. */
 .hn-list li::before {
   content: "";
   position: absolute;
   top: 24px;
   left: 18px;
-  width: 12px;
-  height: 7px;
-  border-radius: 1px;
-  background: var(--brass);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c-green);
 }
 
 /* ── Ledger: ruled by fills, not lines ────────────────────────────────── */
@@ -212,7 +183,6 @@
   overflow-x: auto;
   border-radius: 14px;
   background: var(--bg-2);
-  box-shadow: 0 24px 50px -34px rgb(40 8 12 / 0.55);
 }
 .hn-ledger table {
   width: 100%;
@@ -222,10 +192,10 @@
 }
 .hn-ledger thead th {
   padding: 14px 18px 12px;
-  background: var(--velvet);
-  color: var(--cream);
+  background: var(--bg-3);
+  color: var(--fg);
   font-size: 0.98rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   text-align: left;
 }
 .hn-ledger tbody th,
@@ -306,9 +276,9 @@
   border-radius: 50%;
   background: radial-gradient(
     circle at 35% 30%,
-    #ffe2a4,
-    var(--brass) 55%,
-    #8a6220
+    #ffb3a8,
+    var(--c-red) 55%,
+    #a8301f
   );
   box-shadow: 0 3px 6px rgb(0 0 0 / 0.35);
 }

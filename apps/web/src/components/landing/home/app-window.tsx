@@ -47,7 +47,8 @@ export function PanelSection({
 }) {
   return (
     <section>
-      <h5>{title}</h5>
+      {/* An h3: every window sits under its section's h2. */}
+      <h3>{title}</h3>
       {children}
     </section>
   );

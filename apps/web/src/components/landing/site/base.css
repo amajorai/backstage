@@ -10,58 +10,54 @@
     margin-inline: auto;
   }
   .bh-section {
-    padding: clamp(88px, 11vw, 160px) 0;
-  }
-  .bh-section + .bh-section {
-    border-top: 1px solid var(--line);
+    padding: clamp(80px, 10vw, 140px) 0;
   }
 
   /* ── Type ─────────────────────────────────────────────────────────────── */
   .bh-display {
     margin: 0;
-    font-family: var(--font-bs-display), Georgia, serif;
-    font-weight: 760;
-    font-variation-settings:
-      "SOFT" 60,
-      "WONK" 0,
-      "opsz" 144;
-    letter-spacing: -0.035em;
-    line-height: 0.92;
+    font-family: var(--font-bs-display), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 640;
+    font-stretch: 96%;
+    letter-spacing: -0.03em;
+    line-height: 1;
     text-wrap: balance;
   }
+  /* The second half of a headline, in a quieter ink. */
   .bh-display em {
-    font-style: italic;
-    font-weight: 620;
-    color: var(--accent);
+    font-style: normal;
+    color: var(--fg-3);
   }
   .bh-h2 {
-    font-size: clamp(2.6rem, 6.2vw, 5.4rem);
+    font-size: clamp(2.2rem, 4.4vw, 3.6rem);
   }
   .bh-h3 {
-    font-size: clamp(1.5rem, 2.4vw, 2rem);
-    line-height: 1.02;
-    letter-spacing: -0.025em;
+    font-size: clamp(1.35rem, 2vw, 1.6rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
   }
   .bh-lead {
     margin: 0;
     max-width: 32em;
-    font-size: clamp(1.08rem, 1.5vw, 1.25rem);
+    font-size: clamp(1.05rem, 1.4vw, 1.2rem);
     line-height: 1.5;
     color: var(--fg-2);
     text-wrap: pretty;
   }
   .bh-eyebrow {
     display: inline-block;
-    margin: 0 0 18px;
+    margin: 0 0 14px;
     font-size: 0.95rem;
     font-weight: 600;
     color: var(--accent);
   }
-  /* Condensed capitals, for things that are signs: door plaques, thumbnails. */
+  /* Short capitals for things that are signs: tags, thumbnails, stubs. */
   .bh-sign {
-    font-family: var(--font-bs-label), "Arial Narrow", sans-serif;
+    font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
     font-weight: 700;
-    line-height: 0.92;
+    font-stretch: 88%;
+    letter-spacing: 0.01em;
+    line-height: 0.95;
     text-transform: uppercase;
   }
 
@@ -85,18 +81,20 @@
     }
   }
 
-  /* ── Buttons ──────────────────────────────────────────────────────────── */
+  /* ── Buttons: an ink pill, and a soft grey one beside it ──────────────── */
   .bh-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-height: 52px;
-    padding: 0 1.6rem;
+    min-height: 48px;
+    padding: 0 1.4rem;
+    border: 0;
     border-radius: 999px;
-    border: 1.5px solid transparent;
+    background: var(--bg-2);
+    color: var(--fg);
     font: inherit;
-    font-weight: 650;
+    font-weight: 600;
     font-size: 1rem;
     line-height: 1;
     text-decoration: none;
@@ -105,44 +103,37 @@
     transition:
       transform 0.25s var(--ease),
       background-color 0.2s ease,
-      border-color 0.2s ease,
       color 0.2s ease;
   }
   .bh-btn:hover {
+    background: var(--bg-3);
     transform: translateY(-1px);
   }
   .bh-btn:active {
     transform: translateY(1px);
   }
   .bh-btn:focus-visible {
-    outline: 2px solid var(--brass);
+    outline: 2px solid var(--accent);
     outline-offset: 3px;
   }
-  .bh-btn[data-look="cream"] {
-    background: var(--cream);
-    color: #2a0710;
+  .bh-btn svg {
+    flex: none;
   }
-  .bh-btn[data-look="cream"]:hover {
-    background: #fff;
+  /* The main action. "cream" and "velvet" are older names for it. */
+  .bh-btn:is([data-look="ink"], [data-look="cream"], [data-look="velvet"]) {
+    background: var(--fg);
+    color: var(--bg);
   }
-  .bh-btn[data-look="velvet"] {
-    background: var(--velvet);
-    color: #fff6ea;
-  }
-  .bh-btn[data-look="velvet"]:hover {
-    background: var(--velvet-hi);
-  }
-  .bh-btn[data-look="line"] {
-    border-color: var(--line);
-    background: transparent;
-    color: var(--fg);
-  }
-  .bh-btn[data-look="line"]:hover {
-    border-color: var(--fg-3);
+  .bh-btn:is(
+      [data-look="ink"],
+      [data-look="cream"],
+      [data-look="velvet"]
+    ):hover {
+    background: color-mix(in oklab, var(--fg) 84%, var(--bg));
   }
   .bh-btn[data-size="sm"] {
-    min-height: 38px;
-    padding: 0 1rem;
+    min-height: 36px;
+    padding: 0 0.95rem;
     font-size: 0.9rem;
   }
   /* A primary button and its quieter partner, side by side. */

@@ -1,36 +1,32 @@
-/* ── Nav ──────────────────────────────────────────────────────────────── */
+/* ── Nav: ink on the page, a frosted bar once you scroll ──────────────── */
 .bh-nav {
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
-  color: var(--cream);
+  color: var(--fg);
   transition:
     background-color 0.3s ease,
-    color 0.3s ease,
-    box-shadow 0.3s ease;
+    backdrop-filter 0.3s ease;
 }
 .bh-nav[data-scrolled] {
-  background: color-mix(in oklab, var(--bg) 92%, transparent);
-  color: var(--fg);
-  box-shadow: 0 1px 0 var(--line);
-  backdrop-filter: saturate(1.2) blur(10px);
+  background: color-mix(in oklab, var(--bg) 86%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
 }
 .bh-nav-bar {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 64px;
+  height: 68px;
 }
 .bh-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-right: 18px;
-  font-family: var(--font-bs-display), Georgia, serif;
-  font-weight: 700;
-  font-variation-settings: "SOFT" 60;
-  font-size: 1.2rem;
-  letter-spacing: -0.02em;
+  gap: 9px;
+  margin-right: 22px;
+  font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
+  font-weight: 680;
+  font-size: 1.18rem;
+  letter-spacing: -0.035em;
   text-decoration: none;
 }
 .bh-brand-tile {
@@ -38,10 +34,10 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: #0d0809;
-  color: var(--cream);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.bh-brand:hover .bh-brand-tile {
+  transform: rotate(-6deg) scale(1.06);
 }
 .bh-nav-links {
   display: flex;
@@ -49,18 +45,18 @@
 }
 .bh-nav-links a {
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 0.95rem;
   font-weight: 550;
   text-decoration: none;
-  opacity: 0.78;
+  color: var(--fg-2);
   transition:
-    opacity 0.2s ease,
+    color 0.2s ease,
     background-color 0.2s ease;
 }
 .bh-nav-links a:hover {
-  opacity: 1;
-  background: color-mix(in oklab, currentColor 10%, transparent);
+  color: var(--fg);
+  background: var(--bg-2);
 }
 .bh-nav-spacer {
   flex: 1;
@@ -69,27 +65,29 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
-  min-width: 38px;
+  height: 36px;
+  min-width: 36px;
   justify-content: center;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
-  color: inherit;
+  color: var(--fg-2);
   font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  opacity: 0.85;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
 }
 .bh-nav-icon:hover {
-  opacity: 1;
-  background: color-mix(in oklab, currentColor 10%, transparent);
+  color: var(--fg);
+  background: var(--bg-2);
 }
 .bh-nav-cta {
-  margin-left: 6px;
+  margin-left: 8px;
 }
 @media (max-width: 860px) {
   .bh-nav-links {
@@ -102,10 +100,10 @@
   }
 }
 
-/* ── Footer ───────────────────────────────────────────────────────────── */
+/* ── Footer: a soft grey floor ────────────────────────────────────────── */
 .bh-footer {
   padding: 72px 0 36px;
-  border-top: 1px solid var(--line);
+  background: var(--bg-2);
 }
 .bh-footer-grid {
   display: grid;
@@ -150,5 +148,13 @@
   }
   .bh-footer-grid > :first-child {
     grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bh-brand-tile {
+    transition: none;
+  }
+  .bh-brand:hover .bh-brand-tile {
+    transform: none;
   }
 }

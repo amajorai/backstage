@@ -1,23 +1,28 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import "./feature.css";
+import { type CastName, Character } from "../site/cast";
 import { Reveal } from "../site/reveal";
-import { BACKDROPS } from "./backdrops";
 
-/** A product section: words on one side, a working demo on the other. */
+/**
+ * A product section, numbered like a chapter: the words on one side and a
+ * working demo on a tinted set on the other, with its cast member on top.
+ */
 export function Feature({
-  backdrop,
+  cast,
   demo,
   eyebrow,
   flip,
   hint,
   id,
   lead,
+  number,
   points,
+  tint,
   title,
   wide,
 }: {
-  /** Stand the demo on one of the editor's backgrounds, by its name. */
-  backdrop?: (typeof BACKDROPS)[number][0];
+  /** The character who sits on the demo's set. */
+  cast: CastName;
   demo: ReactNode;
   eyebrow: string;
   /** Put the demo on the left. */
@@ -26,40 +31,41 @@ export function Feature({
   hint?: string;
   id: string;
   lead: string;
+  /** The chapter number, such as "01". */
+  number: string;
   points: string[];
+  /** The colour of the set, as a CSS colour. */
+  tint: string;
   title: ReactNode;
   /** Stack the words above a full-width demo. */
   wide?: boolean;
 }) {
-  const background = BACKDROPS.find(([name]) => name === backdrop)?.[1];
-
   return (
     <section className="bh-section" id={id}>
       <div
         className="bh-wrap bh-feature"
         data-flip={flip ? "" : undefined}
         data-wide={wide ? "" : undefined}
+        style={{ "--tint": tint } as CSSProperties}
       >
         <Reveal className="bh-feature-copy">
-          <span className="bh-eyebrow">{eyebrow}</span>
+          <p className="bh-feature-tag">
+            <span className="bh-feature-no">{number}</span>
+            {eyebrow}
+          </p>
           <h2 className="bh-display bh-h2">{title}</h2>
-          <div className="bh-feature-text">
-            <p className="bh-lead">{lead}</p>
-            <ul className="bh-points">
-              {points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          </div>
+          <p className="bh-lead">{lead}</p>
+          <ul className="bh-points">
+            {points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
         </Reveal>
-        <Reveal delay={100}>
-          {background ? (
-            <div className="bh-feature-set" style={{ background }}>
-              {demo}
-            </div>
-          ) : (
-            demo
-          )}
+        <Reveal className="bh-feature-demo" delay={100}>
+          <div className="bh-feature-set">
+            <Character className="bh-feature-cast" name={cast} />
+            {demo}
+          </div>
           {hint ? <p className="bh-try">{hint}</p> : null}
         </Reveal>
       </div>

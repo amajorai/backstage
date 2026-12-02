@@ -1,0 +1,105 @@
+/* The cast: characters and props, their bob, blink, gaze and hop. */
+.cast,
+.cast-prop {
+  display: inline-block;
+  width: var(--s, 120px);
+  line-height: 0;
+}
+.cast svg,
+.cast-prop svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.cast {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Placed in a scene by percent, then turned. Floors sit behind. */
+.cast-scene {
+  position: relative;
+  pointer-events: none;
+}
+.cast-placed {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%) rotate(var(--r, 0deg));
+}
+.cast-scene .cast {
+  pointer-events: auto;
+}
+.cast-placed {
+  z-index: 1;
+}
+.cast-placed.cast-is-disk {
+  z-index: 0;
+}
+
+/* The eyes follow the pointer: --lx and --ly run from -1 to 1. */
+.cast-look {
+  transform: translate(calc(var(--lx, 0) * 2.6px), calc(var(--ly, 0) * 2.2px));
+  transition: transform 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cast-placed:not(.cast-is-disk) > svg {
+    animation: cast-bob 4.6s ease-in-out var(--delay, 0s) infinite alternate;
+  }
+  .cast-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cast-blink 5.5s ease-in-out var(--delay, 0s) infinite;
+  }
+  .cast:hover svg {
+    scale: 1.04;
+  }
+  .cast svg {
+    transition: scale 0.3s var(--ease, ease);
+  }
+  .cast[data-hop="a"] svg {
+    animation: cast-hop-a 0.62s var(--ease, ease);
+  }
+  .cast[data-hop="b"] svg {
+    animation: cast-hop-b 0.62s var(--ease, ease);
+  }
+}
+
+@keyframes cast-bob {
+  from {
+    translate: 0 -4px;
+  }
+  to {
+    translate: 0 5px;
+  }
+}
+@keyframes cast-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes cast-hop-a {
+  40% {
+    translate: 0 -26%;
+    rotate: -6deg;
+  }
+  70% {
+    translate: 0 2%;
+  }
+}
+@keyframes cast-hop-b {
+  40% {
+    translate: 0 -26%;
+    rotate: 6deg;
+  }
+  70% {
+    translate: 0 2%;
+  }
+}

@@ -1,0 +1,43 @@
+/* ── Download hero: the cast, the title and one big button ────────────── */
+.dh {
+  padding: clamp(108px, 14vh, 140px) 0 clamp(24px, 4vw, 48px);
+}
+.dh-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.dh-cast {
+  width: min(460px, 100%);
+  height: clamp(130px, 14vw, 180px);
+  margin-bottom: 18px;
+}
+.dh-title {
+  font-size: clamp(2.8rem, 6.4vw, 5.2rem);
+}
+.dh-lead {
+  margin: 20px 0 30px;
+}
+.dh-main {
+  min-height: 58px;
+  padding: 0 1.8rem 0 0.7rem;
+  font-size: 1.08rem;
+}
+.dh-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--bg) 16%, transparent);
+}
+.dh-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.dh-file {
+  margin: 12px 0 0;
+  color: var(--fg-3);
+  font-size: 0.9rem;
+}

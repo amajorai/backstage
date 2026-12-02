@@ -1,0 +1,109 @@
+/* ── The statement and the six tool cards ─────────────────────────────── */
+.bh-kit {
+  --kit-screen: light-dark(#fff, #34343a);
+  --kit-line: light-dark(#e3dfd8, #3a3a3f);
+}
+.bh-kit-say {
+  max-width: 21em;
+  margin: 0;
+  font-size: clamp(1.9rem, 3.8vw, 3.1rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: pretty;
+}
+.bh-kit-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: clamp(48px, 6vw, 80px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bh-kit-card {
+  height: 100%;
+  padding: 0 0 28px;
+  border-radius: 28px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+/* The picture stands on a soft floor, the same as the cast in the hero. */
+.bh-kit-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 236px;
+  margin-bottom: 8px;
+  isolation: isolate;
+}
+.bh-kit-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 210px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--cast-disk-2);
+}
+.bh-kit-pic {
+  width: min(92%, 300px);
+  height: auto;
+  filter: drop-shadow(
+    0 14px 22px light-dark(rgb(60 40 20 / 0.12), rgb(0 0 0 / 0.4))
+  );
+  transition: transform 0.5s var(--ease, ease);
+}
+.bh-kit-card:hover .bh-kit-pic {
+  transform: translateY(-4px) rotate(-1.5deg);
+}
+.bh-kit-card h3 {
+  padding-top: 4px;
+}
+.bh-kit-card h3 {
+  margin: 0 26px 6px;
+  font-size: 1.12rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.bh-kit-card p {
+  margin: 0 26px;
+  color: var(--fg-2);
+  font-size: 0.97rem;
+  line-height: 1.45;
+}
+.bh-kit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 230px;
+}
+.bh-kit-chips span {
+  padding: 10px 16px;
+  border-radius: 999px;
+  color: var(--c-ink);
+  font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+.bh-kit-chips span:nth-child(odd) {
+  rotate: -4deg;
+}
+.bh-kit-chips span:nth-child(even) {
+  rotate: 3deg;
+}
+
+@media (max-width: 900px) {
+  .bh-kit-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .bh-kit-grid {
+    grid-template-columns: 1fr;
+  }
+  .bh-kit-art {
+    height: 200px;
+  }
+}
