@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { CarouselSlideKonva } from "@/lib/gemini-text";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 import { type GeminiPart, installFakeGemini } from "@/test-support/fake-gemini";
 
@@ -25,7 +26,9 @@ const config = {
   customInstructions: "",
 } as never;
 
-const SLIDES = [{ layers: [{ type: "text", name: "Title", text: "Hi" }] }];
+const SLIDES: CarouselSlideKonva[] = [
+  { layers: [{ type: "text", name: "Title", x: 0, y: 0, text: "Hi" }] },
+];
 
 /** Answers that ask for icon searches first, then give `final`. */
 const toolThen = (queries: string[], final: string) => {

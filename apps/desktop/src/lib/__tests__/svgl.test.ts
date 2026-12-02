@@ -5,6 +5,7 @@ import {
   parseSvgDimensions,
   searchLogos,
   svgUrlToDataUrl,
+  type SvglLogo,
 } from "@/lib/svgl";
 import { installFakeFetch, jsonResponse } from "@/test-support/fake-fetch";
 
@@ -79,7 +80,13 @@ describe("getLogoRoute", () => {
 });
 
 describe("API", () => {
-  const logo = { id: 1, title: "Bun", category: "Runtime", route: "/bun.svg" };
+  const logo: SvglLogo = {
+    id: 1,
+    title: "Bun",
+    category: "Runtime",
+    route: "/bun.svg",
+    url: "https://bun.sh",
+  };
 
   test("fetchAllLogos reads the list", async () => {
     fake.respond = () => jsonResponse([logo]);

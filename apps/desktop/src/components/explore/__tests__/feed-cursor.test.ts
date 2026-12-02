@@ -125,7 +125,14 @@ describe("applyPage", () => {
   });
 
   test.todo(
-    "the rotating trending feed stops paging once a whole round of categories brings no new video (today it keeps asking YouTube while the view stays near the bottom; the stop rule, such as how many empty pages make a round, is a product choice)"
+    "the rotating trending feed stops paging once a whole round of categories brings no new video (today it keeps asking YouTube while the view stays near the bottom; the stop rule, such as how many empty pages make a round, is a product choice)",
+    () => {
+      let cursor = startCursor("", undefined);
+      for (let i = 0; i < TRENDING_CATEGORIES.length; i++) {
+        cursor = applyPage(cursor, { videos: [] }).cursor;
+      }
+      expect(cursor.searchDone).toBe(true);
+    }
   );
 
   test("does not change the cursor it was given", () => {

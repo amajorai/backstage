@@ -36,7 +36,9 @@ describe("data versions", () => {
   test("the backup import in Rust accepts exactly what the export writes", () => {
     // backup.rs refuses any archive entry outside its own lists, so a folder
     // added here but not there would make every new backup fail to restore.
-    expect([...APP_DATA_DIRS].sort()).toEqual(rustList("DIRS").sort());
+    expect<string[]>([...APP_DATA_DIRS].sort()).toEqual(
+      rustList("DIRS").sort()
+    );
     expect([...APP_DATA_FILES, "manifest.json"].sort()).toEqual(
       rustList("FILES").sort()
     );
@@ -48,6 +50,10 @@ describe("data versions", () => {
       "gallery.db rows whose project folders are missing and a wipe leaves " +
       "every recording, which the next start lists again. Adding it needs " +
       "backup.rs (DIRS and the 512 MB archive limit, recordings are large) " +
-      "and a product decision on backing up video files."
+      "and a product decision on backing up video files.",
+    () => {
+      expect<readonly string[]>(APP_DATA_DIRS).toContain("recordings");
+      expect(rustList("DIRS")).toContain("recordings");
+    }
   );
 });

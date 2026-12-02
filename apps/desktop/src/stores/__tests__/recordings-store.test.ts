@@ -39,7 +39,6 @@ const result = (id: string): RecordingResult => ({
     durationMs: 4000,
     offsetMs: 0,
   },
-  cursorPath: null,
   capture: {
     mode: "screen",
     rect: { x: 0, y: 0, width: 1920, height: 1080 },
