@@ -15,10 +15,21 @@ export interface RecentLogo {
   kind?: "icon" | "wordmark";
 }
 
+/**
+ * The saved list. Anything that is not a list of objects (an older format, a
+ * value another build wrote, a hand edit) reads as empty, so the pickers that
+ * map over it never crash.
+ */
 function load<T>(key: string): T[] {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T[]) : [];
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(
+      (item): item is T => typeof item === "object" && item !== null
+    );
   } catch {
     return [];
   }

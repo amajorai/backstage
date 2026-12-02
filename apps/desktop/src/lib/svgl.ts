@@ -36,26 +36,40 @@ export function getLogoRoute(
   return dark ? route.dark : route.light;
 }
 
+const SVG_OPEN_TAG = /<svg\b[^>]*>/i;
+const FALLBACK_SIZE = 128;
+
+/** An attribute of the root tag, so `stroke-width` on a path is never read. */
+const rootAttribute = (tag: string, name: string): string | null =>
+  new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`).exec(tag)?.[1] ?? null;
+
+/** A length in user units; a percentage or anything unreadable gives 0. */
+const userLength = (value: string | null): number => {
+  if (!value || value.trim().endsWith("%")) {
+    return 0;
+  }
+  const length = Number.parseFloat(value);
+  return Number.isFinite(length) && length > 0 ? length : 0;
+};
+
 export function parseSvgDimensions(svg: string): {
   width: number;
   height: number;
 } {
-  const wMatch = svg.match(/\bwidth="([^"]+)"/);
-  const hMatch = svg.match(/\bheight="([^"]+)"/);
-  const vbMatch = svg.match(/viewBox="([^"]+)"/);
+  const tag = SVG_OPEN_TAG.exec(svg)?.[0] ?? "";
+  let width = userLength(rootAttribute(tag, "width"));
+  let height = userLength(rootAttribute(tag, "height"));
+  const viewBox = rootAttribute(tag, "viewBox");
 
-  let width = wMatch ? Number.parseFloat(wMatch[1]) : 0;
-  let height = hMatch ? Number.parseFloat(hMatch[1]) : 0;
-
-  if (!(width && height) && vbMatch) {
-    const parts = vbMatch[1].trim().split(/[\s,]+/);
+  if (!(width && height) && viewBox) {
+    const parts = viewBox.trim().split(/[\s,]+/);
     if (parts.length === 4) {
-      width = width || Number.parseFloat(parts[2]);
-      height = height || Number.parseFloat(parts[3]);
+      width = width || userLength(parts[2] ?? null);
+      height = height || userLength(parts[3] ?? null);
     }
   }
 
-  return { width: width || 128, height: height || 128 };
+  return { width: width || FALLBACK_SIZE, height: height || FALLBACK_SIZE };
 }
 
 export async function svgUrlToDataUrl(

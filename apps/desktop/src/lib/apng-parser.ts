@@ -1,4 +1,4 @@
-import parseAPNG from "apng-js";
+import parseAPNG, { isNotAPNG } from "apng-js";
 
 export interface ParsedAPNG {
   frames: string[]; // Data URLs for each frame
@@ -8,76 +8,22 @@ export interface ParsedAPNG {
   isAnimated: boolean;
 }
 
+/** How long a still image shows, as one frame. */
+const STILL_DELAY_MS = 100;
+/** Where IHDR keeps the picture size: after the signature, length and type. */
+const IHDR_WIDTH_OFFSET = 16;
+const IHDR_HEIGHT_OFFSET = 20;
+
 /**
- * Parse an APNG file and extract frames as data URLs
- * Uses the apng-js player to properly render each frame
+ * Parse an APNG file and extract frames as data URLs.
+ * Uses the apng-js player to properly render each frame.
  */
 export async function parseAPNGFromUrl(url: string): Promise<ParsedAPNG> {
-  // Fetch the APNG data
   const response = await fetch(url);
-  const arrayBuffer = await response.arrayBuffer();
-
-  // Parse the APNG
-  const apng = parseAPNG(arrayBuffer);
-
-  if (apng instanceof Error) {
-    throw apng;
+  if (!response.ok) {
+    throw new Error(`Failed to fetch the image: ${response.status}`);
   }
-
-  // Check if it's actually animated
-  const isAnimated = apng.frames.length > 1;
-
-  // If only one frame or not animated, just return the original as single frame
-  if (!isAnimated || apng.frames.length <= 1) {
-    // Convert the original image to data URL
-    const blob = new Blob([arrayBuffer], { type: "image/png" });
-    const dataUrl = await blobToDataUrl(blob);
-    return {
-      frames: [dataUrl],
-      delays: [apng.frames[0]?.delay || 100],
-      width: apng.width,
-      height: apng.height,
-      isAnimated: false,
-    };
-  }
-
-  // Create a canvas for rendering frames
-  const canvas = document.createElement("canvas");
-  canvas.width = apng.width;
-  canvas.height = apng.height;
-  const ctx = canvas.getContext("2d");
-
-  if (!ctx) {
-    throw new Error("Failed to get canvas context");
-  }
-
-  // Use the apng-js player to render frames properly
-  // The player handles all the compositing logic internally
-  const player = await apng.getPlayer(ctx, false);
-
-  const frames: string[] = [];
-  const delays: number[] = [];
-
-  // Render each frame by stepping through the animation
-  for (let i = 0; i < apng.frames.length; i++) {
-    // Render frame at index i
-    player.renderNextFrame();
-
-    // Capture the canvas as a data URL
-    frames.push(canvas.toDataURL("image/png"));
-    delays.push(apng.frames[i].delay);
-  }
-
-  // Reset the player
-  player.stop();
-
-  return {
-    frames,
-    delays,
-    width: apng.width,
-    height: apng.height,
-    isAnimated: true,
-  };
+  return parseAPNGFromBuffer(await response.arrayBuffer());
 }
 
 /**
@@ -92,8 +38,25 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** A still PNG as one frame, at the size its header gives. */
+async function stillImage(
+  buffer: ArrayBuffer,
+  size: { width: number; height: number },
+  delay: number
+): Promise<ParsedAPNG> {
+  const blob = new Blob([buffer], { type: "image/png" });
+  return {
+    frames: [await blobToDataUrl(blob)],
+    delays: [delay || STILL_DELAY_MS],
+    width: size.width,
+    height: size.height,
+    isAnimated: false,
+  };
+}
+
 /**
- * Parse APNG from an ArrayBuffer
+ * Parse APNG from an ArrayBuffer. A plain PNG (no animation chunk) comes back
+ * as one still frame; anything that is not a PNG throws.
  */
 export async function parseAPNGFromBuffer(
   buffer: ArrayBuffer
@@ -101,21 +64,22 @@ export async function parseAPNGFromBuffer(
   const apng = parseAPNG(buffer);
 
   if (apng instanceof Error) {
-    throw apng;
+    if (!isNotAPNG(apng)) {
+      throw apng;
+    }
+    const header = new DataView(buffer);
+    return stillImage(
+      buffer,
+      {
+        width: header.getUint32(IHDR_WIDTH_OFFSET),
+        height: header.getUint32(IHDR_HEIGHT_OFFSET),
+      },
+      STILL_DELAY_MS
+    );
   }
 
-  const isAnimated = apng.frames.length > 1;
-
-  if (!isAnimated || apng.frames.length <= 1) {
-    const blob = new Blob([buffer], { type: "image/png" });
-    const dataUrl = await blobToDataUrl(blob);
-    return {
-      frames: [dataUrl],
-      delays: [apng.frames[0]?.delay || 100],
-      width: apng.width,
-      height: apng.height,
-      isAnimated: false,
-    };
+  if (apng.frames.length <= 1) {
+    return stillImage(buffer, apng, apng.frames[0]?.delay ?? STILL_DELAY_MS);
   }
 
   const canvas = document.createElement("canvas");
@@ -127,15 +91,16 @@ export async function parseAPNGFromBuffer(
     throw new Error("Failed to get canvas context");
   }
 
+  // The player does the frame compositing (dispose and blend operations).
   const player = await apng.getPlayer(ctx, false);
 
   const frames: string[] = [];
   const delays: number[] = [];
 
-  for (let i = 0; i < apng.frames.length; i++) {
+  for (const frame of apng.frames) {
     player.renderNextFrame();
     frames.push(canvas.toDataURL("image/png"));
-    delays.push(apng.frames[i].delay);
+    delays.push(frame.delay);
   }
 
   player.stop();

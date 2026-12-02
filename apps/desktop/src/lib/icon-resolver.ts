@@ -10,6 +10,13 @@ import {
 const UPPERCASE_START_REGEX = /^[A-Z]/;
 const ICON_KEYWORD_CLEANUP_REGEX = /[-_\s]+/g;
 
+/**
+ * A name or keyword reduced for matching: lower case without spaces, dashes
+ * or underscores, so "arrow-right", "Arrow Right" and "ArrowRight" are one.
+ */
+export const matchKey = (text: string): string =>
+  text.toLowerCase().replace(ICON_KEYWORD_CLEANUP_REGEX, "");
+
 // 1. Icon Categories (Keep as examples/fallback)
 // Note: We can expand this with HugeIcons if desired, but these are mainly prompt pointers.
 export const ICON_CATEGORIES = {
@@ -29,15 +36,14 @@ export const ICON_CATEGORIES = {
   ],
   actions: [
     "Check",
-    "CheckCircle",
-    "CheckSquare",
+    "CircleCheck",
+    "SquareCheck",
     "X",
-    "XCircle",
+    "CircleX",
     "Plus",
-    "PlusCircle",
+    "CirclePlus",
     "Minus",
-    "MinusCircle",
-    "Edit",
+    "CircleMinus",
     "Pencil",
     "Trash",
     "Trash2",
@@ -69,8 +75,8 @@ export const ICON_CATEGORIES = {
   media: [
     "Play",
     "Pause",
-    "PlayCircle",
-    "PauseCircle",
+    "CirclePlay",
+    "CirclePause",
     "SkipForward",
     "SkipBack",
     "Volume2",
@@ -113,7 +119,7 @@ export const ICON_CATEGORIES = {
     "TreeDeciduous",
     "Flower2",
     "Mountain",
-    "Waves",
+    "WavesHorizontal",
     "Droplet",
   ],
   tech: [
@@ -149,18 +155,18 @@ export const ICON_CATEGORIES = {
     "Rss",
   ],
   navigation: [
-    "Home",
+    "House",
     "Search",
     "Menu",
-    "MoreHorizontal",
-    "MoreVertical",
+    "Ellipsis",
+    "EllipsisVertical",
     "Settings",
-    "Sliders",
-    "Filter",
-    "SortAsc",
-    "SortDesc",
-    "Layout",
-    "Grid",
+    "SlidersVertical",
+    "Funnel",
+    "ArrowUpNarrowWide",
+    "ArrowDownWideNarrow",
+    "PanelsTopLeft",
+    "Grid3x3",
     "List",
     "Map",
     "MapPin",
@@ -174,7 +180,7 @@ export const ICON_CATEGORIES = {
     "Calendar",
     "CalendarCheck",
     "CalendarPlus",
-    "Alarm",
+    "AlarmClock",
     "Watch",
     "History",
     "Repeat",
@@ -182,11 +188,11 @@ export const ICON_CATEGORIES = {
     "RotateCw",
   ],
   charts: [
-    "BarChart",
-    "BarChart2",
-    "BarChart3",
-    "LineChart",
-    "PieChart",
+    "ChartNoAxesColumnIncreasing",
+    "ChartNoAxesColumn",
+    "ChartColumn",
+    "ChartLine",
+    "ChartPie",
     "TrendingUp",
     "TrendingDown",
     "Activity",
@@ -203,7 +209,6 @@ export const ICON_CATEGORIES = {
     "HeartCrack",
     "Sparkles",
     "PartyPopper",
-    "Confetti",
   ],
 } as const;
 
@@ -225,11 +230,10 @@ export function searchIcons(
   query: string,
   limit = 20
 ): { name: string; library: "lucide" | "huge"; categories: string[] }[] {
-  if (!query) {
+  const normalizedQuery = matchKey(query);
+  if (!normalizedQuery) {
     return [];
   }
-
-  const normalizedQuery = query.toLowerCase().trim();
   const results: {
     name: string;
     library: "lucide" | "huge";
@@ -316,12 +320,10 @@ function getCategoriesForIcon(iconName: string): string[] {
 export function resolveIconKeyword(
   keyword: string
 ): { name: string; library: "lucide" | "huge" } | null {
-  if (!keyword) {
+  const normalized = matchKey(keyword);
+  if (!normalized) {
     return null;
   }
-  const normalized = keyword
-    .toLowerCase()
-    .replace(ICON_KEYWORD_CLEANUP_REGEX, "");
 
   // Try exact match in Lucide
   const exactLucide = ALL_LUCIDE_KEYS.find(
@@ -441,16 +443,15 @@ export function resolveIconToDataUrl(
 export function resolveFormattedEmoji(
   keyword: string
 ): { name: string; url: string } | null {
-  if (!keyword) {
+  const normalized = matchKey(keyword);
+  if (!normalized) {
     return null;
   }
-
-  const normalized = keyword.toLowerCase().trim();
 
   // Search through all categories
   for (const category of fluentEmojiCategories) {
     // 1. Exact match
-    const exact = category.emojis.find((e) => e.toLowerCase() === normalized);
+    const exact = category.emojis.find((e) => matchKey(e) === normalized);
     if (exact) {
       return {
         name: exact,
@@ -462,7 +463,7 @@ export function resolveFormattedEmoji(
   // 2. Partial match
   for (const category of fluentEmojiCategories) {
     const partial = category.emojis.find((e) =>
-      e.toLowerCase().includes(normalized)
+      matchKey(e).includes(normalized)
     );
     if (partial) {
       return {

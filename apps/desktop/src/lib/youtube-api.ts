@@ -1,3 +1,9 @@
+import {
+  bestThumbnail,
+  parseIsoDuration,
+  type RawThumbnails,
+} from "@/lib/youtube-parse";
+
 const BASE = "https://www.googleapis.com/youtube/v3";
 
 export interface YoutubeVideo {
@@ -23,11 +29,7 @@ interface RawVideoItem {
     title: string;
     channelTitle: string;
     publishedAt: string;
-    thumbnails: {
-      maxres?: { url: string };
-      high?: { url: string };
-      medium?: { url: string };
-    };
+    thumbnails: RawThumbnails;
   };
   statistics?: {
     viewCount?: string;
@@ -53,24 +55,6 @@ export const TRENDING_CATEGORIES = [
   "22", // People & Blogs
 ];
 
-function bestThumbnail(
-  thumbnails: RawVideoItem["snippet"]["thumbnails"]
-): string {
-  return (
-    thumbnails.maxres?.url ??
-    thumbnails.high?.url ??
-    thumbnails.medium?.url ??
-    ""
-  );
-}
-
-// Parse ISO 8601 duration (e.g. PT4M33S, PT1H2M10S, PT30S) to seconds
-function parseDuration(iso: string): number {
-  const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if (!m) return 0;
-  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
-}
-
 function parseVideo(item: RawVideoItem): YoutubeVideo {
   const id = typeof item.id === "string" ? item.id : item.id.videoId;
   return {
@@ -82,7 +66,7 @@ function parseVideo(item: RawVideoItem): YoutubeVideo {
     likeCount: Number(item.statistics?.likeCount ?? 0),
     commentCount: Number(item.statistics?.commentCount ?? 0),
     publishedAt: item.snippet.publishedAt,
-    durationSeconds: parseDuration(item.contentDetails?.duration ?? ""),
+    durationSeconds: parseIsoDuration(item.contentDetails?.duration ?? ""),
   };
 }
 
@@ -108,7 +92,7 @@ async function isShort(videoId: string): Promise<boolean> {
   }
 }
 
-// Run concurrency-limited checks. Only checks videos ≤ 3 min (180s) —
+// Run concurrency-limited checks. Only checks videos ≤ 3 min (180s);
 // anything longer is almost certainly not a Short.
 async function filterOutShorts(
   videos: YoutubeVideo[]
@@ -247,9 +231,28 @@ export async function thumbnailUrlToDataUrl(url: string): Promise<string> {
   });
 }
 
+const COUNT_UNITS = [
+  { size: 1_000_000_000, suffix: "B" },
+  { size: 1_000_000, suffix: "M" },
+  { size: 1000, suffix: "K" },
+] as const;
+
+/**
+ * A short count for a tile: 950, 1.2K, 3.4M, 1.0B. A count that rounds up to
+ * the next unit shows in that unit (999,999 is 1.0M, not 1000.0K).
+ */
 export function formatCount(n: number): string {
-  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`;
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
+  for (let i = 0; i < COUNT_UNITS.length; i++) {
+    const unit = COUNT_UNITS[i];
+    if (!unit || n < unit.size) {
+      continue;
+    }
+    const shown = (n / unit.size).toFixed(1);
+    const bigger = COUNT_UNITS[i - 1];
+    if (bigger && Number(shown) >= 1000) {
+      return `${(n / bigger.size).toFixed(1)}${bigger.suffix}`;
+    }
+    return `${shown}${unit.suffix}`;
+  }
   return String(n);
 }

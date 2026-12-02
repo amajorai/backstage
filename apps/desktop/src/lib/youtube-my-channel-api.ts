@@ -1,3 +1,9 @@
+import {
+  bestThumbnail,
+  parseIsoDuration,
+  type RawThumbnails,
+} from "@/lib/youtube-parse";
+
 const BASE = "https://www.googleapis.com/youtube/v3";
 
 export interface MyChannelVideo {
@@ -15,29 +21,6 @@ export interface MyChannelVideo {
 export interface PagedChannelVideos {
   videos: MyChannelVideo[];
   nextPageToken?: string;
-}
-
-interface RawThumbnails {
-  maxres?: { url: string };
-  high?: { url: string };
-  medium?: { url: string };
-}
-
-function bestThumbnail(thumbnails: RawThumbnails): string {
-  return (
-    thumbnails.maxres?.url ??
-    thumbnails.high?.url ??
-    thumbnails.medium?.url ??
-    ""
-  );
-}
-
-const ISO_DURATION_REGEX = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/;
-
-function parseDuration(iso: string): number {
-  const m = iso.match(ISO_DURATION_REGEX);
-  if (!m) return 0;
-  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
 }
 
 export async function getMyChannelVideos(
@@ -177,7 +160,7 @@ export async function getMyChannelVideos(
         viewCount: Number(detail?.statistics?.viewCount ?? 0),
         likeCount: Number(detail?.statistics?.likeCount ?? 0),
         commentCount: Number(detail?.statistics?.commentCount ?? 0),
-        durationSeconds: parseDuration(detail?.contentDetails?.duration ?? ""),
+        durationSeconds: parseIsoDuration(detail?.contentDetails?.duration ?? ""),
       };
     })
     .filter((v) => v.title.length > 0);
@@ -193,7 +176,7 @@ export async function uploadThumbnail(
   const arrayBuffer = await imageBlob.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
 
-  const url = `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${videoId}&uploadType=media`;
+  const url = `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`;
 
   const res = await fetch(url, {
     method: "POST",
