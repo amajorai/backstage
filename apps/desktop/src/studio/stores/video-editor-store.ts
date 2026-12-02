@@ -6,6 +6,9 @@
 // solo, the undo history (`lib/history.ts`); in a collaboration session, the
 // shared document (`collab/`), set with `setEditEngine`. A drag wraps its
 // updates in `begin()` / `end(label)` so it is one undo step.
+//
+// Beside this file: the named edits (`video-editor-edits.ts`) and saving
+// (`video-editor-autosave.ts`).
 
 import {
   createContext,
@@ -15,8 +18,8 @@ import {
   useEffect,
 } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
-import type { RemotePeer, SessionStatus } from "@/collab/session";
-import { logger } from "@/lib/logger";
+import type { RemotePeer } from "@/collab/presence";
+import type { SessionStatus } from "@/collab/session";
 import { replaceTranscript } from "@/studio/ai/transcript";
 import { type CursorSampler, createCursorSampler } from "@/studio/lib/cursor";
 import {
@@ -26,33 +29,20 @@ import {
 import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
 import { saveProject } from "@/studio/lib/project-storage";
-import {
-  outputDuration,
-  outputToSource,
-  removeClip as removeClipFromTimeline,
-  setClipSpeed as setClipSpeedOnTimeline,
-  splitAtOutput,
-  trimClipEnd as trimClipEndOnTimeline,
-  trimClipStart as trimClipStartOnTimeline,
-} from "@/studio/lib/timeline";
-import {
-  generateAutoZooms,
-  MIN_ZOOM_SEGMENT_MS,
-  normalizeZooms,
-  replaceAutoZooms,
-} from "@/studio/lib/zoom";
-import {
-  type AudioSettings,
-  type CameraSettings,
-  type CursorSettings,
-  type CursorTrackFile,
-  DEFAULT_ZOOM_SCALE,
-  type FrameStyle,
-  type StudioProject,
-  type Transcript,
-  type VideoEdit,
-  type ZoomSegment,
-  type ZoomSettings,
+import { outputDuration } from "@/studio/lib/timeline";
+import { createEditorAutosave } from "@/studio/stores/video-editor-autosave";
+import { createEditActions } from "@/studio/stores/video-editor-edits";
+import type {
+  AudioSettings,
+  CameraSettings,
+  CursorSettings,
+  CursorTrackFile,
+  FrameStyle,
+  StudioProject,
+  Transcript,
+  VideoEdit,
+  ZoomSegment,
+  ZoomSettings,
 } from "@/studio/types";
 
 export const AUTOSAVE_DELAY_MS = 800;
@@ -217,9 +207,6 @@ export interface CreateVideoEditorStoreOptions {
   autosaveDelayMs?: number;
 }
 
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 /** Drops a selection whose clip or zoom no longer exists. */
 const validSelection = (
   selection: EditorSelection,
@@ -236,54 +223,14 @@ const validSelection = (
   return edit.zooms.some((zoom) => zoom.id === selection.id) ? selection : null;
 };
 
-/**
- * Clamps a dragged zoom range between its neighbours (zooms never overlap)
- * and to the recording. A move keeps the length, a resize keeps the other edge.
- */
-const clampZoomRange = (
-  zooms: readonly ZoomSegment[],
-  zoomId: string,
-  mode: ZoomDragMode,
-  start: number,
-  end: number,
-  durationMs: number
-): { start: number; end: number } | null => {
-  const sorted = [...zooms].sort((a, b) => a.start - b.start);
-  const index = sorted.findIndex((zoom) => zoom.id === zoomId);
-  if (index < 0) {
-    return null;
-  }
-  const current = sorted[index];
-  const lower = index > 0 ? sorted[index - 1].end : 0;
-  const upper =
-    index < sorted.length - 1 ? sorted[index + 1].start : durationMs;
-  if (mode === "move") {
-    const length = current.end - current.start;
-    const from = clamp(start, lower, Math.max(lower, upper - length));
-    return { start: from, end: Math.min(upper, from + length) };
-  }
-  if (mode === "start") {
-    const maxStart = Math.max(lower, current.end - MIN_ZOOM_SEGMENT_MS);
-    return { start: clamp(start, lower, maxStart), end: current.end };
-  }
-  const minEnd = Math.min(upper, current.start + MIN_ZOOM_SEGMENT_MS);
-  return { start: current.start, end: clamp(end, minEnd, upper) };
-};
-
 export const createVideoEditorStore = (
   options: CreateVideoEditorStoreOptions
 ): VideoEditorStore => {
   const { projectDir, cursorTrack } = options;
-  const saveFn = options.saveFn ?? saveProject;
-  const autosaveDelayMs = options.autosaveDelayMs ?? AUTOSAVE_DELAY_MS;
   const sourceDurationMs = options.project.sources.display.durationMs;
   let engine: EditEngine = createLocalEditEngine(options.project.edit);
   let unsubscribeEngine: () => void = () => undefined;
   const sampler = createCursorSampler(cursorTrack, sourceDurationMs);
-
-  let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
-  let inFlight: Promise<void> | null = null;
-  let saveQueued = false;
 
   return createStore<VideoEditorState>()((set, get) => {
     const historyFlags = () => ({
@@ -292,65 +239,13 @@ export const createVideoEditorStore = (
       undoLabel: engine.undoLabel,
       redoLabel: engine.redoLabel,
     });
-
-    const clearAutosave = (): void => {
-      if (autosaveTimer !== null) {
-        clearTimeout(autosaveTimer);
-        autosaveTimer = null;
-      }
-    };
-
-    const performSave = async (): Promise<void> => {
-      const { project, edit } = get();
-      set({ saveState: "saving", saveError: null });
-      try {
-        const written = await saveFn(projectDir, { ...project, edit });
-        const now = get();
-        // A rename or a new transcript replaces the project object.
-        const changedMeanwhile = now.edit !== edit || now.project !== project;
-        set({
-          project: {
-            ...now.project,
-            schemaVersion: written.schemaVersion,
-            updatedAt: written.updatedAt,
-          },
-          dirty: changedMeanwhile,
-          saveState: changedMeanwhile ? "pending" : "saved",
-        });
-      } catch (error) {
-        logger.error(
-          { err: error, projectDir },
-          "[VideoEditor] Failed to save project"
-        );
-        set({ saveState: "error", saveError: errorMessage(error) });
-      }
-    };
-
-    const saveNow = async (): Promise<void> => {
-      clearAutosave();
-      if (inFlight) {
-        saveQueued = true;
-        return await inFlight;
-      }
-      inFlight = performSave();
-      try {
-        await inFlight;
-      } finally {
-        inFlight = null;
-      }
-      if (saveQueued) {
-        saveQueued = false;
-        await saveNow();
-      }
-    };
-
-    const scheduleAutosave = (): void => {
-      clearAutosave();
-      autosaveTimer = setTimeout(() => {
-        autosaveTimer = null;
-        saveNow().catch(() => undefined);
-      }, autosaveDelayMs);
-    };
+    const autosave = createEditorAutosave({
+      projectDir,
+      saveFn: options.saveFn ?? saveProject,
+      delayMs: options.autosaveDelayMs ?? AUTOSAVE_DELAY_MS,
+      get,
+      set,
+    });
 
     /** Mirrors the engine into the state after any change of the present. */
     const syncFromEngine = (changed: boolean): void => {
@@ -365,8 +260,7 @@ export const createVideoEditorStore = (
       });
       // Inside a drag the autosave waits for `end()`.
       if (changed && !engine.inTransaction) {
-        set({ dirty: true, saveState: "pending" });
-        scheduleAutosave();
+        autosave.markDirty();
       }
     };
 
@@ -475,8 +369,7 @@ export const createVideoEditorStore = (
         const added = engine.end(label);
         set(historyFlags());
         if (added) {
-          set({ dirty: true, saveState: "pending" });
-          scheduleAutosave();
+          autosave.markDirty();
         }
       },
       undo: () => {
@@ -493,42 +386,14 @@ export const createVideoEditorStore = (
       setEditEngine,
       setCollabView: (view) => set({ collab: view }),
 
-      updateFrame: (patch, label = "Change frame") =>
-        applyEdit(
-          (edit) => ({ ...edit, frame: { ...edit.frame, ...patch } }),
-          label
-        ),
-      updateCursor: (patch, label = "Change cursor") =>
-        applyEdit(
-          (edit) => ({ ...edit, cursor: { ...edit.cursor, ...patch } }),
-          label
-        ),
-      updateCamera: (patch, label = "Change camera") =>
-        applyEdit(
-          (edit) => ({ ...edit, camera: { ...edit.camera, ...patch } }),
-          label
-        ),
-      updateAudio: (patch, label = "Change audio") =>
-        applyEdit(
-          (edit) => ({ ...edit, audio: { ...edit.audio, ...patch } }),
-          label
-        ),
-      updateZoomSettings: (patch, label = "Change zoom settings") =>
-        applyEdit(
-          (edit) => ({ ...edit, zoom: { ...edit.zoom, ...patch } }),
-          label
-        ),
+      ...createEditActions({ applyEdit, get, set, sampler, sourceDurationMs }),
       rename: (name) => {
         const trimmed = name.trim();
         if (!trimmed || trimmed === get().project.name) {
           return;
         }
-        set({
-          project: { ...get().project, name: trimmed },
-          dirty: true,
-          saveState: "pending",
-        });
-        scheduleAutosave();
+        set({ project: { ...get().project, name: trimmed } });
+        autosave.markDirty();
       },
       setTranscript: (transcript) => {
         const { project } = get();
@@ -537,148 +402,8 @@ export const createVideoEditorStore = (
             ...project,
             transcripts: replaceTranscript(project.transcripts, transcript),
           },
-          dirty: true,
-          saveState: "pending",
         });
-        scheduleAutosave();
-      },
-
-      splitAtPlayhead: () => {
-        const { playheadMs } = get();
-        applyEdit(
-          (edit) => ({ ...edit, clips: splitAtOutput(edit.clips, playheadMs) }),
-          "Split clip"
-        );
-      },
-      removeClip: (clipId) =>
-        applyEdit(
-          (edit) => ({
-            ...edit,
-            clips: removeClipFromTimeline(edit.clips, clipId),
-          }),
-          "Delete clip"
-        ),
-      trimClipStart: (clipId, sourceMs) =>
-        applyEdit(
-          (edit) => ({
-            ...edit,
-            clips: trimClipStartOnTimeline(edit.clips, clipId, sourceMs),
-          }),
-          "Trim clip"
-        ),
-      trimClipEnd: (clipId, sourceMs) =>
-        applyEdit(
-          (edit) => ({
-            ...edit,
-            clips: trimClipEndOnTimeline(
-              edit.clips,
-              clipId,
-              sourceMs,
-              sourceDurationMs
-            ),
-          }),
-          "Trim clip"
-        ),
-      setClipSpeed: (clipId, speed) =>
-        applyEdit(
-          (edit) => ({
-            ...edit,
-            clips: setClipSpeedOnTimeline(edit.clips, clipId, speed),
-          }),
-          "Change speed"
-        ),
-
-      addZoomAtPlayhead: () => {
-        const { edit, playheadMs } = get();
-        const position = outputToSource(edit.clips, playheadMs);
-        if (!position) {
-          return;
-        }
-        const at = position.sourceMs;
-        const existing = edit.zooms.find(
-          (zoom) => at >= zoom.start && at <= zoom.end
-        );
-        if (existing) {
-          set({ selection: { kind: "zoom", id: existing.id } });
-          return;
-        }
-        const next = [...edit.zooms]
-          .sort((a, b) => a.start - b.start)
-          .find((zoom) => zoom.start > at);
-        const end = Math.min(
-          at + NEW_ZOOM_LENGTH_MS,
-          next ? next.start : sourceDurationMs
-        );
-        if (end - at < MIN_ZOOM_SEGMENT_MS) {
-          return;
-        }
-        const zoom: ZoomSegment = {
-          id: crypto.randomUUID(),
-          start: at,
-          end,
-          scale: DEFAULT_ZOOM_SCALE,
-          focus: sampler.hasData
-            ? { mode: "cursor" }
-            : { mode: "fixed", x: 0.5, y: 0.5 },
-          origin: "manual",
-        };
-        applyEdit(
-          (current) => ({
-            ...current,
-            zooms: normalizeZooms([...current.zooms, zoom], sourceDurationMs),
-          }),
-          "Add zoom"
-        );
-        set({ selection: { kind: "zoom", id: zoom.id } });
-      },
-      updateZoom: (zoomId, patch, label = "Change zoom") =>
-        applyEdit(
-          (edit) => ({
-            ...edit,
-            // A zoom the user touched is theirs: regenerating keeps it.
-            zooms: edit.zooms.map((zoom) =>
-              zoom.id === zoomId
-                ? { ...zoom, ...patch, origin: "manual" as const }
-                : zoom
-            ),
-          }),
-          label
-        ),
-      setZoomRange: (zoomId, mode, start, end) => {
-        const range = clampZoomRange(
-          get().edit.zooms,
-          zoomId,
-          mode,
-          start,
-          end,
-          sourceDurationMs
-        );
-        if (!range) {
-          return;
-        }
-        get().updateZoom(
-          zoomId,
-          range,
-          mode === "move" ? "Move zoom" : "Resize zoom"
-        );
-      },
-      removeZoom: (zoomId) =>
-        applyEdit(
-          (edit) => ({
-            ...edit,
-            zooms: edit.zooms.filter((zoom) => zoom.id !== zoomId),
-          }),
-          "Delete zoom"
-        ),
-      regenerateAutoZooms: () => {
-        const generated = generateAutoZooms(sampler.presses, sourceDurationMs);
-        applyEdit(
-          (edit) => ({
-            ...edit,
-            zooms: replaceAutoZooms(edit.zooms, generated, sourceDurationMs),
-          }),
-          "Generate zooms"
-        );
+        autosave.markDirty();
       },
 
       removeSelection: () => {
@@ -693,16 +418,8 @@ export const createVideoEditorStore = (
         }
       },
 
-      save: () => saveNow(),
-      dispose: async () => {
-        const hadTimer = autosaveTimer !== null;
-        clearAutosave();
-        if (hadTimer || get().dirty) {
-          await saveNow();
-        } else if (inFlight) {
-          await inFlight;
-        }
-      },
+      save: () => autosave.saveNow(),
+      dispose: () => autosave.dispose(),
     };
   });
 };

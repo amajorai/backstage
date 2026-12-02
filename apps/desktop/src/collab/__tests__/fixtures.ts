@@ -1,6 +1,7 @@
 import {
   DEFAULT_AUDIO_SETTINGS,
   DEFAULT_CAMERA_SETTINGS,
+  DEFAULT_CAPTION_SETTINGS,
   DEFAULT_CURSOR_SETTINGS,
   DEFAULT_FRAME_STYLE,
   DEFAULT_ZOOM_SETTINGS,
@@ -34,6 +35,7 @@ export const sampleEdit = (): VideoEdit => ({
   cursor: { ...DEFAULT_CURSOR_SETTINGS },
   camera: { ...DEFAULT_CAMERA_SETTINGS },
   audio: { ...DEFAULT_AUDIO_SETTINGS },
+  captions: { ...DEFAULT_CAPTION_SETTINGS },
 });
 
 /** Checks the editor's invariants; returns the broken ones. */

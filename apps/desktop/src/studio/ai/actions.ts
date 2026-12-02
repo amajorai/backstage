@@ -34,16 +34,10 @@ import {
   findSilences as findSilenceRanges,
   type SilenceSettings,
 } from "@/studio/ai/vad-segments";
+import { sanitizeCaptionSettings } from "@/studio/lib/caption-settings";
 import type { TimeRange } from "@/studio/lib/timeline";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
-import {
-  type CaptionSettings,
-  MAX_CAPTION_SIZE,
-  MAX_CAPTION_WORDS,
-  MIN_CAPTION_SIZE,
-  MIN_CAPTION_WORDS,
-  type Transcript,
-} from "@/studio/types";
+import type { CaptionSettings, Transcript } from "@/studio/types";
 
 export interface AiContext {
   engines: AiEngines;
@@ -407,22 +401,13 @@ export const updateCaptions = (
   patch: Partial<CaptionSettings>,
   label = "Change captions"
 ): void => {
-  editor.getState().applyEdit((edit) => {
-    const next = { ...edit.captions, ...patch };
-    return {
+  editor.getState().applyEdit(
+    (edit) => ({
       ...edit,
-      captions: {
-        ...next,
-        size: Math.min(MAX_CAPTION_SIZE, Math.max(MIN_CAPTION_SIZE, next.size)),
-        maxWordsPerLine: Math.round(
-          Math.min(
-            MAX_CAPTION_WORDS,
-            Math.max(MIN_CAPTION_WORDS, next.maxWordsPerLine)
-          )
-        ),
-      },
-    };
-  }, label);
+      captions: sanitizeCaptionSettings({ ...edit.captions, ...patch }),
+    }),
+    label
+  );
 };
 
 /** SRT or WebVTT text of the captions of the current edit. */

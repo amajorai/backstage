@@ -12,6 +12,8 @@ TypeScript only, not wired into the UI yet. Tests: `bun test src/collab` in
 | `document.ts` | `CollabDocument`: the above behind the store's `applyEdit` API |
 | `protocol.ts` | Messages, framing, version check |
 | `session.ts` | `CollabSession`: host / guest sync and presence |
+| `peer-gate.ts` | Which peers the session talks to; messages held until hello |
+| `presence.ts` | Roster of the other peers and this user's throttled presence |
 | `transport.ts` | `Transport` interface (P1: iroh via Tauri) |
 | `memory-transport.ts`, `clock.ts` | In-memory network and manual clock for tests |
 
