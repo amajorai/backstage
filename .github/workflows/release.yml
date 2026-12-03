@@ -107,6 +107,14 @@ jobs:
           CHORES=""
           OTHER=""
 
+          # The body reaches tauri-action as an environment variable, and
+          # Windows caps one variable at 32,766 characters: a longer body
+          # crashes the Windows build (bunx segfaults at start). List the
+          # newest commits up to a budget and link the full changelog.
+          BUDGET=20000
+          USED=0
+          SKIPPED=0
+
           # Parse commits into sections
           while IFS= read -r line; do
             [ -z "$line" ] && continue
@@ -116,6 +124,11 @@ jobs:
             FULL_HASH=$(echo "$line" | cut -d'|' -f3)
             
             LINK="- ${MSG} ([${SHORT_HASH}](https://github.com/${REPO}/commit/${FULL_HASH}))"
+            if (( USED + ${#LINK} + 1 > BUDGET )); then
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+            USED=$((USED + ${#LINK} + 1))
             
             if [[ "$MSG" == feat:* ]] || [[ "$MSG" == feat\(* ]]; then
               FEATURES="${FEATURES}${LINK}"$'\n'
@@ -158,6 +171,10 @@ jobs:
               echo "$CHORES"
             fi
             
+            if [ "$SKIPPED" -gt 0 ]; then
+              echo "_${SKIPPED} older commits are not listed here; see the full changelog below._"
+            fi
+
             if [ -n "$PREV_TAG" ]; then
               echo ""
               echo "**Full Changelog**: https://github.com/${REPO}/compare/${PREV_TAG}...${VERSION}"
