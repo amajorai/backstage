@@ -11,35 +11,34 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  targets:
+    name: Pick targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      # All 4 targets; the list (runners, Rust targets, tauri args) lives in
+      # .github/actions/desktop-targets/targets.json, shared with build.yml.
+      - name: Desktop targets
+        id: targets
+        uses: ./.github/actions/desktop-targets
+
   release:
     name: Release (${{ matrix.name }})
+    needs: targets
     permissions:
       contents: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-            args: --target aarch64-apple-darwin
-            name: macOS (Apple Silicon)
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-            # No ort/ONNX Runtime prebuilt exists for x86_64-apple-darwin, so
-            # exclude the local-embeddings feature on Intel; the app falls back
-            # to Gemini embeddings at runtime. `tauri build` has no
-            # --no-default-features flag, so forward it to cargo after `--`
-            # (same passthrough form the dev script uses for --features).
-            args: --target x86_64-apple-darwin -- --no-default-features
-            name: macOS (Intel)
-          - platform: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            args: ""
-            name: Linux
-          - platform: windows-latest
-            target: x86_64-pc-windows-msvc
-            args: ""
-            name: Windows
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -64,35 +63,10 @@ jobs:
           fi
           echo "tag=$VERSION" >> $GITHUB_OUTPUT
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up the desktop build
+        uses: ./.github/actions/setup-desktop
         with:
-          bun-version: latest
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ contains(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-
-      - name: Install Linux dependencies
-        if: matrix.name == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            libgtk-3-dev
-
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: apps/desktop/src-tauri
-
-      - name: Install dependencies
-        run: bun install
-        working-directory: apps/desktop
+          rust-targets: ${{ matrix.rustTargets }}
 
       - name: Get previous tag
         id: prev_tag

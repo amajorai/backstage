@@ -1,0 +1,121 @@
+# Unsigned desktop installers from every master push (all 4 targets) and every
+# pull request (Windows only), kept as workflow artifacts for 14 days. No
+# release, no tag, no signing: those stay in release.yml. The target list and
+# the setup steps are shared with release.yml through .github/actions.
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  targets:
+    name: Pick targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Desktop targets
+        id: targets
+        uses: ./.github/actions/desktop-targets
+        with:
+          only: ${{ github.event_name == 'pull_request' && 'windows-x64' || '' }}
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: targets
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up the desktop build
+        uses: ./.github/actions/setup-desktop
+        with:
+          rust-targets: ${{ matrix.rustTargets }}
+
+      - name: App version
+        id: version
+        shell: bash
+        run: |
+          version=$(bun -e 'console.log(require("./apps/desktop/src-tauri/tauri.conf.json").version)')
+          echo "Building Backstage $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Unsigned: the updater artifacts are off, otherwise tauri build asks for
+      # the updater private key. The Polar values are the same as release.yml's.
+      - name: Build the installers
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          ARGS: ${{ matrix.args }}
+          VITE_POLAR_ORGANIZATION_ID: ${{ secrets.VITE_POLAR_ORGANIZATION_ID }}
+          VITE_POLAR_ORG_SLUG: ${{ secrets.VITE_POLAR_ORG_SLUG }}
+          VITE_POLAR_PURCHASE_URL: ${{ secrets.VITE_POLAR_PURCHASE_URL }}
+        run: |
+          config="$RUNNER_TEMP/unsigned.conf.json"
+          echo '{"bundle":{"createUpdaterArtifacts":false}}' > "$config"
+          # ARGS is unquoted on purpose: it holds several words, such as
+          # "--target x86_64-apple-darwin -- --no-default-features".
+          # shellcheck disable=SC2086
+          bunx tauri build --config "$config" $ARGS
+
+      - name: Check the installers carry the app version
+        shell: bash
+        env:
+          BUNDLE_DIR: ${{ matrix.bundleDir }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            echo "::error::The app version could not be read from tauri.conf.json"
+            exit 1
+          fi
+          shopt -s nullglob
+          found=0
+          for file in "$BUNDLE_DIR"/dmg/*.dmg "$BUNDLE_DIR"/nsis/*.exe "$BUNDLE_DIR"/msi/*.msi \
+            "$BUNDLE_DIR"/deb/*.deb "$BUNDLE_DIR"/rpm/*.rpm "$BUNDLE_DIR"/appimage/*.AppImage; do
+            name=$(basename "$file")
+            case "$name" in
+              *"$VERSION"*) echo "$name ($(wc -c < "$file") bytes)"; found=$((found + 1)) ;;
+              *) echo "::error::$name does not carry version $VERSION"; exit 1 ;;
+            esac
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::error::No installer found in $BUNDLE_DIR"
+            exit 1
+          fi
+
+      - name: Upload the installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: backstage-${{ steps.version.outputs.version }}-${{ matrix.id }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ matrix.bundleDir }}/dmg/*.dmg
+            ${{ matrix.bundleDir }}/nsis/*.exe
+            ${{ matrix.bundleDir }}/msi/*.msi
+            ${{ matrix.bundleDir }}/deb/*.deb
+            ${{ matrix.bundleDir }}/rpm/*.rpm
+            ${{ matrix.bundleDir }}/appimage/*.AppImage
