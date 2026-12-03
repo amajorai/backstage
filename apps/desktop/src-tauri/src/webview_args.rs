@@ -8,6 +8,11 @@
 //! since 9 Oct; WebView2 158 on windows-latest). When the variable is set,
 //! each window gets its own switches (or wry's defaults) followed by the
 //! variable's. Without the variable nothing changes.
+//!
+//! Debug builds only: `lib.rs` compiles this module and its call under
+//! `#[cfg(debug_assertions)]`, and the E2E workflow builds with `--debug`.
+//! A released build must not take browser switches from the environment,
+//! where any process of the same user could turn on remote debugging.
 
 const ENV_ARGS: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
 
