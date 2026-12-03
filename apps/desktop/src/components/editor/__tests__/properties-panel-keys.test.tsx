@@ -1,28 +1,16 @@
-import { describe, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { describe, expect, test } from "bun:test";
+import {
+  Children,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Layer } from "@/stores/use-editor-store";
-import {
-  imageLayer,
-  rectLayer,
-  textLayer,
-} from "@/test-support/editor-layers";
+import { imageLayer, rectLayer, textLayer } from "@/test-support/editor-layers";
+import { muteSounds } from "@/test-support/mute-sounds";
 
-// The sounds module reads the app settings store, which needs a window; its
-// names come from one destructured `export const { ... } = createSounds(...)`
-const soundNames = (
-  readFileSync(
-    new URL("../../../lib/sounds.ts", import.meta.url),
-    "utf8"
-  ).match(/export const \{([^}]*)\}/)?.[1] ?? ""
-)
-  .split(",")
-  .map((name) => name.trim())
-  .filter(Boolean);
-mock.module("@/lib/sounds", () =>
-  Object.fromEntries(soundNames.map((name) => [name, () => undefined]))
-);
+muteSounds();
 
 const { PropertiesPanel } = await import("@/components/editor/PropertiesPanel");
 const { EditorStoreProvider } = await import("@/stores/editor-store-context");
@@ -51,9 +39,11 @@ const sectionKeys = (layers: Layer[], activeLayerIds: string[]): string[] => {
       <Probe />
     </EditorStoreProvider>
   );
-  const root = panel as ReactElement<{ children: ReactNode }> | null;  const body = Children.toArray(root?.props.children).find(
+  const root = panel as ReactElement<{ children: ReactNode }> | null;
+  const body = Children.toArray(root?.props.children).find(
     (c): c is ReactElement<{ children: ReactNode }> =>
-      isValidElement(c) && Children.count((c.props as { children?: ReactNode }).children) > 1
+      isValidElement(c) &&
+      Children.count((c.props as { children?: ReactNode }).children) > 1
   );
   // Children.toArray prefixes keys (".$key"); only explicit keys matter here
   return Children.toArray(body?.props.children)

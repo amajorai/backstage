@@ -85,12 +85,17 @@ const resetTabs = (tabs: TabEntry[], activeTabId: string): void => {
 
 const tabs = () => useTabsStore.getState();
 
-// The registry is module-wide: free every store a test made, so no test
-// depends on another one or on the order they run in.
-afterEach(() => {
+// The registry is module-wide (and Bun loads it once per run, so other test
+// files' stores can still be open): free every store before and after each
+// test, so no test depends on another one or on the order files run in.
+const freeAllStores = () => {
   for (const id of openEditorStoreIds()) {
     disposeEditorStore(id);
   }
+};
+beforeEach(freeAllStores);
+afterEach(() => {
+  freeAllStores();
   setSystemTime();
 });
 
