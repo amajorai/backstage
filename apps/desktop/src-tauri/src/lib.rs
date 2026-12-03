@@ -19,6 +19,7 @@ pub mod tools;
 pub mod upscale;
 mod upscaler_integrity;
 mod logo_fetch;
+#[cfg(debug_assertions)]
 mod webview_args;
 pub mod youtube_oauth;
 
@@ -73,10 +74,17 @@ async fn import_backup(app: tauri::AppHandle, zip_path: String) -> Result<(), St
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut context = tauri::generate_context!();
+    let context = tauri::generate_context!();
     // WebDriver (E2E) and webview debugging pass switches in an environment
-    // variable that WebView2 skips for apps with switches of their own.
-    webview_args::add_env_browser_args(context.config_mut());
+    // variable that WebView2 skips for apps with switches of their own. Debug
+    // builds only (E2E builds with --debug): a released build never takes
+    // browser switches from the environment.
+    #[cfg(debug_assertions)]
+    let context = {
+        let mut context = context;
+        webview_args::add_env_browser_args(context.config_mut());
+        context
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_decorum::init())
         .plugin(tauri_plugin_dialog::init())
