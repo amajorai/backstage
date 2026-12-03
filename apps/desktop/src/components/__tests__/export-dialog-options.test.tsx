@@ -1,23 +1,10 @@
-import { describe, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { muteSounds } from "@/test-support/mute-sounds";
 
 const noop = () => undefined;
 
-// The sounds module reads the app settings store, which needs a window. Every
-// sound becomes a no-op (bun applies module mocks to the whole run).
-const soundsSource = readFileSync(
-  new URL("../../lib/sounds.ts", import.meta.url),
-  "utf8"
-);
-// `export const { click, success, ... } = createSounds(...)`
-const soundNames = (soundsSource.match(/export const \{([^}]*)\}/)?.[1] ?? "")
-  .split(",")
-  .map((name) => name.trim())
-  .filter(Boolean);
-mock.module("@/lib/sounds", () =>
-  Object.fromEntries(soundNames.map((name) => [name, noop]))
-);
+muteSounds();
 
 const { ExportChoiceButton } = await import("../export-choice-button");
 const { ExportOutputOptions } = await import("../export-output-options");

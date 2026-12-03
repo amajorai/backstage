@@ -19,6 +19,7 @@ pub mod tools;
 pub mod upscale;
 mod upscaler_integrity;
 mod logo_fetch;
+mod webview_args;
 pub mod youtube_oauth;
 
 #[tauri::command]
@@ -72,6 +73,10 @@ async fn import_backup(app: tauri::AppHandle, zip_path: String) -> Result<(), St
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    // WebDriver (E2E) and webview debugging pass switches in an environment
+    // variable that WebView2 skips for apps with switches of their own.
+    webview_args::add_env_browser_args(context.config_mut());
     tauri::Builder::default()
         .plugin(tauri_plugin_decorum::init())
         .plugin(tauri_plugin_dialog::init())
@@ -258,7 +263,7 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             // App exit: stop a running recording properly and kill export

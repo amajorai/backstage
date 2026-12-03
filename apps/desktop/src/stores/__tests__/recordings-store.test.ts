@@ -39,7 +39,6 @@ const result = (id: string): RecordingResult => ({
     durationMs: 4000,
     offsetMs: 0,
   },
-  cursorPath: null,
   capture: {
     mode: "screen",
     rect: { x: 0, y: 0, width: 1920, height: 1080 },
@@ -191,7 +190,11 @@ describe("noteRenamed", () => {
 
     expect(projectOnDisk("a").name).toBe("Old");
     expect(recordings().items).toEqual([
-      expect.objectContaining({ id: "a", name: "Edited", updatedAt: T0 + 2000 }),
+      expect.objectContaining({
+        id: "a",
+        name: "Edited",
+        updatedAt: T0 + 2000,
+      }),
     ]);
     expect(rows()).toEqual([
       expect.objectContaining({ id: "a", name: "Edited" }),

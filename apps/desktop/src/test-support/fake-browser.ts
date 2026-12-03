@@ -63,8 +63,22 @@ class FakeImage {
 
 const GLOBAL_NAMES = ["Image", "document", "localStorage", "window"] as const;
 
+// One OS colour scheme for the whole test run. Bun loads each module once per
+// run, so a module that subscribed to `matchMedia` while an earlier test file
+// was loading keeps that subscription: the scheme and its listeners must
+// outlive each install and follow the browser installed last.
+const schemeListeners: (() => void)[] = [];
+let activeBrowser: FakeBrowser | undefined;
+const scheme = {
+  get matches() {
+    return activeBrowser?.systemDark ?? false;
+  },
+  addEventListener: (_type: string, listener: () => void) => {
+    schemeListeners.push(listener);
+  },
+};
+
 export function installFakeBrowser(): FakeBrowser {
-  const schemeListeners: (() => void)[] = [];
   const browser: FakeBrowser = {
     htmlClasses: new Set(),
     storage: new Map(),
@@ -85,14 +99,7 @@ export function installFakeBrowser(): FakeBrowser {
       browser.webpSupported = true;
     },
   };
-  const scheme = {
-    get matches() {
-      return browser.systemDark;
-    },
-    addEventListener: (_type: string, listener: () => void) => {
-      schemeListeners.push(listener);
-    },
-  };
+  activeBrowser = browser;
   const createCanvas = () => {
     const canvas = {
       width: 0,

@@ -1,20 +1,10 @@
-import { describe, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { muteSounds } from "@/test-support/mute-sounds";
 
 const noop = () => undefined;
 
-// The sounds module reads the app settings store, which needs a window. Every
-// sound becomes a no-op (bun applies module mocks to the whole run).
-const soundNames = [
-  ...readFileSync(
-    new URL("../../../lib/sounds.ts", import.meta.url),
-    "utf8"
-  ).matchAll(/^export (?:const|function) (\w+)/gm),
-].map((match) => match[1]);
-mock.module("@/lib/sounds", () =>
-  Object.fromEntries(soundNames.map((name) => [name, noop]))
-);
+muteSounds();
 
 const { ColorField, ColorSwatch } = await import("./color-field");
 const { CornerRadiusField } = await import("./corner-radius-field");
