@@ -87,3 +87,11 @@ jobs:
                   }
                   exit $testExit
               working-directory: apps/desktop/e2e
+
+            # On failure: ask msedgedriver for one session with a verbose log
+            # and print how the app and its WebView2 started (see the script).
+            - name: WebDriver session diagnostics
+              if: failure()
+              shell: pwsh
+              run: ../../.github/scripts/e2e-session-diagnostics.ps1
+              working-directory: apps/desktop
