@@ -13,88 +13,43 @@ export function GitHubIcon({ size = 15 }: { size?: number }) {
 }
 
 const INK = "#1c1a1a";
+const PAPER = "#fbf6ec";
 const RED = "#ff5a47";
-const YELLOW = "#ffc83d";
 
 /**
- * The Backstage mark: someone backstage, peeking out from behind the red
- * curtain, drawn like the cast. At 32px and under the folds, fingers, smile
- * and eye glints drop out so the face still reads.
+ * The Backstage mark: a small b that is also a camera. The stem carries a red
+ * shutter button and a viewfinder, the bowl is the lens. At 32px and under
+ * the viewfinder and glint drop out and the lens ring gets bolder.
  */
 export function BackstageMark({ size = 28 }: { size?: number }) {
-  // The clip is the same rounded square at every size, so a fixed id is safe
-  // to repeat and matches between the server render and hydration.
-  const clip = "bs-mark-clip";
+  // A fixed id per cut is safe to repeat: every copy draws the same mask,
+  // and it matches between the server render and hydration.
   const small = size <= 32;
-  const eye = (x: number, y: number, rx: number, ry: number) => (
-    <g key={x}>
-      <ellipse cx={x} cy={y} fill={INK} rx={rx} ry={ry} />
-      {small ? null : (
-        <circle
-          cx={x + rx * 0.35}
-          cy={y - ry * 0.38}
-          fill="#fff"
-          r={rx * 0.36}
-        />
-      )}
-    </g>
-  );
+  const mask = small ? "bs-mark-b-sm" : "bs-mark-b";
   return (
     <svg aria-hidden="true" height={size} viewBox="0 0 512 512" width={size}>
       <defs>
-        <clipPath id={clip}>
-          <rect height="512" rx="116" width="512" />
-        </clipPath>
+        <mask
+          height="512"
+          id={mask}
+          maskUnits="userSpaceOnUse"
+          width="512"
+          x="0"
+          y="0"
+        >
+          <rect fill="#fff" height="378" rx="42" width="98" x="110" y="70" />
+          <circle cx="288" cy="318" fill="#fff" r="130" />
+          {small ? null : (
+            <rect fill="#000" height="46" rx="18" width="46" x="136" y="118" />
+          )}
+          <circle cx="292" cy="318" fill="#000" r={small ? 76 : 72} />
+          <circle cx="292" cy="318" fill="#fff" r={small ? 30 : 40} />
+          {small ? null : <circle cx="307" cy="303" fill="#000" r="12" />}
+        </mask>
       </defs>
-      <g clipPath={`url(#${clip})`}>
-        <rect fill={INK} height="512" width="512" />
-        <circle cx="346" cy="282" fill={YELLOW} r="132" />
-        {small ? (
-          [eye(334, 268, 23, 31), eye(408, 268, 23, 31)]
-        ) : (
-          <>
-            <path
-              d="M346 414 a132 132 0 0 0 130 -108 a150 150 0 0 1 -150 92 z"
-              fill="#f0a92a"
-              opacity="0.55"
-            />
-            {[eye(328, 262, 17, 23), eye(400, 262, 17, 23)]}
-            <circle cx="430" cy="316" fill={RED} opacity="0.35" r="16" />
-            <path
-              d="M344 322 q30 26 60 0"
-              fill="none"
-              stroke={INK}
-              strokeLinecap="round"
-              strokeWidth="15"
-            />
-          </>
-        )}
-        <path d="M0 0 H268 C226 150 214 330 300 512 H0 Z" fill={RED} />
-        {small ? null : (
-          <>
-            <path
-              d="M112 0 H162 C140 180 150 350 204 512 H154 C108 350 96 180 112 0 Z"
-              fill="#d9402a"
-            />
-            <path
-              d="M40 0 H62 C52 170 58 340 88 512 H70 C38 340 30 170 40 0 Z"
-              fill="#ff8170"
-              opacity="0.6"
-            />
-            {[346, 378, 410].map((y, i) => (
-              <rect
-                fill={YELLOW}
-                height="28"
-                key={y}
-                rx="14"
-                width="44"
-                x={230 + i * 6}
-                y={y}
-              />
-            ))}
-          </>
-        )}
-      </g>
+      <rect fill={INK} height="512" rx="116" width="512" />
+      <rect fill={RED} height="56" rx="18" width="66" x="126" y="42" />
+      <rect fill={PAPER} height="512" mask={`url(#${mask})`} width="512" />
     </svg>
   );
 }
