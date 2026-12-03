@@ -1,0 +1,98 @@
+# Cutting a desktop release
+
+Backstage desktop releases are built by GitHub Actions from a tag. Nothing is
+built or signed on a laptop. This page is the whole procedure and the
+checklist to tick before the tag goes out.
+
+## The workflows
+
+| Workflow | Runs on | What it makes |
+| --- | --- | --- |
+| `checks.yml` (Checks) | every push to master, every pull request | type ratchet, lint of changed files, desktop unit tests, Rust `cargo check` and `cargo test` on Windows |
+| `build.yml` (Build) | every push to master (4 targets), every pull request (Windows only) | unsigned installers as workflow artifacts, kept 14 days, named `backstage-<version>-<target>` |
+| `release.yml` (Release) | a `v*` tag, or a push to a `release/v*` branch | signed updater artifacts, the GitHub release with notes, `latest.json` for the in-app updater, sha256 files |
+| `e2e-tests.yml` (E2E Tests) | nightly, by hand, or called from another workflow | WebDriver specs against a debug build on Windows |
+| `update-release-notes.yml` | by hand | rewrites the notes of an existing release |
+
+The 4 targets (runner, Rust target, `tauri build` arguments) live in one
+place, `.github/actions/desktop-targets/targets.json`. Bun, Rust, the Linux
+libraries, the Rust cache and `bun install --frozen-lockfile` live in
+`.github/actions/setup-desktop/action.yml`. `build.yml` and `release.yml`
+both use them, so a target or setup change is made once.
+
+| id | Installer | Notes |
+| --- | --- | --- |
+| `macos-arm64` | `.dmg` (Apple Silicon) | |
+| `macos-x64` | `.dmg` (Intel) | built with `--no-default-features`: no ONNX Runtime prebuilt exists for Intel Macs, so local embeddings fall back to Gemini |
+| `linux-x64` | `.deb`, `.rpm`, `.AppImage` | ubuntu-24.04 |
+| `windows-x64` | NSIS `.exe` and `.msi` | pre-release tags build the `.exe` only (WiX rejects non-numeric pre-release identifiers) |
+
+## Steps
+
+1. Pick the version (SemVer). A major bump needs the owner's go.
+2. Set it in all of these places, in one commit on a branch, through a pull
+   request:
+   - `apps/desktop/package.json` (`version`)
+   - `apps/desktop/src-tauri/Cargo.toml` (`[package] version`)
+   - `apps/desktop/src-tauri/tauri.conf.json` (`version`; the installers and
+     the in-app updater read this one)
+   - `apps/desktop/src-tauri/Cargo.lock` (the `backstage` entry; any
+     `cargo check` in `apps/desktop/src-tauri` rewrites it)
+   - the `plugin:app|version` answer in `apps/desktop/harness/app-mocks.ts`
+     (the whole-app harness page shows it on the About screen)
+   Then search the repo for the old version string and update any other
+   place that names the app version.
+3. Wait for Checks and the pull request Build to pass, merge, and wait for the
+   master Build run. Its 4 artifacts must be named `backstage-<version>-...`:
+   the "Check the installers carry the app version" step fails the run when
+   an installer file name does not carry the version.
+4. Work through the checklist below on the master Build artifacts.
+5. Tag the release commit on master and push the tag:
+
+   ```sh
+   git tag -a v2.0.0 -m "Short title of the release"
+   git push origin v2.0.0
+   ```
+
+   The tag subject becomes the release title ("v2.0.0 - Short title").
+   Pre-release tags (`-beta.N`, `-alpha.N`, `-rc.N`, `-nightly`) are marked as
+   pre-releases. A `release/v2.0.0` branch push runs the same workflow, for a
+   release that is not on master yet.
+6. Watch the 4 Release jobs. Each one uploads its installers, the signed
+   updater files and the sha256 files to the GitHub release, and the release
+   gets `latest.json`, which the updater of every installed copy reads from
+   `releases/latest/download/latest.json`.
+7. When the notes need fixing, run "Update Release Notes" by hand with the
+   tag.
+
+Release signing uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The public key in `tauri.conf.json`
+(`plugins.updater.pubkey`) must match it, or no installed copy accepts the
+update. Only `release.yml` uses these secrets; `build.yml` turns the updater
+artifacts off and builds unsigned.
+
+## Checklist before the tag
+
+- [ ] Checks is green on the release commit on master.
+- [ ] The master Build run on the release commit is green, with 4 artifacts
+      named `backstage-<version>-macos-arm64`, `-macos-x64`, `-linux-x64` and
+      `-windows-x64`.
+- [ ] The version is the same in all the files of step 2, and the About screen
+      of the installed build shows it.
+- [ ] The Windows installer from the master Build installs over the last
+      released version and the app starts with the user's data in place
+      (gallery, recordings, settings).
+- [ ] The macOS Apple Silicon `.dmg` from the master Build opens and the app
+      starts (it is unsigned, so open it with right click, Open).
+- [ ] Saved logins (the credential vault) survive the upgrade from v1.5.3, on
+      Windows AND on macOS (Security, 2 Dec): install v1.5.3, save at least
+      one login, upgrade to the new build, and check that the saved logins are
+      still listed and still sign in. The vault key moved from the `.mk` file
+      to the OS keyring (`src-tauri/src/storage_key.rs`), so this is the step
+      most likely to lose data. Do not tag until both platforms pass.
+- [ ] E2E Tests: the last run on master is green, or the cause of its failure
+      is known and written in the pull request of the release commit.
+- [ ] Release notes: the generated list is readable; write a one line tag
+      subject that says what the release is about.
+- [ ] After the release: install from the GitHub release page on Windows and
+      check that the previous version offers the update (in-app updater).
