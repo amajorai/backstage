@@ -10,13 +10,31 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 import Vision
 
 struct Hit { let text: String; let x: Double; let y: Double }
 
+// CGDisplayCreateImage is gone from the macOS 15 SDK, so the main display is
+// captured with the system screencapture tool and read back from a temp file.
+func captureScreen() -> CGImage? {
+  let file = FileManager.default.temporaryDirectory
+    .appendingPathComponent("screen-ui-\(getpid()).png")
+  defer { try? FileManager.default.removeItem(at: file) }
+  let task = Process()
+  task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+  task.arguments = ["-x", "-m", "-t", "png", file.path]
+  guard (try? task.run()) != nil else { return nil }
+  task.waitUntilExit()
+  guard task.terminationStatus == 0,
+    let source = CGImageSourceCreateWithURL(file as CFURL, nil)
+  else { return nil }
+  return CGImageSourceCreateImageAtIndex(source, 0, nil)
+}
+
 func screenText() -> [Hit] {
   let bounds = CGDisplayBounds(CGMainDisplayID())
-  guard let image = CGDisplayCreateImage(CGMainDisplayID()) else {
+  guard let image = captureScreen() else {
     FileHandle.standardError.write("cannot capture the screen\n".data(using: .utf8)!)
     exit(2)
   }
