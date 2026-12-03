@@ -39,7 +39,7 @@ func recognize(_ image: CGImage, level: VNRequestTextRecognitionLevel, cpuOnly: 
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = level
   request.usesLanguageCorrection = false
-  if cpuOnly, #available(macOS 14.0, *), let stages = try? request.supportedComputeStageDevices() {
+  if cpuOnly, #available(macOS 14.0, *), let stages = try? request.supportedComputeStageDevices {
     for (stage, devices) in stages {
       let cpu = devices.first { device in
         if case .cpu = device { return true }
