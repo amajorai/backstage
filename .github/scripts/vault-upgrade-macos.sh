@@ -2,13 +2,13 @@
 # Credential vault upgrade test on macOS (called by vault-upgrade-test.yml).
 #
 # 1. Install the old release, save two API keys through its own onboarding
-#    screens (driven through macOS accessibility, as a user would type them).
+#    screens (clicked and typed as a user would, see screen-ui.swift).
 # 2. Install the new build over it, open it, and check that both keys still
 #    read back in its Settings, that the vault key moved from the .mk file to
 #    the login keychain, and that the encrypted files were not rewritten.
 # 3. Quit and reopen the new build and check again (the key now comes from the
 #    keychain only).
-# Screenshots, accessibility dumps and file listings go to $OUT.
+# Screenshots, on-screen text and file listings go to $OUT.
 set -euo pipefail
 
 : "${REPO:?}" "${OLD_TAG:?}" "${OUT:?}"
@@ -17,7 +17,6 @@ APP=/Applications/Backstage.app
 DATA="$HOME/Library/Application Support/$BUNDLE_ID"
 VAULT="$DATA/secure_storage"
 WORK="$(mktemp -d)"
-AX="$WORK/ax.applescript"
 mkdir -p "$OUT"
 # Test values only, never real keys.
 GEMINI_KEY="AIzaSyTEST-backstage-vault-upgrade-gemini-0001"
@@ -31,79 +30,27 @@ check() { # check <name> <command...>
 }
 shot() { screencapture -x "$OUT/$1.png" || log "screenshot $1 failed"; }
 
-cat >"$AX" <<'APPLESCRIPT'
-on findEl(w, label)
-  tell application "System Events"
-    repeat with e in (entire contents of w)
-      set d to ""
-      set n to ""
-      try
-        set d to description of e
-      end try
-      try
-        set n to name of e
-      end try
-      if d is label or n is label then return e
-    end repeat
-  end tell
-  return missing value
-end findEl
-
-on run argv
-  set act to item 1 of argv
-  set label to ""
-  if (count of argv) > 1 then set label to item 2 of argv
-  tell application "System Events"
-    set p to first process whose bundle identifier is "com.backstage.desktop"
-    set frontmost of p to true
-    if act is "windows" then return (count of windows of p) as text
-    set w to window 1 of p
-    if act is "press" then
-      set e to my findEl(w, label)
-      if e is missing value then error "No element labelled " & label
-      perform action "AXPress" of e
-      return "pressed " & label
-    else if act is "type" then
-      keystroke label
-      return "typed"
-    else if act is "enter" then
-      key code 36
-      return "enter"
-    else if act is "dump" then
-      set out to ""
-      repeat with e in (entire contents of w)
-        set r to ""
-        set d to ""
-        set n to ""
-        set v to ""
-        try
-          set r to role of e
-        end try
-        try
-          set d to description of e
-        end try
-        try
-          set n to name of e
-        end try
-        try
-          set v to (value of e) as text
-        end try
-        set out to out & r & " | " & n & " | " & d & " | " & v & linefeed
-      end repeat
-      return out
-    end if
-  end tell
-end run
-APPLESCRIPT
-
-ax() { osascript "$AX" "$@"; }
-dump() { ax dump >"$OUT/$1.ax.txt" 2>&1 || true; }
-press() { log "press $1: $(ax press "$1" 2>&1)"; sleep "${2:-2}"; }
+# UI driver: Vision OCR finds text on screen, CGEvent clicks and types. The
+# accessibility tree of the web view is not readable on the runner.
+UI="$WORK/screen-ui"
+swiftc -O -o "$UI" "$(dirname "$0")/screen-ui.swift"
+ui() { "$UI" "$@"; }
+screen_text() { ui text >"$OUT/$1.ocr.txt" 2>&1 || true; }
+click() { log "click $1: $(ui click "$1" 2>&1)"; sleep "${2:-2}"; }
+next_until() { # next_until <text>: press Next until <text> shows on screen
+  for _ in $(seq 1 16); do
+    ui find "$1" >/dev/null 2>&1 && return 0
+    ui click "Next" >/dev/null 2>&1 || true
+    sleep 2
+  done
+  ui find "$1" >/dev/null 2>&1
+}
+windows() { osascript -e "tell application \"System Events\" to count windows of (first process whose bundle identifier is \"$BUNDLE_ID\")" 2>/dev/null || echo 0; }
 
 launch() {
   open "$APP"
   for _ in $(seq 1 60); do
-    if [ "$(ax windows 2>/dev/null || echo 0)" -gt 0 ] 2>/dev/null; then break; fi
+    if [ "$(windows)" -gt 0 ] 2>/dev/null; then break; fi
     sleep 2
   done
   sleep 10
@@ -142,32 +89,35 @@ install_dmg "$WORK/old/$OLD_DMG"
 rm -rf "$DATA"
 launch
 shot 01-old-first-launch
-dump 01-old-first-launch
+screen_text 01-old-first-launch
 
-press "Step 10" 3                  # onboarding: Gemini API key step
-ax type "$GEMINI_KEY" >/dev/null || log "typing the Gemini key failed"
-ax enter >/dev/null || log "Enter failed"
+check "old onboarding reaches the Gemini key step" next_until "Gemini API key"
+click "Gemini API key" 1                       # focus the key field
+ui type "$GEMINI_KEY"
+ui key return
 sleep 3
 shot 02-old-gemini-saved
-dump 02-old-gemini-saved
+screen_text 02-old-gemini-saved
+check "old UI shows: Gemini API key saved" ui find "Gemini API key saved"
 
-press "Step 12" 3                  # onboarding: YouTube API key step
-ax type "$YOUTUBE_KEY" >/dev/null || log "typing the YouTube key failed"
-ax enter >/dev/null || log "Enter failed"
+check "old onboarding reaches the YouTube key step" next_until "YouTube API key"
+click "YouTube API key" 1
+ui type "$YOUTUBE_KEY"
+ui key return
 sleep 3
 shot 03-old-youtube-saved
-dump 03-old-youtube-saved
+screen_text 03-old-youtube-saved
+check "old UI shows: YouTube API key saved" ui find "YouTube API key saved"
 
-press "Step 15" 3                  # last onboarding step
-press "Get Started" 5
+check "old onboarding reaches its last step" next_until "Get Started"
+click "Get Started" 5
 shot 04-old-main
+screen_text 04-old-main
 quit_app
 vault_listing 04-old
 check "old release saved the Gemini key" test -s "$VAULT/gemini_api_key.enc"
 check "old release saved the YouTube key" test -s "$VAULT/youtube_api_key.enc"
 check "old release keeps its vault key in .mk" test -s "$VAULT/.mk"
-grep -q "Gemini API key saved" "$OUT/02-old-gemini-saved.ax.txt" && log "old UI showed: Gemini API key saved" || log "old UI text 'Gemini API key saved' not found in the dump"
-grep -q "YouTube API key saved" "$OUT/03-old-youtube-saved.ax.txt" && log "old UI showed: YouTube API key saved" || log "old UI text 'YouTube API key saved' not found in the dump"
 enc_sums >"$WORK/before.sums" || true
 
 # ---------- 2. New build over it ----------
@@ -186,19 +136,21 @@ security delete-generic-password -s Backstage -a "$ACCOUNT" >/dev/null 2>&1 || t
 for round in 1 2; do
   launch
   shot "1${round}-new-launch-$round"
-  press "Settings" 3
-  press "AI" 3
+  ui key cmdk; sleep 2                        # command palette
+  ui type "Settings"; sleep 2
+  ui key return; sleep 4
+  click "AI" 3
   shot "1${round}-new-settings-ai-$round"
-  dump "1${round}-new-settings-ai-$round"
-  press "Discovery" 3
+  screen_text "1${round}-new-settings-ai-$round"
+  click "Discovery" 3
   shot "1${round}-new-settings-discovery-$round"
-  dump "1${round}-new-settings-discovery-$round"
+  screen_text "1${round}-new-settings-discovery-$round"
   quit_app
   vault_listing "1${round}-new-$round"
   check "round $round: Gemini key reads back (Settings AI shows Remove, not the key field)" \
-    grep -q "Remove" "$OUT/1${round}-new-settings-ai-$round.ax.txt"
+    grep -q "Remove" "$OUT/1${round}-new-settings-ai-$round.ocr.txt"
   check "round $round: YouTube key reads back (Settings Discovery shows Remove, not the key field)" \
-    grep -q "Remove" "$OUT/1${round}-new-settings-discovery-$round.ax.txt"
+    grep -q "Remove" "$OUT/1${round}-new-settings-discovery-$round.ocr.txt"
   check "round $round: .mk removed after the move to the keychain" test ! -e "$VAULT/.mk"
   check "round $round: vault key in the login keychain (service Backstage, $ACCOUNT)" \
     security find-generic-password -s Backstage -a "$ACCOUNT"
