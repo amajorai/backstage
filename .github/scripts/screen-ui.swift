@@ -9,6 +9,7 @@
 //   screen-ui text              print all text on screen, one line each
 import AppKit
 import CoreGraphics
+import CoreML
 import Foundation
 import ImageIO
 import Vision
@@ -32,17 +33,44 @@ func captureScreen() -> CGImage? {
   return CGImageSourceCreateImageAtIndex(source, 0, nil)
 }
 
+func recognize(_ image: CGImage, level: VNRequestTextRecognitionLevel, cpuOnly: Bool)
+  -> [VNRecognizedTextObservation]
+{
+  let request = VNRecognizeTextRequest()
+  request.recognitionLevel = level
+  request.usesLanguageCorrection = false
+  if cpuOnly, #available(macOS 14.0, *), let stages = try? request.supportedComputeStageDevices() {
+    for (stage, devices) in stages {
+      let cpu = devices.first { device in
+        if case .cpu = device { return true }
+        return false
+      }
+      if let cpu { request.setComputeDevice(cpu, for: stage) }
+    }
+  }
+  do {
+    try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+  } catch {
+    FileHandle.standardError.write(
+      "ocr level \(level.rawValue) cpu \(cpuOnly): \(error)\n".data(using: .utf8)!)
+  }
+  return request.results ?? []
+}
+
 func screenText() -> [Hit] {
   let bounds = CGDisplayBounds(CGMainDisplayID())
   guard let image = captureScreen() else {
     FileHandle.standardError.write("cannot capture the screen\n".data(using: .utf8)!)
     exit(2)
   }
-  let request = VNRecognizeTextRequest()
-  request.recognitionLevel = .accurate
-  request.usesLanguageCorrection = false
-  try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-  return (request.results ?? []).compactMap { obs in
+  // The runner is a VM without the Neural Engine, where the default compute
+  // device can return no text at all; fall back to the CPU and the fast level.
+  var results: [VNRecognizedTextObservation] = []
+  for (level, cpuOnly) in [(VNRequestTextRecognitionLevel.accurate, false), (.accurate, true), (.fast, true)] {
+    results = recognize(image, level: level, cpuOnly: cpuOnly)
+    if !results.isEmpty { break }
+  }
+  return results.compactMap { obs in
     guard let top = obs.topCandidates(1).first else { return nil }
     let box = obs.boundingBox
     return Hit(

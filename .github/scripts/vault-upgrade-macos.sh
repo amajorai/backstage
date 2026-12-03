@@ -136,6 +136,11 @@ security delete-generic-password -s Backstage -a "$ACCOUNT" >/dev/null 2>&1 || t
 for round in 1 2; do
   launch
   shot "1${round}-new-launch-$round"
+  screen_text "1${round}-new-launch-$round"
+  if ui find "Skip setup" >/dev/null 2>&1; then  # onboarding shown again
+    log "round $round: the new build opened on its onboarding"
+    click "Skip setup" 4
+  fi
   ui key cmdk; sleep 2                        # command palette
   ui type "Settings"; sleep 2
   ui key return; sleep 4
