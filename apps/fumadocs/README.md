@@ -28,6 +28,22 @@ In the project, you can see:
 | `app/docs`                | The documentation layout and pages.                    |
 | `app/api/search/route.ts` | The Route Handler for search.                          |
 
+### For agents and readers
+
+| Address | What it is |
+| --- | --- |
+| `/llms.txt` | Index of every page, in the [llms.txt](https://llmstxt.org) format. |
+| `/llms-full.txt` | Every page as Markdown in one file. |
+| `/docs/<page>.md` | One page as Markdown (also `/docs/<page>` with `Accept: text/markdown`). |
+| `/mcp` | Read-only MCP server (stateless HTTP): `docs_search`, `docs_get_page`, `docs_index`. |
+| `/og/docs/<page>/image.png` | Share image of a page. |
+
+Every page has Copy Markdown and Open (ChatGPT, Claude, GitHub, Markdown)
+buttons, a "last updated" date from git, and JSON-LD. Fenced ```mermaid blocks
+draw as charts, and paragraphs and list items carry a stable id with
+`data-block="feedback"`. Set `NEXT_PUBLIC_DOCS_URL` at build time for absolute
+links in the Markdown copies, JSON-LD and MCP results.
+
 ### Fumadocs MDX
 
 A `source.config.ts` config file has been included, you can customise different options like frontmatter schema.
