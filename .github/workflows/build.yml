@@ -1,5 +1,6 @@
-# Unsigned desktop installers from every master push (all 4 targets) and every
-# pull request (Windows only), kept as workflow artifacts for 14 days. No
+# Unsigned desktop installers from every master push (all 4 targets), every
+# pull request (Windows only) and any manual run (all 4 targets, on the branch
+# picked), kept as workflow artifacts for 14 days. No
 # release, no tag, no signing: those stay in release.yml. The target list and
 # the setup steps are shared with release.yml through .github/actions.
 name: Build
@@ -8,6 +9,7 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

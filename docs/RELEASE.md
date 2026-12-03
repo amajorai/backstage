@@ -9,7 +9,7 @@ checklist to tick before the tag goes out.
 | Workflow | Runs on | What it makes |
 | --- | --- | --- |
 | `checks.yml` (Checks) | every push to master, every pull request | type ratchet, lint of changed files, desktop unit tests, Rust `cargo check` and `cargo test` on Windows |
-| `build.yml` (Build) | every push to master (4 targets), every pull request (Windows only) | unsigned installers as workflow artifacts, kept 14 days, named `backstage-<version>-<target>` |
+| `build.yml` (Build) | every push to master (4 targets), every pull request (Windows only), by hand on any branch (4 targets) | unsigned installers as workflow artifacts, kept 14 days, named `backstage-<version>-<target>` |
 | `release.yml` (Release) | a `v*` tag, or a push to a `release/v*` branch | signed updater artifacts, the GitHub release with notes, `latest.json` for the in-app updater, sha256 files |
 | `e2e-tests.yml` (E2E Tests) | nightly, by hand, or called from another workflow | WebDriver specs against a debug build on Windows |
 | `update-release-notes.yml` | by hand | rewrites the notes of an existing release |
