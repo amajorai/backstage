@@ -190,7 +190,11 @@ describe("noteRenamed", () => {
 
     expect(projectOnDisk("a").name).toBe("Old");
     expect(recordings().items).toEqual([
-      expect.objectContaining({ id: "a", name: "Edited", updatedAt: T0 + 2000 }),
+      expect.objectContaining({
+        id: "a",
+        name: "Edited",
+        updatedAt: T0 + 2000,
+      }),
     ]);
     expect(rows()).toEqual([
       expect.objectContaining({ id: "a", name: "Edited" }),

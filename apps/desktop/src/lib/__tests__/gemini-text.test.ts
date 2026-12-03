@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { CarouselSlideKonva } from "@/lib/gemini-text";
-import { installFakeTauri } from "@/test-support/fake-tauri";
 import { type GeminiPart, installFakeGemini } from "@/test-support/fake-gemini";
+import { installFakeTauri } from "@/test-support/fake-tauri";
 
 // The Tauri fake only silences the logger the carousel calls log errors to.
 await installFakeTauri();
@@ -37,21 +37,26 @@ const toolThen = (queries: string[], final: string) => {
     const query = queries[turn++];
     if (query !== undefined) {
       return [
-        { functionCall: { name: "search_icons", args: { query } } } as unknown as GeminiPart,
+        {
+          functionCall: { name: "search_icons", args: { query } },
+        } as unknown as GeminiPart,
       ];
     }
     return [{ text: final }];
   };
 };
 
-type Content = { role: string; parts: Record<string, unknown>[] };
+interface Content {
+  role: string;
+  parts: Record<string, unknown>[];
+}
 const lastContent = (index: number) =>
   (gemini.requests[index]?.body.contents as Content[]).at(-1);
 
 describe("extractJson", () => {
   test.each([
-    ['```json\n[1]\n```', "[1]"],
-    ['Here:\n```\n[2]\n```\nDone', "[2]"],
+    ["```json\n[1]\n```", "[1]"],
+    ["Here:\n```\n[2]\n```\nDone", "[2]"],
     ["```JSON\r\n[3]\r\n```", "[3]"],
     ["```json [4]```", "[4]"],
     ["  [5]  ", "[5]"],
@@ -62,9 +67,9 @@ describe("extractJson", () => {
 
 describe("parseSlides", () => {
   test("an array of slides", () => {
-    expect(parseSlides(`\`\`\`json\n${JSON.stringify(SLIDES)}\n\`\`\``)).toEqual(
-      SLIDES
-    );
+    expect(
+      parseSlides(`\`\`\`json\n${JSON.stringify(SLIDES)}\n\`\`\``)
+    ).toEqual(SLIDES);
   });
 
   test("no text, bad JSON or not an array throws", () => {
@@ -124,9 +129,9 @@ describe("generateCarouselKonvaTemplate", () => {
 
   test("describes the template and returns the updates", async () => {
     gemini.generate = () => [{ text: JSON.stringify(SLIDES) }];
-    expect(await generateCarouselKonvaTemplate("key", config, canvas, 3)).toEqual(
-      SLIDES
-    );
+    expect(
+      await generateCarouselKonvaTemplate("key", config, canvas, 3)
+    ).toEqual(SLIDES);
     const system = JSON.stringify(gemini.requests[0]?.body.systemInstruction);
     expect(system).toContain("3-slide carousel");
     expect(system).toContain("- Headline (text): pos (40,60)");

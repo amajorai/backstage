@@ -7,7 +7,10 @@ import {
   DATA_SCHEMA_VERSIONS,
 } from "@/lib/data-versions";
 
-const BACKUP_RS = path.resolve(import.meta.dir, "../../../src-tauri/src/backup.rs");
+const BACKUP_RS = path.resolve(
+  import.meta.dir,
+  "../../../src-tauri/src/backup.rs"
+);
 
 /** The string items of a `const NAME: &[&str] = &[...]` list in backup.rs. */
 const rustList = (name: string): string[] => {
