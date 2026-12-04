@@ -1,0 +1,11 @@
+# Keeps local build output, dependencies and env files out of Docker builds.
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/.source
+**/.env
+**/.env.*
+!**/.env.example
+apps/desktop/src-tauri/target
+apps/web/src-tauri/target
