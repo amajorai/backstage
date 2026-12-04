@@ -4,6 +4,8 @@ import { GET as wellKnownGet } from "../app/.well-known/security.txt/route";
 import { GET as redirectGet } from "../app/security.txt/route";
 import { SECURITY_TXT_PATH, securityTxt } from "./security-txt";
 
+const EXPIRES_LINE = /^Expires: (.+)$/m;
+
 test("with a public origin, the file names A Major's contact and its own canonical URL", () => {
   expect(securityTxt("https://docs.example.com")).toBe(
     [
@@ -23,7 +25,7 @@ test("without a public origin, Canonical is left out instead of guessed", () => 
 });
 
 test("the policy has not expired", () => {
-  const expires = securityTxt("").match(/^Expires: (.+)$/m)?.[1];
+  const expires = securityTxt("").match(EXPIRES_LINE)?.[1];
   expect(Date.parse(expires ?? "")).toBeGreaterThan(Date.now());
 });
 
