@@ -14,7 +14,7 @@ test("with a public origin, the page is a TechArticle in a site graph with its b
     { ...page, lastModified: new Date("2026-12-01T10:00:00Z") },
     "https://docs.example.com"
   );
-  const nodes = data["@graph"] as Array<Record<string, unknown>>;
+  const nodes = data["@graph"] as Record<string, unknown>[];
   expect(nodes.map((node) => node["@type"])).toEqual([
     "WebSite",
     "TechArticle",
@@ -27,7 +27,7 @@ test("with a public origin, the page is a TechArticle in a site graph with its b
     image: ["https://docs.example.com/og/docs/test/image.png"],
     isPartOf: { "@id": "https://docs.example.com/#website" },
   });
-  const crumbs = nodes[2]?.itemListElement as Array<Record<string, unknown>>;
+  const crumbs = nodes[2]?.itemListElement as Record<string, unknown>[];
   expect(crumbs.map((crumb) => crumb.item)).toEqual([
     "https://docs.example.com/",
     "https://docs.example.com/docs",

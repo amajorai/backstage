@@ -55,8 +55,18 @@ export function docsPageJsonLd(page: JsonLdPage, origin = siteUrl): JsonLdData {
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", item: absolute("/"), name: "Home", position: 1 },
-          { "@type": "ListItem", item: absolute("/docs"), name: "Docs", position: 2 },
+          {
+            "@type": "ListItem",
+            item: absolute("/"),
+            name: "Home",
+            position: 1,
+          },
+          {
+            "@type": "ListItem",
+            item: absolute("/docs"),
+            name: "Docs",
+            position: 2,
+          },
           { "@type": "ListItem", item: pageUrl, name: page.title, position: 3 },
         ],
       },

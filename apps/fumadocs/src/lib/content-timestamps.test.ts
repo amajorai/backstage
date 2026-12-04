@@ -4,12 +4,12 @@ import { createContentTimestampReader } from "./content-timestamps";
 test("missing or invalid source history never becomes a page date", async () => {
   for (const value of ["", "invalid"]) {
     expect(
-      await createContentTimestampReader(async () => value)("page"),
+      await createContentTimestampReader(async () => value)("page")
     ).toBeNull();
   }
-  const read = createContentTimestampReader(async () => {
-    throw new Error("No Git history");
-  });
+  const read = createContentTimestampReader(() =>
+    Promise.reject(new Error("No Git history"))
+  );
   expect(await read("page")).toBeNull();
 });
 
@@ -24,10 +24,10 @@ test("bounds concurrent lookups, drains the queue, and preserves source dates", 
     return "2026-09-01T00:00:00Z";
   }, 2);
   const dates = await Promise.all(
-    Array.from({ length: 12 }, (_, i) => read(`${i}`)),
+    Array.from({ length: 12 }, (_, i) => read(`${i}`))
   );
   expect(peak).toBe(2);
   expect(dates.map((date) => date?.toISOString())).toEqual(
-    Array(12).fill("2026-09-01T00:00:00.000Z"),
+    new Array(12).fill("2026-09-01T00:00:00.000Z")
   );
 });
