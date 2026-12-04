@@ -17,6 +17,15 @@ function readSiteUrl(): string {
 
 export const siteUrl = readSiteUrl();
 
+/**
+ * Base for the absolute share picture addresses (og:image, twitter:image).
+ * Without a public origin Next.js falls back to localhost, so set
+ * NEXT_PUBLIC_DOCS_URL for every build that is published.
+ */
+export const metadataBase: URL | undefined = siteUrl
+  ? new URL(siteUrl)
+  : undefined;
+
 /** The repository the docs live in, for "Open in GitHub". */
 export const gitConfig = {
   user: "amajorai",
