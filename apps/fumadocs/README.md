@@ -37,6 +37,7 @@ In the project, you can see:
 | `/docs/<page>.md` | One page as Markdown (also `/docs/<page>` with `Accept: text/markdown`). |
 | `/mcp` | Read-only MCP server (stateless HTTP): `docs_search`, `docs_get_page`, `docs_index`. |
 | `/og/docs/<page>/image.png` | Share image of a page. |
+| `/.well-known/security.txt` | RFC 9116 security contact (A Major's security inbox); `/security.txt` redirects there. |
 
 Every page has Copy Markdown and Open (ChatGPT, Claude, GitHub, Markdown)
 buttons, a "last updated" date from git, and JSON-LD. Fenced ```mermaid blocks
