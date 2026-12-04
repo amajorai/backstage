@@ -11,7 +11,8 @@ import { createRelativeLink } from "fumadocs-ui/mdx";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/json-ld";
-import { gitConfig, siteUrl } from "@/lib/site";
+import { docsPageJsonLd, SITE_NAME } from "@/lib/json-ld";
+import { gitConfig } from "@/lib/site";
 import { getPageImage, getPageMarkdownUrl, source } from "@/lib/source";
 import { getMDXComponents } from "@/mdx-components";
 
@@ -29,15 +30,13 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
   return (
     <DocsPage full={page.data.full} toc={page.data.toc}>
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "TechArticle",
-          headline: page.data.title,
+        data={docsPageJsonLd({
           description: page.data.description,
-          url: siteUrl ? `${siteUrl}${page.url}` : undefined,
-          image: siteUrl ? `${siteUrl}${getPageImage(page).url}` : undefined,
-          dateModified: lastModified?.toISOString(),
-        }}
+          image: getPageImage(page).url,
+          lastModified,
+          path: page.url,
+          title: page.data.title,
+        })}
       />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
@@ -74,11 +73,25 @@ export async function generateMetadata(
     notFound();
   }
 
+  const image = getPageImage(page).url;
+  const modifiedTime = page.data.lastModified?.toISOString();
+
   return {
     title: page.data.title,
     description: page.data.description,
     openGraph: {
-      images: getPageImage(page).url,
+      title: page.data.title,
+      description: page.data.description,
+      siteName: SITE_NAME,
+      type: "article",
+      images: [{ url: image, width: 1200, height: 630 }],
+      ...(modifiedTime ? { modifiedTime } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: page.data.title,
+      description: page.data.description,
+      images: [image],
     },
     alternates: {
       types: { "text/markdown": `${page.url}.md` },
