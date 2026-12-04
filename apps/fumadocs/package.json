@@ -8,6 +8,8 @@
     "start": "next start",
     "types:check": "fumadocs-mdx && next typegen && tsc --noEmit",
     "test": "bun test src",
+    "timestamps": "bun scripts/content-timestamps.ts",
+    "timestamps:check": "bun scripts/content-timestamps.ts --check",
     "postinstall": "fumadocs-mdx"
   },
   "dependencies": {

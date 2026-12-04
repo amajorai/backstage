@@ -1,6 +1,3 @@
-import { execFile } from "node:child_process";
-import path from "node:path";
-import { promisify } from "node:util";
 import { remarkMdxMermaid } from "fumadocs-core/mdx-plugins";
 import { remarkBlockId } from "fumadocs-core/mdx-plugins/remark-block-id";
 import {
@@ -11,21 +8,15 @@ import {
 } from "fumadocs-mdx/config";
 import lastModified from "fumadocs-mdx/plugins/last-modified";
 
+import { createDateLookup } from "./src/lib/content-history";
 import { createContentTimestampReader } from "./src/lib/content-timestamps";
 
-const execFileAsync = promisify(execFile);
-
-// The date of a page's last commit. A build without git history (a shallow
-// or copied checkout) leaves it unset instead of using the file copy time.
-const getLastModified = createContentTimestampReader(async (filePath) => {
-  const cwd = process.cwd();
-  const { stdout } = await execFileAsync(
-    "git",
-    ["log", "-1", "--format=%aI", "--", path.relative(cwd, filePath)],
-    { cwd, encoding: "utf8", timeout: 10_000 }
-  );
-  return stdout;
-});
+// The date of a page's last commit: from Git in a clone with its full history,
+// else from the committed content-timestamps.json (the Docker image has no
+// .git). A page missing from both gets no date, never the file copy time.
+const getLastModified = createContentTimestampReader(
+  createDateLookup(process.cwd())
+);
 
 // You can customise Zod schemas for frontmatter and `meta.json` here
 // see https://fumadocs.dev/docs/mdx/collections

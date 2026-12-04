@@ -40,7 +40,11 @@ In the project, you can see:
 | `/.well-known/security.txt` | RFC 9116 security contact (A Major's security inbox); `/security.txt` redirects there. |
 
 Every page has Copy Markdown and Open (ChatGPT, Claude, GitHub, Markdown)
-buttons, a "last updated" date from git, and JSON-LD. Fenced ```mermaid blocks
+buttons, a "last updated" date, and JSON-LD. The date is the page's last
+commit: from git in a full clone, from the committed `content-timestamps.json`
+in the Docker image (no `.git`). The pre-commit hook rewrites that file when a
+docs page is staged; `bun run timestamps:check` fails when it is stale and
+`bun run timestamps` rewrites it. Fenced ```mermaid blocks
 draw as charts, and paragraphs and list items carry a stable id with
 `data-block="feedback"`. Set `NEXT_PUBLIC_DOCS_URL` at build time for absolute
 links in the Markdown copies, JSON-LD and MCP results.

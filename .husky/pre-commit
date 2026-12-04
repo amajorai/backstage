@@ -4,3 +4,10 @@ command -v bun >/dev/null 2>&1 || PATH="$HOME/.bun/bin:$PATH"
 
 bun scripts/check-file-lines.ts || exit 1
 bun x lint-staged || exit 1
+
+# Docs page dates for the Docker image, which has no Git history
+# (apps/fumadocs/content-timestamps.json). Deleted pages count too.
+if git diff --cached --name-only | grep -q '^apps/fumadocs/content/docs/'; then
+  bun apps/fumadocs/scripts/content-timestamps.ts --staged || exit 1
+  git add apps/fumadocs/content-timestamps.json
+fi
