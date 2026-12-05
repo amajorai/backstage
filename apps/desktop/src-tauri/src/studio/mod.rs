@@ -17,24 +17,49 @@
 //! - `export::studio_export_start`, `studio_export_write`, `studio_export_finish`,
 //!   `studio_export_cancel`, `studio_reveal_export`
 //!
+//! Capture toolbar, screenshots and capture shortcuts (contract in
+//! `apps/desktop/src/studio/lib/capture-native.ts`):
+//! - `screenshot::studio_screenshot_begin`, `studio_overlay_ready`, `studio_screenshot_commit`,
+//!   `studio_screenshot_cancel`, `studio_screenshot_display`, `studio_screenshot_delete`,
+//!   `studio_screenshot_reveal`, `studio_screenshot_copy`
+//! - `capture_windows::studio_overlay_set_passthrough`, `studio_overlay_hide`,
+//!   `studio_hud_show`, `studio_hud_hide`
+//! - `capture_settings::studio_capture_settings_get`, `studio_capture_settings_set`
+//!
 //! Events: `studio-ffmpeg-progress`, `studio-recording-status`, `studio-export-progress`,
-//! `studio-recorder-hotkey` (`global_hotkeys.rs`), `studio-system-audio-lost` (`system_audio.rs`).
+//! `studio-recorder-hotkey` (`global_hotkeys.rs`), `studio-system-audio-lost` (`system_audio.rs`),
+//! `capture-overlay-session` and `capture-screenshot-taken` (`screenshot.rs`),
+//! `capture-hud-visibility` (`capture_windows.rs`), `studio-capture-shortcut`
+//! (`capture_shortcuts.rs`).
+//!
+//! The `bscap` custom protocol (`lib.rs`, `capture_protocol.rs`) serves the
+//! frozen frame of the current overlay session from memory.
 //!
 //! None of these commands is reachable from the HTTP MCP bridge
 //! (`http_bridge.rs`). The bridge only forwards tool calls to the webview.
 
 pub mod capture;
+pub mod capture_image;
+pub mod capture_protocol;
+pub mod capture_settings;
+pub mod capture_shortcuts;
+pub mod capture_windows;
 pub mod chunks;
+pub mod clipboard;
 pub mod cursor_tracker;
 pub mod export;
 pub mod ffmpeg;
 pub mod global_hotkeys;
 pub mod media;
 pub mod recorder;
+pub mod screen_grab;
+pub mod screenshot;
+pub mod screenshot_files;
 pub mod system_audio;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
+use std::time::Instant;
 
 use tauri::{AppHandle, Manager};
 
@@ -106,6 +131,9 @@ pub struct StudioState {
     pub chunks: chunks::ChunkState,
     pub exports: export::ExportState,
     pub hotkeys: global_hotkeys::HotkeyState,
+    pub screenshots: screenshot::ScreenshotState,
+    pub capture_windows: capture_windows::CaptureWindowState,
+    pub capture_shortcuts: capture_shortcuts::CaptureShortcutState,
 }
 
 impl StudioState {
@@ -117,6 +145,9 @@ impl StudioState {
             chunks: chunks::ChunkState::new(),
             exports: export::ExportState::new(),
             hotkeys: global_hotkeys::HotkeyState::new(),
+            screenshots: screenshot::ScreenshotState::new(),
+            capture_windows: capture_windows::CaptureWindowState::new(),
+            capture_shortcuts: capture_shortcuts::CaptureShortcutState::new(),
         }
     }
 }
@@ -152,6 +183,16 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Milliseconds since `started`, to a tenth.
+pub(crate) fn elapsed_ms(started: Instant) -> f64 {
+    (started.elapsed().as_secs_f64() * 10_000.0).round() / 10.0
+}
+
+/// One timing line of the capture toolbar: `[capture] <step> <ms> ms`.
+pub(crate) fn capture_log(step: &str, ms: f64) {
+    eprintln!("[capture] {step} {ms:.1} ms");
+}
+
 pub(crate) fn now_epoch_ms() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -173,6 +214,12 @@ pub(crate) fn uuid_v4() -> String {
         hex[8..10].concat(),
         hex[10..16].concat()
     )
+}
+
+/// The managed `StudioState`, or an error before setup has put it in place.
+pub(crate) fn studio_state(app: &AppHandle) -> StudioResult<tauri::State<'_, StudioState>> {
+    app.try_state::<StudioState>()
+        .ok_or_else(|| StudioError::new("The studio is not ready."))
 }
 
 pub(crate) fn app_data_dir(app: &AppHandle) -> StudioResult<PathBuf> {

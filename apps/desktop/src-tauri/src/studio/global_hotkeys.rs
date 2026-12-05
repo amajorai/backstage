@@ -15,6 +15,12 @@
 //!
 //! A key that another program holds is reported as not available; the
 //! recording goes on and the recording bar says so.
+//!
+//! The capture toolbar's permanent `record` key (`capture_shortcuts.rs`,
+//! Alt+Shift+R by default) stops a running recording too. While it is
+//! registered, the stop key here is not registered a second time and the bar
+//! shows the record key's label for stop. Both modules register under one
+//! lock (`CaptureShortcutState::registration_lock`).
 
 use std::sync::{Arc, Mutex};
 
@@ -89,17 +95,35 @@ pub struct RecorderHotkeyEvent {
 // Pure state (tested in `global_hotkeys_tests.rs`)
 // ---------------------------------------------------------------------------
 
-/// One action per press: a key fires on press and not again until it has
-/// been released (macOS and X11 repeat while a key is held).
-#[derive(Default, Debug)]
-pub struct KeyLatch {
-    down: [bool; 2],
+impl From<HotkeyKey> for usize {
+    fn from(key: HotkeyKey) -> usize {
+        key.index()
+    }
 }
 
-impl KeyLatch {
-    /// Returns true when this event should act.
-    pub fn on_event(&mut self, key: HotkeyKey, pressed: bool) -> bool {
-        let slot = &mut self.down[key.index()];
+/// One action per press: a key fires on press and not again until it has
+/// been released (macOS and X11 repeat while a key is held). `N` keys, each
+/// addressed by its index; also used by `capture_shortcuts.rs`.
+#[derive(Debug)]
+pub struct PressLatch<const N: usize> {
+    down: [bool; N],
+}
+
+impl<const N: usize> Default for PressLatch<N> {
+    fn default() -> Self {
+        Self { down: [false; N] }
+    }
+}
+
+/// The latch of the recording-time keys.
+pub type KeyLatch = PressLatch<2>;
+
+impl<const N: usize> PressLatch<N> {
+    /// Returns true when this event should act. An index out of range never acts.
+    pub fn on_event(&mut self, key: impl Into<usize>, pressed: bool) -> bool {
+        let Some(slot) = self.down.get_mut(key.into()) else {
+            return false;
+        };
         if !pressed {
             *slot = false;
             return false;
@@ -154,6 +178,11 @@ impl HotkeyRegistry {
         self.active
     }
 
+    /// True while a recording runs and `key` is registered for it.
+    pub fn holds(&self, key: HotkeyKey) -> bool {
+        self.active && self.held[key.index()]
+    }
+
     pub fn report(&self, is_mac: bool) -> GlobalHotkeys {
         let availability = |key: HotkeyKey| HotkeyAvailability {
             label: shortcut_label(key, is_mac),
@@ -194,29 +223,78 @@ pub fn register_for_recording(app: &AppHandle) -> GlobalHotkeys {
     let Some(studio) = app.try_state::<StudioState>() else {
         return HotkeyRegistry::default().report(is_mac());
     };
+    // One registration run at a time, also against the capture shortcuts.
+    let _sync = studio.capture_shortcuts.registration_lock();
     let state = &studio.hotkeys;
     let keys = lock(&state.registry).begin();
     *lock(&state.latch) = KeyLatch::default();
-    let plugin = app.try_state::<GlobalShortcut<Wry>>();
+    // The permanent record key of the capture toolbar stops the recording
+    // itself, so the stop key is not registered a second time.
+    let record_label = super::capture_shortcuts::record_binding_label(app);
     for key in keys {
-        let registered = match plugin.as_ref() {
-            Some(plugin) => {
-                let latch = state.latch.clone();
-                plugin
-                    .on_shortcut(shortcut_text(key), move |app, _shortcut, event| {
-                        let pressed = event.state == ShortcutState::Pressed;
-                        if lock(&latch).on_event(key, pressed) {
-                            let _ = app.emit(RECORDER_HOTKEY_EVENT, RecorderHotkeyEvent { key });
-                        }
-                    })
-                    .is_ok()
-            }
-            None => false,
-        };
+        if key == HotkeyKey::Stop && record_label.is_some() {
+            continue;
+        }
+        let registered = register_key(app, state, key);
         lock(&state.registry).record(key, registered);
     }
-    let report = lock(&state.registry).report(is_mac());
+    let mut report = lock(&state.registry).report(is_mac());
+    if let Some(label) = record_label {
+        report.stop = HotkeyAvailability { label, available: true };
+    }
     report
+}
+
+/// Registers one recording-time key; true on success. Blocks.
+fn register_key(app: &AppHandle, state: &HotkeyState, key: HotkeyKey) -> bool {
+    let Some(plugin) = app.try_state::<GlobalShortcut<Wry>>() else {
+        return false;
+    };
+    let latch = state.latch.clone();
+    plugin
+        .on_shortcut(shortcut_text(key), move |app, _shortcut, event| {
+            let pressed = event.state == ShortcutState::Pressed;
+            if lock(&latch).on_event(key, pressed) {
+                let _ = app.emit(RECORDER_HOTKEY_EVENT, RecorderHotkeyEvent { key });
+            }
+        })
+        .is_ok()
+}
+
+/// Lets go of a running recording's stop key, so the capture shortcuts can
+/// be registered again (the record binding may want the same keys). Called
+/// by `capture_shortcuts::apply` under the registration lock. Blocks.
+pub fn release_stop_key(app: &AppHandle) {
+    let Some(studio) = app.try_state::<StudioState>() else {
+        return;
+    };
+    let state = &studio.hotkeys;
+    if !lock(&state.registry).holds(HotkeyKey::Stop) {
+        return;
+    }
+    if let Some(plugin) = app.try_state::<GlobalShortcut<Wry>>() {
+        let _ = plugin.unregister(shortcut_text(HotkeyKey::Stop));
+    }
+    lock(&state.registry).record(HotkeyKey::Stop, false);
+}
+
+/// Registers a running recording's stop key again when no permanent record
+/// key took over. Called by `capture_shortcuts::apply` under the
+/// registration lock, after the capture shortcuts. Blocks.
+pub fn restore_stop_key(app: &AppHandle) {
+    let Some(studio) = app.try_state::<StudioState>() else {
+        return;
+    };
+    let state = &studio.hotkeys;
+    let needed = {
+        let registry = lock(&state.registry);
+        registry.is_active() && !registry.holds(HotkeyKey::Stop)
+    };
+    if !needed || super::capture_shortcuts::record_binding_label(app).is_some() {
+        return;
+    }
+    let registered = register_key(app, state, HotkeyKey::Stop);
+    lock(&state.registry).record(HotkeyKey::Stop, registered);
 }
 
 /// Unregisters the keys of the recording that ended. Safe to call when none

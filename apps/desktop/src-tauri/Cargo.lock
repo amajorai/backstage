@@ -507,6 +507,7 @@ dependencies = [
  "keyring",
  "once_cell",
  "ort",
+ "png 0.17.16",
  "rand 0.8.5",
  "reqwest",
  "rusqlite",

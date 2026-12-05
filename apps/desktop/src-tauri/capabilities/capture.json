@@ -1,0 +1,9 @@
+{
+  "identifier": "capture",
+  "description": "The capture toolbar and the selection overlay: events and dragging the toolbar by its grip. Everything else goes through the app's own studio commands.",
+  "windows": ["capture-hud", "capture-overlay"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging"
+  ]
+}

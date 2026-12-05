@@ -1624,19 +1624,19 @@ pub async fn studio_reveal_export(path: String) -> StudioResult<()> {
 }
 
 #[cfg(target_os = "windows")]
-fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
+pub(crate) fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
     let mut select = std::ffi::OsString::from("/select,");
     select.push(file.as_os_str());
     std::process::Command::new("explorer.exe").arg(select).spawn().map(|_| ())
 }
 
 #[cfg(target_os = "macos")]
-fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
+pub(crate) fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
     std::process::Command::new("open").arg("-R").arg(file).spawn().map(|_| ())
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
+pub(crate) fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
     let folder = file.parent().unwrap_or(file);
     std::process::Command::new("xdg-open").arg(folder).spawn().map(|_| ())
 }

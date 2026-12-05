@@ -108,3 +108,25 @@ fn event_payload_is_camel_case() {
     let json = serde_json::to_string(&RecorderHotkeyEvent { key: HotkeyKey::Stop }).unwrap();
     assert_eq!(json, r#"{"key":"stop"}"#);
 }
+
+#[test]
+fn a_latch_ignores_an_index_out_of_range() {
+    let mut latch = PressLatch::<2>::default();
+    assert!(!latch.on_event(7usize, true));
+    assert!(latch.on_event(1usize, true));
+}
+
+#[test]
+fn registry_holds_only_while_active() {
+    let mut registry = HotkeyRegistry::default();
+    registry.begin();
+    registry.record(HotkeyKey::Stop, true);
+    assert!(registry.holds(HotkeyKey::Stop));
+    assert!(!registry.holds(HotkeyKey::Pause));
+    // The stop key is given up for the capture toolbar's record key.
+    registry.record(HotkeyKey::Stop, false);
+    assert!(!registry.holds(HotkeyKey::Stop));
+    registry.record(HotkeyKey::Stop, true);
+    registry.end();
+    assert!(!registry.holds(HotkeyKey::Stop));
+}

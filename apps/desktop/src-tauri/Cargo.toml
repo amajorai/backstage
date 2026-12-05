@@ -61,6 +61,9 @@ tauri-plugin-deep-link = "2"
 # runs. Pinned to 2.3.1, the newest release that fits the locked tauri 2.9.5
 # (2.3.2 and 2.4.x need tauri 2.10 or 2.12).
 tauri-plugin-global-shortcut = "=2.3.1"
+# Capture toolbar screenshots: PNG encode (fast fdeflate level) and decode.
+# Already in Cargo.lock as 0.17.16 (muda, ico and tauri-codegen use it).
+png = "0.17"
 
 [features]
 default = ["local-embeddings"]

@@ -90,6 +90,16 @@ pub fn run() {
         // recording runs (`studio::global_hotkeys`); no capability grants the
         // webview the plugin's own commands.
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        // The frozen frame of a screenshot overlay session, served from
+        // memory (`studio::capture_protocol`; 404 for anything but the
+        // current session's frame). The BMP is built off the main thread.
+        .register_asynchronous_uri_scheme_protocol(studio::capture_protocol::FRAME_SCHEME, |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let label = ctx.webview_label().to_string();
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(studio::capture_protocol::frame_response(&app, &label, &request));
+            });
+        })
         .setup(|app| {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             {
@@ -137,6 +147,10 @@ pub fn run() {
             // Studio (recording, media tools, export): one state for all
             // `studio_*` commands. Nothing runs until a command asks for it.
             app.manage(studio::StudioState::new());
+            // Capture toolbar: system-wide shortcuts from the saved settings,
+            // and the toolbar and overlay windows created hidden 1.5 s later.
+            studio::capture_shortcuts::start(app.handle());
+            studio::capture_windows::prewarm(app.handle());
 
             // Local MCP bridge for agents. It listens only while the user has
             // the agent feature on; the settings page turns it on and off at
@@ -247,6 +261,20 @@ pub fn run() {
             studio::export::studio_export_finish,
             studio::export::studio_export_cancel,
             studio::export::studio_reveal_export,
+            studio::screenshot::studio_screenshot_begin,
+            studio::screenshot::studio_overlay_ready,
+            studio::screenshot::studio_screenshot_commit,
+            studio::screenshot::studio_screenshot_cancel,
+            studio::screenshot::studio_screenshot_display,
+            studio::screenshot::studio_screenshot_delete,
+            studio::screenshot::studio_screenshot_reveal,
+            studio::screenshot::studio_screenshot_copy,
+            studio::capture_windows::studio_overlay_set_passthrough,
+            studio::capture_windows::studio_overlay_hide,
+            studio::capture_windows::studio_hud_show,
+            studio::capture_windows::studio_hud_hide,
+            studio::capture_settings::studio_capture_settings_get,
+            studio::capture_settings::studio_capture_settings_set,
         ])
         .on_window_event(|window, event| {
             // The main window is gone (closed, or its webview crashed and
@@ -254,6 +282,9 @@ pub fn run() {
             // go on without it.
             if let tauri::WindowEvent::Destroyed = event {
                 if window.label() == "main" {
+                    // The capture toolbar and overlay would keep the app
+                    // running with no main window; close them too.
+                    studio::capture_windows::close_all(window.app_handle());
                     studio::shutdown_blocking(window.app_handle());
                 }
             }
