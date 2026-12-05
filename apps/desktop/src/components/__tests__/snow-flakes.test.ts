@@ -28,13 +28,25 @@ describe("getCurrentSeason", () => {
   test("Chinese New Year runs from 20 January to 18 February", () => {
     expect(seasonOn(1, 19)).toBeNull();
     expect(seasonOn(1, 20)).toBe("cny");
+    expect(seasonOn(2, 1)).toBe("cny");
+    expect(seasonOn(2, 13)).toBe("cny");
+    expect(seasonOn(2, 15)).toBe("cny");
     expect(seasonOn(2, 18)).toBe("cny");
     expect(seasonOn(2, 19)).toBeNull();
   });
 
-  test.todo(
-    "Valentine's Day is picked on some day of February (never today: the Chinese New Year window, 20 Jan to 18 Feb, comes first in SEASONS and covers all of Valentine's 1 to 14 Feb, so it only shows as a Settings preview; which one wins in February is a product choice and changes what the title bar shows)"
-  );
+  test("regression: Valentine's Day shows on 14 February, inside the Chinese New Year window", () => {
+    expect(seasonOn(2, 14)).toBe("valentine");
+    const active = SEASONS.filter((s) => s.isActive(on(2, 14)));
+    expect(active.map((s) => s.id)).toEqual(["valentine"]);
+  });
+
+  test("Valentine's Day is only 14 February", () => {
+    const valentine = SEASONS.find((s) => s.id === "valentine");
+    expect(valentine?.isActive(on(2, 13))).toBe(false);
+    expect(valentine?.isActive(on(2, 14))).toBe(true);
+    expect(valentine?.isActive(on(2, 15))).toBe(false);
+  });
 
   test("St. Patrick's Day wins over the Easter window on 17 March", () => {
     expect(seasonOn(3, 16)).toBe("easter");

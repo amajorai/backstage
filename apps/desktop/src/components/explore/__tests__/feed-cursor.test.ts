@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   applyPage,
+  type FeedCursor,
   nextRequest,
   startCursor,
 } from "@/components/explore/feed-cursor";
@@ -98,35 +99,77 @@ describe("applyPage", () => {
   });
 
   test("regression: a search without a further page is marked done, so paging stops instead of fetching its first page again and again", () => {
-    expect(startCursor("q", undefined).searchDone).toBe(false);
+    expect(startCursor("q", undefined).done).toBe(false);
     const short = applyPage(startCursor("rare words", undefined), {
       videos: [video("a")],
     });
-    expect(short.cursor.searchDone).toBe(true);
+    expect(short.cursor.done).toBe(true);
     const long = applyPage(startCursor("cats", undefined), {
       videos: [video("a")],
       nextPageToken: "p2",
     });
-    expect(long.cursor.searchDone).toBe(false);
-    expect(
-      applyPage(long.cursor, { videos: [video("b")] }).cursor.searchDone
-    ).toBe(true);
+    expect(long.cursor.done).toBe(false);
+    expect(applyPage(long.cursor, { videos: [video("b")] }).cursor.done).toBe(
+      true
+    );
   });
 
-  test("category feeds never count as done: they start over or rotate", () => {
-    expect(
-      applyPage(startCursor("", "10"), { videos: [video("a")] }).cursor
-        .searchDone
-    ).toBe(false);
-    expect(
-      applyPage(startCursor("", undefined), { videos: [video("a")] }).cursor
-        .searchDone
-    ).toBe(false);
+  test("a chosen category never counts as done: it starts over", () => {
+    let cursor = startCursor("", "10");
+    for (let round = 0; round < 3; round++) {
+      cursor = applyPage(cursor, { videos: [video("a")] }).cursor;
+      expect(cursor.done).toBe(false);
+    }
   });
 
-  test.todo(
-    "the rotating trending feed stops paging once a whole round of categories brings no new video (today it keeps asking YouTube while the view stays near the bottom; the stop rule, such as how many empty pages make a round, is a product choice)"
-  );
+  /** One last page of each trending category, in order. */
+  const round = (start: FeedCursor, videosOf: (i: number) => string[]) => {
+    let cursor = start;
+    const shown: string[] = [];
+    for (let i = 0; i < TRENDING_CATEGORIES.length; i++) {
+      if (cursor.done) {
+        throw new Error(`the feed stopped before category ${i} of the round`);
+      }
+      const next = applyPage(cursor, { videos: videosOf(i).map(video) });
+      shown.push(...ids(next.fresh));
+      cursor = next.cursor;
+    }
+    return { cursor, shown };
+  };
+
+  test("regression: the rotating trending feed stops paging once a whole round of categories brings no new video", () => {
+    const first = round(startCursor("", undefined), (i) => [`v${i}`]);
+    expect(first.shown).toHaveLength(TRENDING_CATEGORIES.length);
+    expect(first.cursor.done).toBe(false);
+    expect(first.cursor.trendingIndex).toBe(0);
+
+    const second = round(first.cursor, (i) => [`v${i}`]);
+    expect(second.shown).toEqual([]);
+    expect(second.cursor.done).toBe(true);
+  });
+
+  test("one new video in a round keeps the rotating feed going", () => {
+    const first = round(startCursor("", undefined), (i) => [`v${i}`]);
+    const last = TRENDING_CATEGORIES.length - 1;
+    const second = round(first.cursor, (i) =>
+      i === last ? ["v0", "new"] : [`v${i}`]
+    );
+    expect(second.shown).toEqual(["new"]);
+    expect(second.cursor.done).toBe(false);
+    expect(round(second.cursor, (i) => [`v${i}`]).cursor.done).toBe(true);
+  });
+
+  test("pages inside a trending category count toward its round", () => {
+    const paged = applyPage(startCursor("", undefined), {
+      videos: [video("a")],
+      nextPageToken: "p2",
+    }).cursor;
+    expect(paged.roundFresh).toBe(1);
+    expect(paged.trendingIndex).toBe(0);
+    const { cursor } = round(paged, (i) => (i === 0 ? ["a"] : []));
+    // The round that started with the paged category brought "a".
+    expect(cursor.done).toBe(false);
+  });
 
   test("does not change the cursor it was given", () => {
     const start = startCursor("", undefined);

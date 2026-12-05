@@ -47,8 +47,18 @@ const thumbnailRows: Row[] = emptyData
 const folderRows: Row[] = emptyData
   ? []
   : [
-      { id: "folder-1", name: "Experiments", createdAt: now - 9 * DAY, color: "#0ea5e9" },
-      { id: "folder-2", name: "Client work", createdAt: now - 8 * DAY, color: null },
+      {
+        id: "folder-1",
+        name: "Experiments",
+        createdAt: now - 9 * DAY,
+        color: "#0ea5e9",
+      },
+      {
+        id: "folder-2",
+        name: "Client work",
+        createdAt: now - 8 * DAY,
+        color: null,
+      },
     ];
 
 const selectRows = (query: string): Row[] => {
@@ -149,7 +159,12 @@ const storeCommand = (name: string, record: Row): unknown => {
 
 const fsInfo = async (
   filePath: string
-): Promise<{ exists: boolean; isDirectory?: boolean; size?: number; mtime?: number }> => {
+): Promise<{
+  exists: boolean;
+  isDirectory?: boolean;
+  size?: number;
+  mtime?: number;
+}> => {
   const response = await fetch(
     `/__harness/fs/stat?path=${encodeURIComponent(filePath)}`
   );
@@ -176,14 +191,59 @@ const readBytes = async (filePath: string): Promise<ArrayBuffer> => {
 };
 
 const displays = [
-  { id: "display-1", name: "Built-in display", x: 0, y: 0, width: 2560, height: 1600, scaleFactor: 2, isPrimary: true },
-  { id: "display-2", name: "DELL U2723QE", x: 2560, y: 0, width: 3840, height: 2160, scaleFactor: 1.5, isPrimary: false },
+  {
+    id: "display-1",
+    name: "Built-in display",
+    x: 0,
+    y: 0,
+    width: 2560,
+    height: 1600,
+    scaleFactor: 2,
+    isPrimary: true,
+  },
+  {
+    id: "display-2",
+    name: "DELL U2723QE",
+    x: 2560,
+    y: 0,
+    width: 3840,
+    height: 2160,
+    scaleFactor: 1.5,
+    isPrimary: false,
+  },
 ];
 
 const windows = [
-  { id: "w1", title: "Backstage", appName: "Backstage", x: 100, y: 80, width: 1440, height: 900, displayId: "display-1" },
-  { id: "w2", title: "Quarterly planning - Google Docs - Google Chrome", appName: "Google Chrome", x: 200, y: 120, width: 1600, height: 1000, displayId: "display-1" },
-  { id: "w3", title: "Terminal", appName: "Windows Terminal", x: 2700, y: 200, width: 1200, height: 800, displayId: "display-2" },
+  {
+    id: "w1",
+    title: "Backstage",
+    appName: "Backstage",
+    x: 100,
+    y: 80,
+    width: 1440,
+    height: 900,
+    displayId: "display-1",
+  },
+  {
+    id: "w2",
+    title: "Quarterly planning - Google Docs - Google Chrome",
+    appName: "Google Chrome",
+    x: 200,
+    y: 120,
+    width: 1600,
+    height: 1000,
+    displayId: "display-1",
+  },
+  {
+    id: "w3",
+    title: "Terminal",
+    appName: "Windows Terminal",
+    x: 2700,
+    y: 200,
+    width: 1200,
+    height: 800,
+    displayId: "display-2",
+  },
 ];
 
 /** Commands the whole-app page answers; undefined means "not mine". */
@@ -211,10 +271,14 @@ export const appCommand = async (
       return value(String(record.path).split(".").at(-1) ?? "");
     case "plugin:path|normalize":
     case "plugin:path|resolve":
-      return value(String(record.path ?? (record.paths as string[])?.join("/")));
+      return value(
+        String(record.path ?? (record.paths as string[])?.join("/"))
+      );
     case "plugin:fs|exists":
       // Not found here: the base handler still checks in-memory writes.
-      return (await fsInfo(String(record.path))).exists ? value(true) : undefined;
+      return (await fsInfo(String(record.path))).exists
+        ? value(true)
+        : undefined;
     case "plugin:fs|stat":
     case "plugin:fs|lstat": {
       const info = await fsInfo(String(record.path));
@@ -240,9 +304,18 @@ export const appCommand = async (
       );
     case "plugin:fs|read_file":
       return value(await readBytes(String(record.path)));
+    case "plugin:fs|write_file": {
+      // Keep the bytes the app wrote (exports), so a check can open them
+      const bytes = record as unknown;
+      if (bytes instanceof Uint8Array) {
+        const store = window as unknown as { __harnessWrites?: Uint8Array[] };
+        store.__harnessWrites ??= [];
+        store.__harnessWrites.push(bytes);
+      }
+      return value(null);
+    }
     case "plugin:fs|mkdir":
     case "plugin:fs|remove":
-    case "plugin:fs|write_file":
     case "plugin:fs|copy_file":
       return value(null);
     case "plugin:app|version":
@@ -283,7 +356,12 @@ export const appCommand = async (
       return value(
         params.get("ffmpeg") === "missing"
           ? { state: "missing" }
-          : { state: "ready", version: "7.1", source: "managed", path: "/bin/ffmpeg" }
+          : {
+              state: "ready",
+              version: "7.1",
+              source: "managed",
+              path: "/bin/ffmpeg",
+            }
       );
     case "studio_capture_capabilities":
       return value({

@@ -22,6 +22,7 @@ import {
   storeApi,
 } from "@/test-support/fake-tauri-plugins";
 import {
+  APP_CACHE_DIR,
   APP_DATA_DIR,
   asyncApi,
   createState,
@@ -124,6 +125,7 @@ export async function installFakeTauri(): Promise<FakeTauri> {
         appDataDir: () => APP_DATA_DIR,
         appLocalDataDir: () => APP_DATA_DIR,
         appConfigDir: () => APP_DATA_DIR,
+        appCacheDir: () => APP_CACHE_DIR,
         tempDir: () => "/tmp",
         join: (...parts: string[]) => posix.join(...parts),
         dirname: (path: string) => posix.dirname(path),

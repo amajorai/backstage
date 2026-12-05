@@ -40,7 +40,7 @@ export async function exportTemplate(
   }
 
   // Deep clone to avoid mutating original state
-  const pagesClone: Page[] = JSON.parse(JSON.stringify(pages));
+  const pagesClone = structuredClone(pages);
 
   // Process all layers to extract images
   for (const page of pagesClone) {

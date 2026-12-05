@@ -63,8 +63,23 @@ class FakeImage {
 
 const GLOBAL_NAMES = ["Image", "document", "localStorage", "window"] as const;
 
+/**
+ * One OS colour scheme for every file: modules keep the media query they got
+ * at load (use-app-settings-store), and bun loads a module once per run, so
+ * the scheme follows whichever fake browser was installed last.
+ */
+let activeBrowser: FakeBrowser | null = null;
+const schemeListeners: (() => void)[] = [];
+const scheme = {
+  get matches() {
+    return activeBrowser?.systemDark ?? false;
+  },
+  addEventListener: (_type: string, listener: () => void) => {
+    schemeListeners.push(listener);
+  },
+};
+
 export function installFakeBrowser(): FakeBrowser {
-  const schemeListeners: (() => void)[] = [];
   const browser: FakeBrowser = {
     htmlClasses: new Set(),
     storage: new Map(),
@@ -85,19 +100,13 @@ export function installFakeBrowser(): FakeBrowser {
       browser.webpSupported = true;
     },
   };
-  const scheme = {
-    get matches() {
-      return browser.systemDark;
-    },
-    addEventListener: (_type: string, listener: () => void) => {
-      schemeListeners.push(listener);
-    },
-  };
   const createCanvas = () => {
     const canvas = {
       width: 0,
       height: 0,
       getContext: () => ({ drawImage: () => undefined }),
+      // Libraries that inject a <style> on import (sileo) append to it
+      appendChild: () => undefined,
       toDataURL: (type: string) =>
         browser.webpSupported
           ? `data:${type};base64,${btoa(`${canvas.width}x${canvas.height}`)}`
@@ -110,6 +119,8 @@ export function installFakeBrowser(): FakeBrowser {
     window: { matchMedia: () => scheme },
     document: {
       createElement: createCanvas,
+      createTextNode: (data: string) => ({ data }),
+      head: { appendChild: () => undefined },
       documentElement: {
         classList: {
           toggle: (name: string, on: boolean) => {
@@ -140,10 +151,13 @@ export function installFakeBrowser(): FakeBrowser {
   for (const name of GLOBAL_NAMES) {
     globals[name] = fakes[name];
   }
+  const previousBrowser = activeBrowser;
+  activeBrowser = browser;
   afterAll(() => {
     for (const name of GLOBAL_NAMES) {
       globals[name] = saved.get(name);
     }
+    activeBrowser = previousBrowser;
   });
   return browser;
 }

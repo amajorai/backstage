@@ -326,7 +326,7 @@ export const cloneLayersWithNewIds = (
   for (const l of source) {
     idMap.set(l.id, newId());
   }
-  const cloned = (JSON.parse(JSON.stringify(source)) as Layer[]).map((l) => {
+  const cloned = structuredClone(source).map((l) => {
     // Group headers draw nothing: their x/y stay as they were
     const shift = l.type === "group" ? 0 : offset;
     const copy = {

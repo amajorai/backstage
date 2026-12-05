@@ -6,6 +6,8 @@ import { Database as SqliteDatabase } from "bun:sqlite";
 import { posix } from "node:path";
 
 export const APP_DATA_DIR = "/app-data";
+/** What `appCacheDir` gives; like the real one, without a trailing "/". */
+export const APP_CACHE_DIR = "/app-cache";
 
 export interface FakeFsEntry {
   isDirectory: boolean;

@@ -16,11 +16,17 @@ export interface FeedCursor {
   /** Ids already shown, so a page never repeats a video. */
   seen: ReadonlySet<string>;
   /**
-   * True once a search has no further page. Asking again would only fetch
-   * its first page, which adds nothing, so paging stops until the feed
-   * starts over.
+   * New videos the rotating feed has shown in its current round of trending
+   * categories. A whole round without one means every video it can offer has
+   * been seen.
    */
-  searchDone: boolean;
+  roundFresh: number;
+  /**
+   * True once paging can add nothing: a search has no further page, or the
+   * rotating feed went through every trending category without a new video.
+   * Paging stops until the feed starts over.
+   */
+  done: boolean;
 }
 
 /** The next page to ask YouTube for. */
@@ -38,7 +44,8 @@ export function startCursor(
     categoryId,
     trendingIndex: 0,
     seen: new Set(),
-    searchDone: false,
+    roundFresh: 0,
+    done: false,
   };
 }
 
@@ -58,28 +65,37 @@ export function nextRequest(cursor: FeedCursor): FeedRequest {
  * The cursor after a page arrived, and the videos of that page not shown
  * before. When a category runs out of pages it starts over from the top
  * (and may show its videos again); the rotating feed moves on to the next
- * trending category instead.
+ * trending category instead, and is done after a whole round of categories
+ * that brought no new video.
  */
 export function applyPage(
   cursor: FeedCursor,
   page: PagedVideos
 ): { cursor: FeedCursor; fresh: YoutubeVideo[] } {
+  const lastPage = !page.nextPageToken;
+  const rotating = !cursor.query && cursor.categoryId === undefined;
   let { seen, trendingIndex } = cursor;
-  if (!(cursor.query || page.nextPageToken)) {
-    if (cursor.categoryId === undefined) {
-      trendingIndex = (trendingIndex + 1) % TRENDING_CATEGORIES.length;
-    } else {
-      seen = new Set();
-    }
+  if (lastPage && !cursor.query && !rotating) {
+    seen = new Set();
   }
   const fresh = page.videos.filter((v) => !seen.has(v.id));
+  let roundFresh = rotating ? cursor.roundFresh + fresh.length : 0;
+  let done = Boolean(cursor.query) && lastPage;
+  if (rotating && lastPage) {
+    trendingIndex = (trendingIndex + 1) % TRENDING_CATEGORIES.length;
+    if (trendingIndex === 0) {
+      done = roundFresh === 0;
+      roundFresh = 0;
+    }
+  }
   return {
     cursor: {
       ...cursor,
       pageToken: page.nextPageToken,
       trendingIndex,
       seen: new Set([...seen, ...fresh.map((v) => v.id)]),
-      searchDone: Boolean(cursor.query) && !page.nextPageToken,
+      roundFresh,
+      done,
     },
     fresh,
   };

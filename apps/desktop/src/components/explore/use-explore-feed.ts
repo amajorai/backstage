@@ -78,7 +78,7 @@ export function useExploreFeed(scrollRef: RefObject<HTMLDivElement | null>) {
       !apiKey ||
       busyRef.current ||
       cursor.categoryId === SAVED_CATEGORY_ID ||
-      (append && cursor.searchDone)
+      (append && cursor.done)
     ) {
       return;
     }

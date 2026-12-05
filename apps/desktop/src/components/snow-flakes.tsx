@@ -48,7 +48,8 @@ export const SEASONS: SeasonConfig[] = [
     isActive: (d) => {
       const m = d.getMonth();
       const day = d.getDate();
-      return (m === 0 && day >= 20) || (m === 1 && day <= 18);
+      // 14 February belongs to Valentine's Day.
+      return (m === 0 && day >= 20) || (m === 1 && day <= 18 && day !== 14);
     },
   },
   {
@@ -57,7 +58,7 @@ export const SEASONS: SeasonConfig[] = [
     emoji: "❤️",
     minSize: 8,
     maxSize: 18,
-    isActive: (d) => d.getMonth() === 1 && d.getDate() <= 14,
+    isActive: (d) => d.getMonth() === 1 && d.getDate() === 14,
   },
   {
     id: "st_patrick",
