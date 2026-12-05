@@ -1,0 +1,362 @@
+/* ── Colours: press one to copy its code ──────────────────────────────── */
+.bk-swatches {
+  display: grid;
+  gap: 16px;
+  margin-top: clamp(36px, 5vw, 56px);
+}
+.bk-swatches[data-size="main"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bk-swatches[data-size="cast"] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 16px;
+}
+.bk-swatch {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 10px 10px 16px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--well);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: translate 0.3s var(--ease);
+}
+.bk-swatch:hover {
+  translate: 0 -4px;
+}
+.bk-swatch:active {
+  translate: 0 0;
+}
+.bk-swatch-chip {
+  grid-column: 1 / -1;
+  height: 150px;
+  margin-bottom: 12px;
+  border-radius: 20px;
+  transition: scale 0.3s var(--ease);
+}
+.bk-swatches[data-size="cast"] .bk-swatch-chip {
+  height: 92px;
+}
+/* Seven to a row is narrow: the name sits over the code. */
+.bk-swatches[data-size="cast"] .bk-swatch {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bk-swatches[data-size="cast"] .bk-swatch-hex {
+  padding-left: 8px;
+}
+.bk-swatch[data-copied] .bk-swatch-chip {
+  scale: 0.96;
+}
+.bk-swatch-name {
+  padding-left: 8px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.bk-swatch-hex {
+  padding-right: 8px;
+  color: var(--fg-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bk-swatch[data-copied] .bk-swatch-hex {
+  color: var(--accent);
+}
+.bk-swatch-note {
+  grid-column: 1 / -1;
+  padding: 0 8px;
+  color: var(--fg-3);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+@media (max-width: 1000px) {
+  .bk-swatches[data-size="cast"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Seven cast colours: the first takes a row of its own, then pairs or
+     threes fill evenly below it. */
+  .bk-swatches[data-size="cast"] > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .bk-swatches[data-size="main"],
+  .bk-swatches[data-size="cast"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bk-swatch-chip {
+    height: 110px;
+  }
+  /* The name over the code, so neither is cut short on a narrow card. */
+  .bk-swatch {
+    grid-template-columns: 1fr;
+  }
+  .bk-swatch-hex {
+    padding-left: 8px;
+  }
+}
+
+/* ── Type ─────────────────────────────────────────────────────────────── */
+.bk-type {
+  padding: 26px 28px 24px;
+}
+.bk-type-use {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.bk-type-aa {
+  margin-top: 22px;
+  font-size: clamp(6rem, 12vw, 9.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+.bk-type-aa[data-face="display"],
+.bk-type-sample[data-face="display"] {
+  font-family: var(--font-bs-display), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 640;
+  font-stretch: 96%;
+}
+.bk-type-aa[data-face="body"] {
+  font-weight: 600;
+}
+.bk-card .bk-type-sample {
+  margin: 20px 0 0;
+  max-width: 20em;
+  color: var(--fg);
+  font-size: 1.35rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.bk-card .bk-type-sample[data-face="display"] {
+  font-size: 1.9rem;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.bk-type-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 30px;
+}
+
+/* ── Rules ────────────────────────────────────────────────────────────── */
+.bk-rule {
+  padding: 10px 10px 24px;
+}
+.bk-rule h3,
+.bk-rule p {
+  padding: 0 14px;
+}
+.bk-rule-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 190px;
+  margin-bottom: 18px;
+  border-radius: 20px;
+  /* Lighter than the tile on dark pages, so the tile keeps its shape. */
+  background: light-dark(var(--well), #37373d);
+  overflow: hidden;
+  isolation: isolate;
+}
+.bk-rule-art img {
+  width: 76px;
+  height: 76px;
+}
+/* The clear space: half a tile on every side, shown as a soft floor. */
+.bk-rule-art[data-look="room"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 152px;
+  height: 152px;
+  border-radius: 34px;
+  background: color-mix(in oklab, var(--c-green) 26%, transparent);
+}
+.bk-rule-art[data-look="stretch"] img {
+  scale: 1.7 0.82;
+}
+.bk-rule-art[data-look="recolour"] img {
+  filter: hue-rotate(205deg) saturate(1.3);
+}
+.bk-rule-art[data-look="tilt"] img {
+  rotate: 24deg;
+  border-radius: 20px;
+  outline: 4px solid var(--c-violet);
+  outline-offset: 5px;
+}
+.bk-verdict {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--c-red);
+  color: #fff;
+}
+.bk-verdict[data-ok] {
+  background: var(--c-green);
+}
+.bk-rule-art .bk-verdict {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.bk-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 32px;
+  margin-top: 16px;
+  padding: 24px 28px;
+  border-radius: 28px;
+  background: var(--card);
+}
+.bk-name ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bk-name li {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 16px 7px 7px;
+  border-radius: 999px;
+  background: var(--well);
+  color: var(--fg-3);
+  font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.bk-name li:not([data-ok]) span:nth-child(2) {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.bk-name li[data-ok] {
+  color: var(--fg);
+}
+
+/* ── Last call: the kit once more, on a yellow set ────────────────────── */
+.bk-last {
+  padding: 0 0 clamp(88px, 10vw, 140px);
+}
+.bk-set {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(56px, 8vw, 96px) 24px clamp(48px, 7vw, 80px);
+  border-radius: clamp(24px, 2.6vw, 34px);
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  text-align: center;
+  isolation: isolate;
+  /* The set is yellow in both themes, so everything on it stays ink. */
+  --cast-limb: var(--c-ink);
+}
+.bk-set .bh-btn {
+  background: var(--c-ink);
+  color: #fdfcfa;
+}
+.bk-set .bh-btn:hover {
+  background: #3a3635;
+}
+.bk-set-blob {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+/* Each blob is cut to its own corner, so the set needs no clipping and
+   Frame can peek over the top. */
+.bk-set-blob[data-n="1"] {
+  left: 0;
+  bottom: 0;
+  width: min(30%, 280px);
+  border-radius: 0 100% 0 clamp(24px, 2.6vw, 34px);
+  background: var(--c-orange);
+}
+.bk-set-blob[data-n="2"] {
+  right: 0;
+  top: 0;
+  width: min(22%, 210px);
+  border-radius: 0 clamp(24px, 2.6vw, 34px) 0 100%;
+  background: var(--c-pink);
+}
+.bk-set-blob[data-n="3"] {
+  right: 16%;
+  bottom: 0;
+  width: min(13%, 120px);
+  aspect-ratio: 2 / 1;
+  border-radius: 999px 999px 0 0;
+  background: var(--c-green);
+}
+.bk-set-peek {
+  position: absolute;
+  top: clamp(-80px, -6vw, -52px);
+  left: clamp(24px, 8vw, 110px);
+  --s: clamp(84px, 8.6vw, 120px);
+  rotate: -8deg;
+}
+@media (max-width: 600px) {
+  /* Frame stands on the edge of the set, clear of the headline. */
+  .bk-set {
+    padding-top: 64px;
+  }
+  .bk-set-peek {
+    top: calc(var(--s) * -0.86);
+    left: 22px;
+    --s: 76px;
+  }
+}
+.bk-set p {
+  margin: 16px 0 0;
+  max-width: 28em;
+  font-size: 1.1rem;
+  color: rgb(28 26 26 / 0.74);
+}
+.bk-set .bk-get {
+  justify-content: center;
+}
+.bk-set .bk-get-note {
+  color: rgb(28 26 26 / 0.62);
+}
+.bk-set .bk-set-ask {
+  margin-top: 28px;
+  font-size: 0.95rem;
+}
+.bk-set-ask a {
+  color: var(--c-ink);
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+/* For screen readers only. */
+.bk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

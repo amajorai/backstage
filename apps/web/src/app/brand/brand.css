@@ -1,0 +1,335 @@
+/* The brand kit page: the logo, the cast, the colours and the type, each
+   with its files. Hierarchy comes from fills and colour, never from rules. */
+
+/* ── Head: the download, and the logo on its floor ────────────────────── */
+.bk-get {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 28px;
+}
+.bk-get-note {
+  color: var(--fg-3);
+  font-size: 0.92rem;
+  font-weight: 550;
+}
+.bk-stage {
+  position: relative;
+  justify-self: end;
+  width: min(100%, 480px);
+  aspect-ratio: 1 / 0.9;
+}
+.bk-stage-scene {
+  position: absolute;
+  inset: 0;
+}
+.bk-stage .cast-is-disk {
+  aspect-ratio: 1;
+}
+.bk-stage-mark {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 47%;
+  width: 43%;
+  line-height: 0;
+  translate: -50% -50%;
+  rotate: -7deg;
+  filter: drop-shadow(
+    0 22px 28px light-dark(rgb(60 40 20 / 0.22), rgb(0 0 0 / 0.5))
+  );
+  transition: rotate 0.6s var(--ease);
+}
+.bk-stage:hover .bk-stage-mark {
+  rotate: 3deg;
+}
+.bk-stage-mark svg {
+  width: 100%;
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bk-stage {
+    animation: bk-rise 1s var(--ease) 0.15s both;
+  }
+}
+@keyframes bk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@media (max-width: 900px) {
+  .bk-stage {
+    justify-self: center;
+    width: min(100%, 380px);
+  }
+}
+
+/* ── Sections ─────────────────────────────────────────────────────────── */
+.bk-section {
+  --card: var(--bg-2);
+  --well: var(--bg-3);
+  padding: clamp(72px, 9vw, 128px) 0;
+}
+/* Every other section sits on a tinted band, and its cards turn white. */
+.bk-band {
+  --card: var(--bg);
+  --well: var(--bg-2);
+  background: var(--bg-2);
+}
+.bk-head .bh-lead {
+  margin-top: 20px;
+  max-width: 36em;
+}
+
+.bk-grid {
+  display: grid;
+  gap: 16px;
+  margin: clamp(36px, 5vw, 56px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bk-grid[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bk-grid[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bk-grid[data-cols="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1000px) {
+  .bk-grid[data-cols="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .bk-grid[data-cols="3"],
+  .bk-grid[data-cols="2"] {
+    grid-template-columns: 1fr;
+  }
+}
+/* On a phone the four-card rows stay two across, with smaller pictures. */
+@media (max-width: 520px) {
+  .bk-grid[data-cols="4"] {
+    gap: 10px;
+  }
+  .bk-grid[data-cols="4"] > .bk-card:not(.bk-rule) {
+    padding: 0 16px 18px;
+  }
+  .bk-grid[data-cols="4"] .bk-art {
+    height: 176px;
+    margin-inline: -16px;
+  }
+  .bk-grid[data-cols="4"] .bk-art::before {
+    width: 138px;
+  }
+  .bk-grid[data-cols="4"] .bk-art .cast {
+    --s: 94px;
+  }
+  .bk-grid[data-cols="4"] .bk-file {
+    padding: 0 12px;
+  }
+  .bk-grid[data-cols="4"] .bk-file svg {
+    display: none;
+  }
+  .bk-grid[data-cols="4"] .bk-rule-art {
+    height: 136px;
+    margin-bottom: 14px;
+  }
+  .bk-grid[data-cols="4"] .bk-rule-art img {
+    width: 56px;
+    height: 56px;
+  }
+  .bk-grid[data-cols="4"] .bk-rule-art[data-look="room"]::before {
+    width: 112px;
+    height: 112px;
+    border-radius: 26px;
+  }
+  .bk-grid[data-cols="4"] .bk-rule-art[data-look="stretch"] img {
+    scale: 1.5 0.82;
+  }
+  .bk-grid .bk-rule h3,
+  .bk-grid .bk-rule p {
+    padding: 0 8px;
+  }
+}
+
+/* ── Cards: a picture on a coloured floor, a name, a line, the files ──── */
+.bk-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px 24px;
+  border-radius: 28px;
+  background: var(--card);
+}
+.bk-card h3,
+.bk-lockup h3,
+.bk-name h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.bk-card p,
+.bk-lockup p,
+.bk-name p {
+  margin: 6px 0 0;
+  color: var(--fg-2);
+  font-size: 0.97rem;
+  line-height: 1.45;
+}
+.bk-art {
+  /* The floors are bright in both themes, so limbs stay ink on them. */
+  --cast-limb: var(--c-ink);
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 244px;
+  margin: 0 -24px 4px;
+  isolation: isolate;
+}
+.bk-art .cast {
+  --s: 132px;
+}
+.bk-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 196px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--floor, var(--cast-disk-2));
+}
+.bk-mark {
+  width: 128px;
+  height: 128px;
+  rotate: -5deg;
+  filter: drop-shadow(
+    0 16px 20px light-dark(rgb(60 40 20 / 0.24), rgb(0 0 0 / 0.5))
+  );
+  transition:
+    rotate 0.5s var(--ease),
+    translate 0.5s var(--ease);
+}
+.bk-card:hover .bk-mark {
+  rotate: 0deg;
+  translate: 0 -4px;
+}
+/* The small mark at the sizes it is made for. */
+.bk-sizes {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 16px 18px 12px;
+  border-radius: 20px;
+  background: #fdfcfa;
+  color: #1c1a1a;
+  box-shadow: 0 16px 24px -12px
+    light-dark(rgb(60 40 20 / 0.3), rgb(0 0 0 / 0.6));
+  rotate: -3deg;
+  transition: rotate 0.5s var(--ease);
+}
+.bk-card:hover .bk-sizes {
+  rotate: 0deg;
+}
+.bk-sizes span {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.bk-sizes small {
+  font-size: 0.74rem;
+  font-weight: 650;
+  opacity: 0.55;
+}
+
+/* ── Files: one soft pill each ────────────────────────────────────────── */
+.bk-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+.bk-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 13px 0 11px;
+  border-radius: 999px;
+  background: var(--well);
+  color: var(--fg);
+  font-size: 0.88rem;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    translate 0.25s var(--ease);
+}
+.bk-file:hover {
+  background: var(--fg);
+  color: var(--bg);
+  translate: 0 -1px;
+}
+.bk-file:focus-visible,
+.bk-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ── Lockups: one on paper, one on ink, in a shared tray ──────────────── */
+.bk-tray {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.bk-lockup {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 28px;
+  background: var(--card);
+}
+.bk-lockup-art {
+  display: grid;
+  place-items: center;
+  height: 210px;
+  border-radius: 20px;
+}
+.bk-lockup[data-on="light"] .bk-lockup-art {
+  background: #fdfcfa;
+}
+.bk-lockup[data-on="dark"] .bk-lockup-art {
+  background: #0d0d0e;
+}
+.bk-lockup-art img {
+  width: min(66%, 300px);
+  height: auto;
+}
+.bk-lockup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 14px 12px;
+}
+.bk-lockup-foot .bk-files {
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 820px) {
+  .bk-tray {
+    grid-template-columns: 1fr;
+  }
+  .bk-lockup-art {
+    height: 170px;
+  }
+}
