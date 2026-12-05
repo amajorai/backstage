@@ -3,8 +3,11 @@
 //
 // Ranges are in source time, so a range lands in the right place whatever
 // the clips' trims and speeds are: a clip at 2x that keeps source 0 to 10 s
-// loses source 4 to 5 s, which is output 2 to 2.5 s of that clip.
+// loses source 4 to 5 s, which is output 2 to 2.5 s of that clip. Only
+// clips that play the recording forward are cut; other media, freeze frames
+// and reversed clips on the main track stay as they are.
 
+import { isRecordingFootage } from "@/studio/lib/editing/media";
 import { MIN_CLIP_SOURCE_MS, type TimeRange } from "@/studio/lib/timeline";
 import type { Clip } from "@/studio/types";
 
@@ -47,6 +50,9 @@ export const visibleRanges = (
   const result: TimeRange[] = [];
   for (const range of mergeRanges(ranges)) {
     for (const clip of clips) {
+      if (!isRecordingFootage(clip)) {
+        continue;
+      }
       const start = Math.max(range.start, clip.sourceStart);
       const end = Math.min(range.end, clip.sourceEnd);
       if (end > start) {
@@ -75,6 +81,10 @@ export const planCuts = (
   let removedOutputMs = 0;
 
   for (const clip of clips) {
+    if (!isRecordingFootage(clip)) {
+      result.push(clip);
+      continue;
+    }
     let pieceStart = clip.sourceStart;
     let firstPiece = true;
     const pushPiece = (start: number, end: number): void => {
