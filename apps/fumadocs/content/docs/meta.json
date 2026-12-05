@@ -1,0 +1,12 @@
+{
+  "title": "Backstage",
+  "pages": [
+    "index",
+    "get-started",
+    "record",
+    "edit",
+    "design",
+    "agents",
+    "reference"
+  ]
+}

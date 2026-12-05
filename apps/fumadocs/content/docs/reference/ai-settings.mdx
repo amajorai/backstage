@@ -1,0 +1,72 @@
+---
+title: AI settings
+description: Find every option in the AI tab of Settings, from the Gemini key and local models to background removal and agents.
+icon: Settings
+---
+
+Use this page to find an option in **Settings**, **AI**. Some sections show only when **Experimental features** is on in the **General** tab. They are marked below.
+
+## API keys
+
+| Setting | What it does |
+| --- | --- |
+| **Gemini** | Your Gemini API key. AI image generation needs it. Type it and press <kbd>Enter</kbd>. **Remove** deletes it. **Get your key from Google AI Studio** opens the key page. |
+
+Removing the key also turns off **Gemini Pre-processing**. The key is saved in encrypted storage on your computer.
+
+## Local AI
+
+The models that run on your computer for the video editor. Your audio, video and transcripts never leave it.
+
+| Model | Used for | Size |
+| --- | --- | --- |
+| **Silero VAD** | Finds silences to cut. | 2 MB, built in |
+| **NVIDIA Parakeet TDT 0.6B v3** | Transcribes speech with a time on every word, in 25 languages. | 1.2 GB with a graphics card, 640 MB without |
+| **Uhm** | Finds filler words such as um, uh and hmm. | 24 MB, downloaded again after each app start |
+
+Each downloadable model shows its state: **Not downloaded**, **Downloading**, **Ready** or **Failed**. Press **Download** to get it and **Delete** to remove it. The filler word model connects about once a month to check its license, without any audio or text.
+
+## Semantic search (experimental)
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Image Embeddings** | Lets you search your projects by what they look like. Turning it on downloads a one-time model of about 880 MB, then indexes your projects on your computer. Turning it off asks whether to **Keep** or **Clear** the stored data. | Off |
+| **Unload model when idle** | Frees memory when search is unused: **After 1 minute**, **After 5 minutes**, **After 15 minutes** or **Never (fastest)**. | After 5 minutes |
+
+If some projects fail to index, press **Retry failed**.
+
+## Background removal
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Engine** | **ISNet (img.ly)** needs no extra download. **BRIA RMBG-1.4** has higher accuracy and a one-time download of about 176 MB. **BRIA RMBG-2.0** has the best accuracy, a download of about 890 MB and a non-commercial license. Only builds that include BRIA show this choice. | ISNet (img.ly) |
+| **Quality** (ISNet only) | **Fast** (40 MB), **Balanced** (80 MB) or **Best** (160 MB). The model downloads on first use and is then kept on your computer. | Balanced |
+| **BRIA RMBG-1.4 Model**, **BRIA RMBG-2.0 Model** | **Download Model** gets the model. **Re-download** gets it again. | |
+| **HuggingFace Access Token** (RMBG-2.0 only) | RMBG-2.0 is a gated model. Press **Agree & get token**, accept its license on Hugging Face, then paste your token and press **Save**. | |
+| **Gemini Pre-processing** | Asks Gemini to replace the background with a solid color before removal. Needs a Gemini key. | Off |
+| **Gemini Model** | **Gemini 2.5 Flash Image (Nano Banana)**, **Gemini 3.1 Flash Image (Nano Banana 2)** or **Gemini 3 Pro Image (Nano Banana Pro)**. | Gemini 2.5 Flash Image (Nano Banana) |
+| **Background Color** | The color Gemini fills the background with. | `#00ff00` |
+| **Auto-remove background** | Passes the Gemini result through the background remover for a transparent result. | On |
+
+See [Remove backgrounds](/docs/design/background-removal).
+
+## Agents (experimental)
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Active agent** | The agent used for auto-rename and other text tasks. | Gemini (default) |
+| **+ Add agent** | Adds an agent from a preset (**Claude Code**, **Gemini CLI**, **OpenAI Codex**, **Cursor**) or **Custom**. You set a name, a command, arguments and environment variables. | |
+
+Environment variables you enter here are saved as plain text in the settings file. See [Data and privacy](/docs/reference/data-and-privacy).
+
+## Agent bridge (MCP) (experimental)
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **MCP bridge** | Shows whether the bridge runs. Change the **Port** and press **Apply**, or press **Restart**. The port must be between 1025 and 65534. | 37842 |
+| **Access token** | Show, copy or **Replace** the token agents need. Treat it like a password. | |
+| **What agents may do** | For **Agents from outside** and **The assistant in Backstage**, choose **Allow**, **Ask me** or **Never** for **Look**, **Edit**, **Delete or overwrite** and **Record**. **Record** always asks or is refused. | See below |
+
+By default, agents from outside may look and edit, and must ask before they delete, overwrite or record. The assistant in Backstage may look, edit, delete and overwrite, and must ask before it records.
+
+The bridge listens on 127.0.0.1 only. See [Connect agents with the MCP bridge](/docs/agents/mcp-bridge).

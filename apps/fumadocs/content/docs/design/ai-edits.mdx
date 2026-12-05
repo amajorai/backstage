@@ -1,0 +1,80 @@
+---
+title: AI edits
+description: Change an image layer with a short instruction, put a solid color behind a subject, and name layers and projects with AI.
+icon: Zap
+---
+
+These tools send an image to Google's Gemini and need your Gemini API key. To add one, see [Generate images with AI](/docs/design/ai-images). Without a key, they stop with **Gemini API key not set. Add it in Settings → API Keys.**
+
+## Edit an image with a prompt
+
+<Steps>
+<Step>
+### Select an image layer
+
+Click the image on the canvas or in the **Layers** tab.
+</Step>
+<Step>
+### Open Quick AI Edit
+
+Click **Quick AI Edit** in the left toolbar or press <kbd>Z</kbd>. The **Quick AI Edit** dialog opens.
+</Step>
+<Step>
+### Describe the change
+
+Type what you want, for example "make the background white" or "add a drop shadow below the subject".
+</Step>
+<Step>
+### Generate
+
+Click **Generate**, or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (<kbd>Cmd</kbd> + <kbd>Enter</kbd> on macOS).
+</Step>
+</Steps>
+
+When **AI edit applied as new layer** appears, the result sits on top of the original, at the same width and place. The original layer stays below it.
+
+## Put a solid color behind a subject
+
+Gemini can replace the background of a photo with a flat color and keep the subject as it is.
+
+<Steps>
+<Step>
+### Open Add Color Background
+
+Select an image layer. Click **Add Color Background** in the left toolbar or press <kbd>P</kbd>.
+</Step>
+<Step>
+### Pick a color
+
+Under **Presets**, click a color such as **White**, **Black**, **Dark Navy** or **Blue**. To use any other color, set it under **Custom color**.
+</Step>
+<Step>
+### Add instructions if you want
+
+Under **Additional instructions**, tell Gemini what else to remove or change, for example "also remove the chair". Leave it blank to only replace the background.
+</Step>
+<Step>
+### Add the background
+
+Click **Add Background**. When **Color background added** appears, the result is a new layer on top of the original.
+</Step>
+</Steps>
+
+You can also do this on Home. Right-click a project, or hover it and open its **More** menu, and choose **Add Color Background**. To do several at once, select them and click **Add Color Background** in the selection bar (its text reads **Add Color BG** in a wide window). Each result is added to Home with the color in its name, for example "Photo (#ffffff bg)". When you do several at once, the **Additional instructions** are not used.
+
+## Which model is used
+
+Quick AI Edit and Add Color Background use the model set under **Gemini Model** in **Settings** > **AI** > **Background Removal**. That list shows when **Gemini Pre-processing** is on. The default is **Gemini 2.5 Flash Image (Nano Banana)**.
+
+## Name layers with AI
+
+In the **Layers** tab, click **Auto-rename with AI** at the bottom and choose:
+
+- **Active layer** to rename the selected layer.
+- **All layers** to rename every layer.
+
+Text layers take their first 40 characters as the name. Shapes are named after their fill color and shape type. Image and drawing layers are sent to Gemini, which suggests a short name. Only image and drawing layers need the API key.
+
+## Name projects on Home with AI
+
+Hover a project on Home and click **Auto Rename with AI**. To rename several at once, select them and click **Auto Rename** in the selection bar. An **Auto Rename** panel lists each new name, with the old name below it.

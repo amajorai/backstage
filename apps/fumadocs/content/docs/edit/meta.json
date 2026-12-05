@@ -1,0 +1,15 @@
+{
+  "title": "Edit video",
+  "pages": [
+    "video-editor",
+    "timeline",
+    "zooms",
+    "background-and-frame",
+    "cursor",
+    "camera-and-audio",
+    "transcript-and-captions",
+    "silences-and-filler-words",
+    "import-video",
+    "export"
+  ]
+}

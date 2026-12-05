@@ -1,0 +1,51 @@
+---
+title: Video tools
+description: For developers. Parameters of the MCP tools that transcribe a recording, add captions and cut silences and filler words.
+icon: Video
+---
+
+These tools work on the recording open in the active video tab. They use the same actions as the video editor, and every cut is one step the user can undo. The models run on the user's computer. See [Local AI models](/docs/agents/local-ai). The table of all tools is in the [MCP tool reference](/docs/agents/mcp-tools).
+
+Every tool here takes an optional `projectId` (string, at most 200 characters). When you pass it, the call fails unless that recording is open in the active tab.
+
+## Transcribe a recording
+
+**`backstage_transcribe_recording`** transcribes the speech of the recording with NVIDIA Parakeet TDT 0.6B v3, in 25 languages. It stores the words with their times in the project, in place of an earlier transcript. It returns the word count and, unless `includeText` is false, the text. The first run downloads the model, so it can take minutes. Time limit 10 minutes.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `includeText` | boolean | Return the transcript text. Default true. Long transcripts are shortened to 20000 characters |
+| `projectId` | string | See above |
+
+## Add captions
+
+**`backstage_add_captions`** turns captions on or off and sets their look. Captions come from the transcript, so call `backstage_transcribe_recording` first. Captions show in the preview and are burned into the export. Time limit 30 seconds.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `enabled` | boolean | Show captions. Default true |
+| `position` | string | `bottom`, `middle` or `top` |
+| `size` | number | 0.02 to 0.12, text height as a fraction of the shorter side of the video |
+| `maxWordsPerLine` | integer | 1 to 12 |
+| `projectId` | string | See above |
+
+## Remove silences
+
+**`backstage_remove_silences`** finds the pauses in the speech with Silero VAD, in any language, and cuts them from the timeline. With `preview` true it only marks them on the timeline. It returns how many pauses were cut and how much time that saved. Time limit 5 minutes.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `minSilenceMs` | integer | 200 to 5000. Shortest pause to cut, in ms. Default 700 |
+| `paddingMs` | integer | 0 to 1000. Audio kept before and after speech, in ms. Default 150 |
+| `sensitivity` | number | 0 to 1. Higher keeps quieter speech, so fewer silences are cut. Default 0.5 |
+| `preview` | boolean | Only mark the silences, cut nothing. Default false |
+| `projectId` | string | See above |
+
+## Remove filler words
+
+**`backstage_remove_filler_words`** finds filler words such as um, uh and hmm with Uhm by Desert Ant Labs, and cuts them. It works best on English. With `preview` true it only marks them. The first run downloads the model. Time limit 10 minutes.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `preview` | boolean | Only mark the filler words, cut nothing. Default false |
+| `projectId` | string | See above |

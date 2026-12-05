@@ -1,0 +1,90 @@
+---
+title: Fix export, license and other problems
+description: Fix export, import, project, license, update, AI and backup problems, using the messages Backstage shows.
+icon: Wrench
+---
+
+Find the message Backstage shows you, then follow the fix. Recording and permission problems are on [Troubleshooting](/docs/reference/troubleshooting).
+
+## Exporting a video
+
+| Message | Fix |
+| --- | --- |
+| **The export failed**, "Nothing was saved" | Press **Try again**, or change a setting first. |
+| An export cannot be saved inside the folder Backstage is installed in, or inside Backstage's own data folder | Pick another folder, such as your Videos or Documents folder. |
+| The folder to save the export in does not exist | Pick a folder that exists. |
+| Another export is still running | Cancel the other export or wait for it to finish. |
+| The GIF is too long to export | Export a shorter part, or choose MP4 or WebM. |
+
+Keep Backstage open while a video exports. Closing the editor tab cancels the export.
+
+## Exporting an image
+
+If your exported file has a **Made with Backstage** badge, no license is active, or your version is newer than your license covers. Press **Remove watermark** in the export dialog to activate one. See [License and pricing](/docs/get-started/license).
+
+"Export failed. Check console." has no more detail in the app. Try again, or try another format. See [Export an image](/docs/design/export).
+
+## Importing a video
+
+You can import MP4, MOV, M4V, MKV, WebM, AVI, WMV, FLV, MPG, MPEG and TS files with **Import Video to Edit**.
+
+| Message | Fix |
+| --- | --- |
+| Set up the video tools first | Finish the ffmpeg download in the recorder, then import again. |
+| … is larger than 2 GB | Files you drop on the window can be up to 2 GB. Use **Import Video to Edit** to pick a larger file from disk. |
+| Only images and videos can be dropped here | Drop an image or a video file. |
+| That file has no video in it | Pick a file with a video track. |
+
+## Opening a recording
+
+| Message | Fix |
+| --- | --- |
+| **Made with a newer Backstage** | Update Backstage, then open it again. The recording was not changed. |
+| **Recording not found** | The project file is missing. It may have been moved or deleted. |
+| **The screen recording is missing** | The video file is no longer in the project folder. |
+| **The recording could not be opened** | Press **Try again**. |
+
+## Unsaved image work
+
+After a crash, the image editor may ask **Recover Unsaved Work?** Press **Recover** to get your auto-saved changes back, or **Discard** to keep the last saved version.
+
+## License
+
+| Message | Fix |
+| --- | --- |
+| License key not found | Check the key. Press **Retrieve it from your account** to see it in the customer portal. |
+| **Already active on another device** | Deactivate the old device, then press **Retry Activation**. See [License and pricing](/docs/get-started/license). |
+| Still in use | The old device is not deactivated yet. Deactivate it in the customer portal and retry. |
+
+Activation needs an internet connection.
+
+## Updates
+
+| Message | Fix |
+| --- | --- |
+| **Update failed**, "Please try again later." | Try again later, or download the installer from the [download page](https://backstage.amajor.ai/download). |
+| **Your license covers up to v…** | This version works, with the badge on exports. See [Keep Backstage up to date](/docs/get-started/updates). |
+
+**You're up to date** also shows when Backstage could not reach GitHub. If you expect an update, check your connection and try again.
+
+## AI features
+
+| Message | Fix |
+| --- | --- |
+| **Gemini API key required** | Add your key in **Settings**, **AI**. See [AI settings](/docs/reference/ai-settings). |
+| All generations failed | Check your key and your Gemini quota, then try again. |
+| The download failed. Check the internet connection and try again. | Shown under **Local AI**. Reconnect and press **Download** again. |
+| Filler word detection needs to connect once a month to check its license | Connect to the internet and try again. |
+| Access denied (401/403) for RMBG-2.0 | Accept the model license on Hugging Face and save your token under **HuggingFace Access Token**. |
+
+## Restoring a backup
+
+| Message | Fix |
+| --- | --- |
+| This backup contains data type … that this version of the app doesn't recognise | Update Backstage, then restore again. |
+| This backup requires … schema | Update Backstage, then restore again. |
+| Restart failed | Quit and open Backstage yourself. |
+
+## Agent bridge
+
+"Could not listen on 127.0.0.1" means another program uses the port. In **Settings**, **AI**, **Agent bridge (MCP)**, enter another **Port** between 1025 and 65534 and press **Apply**.

@@ -1,31 +1,38 @@
 {
   "name": "fumadocs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "build": "next build",
-    "dev": "next dev --port=4000",
-    "start": "next start",
-    "types:check": "fumadocs-mdx && next typegen && tsc --noEmit",
-    "postinstall": "fumadocs-mdx"
+    "dev": "next dev --port=4657",
+    "start": "next start --port=4657",
+    "types:check": "next typegen && tsc --noEmit",
+    "lint:links": "bun ./scripts/lint-links.ts",
+    "test": "bun test tests"
   },
   "dependencies": {
-    "fumadocs-core": "16.4.0",
-    "fumadocs-mdx": "14.2.2",
-    "fumadocs-ui": "16.4.0",
-    "lucide-react": "^0.561.0",
-    "next": "16.0.10",
+    "fumadocs-core": "16.15.1",
+    "fumadocs-mdx": "15.3.1",
+    "fumadocs-ui": "16.15.1",
+    "lucide-react": "^1.31.0",
+    "mermaid": "^11.16.1",
+    "next": "16.4.6",
+    "next-themes": "^0.4.6",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.18",
-    "@types/mdx": "^2.0.13",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/bun": "catalog:",
+    "@types/mdx": "^2.0.14",
     "@types/node": "^24.10.2",
     "@types/react": "^19.2.7",
     "@types/react-dom": "catalog:",
+    "next-validate-link": "^1.6.7",
     "postcss": "^8.5.6",
-    "tailwindcss": "^4.1.18",
+    "remark-gfm": "^4.0.1",
+    "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3"
   }
 }

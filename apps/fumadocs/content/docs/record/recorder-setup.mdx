@@ -1,0 +1,82 @@
+---
+title: Set up the recorder
+description: Download the video tools, allow screen recording on macOS, and see what each system can record.
+icon: Download
+---
+
+Before your first recording, the record dialog may ask you for one or two things. This page walks through them and lists what each system can record.
+
+## Download the video tools
+
+Backstage records and converts video with ffmpeg, a free and open-source tool. If ffmpeg is not set up yet, the record dialog shows **One download before your first recording**.
+
+<Steps>
+<Step>
+### Start the download
+
+Click **Download ffmpeg**. It is downloaded once (about 60 MB) from its public release on GitHub and kept in the app's data folder.
+</Step>
+<Step>
+### Wait for the three stages
+
+The dialog shows **Downloading**, then **Checking the fingerprint**, then **Unpacking**. Each file is checked against a fingerprint built into Backstage before it runs.
+</Step>
+<Step>
+### Record
+
+When the download is done, the dialog shows the recording choices.
+</Step>
+</Steps>
+
+Nothing about you or your screen is sent anywhere during the download.
+
+### Use your own ffmpeg
+
+If ffmpeg is already on your computer, click **Use my own ffmpeg** and pick the program file. If the file is not a working ffmpeg, the dialog says so and you can pick another one.
+
+If there is no ffmpeg build for your system, the dialog shows **Recording is not available here**. **Use my own ffmpeg** is still there.
+
+The same video tools are needed to import a video file. If they are missing when you import, Backstage shows **Set up the video tools first** and opens the record dialog for the download.
+
+## Allow screen recording on macOS
+
+macOS asks you to allow Backstage to record the screen. The first time you start a recording, macOS shows its own prompt.
+
+If you said no, the record dialog shows **Allow screen recording**:
+
+<Steps>
+<Step>
+### Open the setting
+
+Click **Open settings**. If it does not open, go to System Settings, Privacy and Security, Screen Recording.
+</Step>
+<Step>
+### Turn on Backstage
+
+Turn on Backstage in the Screen Recording list.
+</Step>
+<Step>
+### Check again
+
+Come back to Backstage and click **Check again**. macOS may ask you to reopen the app.
+</Step>
+</Steps>
+
+## Record on Linux
+
+Screen recording works on an X11 (Xorg) session. On a Wayland session, the dialog shows **This screen cannot be recorded yet**. To record, log in with an X11 (Xorg) session and open Backstage there.
+
+If no X11 display is found at all, the same screen says that the screen cannot be recorded.
+
+## What each system can record
+
+| | Windows | macOS | Linux (X11) |
+| --- | --- | --- | --- |
+| A whole screen | Yes | Yes | Yes |
+| One window | Yes | No | No |
+| A region | Yes | Yes | Yes |
+| System audio | Yes | No | No |
+
+On macOS and Linux, record a region around the window you want instead of the window itself.
+
+For other problems, see [Troubleshooting](/docs/reference/troubleshooting).

@@ -1,0 +1,66 @@
+/*
+ * The Backstage docs wear the website's palette
+ * (apps/web/src/components/landing/site/tokens.css): a bright paper page and
+ * warm ink in light, near-black in dark, soft fills instead of borders, the
+ * brand red for links and the active page, and yellow for selected text.
+ * Fumadocs reads its colours from these --color-fd-* variables.
+ */
+@theme {
+  --color-fd-background: #fdfcfa;
+  --color-fd-foreground: #151414;
+  --color-fd-muted: #f4f2ee;
+  --color-fd-muted-foreground: rgb(21 20 20 / 0.62);
+  --color-fd-popover: #fdfcfa;
+  --color-fd-popover-foreground: #151414;
+  --color-fd-card: #f4f2ee;
+  --color-fd-card-foreground: #151414;
+  --color-fd-border: rgb(21 20 20 / 0.1);
+  --color-fd-primary: #d9402a;
+  --color-fd-primary-foreground: #fdfcfa;
+  --color-fd-secondary: #ebe8e2;
+  --color-fd-secondary-foreground: #151414;
+  --color-fd-accent: rgb(21 20 20 / 0.06);
+  --color-fd-accent-foreground: #151414;
+  --color-fd-ring: #d9402a;
+  --color-fd-overlay: rgb(13 13 14 / 0.24);
+
+  --font-sans: var(--font-bs-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-bs-display), var(--font-bs-body), ui-sans-serif, system-ui,
+    sans-serif;
+}
+
+.dark {
+  --color-fd-background: #0d0d0e;
+  --color-fd-foreground: #f4f3f0;
+  --color-fd-muted: #19191b;
+  --color-fd-muted-foreground: rgb(244 243 240 / 0.66);
+  --color-fd-popover: #19191b;
+  --color-fd-popover-foreground: #f4f3f0;
+  --color-fd-card: #19191b;
+  --color-fd-card-foreground: #f4f3f0;
+  --color-fd-border: rgb(244 243 240 / 0.1);
+  --color-fd-primary: #ff7a5e;
+  --color-fd-primary-foreground: #0d0d0e;
+  --color-fd-secondary: #242427;
+  --color-fd-secondary-foreground: #f4f3f0;
+  --color-fd-accent: rgb(244 243 240 / 0.08);
+  --color-fd-accent-foreground: #f4f3f0;
+  --color-fd-ring: #ff7a5e;
+}
+
+.dark #nd-sidebar {
+  --color-fd-muted: #19191b;
+  --color-fd-secondary: #242427;
+  --color-fd-muted-foreground: rgb(244 243 240 / 0.7);
+}
+
+::selection {
+  background: #ffc83d;
+  color: #1c1a1a;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,72 @@
+---
+title: Remove a background
+description: Cut the subject out of a photo on your own computer, in the editor or on Home, and choose the model quality.
+icon: WandSparkles
+---
+
+Background removal cuts the subject, such as you or a product, out of a picture and makes the rest transparent. It runs on your computer. It needs no API key and no account.
+
+## In the editor
+
+<Steps>
+<Step>
+### Select the image layer
+
+Click the photo on the canvas or in the **Layers** tab.
+</Step>
+<Step>
+### Remove the background
+
+Click **Remove Background** in the left toolbar or press <kbd>X</kbd>. You can also right-click the image and choose **Remove Background**.
+</Step>
+<Step>
+### Use the cut-out
+
+When **Background removed** appears, the cut-out is a new layer on top, in the same place as the photo. The original layer stays below it, so you can hide or delete it.
+</Step>
+</Steps>
+
+To trim the empty edges around the cut-out, use **Smart Crop**. See [Image tools](/docs/design/image-tools).
+
+## On Home
+
+- Hover a project and click **Remove Background**, or right-click it and choose **Remove Background**.
+- To do several at once, select them and click **Remove Background** in the selection bar (its text reads **Remove BG** in a wide window), or press <kbd>Ctrl</kbd> + <kbd>B</kbd> (<kbd>Cmd</kbd> + <kbd>B</kbd> on macOS). A **Processing Queue** panel shows the progress of each one.
+
+Each result is added to Home as a new item with "(no bg)" after the name. The original stays as it was.
+
+## What runs where
+
+The cut-out is made on your computer, by the ISNet model from img.ly. Your image is not uploaded.
+
+The model itself is downloaded the first time you remove a background, from img.ly's servers, and kept on your computer after that. So the first removal needs an internet connection and takes longer.
+
+## Choose the quality
+
+Open **Settings**, choose the **AI** tab, and find **Background Removal**. Under **Quality**, pick one:
+
+| Quality | Download |
+| --- | --- |
+| **Fast** | 40 MB |
+| **Balanced** (default) | 80 MB |
+| **Best** | 160 MB |
+
+Each option shows bars for **Accuracy** and **Speed**. Larger models give cleaner edges but take longer. A new quality downloads its own model the first time you use it.
+
+## Gemini Pre-processing
+
+This optional step uses Google's Gemini to replace the background with a flat color before the local model cuts out the subject. It needs a Gemini API key, see [AI images](/docs/design/ai-images). When it is on, your image is sent to Google.
+
+To turn it on, switch on **Gemini Pre-processing** in the same settings section. Then set:
+
+- **Gemini Model**, the image model that does the fill.
+- **Background Color**, the flat color Gemini paints in. The default is green, `#00ff00`.
+- **Auto-remove background**. When it is on (the default), the Gemini result goes through the local remover for a transparent cut-out. When it is off, removal from Home or from the right-click menu gives you the flat-color picture, named with "(gemini bg)".
+
+With pre-processing on, **Remove Background** in the editor first opens a dialog. Pick a **Background color**, add **Instructions (optional)** such as "also remove the chair", and click **Remove Background**.
+
+<Callout type="info" title="Other engines">
+
+Builds of Backstage made from source with BRIA support show an **Engine** choice with BRIA RMBG-1.4 and BRIA RMBG-2.0. The downloads from backstage.amajor.ai do not include it.
+
+</Callout>

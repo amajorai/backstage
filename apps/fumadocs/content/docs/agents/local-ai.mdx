@@ -1,0 +1,50 @@
+---
+title: Local AI models
+description: See, download and delete the on-device models behind transcription, captions, silence cuts and filler word cuts.
+icon: Cpu
+---
+
+Transcription, captions, silence cuts and filler word cuts run on your computer. The video editor uses them, and so do agents through the video tools. You manage the models in **Settings**, on the **AI** tab, under **Local AI**. This section is always there. It does not need experimental features.
+
+## Download a model
+
+<Steps>
+<Step>
+### Find the model
+
+Open **Settings**, choose the **AI** tab, and find **Local AI**. Each model shows its name, its maker, what it does, its size, its license and a status badge.
+</Step>
+<Step>
+### Download it
+
+Click **Download** next to the model. The badge shows **Downloading** with a percentage, then **Ready**.
+</Step>
+</Steps>
+
+You do not have to download a model ahead of time. The first transcription or filler word cut downloads the model it needs, so that first run can take a few minutes.
+
+To free space, click **Delete** next to a model that is **Ready**.
+
+## The models
+
+| Model | Made by | What it does | Size | License |
+| --- | --- | --- | --- | --- |
+| Silero VAD | Silero Team | Finds silences to cut. Works in any language. | 2 MB, built in | MIT |
+| NVIDIA Parakeet TDT 0.6B v3 | NVIDIA | Transcribes speech with a time on every word, in 25 languages. | 1.2 GB when it runs on the graphics card, 640 MB when it runs on the processor | CC BY 4.0 |
+| Uhm | Desert Ant Labs | Finds filler words such as um, uh and hmm. | 24 MB, downloaded again after each app start | Desert Ant Labs Source-Available License |
+
+Silero VAD comes with Backstage and shows **Built in** instead of a button.
+
+## Status badges
+
+| Badge | Meaning |
+| --- | --- |
+| **Checking** | Backstage is looking for the model on your computer. |
+| **Not downloaded** | The model is not on your computer yet. |
+| **Downloading** | The download is running. |
+| **Ready** | The model is on your computer and ready to use. |
+| **Failed** | The download failed. The reason shows under the model. |
+
+## Privacy
+
+Your audio, video and transcripts never leave your computer. The transcription model is downloaded once, then works offline. The filler word model is downloaded again after each app start. It also connects about once a month to check its license, and that check carries no audio and no text.

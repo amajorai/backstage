@@ -1,0 +1,57 @@
+---
+title: What Backstage sends over the network
+description: See every service Backstage contacts, when it does, what it sends, and how to turn off analytics and logging.
+icon: Globe
+---
+
+Use this page to see what leaves your computer and how to limit it. Your recordings, edits and exports are never uploaded. Where your files are kept is on [Data and privacy](/docs/reference/data-and-privacy).
+
+## Turn off analytics and logging
+
+Open **Settings**, then **Privacy**, and switch off **Product Analytics** and **Diagnostic Logging**. Both are on by default. The setup tour shows the same two switches on its **Your data, your rules** step.
+
+| Switch | Service | What it sends |
+| --- | --- | --- |
+| **Product Analytics** | PostHog | Which pages of the app you open, and the clicks PostHog records by default. Session recording is off. Transcript text is excluded. |
+| **Diagnostic Logging** | Axiom | The app's log messages and error reports. These can include your license customer ID, folder names and file paths. |
+
+Builds made without the PostHog or Axiom service keys send nothing to these services. A few log messages at startup can be sent before your saved choice loads.
+
+## Sent every time Backstage starts
+
+- **License check.** With a license activated, Backstage sends your license key and activation ID to Polar (`api.polar.sh`). See [License and pricing](/docs/get-started/license).
+- **Update check.** With **Check for updates automatically** on, Backstage reads the latest release from GitHub. Beta checks and license window checks also read the release list from GitHub. These requests send none of your data.
+- **Feedback widget.** The app loads the UserJot feedback script from `cdn.userjot.com`. You open the widget with **Feedback** in **Settings**. There is no switch to stop the script from loading.
+
+## Sent only when you use a feature
+
+| Feature | Goes to | What is sent |
+| --- | --- | --- |
+| AI image generation, **Quick AI Edit**, **Add Color Background**, **Gemini Pre-processing** | Google Gemini, with your own key | Your prompt and the images you use |
+| Auto-rename, when no agent is set | Google Gemini, with your own key | The image to be named |
+| **Discovery** page | YouTube Data API, with your own key | Your search words or your region |
+| YouTube channel sign-in, thumbnail upload and analytics | Google | Your sign-in, and the thumbnail you upload |
+| **Logo Picker** search | `api.svgl.app` | Your search words |
+| Animated emoji | GitHub | Nothing but the request for the emoji file |
+| Activate, deactivate or buy a license | Polar | Your license key, or your payment details in Polar's checkout |
+
+## One-time downloads
+
+These files are downloaded when you first need them. Nothing about you or your screen is sent.
+
+| What | From |
+| --- | --- |
+| ffmpeg, for recording and video export (about 60 MB) | GitHub. Each file is checked against a fingerprint built into Backstage. |
+| Upscaler | GitHub |
+| Transcription model (NVIDIA Parakeet) | Hugging Face |
+| Filler word model (Uhm) | Downloaded again after each app start. It checks its license about once a month, without audio or text. |
+| BRIA background removal models | Hugging Face. For RMBG-2.0, your Hugging Face token is sent. |
+| ISNet background removal model | Downloaded on first use, then kept on your computer |
+| Image search model (experimental) | Downloaded once (about 880 MB) |
+| Video encoder for MP4 export from the image editor | `unpkg.com` |
+
+## Agents
+
+Agents you add in **Settings**, **AI**, **Agents** run as programs on your computer. Backstage sends them your requests, and images for auto-rename. What an agent then sends to its own AI service is up to that agent.
+
+The agent bridge listens on `127.0.0.1` only, so other computers cannot reach it. Every request needs your access token. See [Connect agents with the MCP bridge](/docs/agents/mcp-bridge).

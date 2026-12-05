@@ -1,0 +1,66 @@
+---
+title: Image tools
+description: Crop an image, trim see-through edges, paint and erase, select and erase areas by color, and save a layer as an image.
+icon: Crop
+---
+
+These tools work on image layers. Select an image layer first. When no image layer is selected, the buttons are grayed out and the tooltip says what to select.
+
+## Crop an image
+
+<Steps>
+<Step>
+### Start the crop
+
+Click **Crop Image** in the left toolbar or press <kbd>C</kbd>. A crop box appears around the image.
+</Step>
+<Step>
+### Set the area
+
+Drag the handles of the box to the area you want to keep.
+</Step>
+<Step>
+### Apply or cancel
+
+Press <kbd>Enter</kbd> to crop. Press <kbd>Esc</kbd> to cancel.
+</Step>
+</Steps>
+
+You cannot crop a rotated image. Backstage shows **Reset image rotation before cropping**. Set **Rotation** to 0 first.
+
+## Trim see-through edges
+
+**Smart Crop** (<kbd>Q</kbd>) cuts away the fully transparent border around an image, for example after you remove a background. The visible part stays where it was on the page. If there is nothing to trim, Backstage says **No invisible border to remove**.
+
+## Paint and erase
+
+1. Click **Brush** (<kbd>B</kbd>) or **Eraser** (<kbd>E</kbd>).
+2. Set the options in the top bar. The brush has **Color**, **Size** (1 to 200 pixels) and **Opacity**. The eraser has **Size** and **Opacity**.
+3. Drag over the image.
+
+The brush and eraser change the pixels of the selected image layer. If you press <kbd>B</kbd> with no image layer selected, the brush paints on a new layer called **Paint**.
+
+While the brush or eraser is active, <kbd>[</kbd> and <kbd>]</kbd> make the brush 5 pixels smaller or larger. <kbd>{'{'}</kbd> and <kbd>{'}'}</kbd> lower or raise the opacity by 10%. To paint with a color from your design, use the **Eyedropper** (<kbd>I</kbd>) first. See [Text and shapes](/docs/design/text-and-shapes).
+
+## Select and erase by color
+
+**Magic Select** (<kbd>W</kbd>) selects an area of similar color, like a magic wand. A moving dotted outline shows the selection.
+
+| To do this | Do this |
+| --- | --- |
+| Select an area | Click it. |
+| Add to the selection | Hold <kbd>Shift</kbd> and click. |
+| Take away from the selection | Hold <kbd>Alt</kbd> (<kbd>Option</kbd> on macOS) and click. |
+| Draw a freehand selection | Drag around the area. A drag adds to the current selection. Hold <kbd>Alt</kbd> while you drag to take the area away. |
+| Erase the selected pixels | Press <kbd>Delete</kbd> or <kbd>Backspace</kbd>. |
+| Clear the selection | Press <kbd>Esc</kbd>. |
+
+**Tolerance** in the top bar sets how close a color must be to count, from 0 to 255. Raise it to select more. Magic Select skips hidden and locked layers.
+
+## Save a layer as an image
+
+Click **Save Layer as Image** in the left toolbar or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> (<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> on macOS). The image layer is added to Home as a new item, with "(Saved)" after the layer name.
+
+## Undo
+
+Every crop, stroke and erase is one step. Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on macOS) to undo it. See [Save and history](/docs/design/save-and-history).

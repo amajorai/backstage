@@ -1,0 +1,62 @@
+---
+title: Control what agents may do
+description: Choose which agent actions run at once, which ask you first and which never run, and answer permission prompts.
+icon: ShieldCheck
+---
+
+You decide what an agent may do without asking you. Open **Settings**, choose the **AI** tab, and find **What agents may do** inside **Agent bridge (MCP)**.
+
+## Set the rules
+
+There are two groups of rules.
+
+- **Agents from outside** covers Claude Code, the Claude Agent SDK, Ryu and anything else that connects with the access token.
+- **The assistant in Backstage** covers the agent you chat with in the Assistant panel.
+
+Each group has one rule per kind of action. For each, pick **Allow**, **Ask me** or **Never**.
+
+| Kind of action | What it covers | Default for outside agents | Default for the Assistant |
+| --- | --- | --- | --- |
+| **Look** | List and read projects and layers, take screenshots of the canvas | **Allow** | **Allow** |
+| **Edit** | Add and change layers, open and create projects, export into Backstage's export folder | **Allow** | **Allow** |
+| **Delete or overwrite** | Remove layers, save over a project, resize the canvas | **Ask me** | **Allow** |
+| **Record** | Start a recording of the screen, a window, the camera or the microphone | **Ask me** | **Ask me** |
+
+**Record** can only be **Ask me** or **Never**. No setting lets an agent start a recording without your click. No tool in this version starts a recording.
+
+The video tools count as follows. **Transcribe recording** and **Add captions** are **Edit**. **Remove silences** and **Remove filler words** are **Delete or overwrite**. The [MCP tool reference](/docs/agents/mcp-tools) lists the kind of every tool.
+
+## Answer a permission prompt
+
+When a rule says **Ask me**, a dialog opens in the Backstage window. Its title is **Allow this action?**, or **Allow a recording?** for a capture. It says who asks, either **An agent connected from outside Backstage** or **The assistant inside Backstage**, and names the action. Below that you see the tool name and a short version of what the agent sent.
+
+Pick one answer.
+
+- **Allow once** runs this one call.
+- **Allow until Backstage closes** runs this tool for this kind of agent without asking again, until you quit Backstage. It is not offered for recordings.
+- **Refuse** blocks the call. Closing the dialog also refuses.
+
+If you do not answer within two minutes, the call is refused. After you refuse, the same tool from the same kind of agent is refused without a new prompt for 15 seconds. At most eight prompts can wait at a time.
+
+Backstage forgets every **Allow until Backstage closes** answer when you change a rule, replace the access token, or turn off experimental features.
+
+## The agent log
+
+Backstage writes one line per tool call to a log file. Each line has the time, the kind of agent (`external` or `in-app`), the tool name, its kind, and the result. The result is `ok`, `error`, `refused` or `invalid`. The log never holds what the agent sent or what the tool returned.
+
+The file is `agent-tools.log` in the `logs` folder of the Backstage app data folder. When it grows past 1 MB, Backstage renames it to `agent-tools.log.1` and starts a new one.
+
+<Tabs items={["Windows", "macOS", "Linux"]}>
+<Tab value="Windows">
+
+`%APPDATA%\com.backstage.desktop\logs\agent-tools.log`
+</Tab>
+<Tab value="macOS">
+
+`~/Library/Application Support/com.backstage.desktop/logs/agent-tools.log`
+</Tab>
+<Tab value="Linux">
+
+`~/.local/share/com.backstage.desktop/logs/agent-tools.log`
+</Tab>
+</Tabs>

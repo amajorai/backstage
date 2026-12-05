@@ -1,0 +1,65 @@
+---
+title: Agents overview
+description: What AI agents can do in Backstage, and how to turn on the agent features and connect one.
+icon: Bot
+---
+
+You can hand work in Backstage to an AI agent. An agent can list, open and create image projects, add and change layers, look at the canvas, and export a page as a PNG file. In the video editor it can transcribe a recording, add captions, and cut silences and filler words. By default, Backstage asks you before an agent from outside the app deletes or overwrites something.
+
+## Two ways to use an agent
+
+- **The Assistant inside Backstage.** You chat in a panel on the right of the window, and Backstage starts the agent for you. There are presets for Claude Code, Gemini CLI, OpenAI Codex and Cursor. See [Chat with the Assistant](/docs/agents/assistant).
+- **An agent you run yourself.** Claude Code, a script built on the Claude Agent SDK, Ryu or another MCP client connects to Backstage through the local MCP bridge. See [Connect an agent over MCP](/docs/agents/mcp-bridge).
+
+Both ways use the same set of tools, listed in the [MCP tool reference](/docs/agents/mcp-tools).
+
+## Turn on the agent features
+
+The agent features are experimental. They stay hidden until you turn them on.
+
+<Steps>
+<Step>
+### Turn on experimental features
+
+Open **Settings** and choose the **General** tab. Under **Experimental**, turn on **Experimental features**. The change takes effect at once. You can also switch **Experimental Features** from the command palette.
+</Step>
+<Step>
+### Open the AI tab
+
+In **Settings**, choose the **AI** tab. Two sections now appear at the bottom, **Agents** and **Agent bridge (MCP)**. Both carry an **Experimental** badge.
+</Step>
+<Step>
+### Set up an agent
+
+To chat inside Backstage, click **+ Add agent** under **Agents**. To connect an outside agent, copy a snippet under **Connect an agent**.
+</Step>
+</Steps>
+
+Turning on experimental features also starts the MCP bridge, and an **Assistant** button appears at the right end of the tab bar. Turning them off closes the bridge port, hides the **Assistant** button, and forgets every **Allow until Backstage closes** answer you gave.
+
+## What agents can do
+
+| Area | What an agent can do |
+| --- | --- |
+| Projects | List image projects, open one, create one, save the active one |
+| Canvas | Resize it, set the background color, take a screenshot of it, export a page as PNG |
+| Layers | Add text, shape and image layers, change, copy, move, select and remove layers |
+| Editing | Undo and redo |
+| App | Show another page, such as **Home** or **Settings** |
+| Video | Transcribe the recording in the active video tab, add captions, remove silences, remove filler words |
+
+The tool list has no tools for starting a recording, trimming clips, adding zooms or exporting a video.
+
+<Callout type="info" title="You decide what runs">
+
+Under **What agents may do** you choose, for each kind of agent, which actions run at once, which ask you first, and which never run. See [Control what agents may do](/docs/agents/permissions).
+</Callout>
+
+## Next steps
+
+<Cards>
+<Card title="Chat with the Assistant" href="/docs/agents/assistant" description="Add Claude Code, Gemini CLI, OpenAI Codex or Cursor and chat with it in Backstage." />
+<Card title="Connect an agent over MCP" href="/docs/agents/mcp-bridge" description="Connect Claude Code, the Claude Agent SDK or Ryu to the local bridge." />
+<Card title="Control what agents may do" href="/docs/agents/permissions" description="Allow, ask or block each kind of action." />
+<Card title="Local AI models" href="/docs/agents/local-ai" description="The on-device models behind transcription, captions and cuts." />
+</Cards>

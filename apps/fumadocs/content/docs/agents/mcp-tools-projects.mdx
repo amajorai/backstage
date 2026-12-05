@@ -1,0 +1,87 @@
+---
+title: Project and canvas tools
+description: For developers. Parameters of the MCP tools that list, open, create, save, resize, export and screenshot image projects.
+icon: FolderOpen
+---
+
+These tools work on image projects and on the app itself. Optional `projectId` (string, at most 200 characters) makes a call fail unless that project is the active tab.
+
+## Read the app
+
+**`backstage_get_projects`** lists every image project in the gallery, with id, name, canvas size and timestamps. No parameters.
+
+**`backstage_get_active_project`** returns the project in the active tab, with id, name and canvas size. It returns `project` as null when no project is open. No parameters.
+
+**`backstage_get_editor_state`** returns the canvas size, the page count, the selected layer ids, and every layer of the active page with its properties and its bounds (`x`, `y`, `width`, `height`, `rotation`) in canvas pixels. Layers are listed bottom first. No parameters.
+
+## Open, create and save
+
+**`backstage_open_project`** opens a project in the editor.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `projectId` | string, required | 1 to 200 characters |
+
+**`backstage_create_project`** creates a blank project, opens it and returns `projectId`.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `name` | string, required | 1 to 200 characters |
+| `width` | integer | 16 to 8192, default 1280 |
+| `height` | integer | 16 to 8192, default 720 |
+
+**`backstage_save_project`** saves the active project to disk and updates its preview. It overwrites the saved version. Takes `projectId` only.
+
+## Move around the app
+
+**`backstage_navigate`** shows another page. It takes `page` (required), one of the values below.
+
+| Value | Page in the app |
+| --- | --- |
+| `gallery` | Home |
+| `ai-generate` | Generate |
+| `ai-projects` | Sessions |
+| `trash` | Trash |
+| `settings` | Settings |
+| `explore` | Discovery |
+| `my-channel` | My Channel |
+| `archive` | Archive |
+
+**`backstage_undo`** undoes the last editor action. **`backstage_redo`** redoes an action that was undone. No parameters.
+
+## Change the canvas
+
+**`backstage_set_canvas_size`** resizes the canvas of the active project. Layers keep their position, so content can end up outside the canvas.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `width` | integer, required | 16 to 8192 |
+| `height` | integer, required | 16 to 8192 |
+| `projectId` | string | See above |
+
+**`backstage_set_background_color`** sets the color of the full-canvas rectangle at the bottom of the layer stack, or creates that rectangle. Returns `layerId`.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `color` | string, required | A CSS color, for example `#101820`. At most 64 characters |
+| `projectId` | string | See above |
+
+## Export and look
+
+**`backstage_export_canvas`** renders a page at full resolution to a PNG file in Backstage's own export folder. The folder cannot be chosen. Returns the path, width, height and size in bytes.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `fileName` | string | 1 to 80 characters, without folder or extension. Backstage adds a time stamp and `.png` |
+| `pageIndex` | integer | 0 to 999, counted from 0. Default is the active page |
+
+**`backstage_screenshot_canvas`** returns a page as one image, with its long edge at most `maxEdge`. It also returns `canvasWidth`, `canvasHeight`, `imageWidth`, `imageHeight` and `scale` (image pixels per canvas pixel).
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `maxEdge` | integer | 256 to 1568, default 1024 |
+| `format` | `jpeg` or `png` | Default `jpeg`. PNG is larger and keeps transparency |
+| `quality` | number | 0.3 to 1, JPEG quality, default 0.8 |
+| `showLayerBounds` | boolean | Draws a numbered box around each visible layer |
+| `layerIds` | array of strings | With `showLayerBounds`, boxes only these layers. At most 200 |
+| `pageIndex` | integer | 0 to 999. Default is the active page |

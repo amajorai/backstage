@@ -1,0 +1,56 @@
+---
+title: Keep Backstage up to date
+description: Check for updates, install them from inside the app, and choose whether to receive beta releases.
+icon: RefreshCw
+---
+
+Backstage can find, download and install new versions from inside the app. This page shows how to check for updates and what happens when your year of updates ends.
+
+## Check for updates
+
+<Steps>
+<Step>
+### Open the Updates tab
+
+Open **Settings** and choose **Updates**. Under **Version**, the **Backstage** row shows your current version.
+</Step>
+<Step>
+### Check now
+
+Press **Check for updates**. If a newer version exists, Backstage shows **Version … is available** with its release date and release notes.
+</Step>
+<Step>
+### Install it
+
+Press **Update now**. Backstage downloads the update, shows the progress, installs it and restarts.
+</Step>
+</Steps>
+
+If nothing newer is found, Backstage shows **You're up to date**.
+
+## Automatic checks
+
+Backstage checks for updates a few seconds after it starts, with or without a license. When it finds one, it shows **Update Available** with an **Install** button. Press **Install** to download and install it. Backstage restarts when it is done.
+
+To turn the automatic check off, open **Settings**, then **Updates**, and switch off **Check for updates automatically**. It is on by default. The setup tour also has this switch on its update step.
+
+Updates come from the [Backstage releases on GitHub](https://github.com/amajorai/backstage/releases).
+
+## Beta updates
+
+Switch on **Receive beta updates** under **Preferences** in the **Updates** tab to hear about early releases. It is off by default. Beta releases are pre-release builds and may be unstable.
+
+Backstage does not install a beta for you. It shows **Beta update available** with a **View release** button. The button opens the release page on GitHub, where you download the installer yourself. See [Install Backstage](/docs/get-started/install).
+
+## When your year of updates ends
+
+Your license includes one year of updates. After that, Backstage keeps working with every version released inside your year.
+
+- **Update checks** only offer versions released before your update window closed. They show **Update Available** with a **View release** button, and you install the download yourself.
+- **A newer version than your license covers** still works fully. It works like the free version, so its exports get the **Made with Backstage** badge. Backstage tells you once per launch, with **Your license covers up to v…**, and you can:
+  - **Download v…** to reinstall the last version your license covers and export without the badge.
+  - **Renew updates** to open the pricing page in your browser.
+  - **I've already renewed, refresh license** to check your license again after you renew.
+  - **Keep using this version** to close the notice.
+
+If Backstage cannot reach the license server when it starts, it does not show this notice and does not add the badge.

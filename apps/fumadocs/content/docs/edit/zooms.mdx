@@ -1,0 +1,59 @@
+---
+title: Zoom in on the action
+description: Use the automatic zooms made from your clicks, add your own, and set how far and where each zoom goes.
+icon: ZoomIn
+---
+
+A zoom moves the view closer to part of the screen for a while, then back out. Backstage makes zooms from your clicks when you record. You can change them, delete them and add your own.
+
+## Automatic zooms
+
+When you stop a recording, Backstage looks at your left clicks inside the recorded area and makes one zoom for each group of clicks:
+
+- clicks less than 3 seconds apart belong to one zoom,
+- the zoom starts half a second before the first click,
+- it stays for 1.8 seconds after the last click,
+- two zooms less than 1.2 seconds apart are joined into one.
+
+Automatic zooms follow the cursor and zoom to 2.0x. On the **Zoom** row of the timeline they have a dashed border. Zooms you added or changed have a solid border.
+
+## Add a zoom
+
+Move the playhead to where the zoom should start. Then press <kbd>Z</kbd> or click **Zoom** in the bar above the timeline. You can also double-click an empty spot on the **Zoom** row.
+
+A new zoom lasts 2.5 seconds, or less when the next zoom comes sooner. If the playhead is already inside a zoom, that zoom is selected instead. Zooms never overlap.
+
+## Move and resize a zoom
+
+- Drag a zoom to move it.
+- Drag its left or right edge to change when it starts or ends.
+- To move it by keyboard, focus it and press <kbd>←</kbd> or <kbd>→</kbd>. Each press moves it 0.1 seconds, or 1 second with <kbd>Shift</kbd>.
+
+## Change a zoom
+
+Click a zoom to select it. The **Zoom** section of the panel shows its settings:
+
+- **Amount** sets how far it zooms in, from 1.0x to 5.0x.
+- **Focus** sets where it looks. **Follow cursor** keeps the mouse pointer in view. **Fixed point** stays on one spot. Click the still frame under it to choose the spot, or use the arrow keys.
+- **Ease in** and **Ease out** set how long the move in and the move out take, from 0 to 2 seconds. Both start at 0.45 seconds.
+
+To delete the selected zoom, click **Delete zoom** or press <kbd>Delete</kbd>.
+
+## Settings for all zooms
+
+The top of the **Zoom** section holds settings for the whole video:
+
+- **Zoom effects** turns every zoom on or off. When it is off, the zooms stay on the timeline but the video does not zoom.
+- **Follow cursor** sets how closely the view follows the pointer inside a zoom. 0% keeps the view still. 100% follows it tightly. It starts at 60%.
+
+## Make the automatic zooms again
+
+Click **Generate from clicks**. Backstage replaces the automatic zooms with new ones from your clicks. Zooms you added or changed are kept. A line under the button counts the automatic and manual zooms.
+
+<Callout type="info">
+An imported video, or a recording without mouse data, has no clicks. **Generate from clicks** cannot be used there. You can still add zooms by hand. They use **Fixed point** in the middle of the frame, and you choose the spot.
+</Callout>
+
+Zooms belong to a moment in the recording, not to a place on the timeline. When you cut clips, a zoom stays with its moment. A zoom whose whole moment was cut out is not shown.
+
+See also [Edit on the timeline](/docs/edit/timeline) and [Cursor and click effects](/docs/edit/cursor).

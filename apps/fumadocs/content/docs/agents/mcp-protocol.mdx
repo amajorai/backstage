@@ -1,0 +1,79 @@
+---
+title: MCP protocol details
+description: For developers. How the Backstage MCP bridge handles requests, errors and results, and how to use the stdio proxy.
+icon: Network
+---
+
+Use this page to write your own MCP client or debug a connection. For setup, see [Connect an agent over MCP](/docs/agents/mcp-bridge).
+
+## Endpoint
+
+The bridge has one route, `POST /mcp`, on `http://127.0.0.1:<port>`. The port is the **Port** setting, 37842 by default. If the environment variable `BACKSTAGE_HTTP_PORT` is set when Backstage starts, it takes the place of the setting.
+
+The bridge answers every POST with plain JSON. It has no server-to-client stream and keeps no session, so `GET /mcp` and `DELETE /mcp` get HTTP 405. Any other path gets 404.
+
+## Request checks
+
+Each request passes these checks in this order.
+
+| Check | Failure |
+| --- | --- |
+| The bridge has not been stopped | 503, `The Backstage bridge is off` |
+| One `Host` header, exactly `127.0.0.1:<port>` or `localhost:<port>` | 403, `Host not allowed` |
+| No `Origin` header (no browser origin is allowed) | 403, `Origin not allowed` |
+| One `Authorization: Bearer <token>` header with a valid token | 401, `Missing or wrong bearer token`, with `WWW-Authenticate: Bearer realm="backstage"` |
+| Body of at most 8 MB | 413 |
+| `Content-Type` is `application/json` | 415 |
+| Body parses as JSON | 400, JSON-RPC error -32700 |
+
+When experimental features are off, the port is closed and connections fail. The 503 answer is for a connection that was still open when the bridge stopped. The bridge never sends CORS headers.
+
+## JSON-RPC
+
+The body is one JSON-RPC 2.0 message or a batch of 1 to 32 messages. A notification (a message without `id`) gets HTTP 202 and no body. Replies carry `Cache-Control: no-store`. The `MCP-Protocol-Version` header is not checked.
+
+| Method | Result |
+| --- | --- |
+| `initialize` | Protocol version, `capabilities.tools.listChanged` set to false, and `serverInfo` with name `backstage`, title `Backstage` and the app version |
+| `ping` | An empty object |
+| `tools/list` | Every tool that can run right now |
+| `tools/call` | The tool result |
+
+The bridge supports the protocol versions 2025-06-18, 2025-03-26 and 2024-11-05. It answers with the version the client asked for when it knows it, and with 2025-06-18 otherwise.
+
+Protocol errors:
+
+- -32600 for a message that is not a valid request, or a bad batch
+- -32601 for an unknown method
+- -32602 for an unknown tool name, or `arguments` that is not an object
+
+## Tool results
+
+A `tools/call` result has `content` and `isError`. Content blocks are text, or images in PNG, JPEG or WebP as base64. When the tool returns one JSON object, it is in `structuredContent` too.
+
+Every other failure comes back as a result with `isError` true and a sentence the model can read. That covers arguments that do not match the tool's `inputSchema`, a call refused by the user or by a rule, a tool that ran past its time limit, and more than 16 calls running at once. Time spent waiting for a permission prompt does not count toward the time limit.
+
+Each `tools/list` entry carries `annotations`. `readOnlyHint` is true for tools of the **Look** kind. `destructiveHint` is true for tools of the **Delete or overwrite** kind. `idempotentHint` and `openWorldHint` are always false.
+
+## Stdio proxy
+
+`packages/mcp-server` in the [source repository](https://github.com/amajorai/backstage) is a stdio MCP server that forwards `tools/list` and `tools/call` to the bridge. Build it from source with `bun install` and `bun run build` in that folder, then point your client at `dist/index.js`.
+
+```json
+{
+  "mcpServers": {
+    "backstage": {
+      "command": "node",
+      "args": ["/absolute/path/to/packages/mcp-server/dist/index.js"],
+      "env": {
+        "BACKSTAGE_MCP_TOKEN": "<token from Backstage settings>"
+      }
+    }
+  }
+}
+```
+
+- `BACKSTAGE_MCP_TOKEN` is required. The older name `BACKSTAGE_API_TOKEN` also works.
+- `BACKSTAGE_API_URL` is optional, by default `http://127.0.0.1:37842`. Set it when the bridge uses another port.
+
+The proxy refuses to start without a well-formed token, or with an address that is not a local HTTP origin. It waits at most 35 seconds for each answer, so a long tool such as **Transcribe recording** can fail through it. Connect over HTTP for those.

@@ -1,16 +1,9 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 
+import { docsRoute } from "@/lib/shared";
+
+// The website (backstage.amajor.ai) is the landing page; the docs host opens
+// straight on the docs.
 export default function HomePage() {
-  return (
-    <div className="flex flex-1 flex-col justify-center text-center">
-      <h1 className="mb-4 font-bold text-2xl">Hello World</h1>
-      <p>
-        You can open{" "}
-        <Link className="font-medium underline" href="/docs">
-          /docs
-        </Link>{" "}
-        and see the documentation.
-      </p>
-    </div>
-  );
+  redirect(docsRoute);
 }

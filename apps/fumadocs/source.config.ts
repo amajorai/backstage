@@ -1,27 +1,15 @@
-import {
-  defineConfig,
-  defineDocs,
-  frontmatterSchema,
-  metaSchema,
-} from "fumadocs-mdx/config";
+import { remarkMdxFiles, remarkMdxMermaid } from "fumadocs-core/mdx-plugins";
+import { defineConfig } from "fumadocs-mdx/config";
 
-// You can customise Zod schemas for frontmatter and `meta.json` here
-// see https://fumadocs.dev/docs/mdx/collections
-export const docs = defineDocs({
-  dir: "content/docs",
-  docs: {
-    schema: frontmatterSchema,
-    postprocess: {
-      includeProcessedMarkdown: true,
-    },
-  },
-  meta: {
-    schema: metaSchema,
-  },
-});
-
+// The docs collection is declared with the macro API in src/lib/source.ts.
+// This file only holds the global MDX options.
 export default defineConfig({
   mdxOptions: {
-    // MDX options
+    remarkPlugins: [
+      // ```mermaid code blocks become the <Mermaid> client component.
+      remarkMdxMermaid,
+      // ```files code blocks (an ASCII tree) become the <Files> component.
+      remarkMdxFiles,
+    ],
   },
 });

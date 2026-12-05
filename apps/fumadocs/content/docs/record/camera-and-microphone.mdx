@@ -1,0 +1,78 @@
+---
+title: Camera, microphone and system audio
+description: Add your camera and your voice to a screen recording, and record the sound your computer plays on Windows.
+icon: Mic
+---
+
+You can record your camera and your microphone together with the screen. On Windows you can also record the sound your computer plays. You choose all of this on the right side of the record dialog.
+
+## Add your camera
+
+<Steps>
+<Step>
+### Open the record dialog
+
+Click **Record** in the title bar.
+</Step>
+<Step>
+### Pick a camera
+
+Open the **Camera** list. Choose **Default camera** for the one your system uses, or pick a camera by name.
+</Step>
+<Step>
+### Check the preview
+
+A round preview above the list shows your picture. It is mirrored and round, like the bubble the editor draws by default.
+</Step>
+</Steps>
+
+The camera is saved as its own track next to the screen. In the editor it becomes a bubble that you can move to another corner, resize, reshape, unmirror or hide. See [Camera bubble and audio](/docs/edit/camera-and-audio).
+
+To record without your camera, choose **No camera**.
+
+## Add your microphone
+
+Open the **Microphone** list. Choose **Default microphone** or a microphone by name. A level meter appears under the list. Speak and check that it moves. Backstage asks the microphone for echo cancellation and noise suppression.
+
+While you record, the recording bar shows the microphone level too. To record without sound from a microphone, choose **No microphone**.
+
+When Backstage starts, both lists are set to **No camera** and **No microphone**. Your choice is kept until you quit the app.
+
+## Record system audio
+
+<Tabs items={["Windows", "macOS", "Linux"]}>
+<Tab value="Windows">
+
+Turn on **System audio** to record the sound your computer plays, such as video calls, music and app sounds. Backstage records the device your computer plays sound through. If that device is unplugged or changed during the take, the system audio ends there and the recording goes on. A warning sign on the recording bar tells you what happened.
+
+</Tab>
+<Tab value="macOS">
+
+The **System audio** switch is off and cannot be turned on. Recording the sound your computer plays works on Windows only. Your microphone is recorded.
+
+</Tab>
+<Tab value="Linux">
+
+The **System audio** switch is off and cannot be turned on. Recording the sound your computer plays works on Windows only. Your microphone is recorded.
+
+</Tab>
+</Tabs>
+
+In the editor you can set the volume of the microphone and of the system audio on their own. See [Camera bubble and audio](/docs/edit/camera-and-audio).
+
+## When a device does not work
+
+A sentence under the list says what went wrong:
+
+- **Backstage is not allowed to use the camera.** Allow it in your system privacy settings, then pick it again.
+- **This camera is not connected any more.** Pick another one.
+- **The camera is busy, probably in use by another app.** Close that app and pick it again.
+- **The camera was disconnected.** It was unplugged while the dialog was open. Plug it in and pick it again.
+
+The same sentences appear for the microphone.
+
+If the camera or microphone file cannot be saved when you stop, the project is made without it and a message tells you which part is missing. Your screen recording is kept.
+
+## Privacy
+
+The camera and microphone are on only while the record dialog is open and while you record. Backstage turns them off when you close the dialog, when you stop and when you discard a take. Nothing leaves your computer.

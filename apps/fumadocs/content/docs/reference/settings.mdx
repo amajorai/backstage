@@ -1,0 +1,68 @@
+---
+title: Settings
+description: Find every option in the General, Discovery, Storage, Updates and Privacy tabs of Settings, with its default.
+icon: Settings
+---
+
+Use this page to find a setting, what it does and its default. Open **Settings** from the **Settings** button in the toolbar at the bottom of **Home**, from the **+** menu in the tab bar, or with the command palette (<kbd>Ctrl</kbd> + <kbd>K</kbd>, <kbd>Cmd</kbd> + <kbd>K</kbd> on macOS). The tabs sit in the bar at the bottom: **General**, **AI**, **Discovery**, **Storage**, **Updates** and **Privacy**. The **AI** tab has its own page, [AI settings](/docs/reference/ai-settings).
+
+Most changes apply at once. The **Feedback** button in the bottom bar opens a form to report a bug or suggest a feature.
+
+## General
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Launch at startup** | Opens Backstage when you log in to your computer. | Off |
+| **Restore tabs on startup** | Reopens your last open projects when the app starts. | Off |
+| **Remember window position & size** | Keeps the window where you left it between sessions. | Off |
+| **Theme** | **Light**, **Dark** or **System**. **System** follows your computer live. | Dark |
+| **Seasonal Effects** | Shows festive effects in the title bar on special dates. Pick a season and press **Preview** to see it for five seconds. | On |
+| **Sound Effects** | Plays sounds for clicks, dialogs, switches and other actions. | On |
+| **Reset onboarding** | **Reset** shows the setup tour again. | |
+| **License** | **Activate** opens the license page. With an active license you see **Manage** and **Deactivate**. See [License and pricing](/docs/get-started/license). | |
+| **Experimental features** | Turns on early-access features that are still in development. | Off |
+
+With **Experimental features** on, the **AI** tab shows **Semantic Search**, **Agents** and **Agent bridge (MCP)**, and the image editor shows **Generate Carousel**.
+
+## Discovery
+
+These settings connect the **Discovery** page to YouTube.
+
+| Setting | What it does |
+| --- | --- |
+| **Google OAuth** (marked **Experimental**) | Connects your YouTube channel so you can upload thumbnails and see your channel analytics. Enter an **OAuth Client ID** and **OAuth Client Secret**, then press **Connect** and approve in your browser. **Disconnect** removes the connection. The link **Create Desktop app credentials in Google Cloud Console** opens the page where you make them. |
+| **YouTube** | Your YouTube Data API key. The **Discovery** page needs it. Type the key and press <kbd>Enter</kbd> or the check button. **Remove** deletes it. The link **Enable YouTube Data API v3 in Google Cloud Console** helps you get one. |
+
+Keys are saved in encrypted storage on your computer.
+
+## Storage
+
+| Setting | What it does |
+| --- | --- |
+| **Export Full Backup** | **Export** saves a ZIP file with all projects, images, revision history and settings. You choose where. |
+| **Import Backup** | **Import** restores a backup ZIP. It replaces all current data and restarts the app. You confirm with **Yes, restore backup**. Agent commands must be set up again afterwards. |
+| **Regenerate Previews** | **Regenerate** rebuilds missing preview images on **Home**. |
+| **Purge Revision History** | Deletes all saved revision checkpoints to free disk space. The button shows the space used. |
+| **Delete Workspace** | **Wipe** deletes all projects, images, settings and revision history, then restarts. You confirm with **Yes, delete everything**. This cannot be undone. |
+
+A backup does not include your recordings, your API keys or downloaded models, and **Wipe** does not delete them. **Wipe** also removes your license from this computer without deactivating it, so press **Deactivate** under **License** first. See [Data and privacy](/docs/reference/data-and-privacy).
+
+## Updates
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Backstage** | Shows your version. **Check for updates** looks for a newer one. | |
+| **Check for updates automatically** | Checks when the app starts. | On |
+| **Receive beta updates** | Tells you about pre-release builds, which may be unstable. | Off |
+
+See [Keep Backstage up to date](/docs/get-started/updates).
+
+## Privacy
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Search History** | Saves recent searches in **Home**, **Discovery** and **Trash**, up to 10 per page. | On |
+| **Product Analytics** | Sends usage analytics to help improve the app. | On |
+| **Diagnostic Logging** | Sends app logs and error reports to help diagnose issues. | On |
+
+What each switch sends is on [Data and privacy](/docs/reference/data-and-privacy).

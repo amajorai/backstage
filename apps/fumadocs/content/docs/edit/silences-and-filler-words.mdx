@@ -1,0 +1,70 @@
+---
+title: Silences and filler words
+description: Find long pauses and filler words such as um and uh in your recording, check them on the timeline, and cut them in one step.
+icon: AudioLines
+---
+
+The video editor can find the pauses in your speech and the filler words, such as "um", "uh" and "hmm". It marks them on the timeline first, so you can check them. Then one click cuts them all. Both run on your computer.
+
+## Cut silences
+
+<Steps>
+<Step>
+### Set what counts as a pause
+
+In the **Silences** section, set three sliders:
+
+- **Shortest pause to cut**, from 0.2 to 5.0 seconds. Shorter pauses stay. It starts at 0.7 seconds.
+- **Keep around speech**, from 0 to 1.0 seconds. This much quiet stays before and after each piece of speech, so words are not clipped. It starts at 0.15 seconds.
+- **Speech sensitivity**, from 0% to 100%. It starts at 50%.
+</Step>
+<Step>
+### Find the silences
+
+Click **Find silences**. The pauses are shown in red on the timeline. A line in the section says how many there are and how long they last in all.
+</Step>
+<Step>
+### Cut them
+
+Click **Cut**. The button shows the count, for example **Cut 12 silences**.
+</Step>
+</Steps>
+
+To try other settings, change the sliders and click **Find again**. To remove the red marks without cutting, click the **Clear the silence preview** button (an X) at the top of the section.
+
+Silence finding uses Silero VAD. It is built into Backstage, so nothing is downloaded. It works in any language.
+
+## Cut filler words
+
+<Steps>
+<Step>
+### Find the filler words
+
+In the **Filler words** section, click **Find filler words**. The editor pauses while it listens.
+</Step>
+<Step>
+### Check them
+
+The filler words are marked in amber on the timeline, and in the transcript when you have one. A line in the section says how many were found.
+</Step>
+<Step>
+### Cut them
+
+Click **Cut**. The button shows the count, for example **Cut 4 filler words**.
+</Step>
+</Steps>
+
+To remove the amber marks without cutting, click the **Clear the filler word marks** button (an X) at the top of the section.
+
+Filler word finding works best on English speech. It uses the Uhm model by Desert Ant Labs. The model is 24 MB. Backstage downloads it the first time and again after each start of the app. About once a month it connects to check its license. That check carries no audio and no text.
+
+## Good to know
+
+- Both tools listen to the microphone track. Without one, they use the sound of an imported video, or else the system audio. If there is no sound, the **Silences** section says so and **Filler words** does not show.
+- Each cut is one step. Undo it with <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on macOS).
+- The cut only hides parts of the recording. Nothing is deleted from your files.
+- One local AI task runs at a time in a video. While one runs, a progress line shows with a stop button.
+
+To see the models and download or delete them, go to **Settings**, **AI**, **Local AI**. See [Settings](/docs/reference/settings).
+
+For cutting single words by hand, see [Transcript and captions](/docs/edit/transcript-and-captions).

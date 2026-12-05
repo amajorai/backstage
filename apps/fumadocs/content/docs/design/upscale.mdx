@@ -1,0 +1,44 @@
+---
+title: Upscale images
+description: Enlarge an image layer or a whole export with the Real-ESRGAN upscaler, which runs on your computer.
+icon: Scaling
+---
+
+The upscaler makes a small or blurry image larger and sharper. Backstage uses Real-ESRGAN for this. It runs on your computer, needs no API key, and your image is not uploaded.
+
+## Upscale an image layer
+
+<Steps>
+<Step>
+### Select the image layer
+
+Click the image on the canvas or in the **Layers** tab.
+</Step>
+<Step>
+### Choose a size and a model
+
+Click **Upscale Layer (AI)** in the left toolbar. Pick one of the four options:
+
+| Option | Use it for |
+| --- | --- |
+| **2× Photo** | Photos, at twice the pixel size |
+| **4× Photo** | Photos, at four times the pixel size |
+| **2× Anime** | Drawings and illustrations, at twice the pixel size |
+| **4× Anime** | Drawings and illustrations, at four times the pixel size |
+</Step>
+<Step>
+### Wait for the new layer
+
+A message says the upscale may take a moment. When it is done, the result is a new layer on top of the original, at the same size and place on the canvas. It holds more pixels, so it stays sharp when you make it bigger or export at a larger size. The original layer stays below it.
+</Step>
+</Steps>
+
+## Upscale while you export
+
+In the **Export Image** dialog, turn on **AI Upscale** for a PNG, JPEG or WebP file. Choose a **Scale** of **2x** or **4x** and a **Model**, either **Photo (General)** or **Anime / Illustration**. The upscale runs on each page after it is rendered. See [Export images](/docs/design/export).
+
+## First use downloads the upscaler
+
+The upscaler is not part of the Backstage download. The first time you upscale, you see **Downloading upscaler (first run only)…** while Backstage fetches the Real-ESRGAN program for your system from its public GitHub release. Backstage checks the files before it installs them in an `upscaler` folder inside its app data folder.
+
+After that, upscaling works without an internet connection. If the download fails, try again when you are online.

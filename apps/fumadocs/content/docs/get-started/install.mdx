@@ -1,0 +1,88 @@
+---
+title: Install Backstage
+description: Download Backstage and install it on Windows, macOS or Linux.
+icon: Download
+---
+
+You can download Backstage for free and install it on Windows, macOS or Linux. Every feature works without a license, exports included. Without one, exported files have a small **Made with Backstage** badge (see [License and pricing](/docs/get-started/license)).
+
+## Download the installer
+
+<Steps>
+<Step>
+### Open the download page
+
+Go to [backstage.amajor.ai/download](https://backstage.amajor.ai/download). The page finds your system and offers its installer on the big **Download for** button.
+</Step>
+<Step>
+### Pick another file if you need one
+
+Scroll to **Every download**. It lists each file in the latest release for every system, with its size. If the page cannot reach GitHub, every link leads to the [GitHub releases page](https://github.com/amajorai/backstage/releases) instead.
+</Step>
+<Step>
+### Install it
+
+Follow the steps for your system below. Then open Backstage from your applications.
+</Step>
+</Steps>
+
+## Files for each system
+
+<Tabs items={["Windows", "macOS", "Linux"]}>
+<Tab value="Windows">
+
+You need Windows 10 or later. There are two files, and both install the same app.
+
+| File | What it is |
+| --- | --- |
+| **Installer (.exe)** | The setup program. The download page offers this one first. |
+| **MSI package** | A Windows Installer package. |
+
+Run the file you downloaded and follow the installer.
+
+</Tab>
+<Tab value="macOS">
+
+You need macOS 11 or later. Pick the file for your Mac's chip.
+
+| File | Use it when |
+| --- | --- |
+| **Apple silicon (.dmg)** | Your Mac has an M-series chip. |
+| **Intel (.dmg)** | Your Mac has an Intel processor. |
+
+Open the `.dmg` file and drag Backstage into your **Applications** folder.
+
+The first time you record, macOS asks you to allow screen recording. See [Troubleshooting](/docs/reference/troubleshooting) if recording does not start.
+
+</Tab>
+<Tab value="Linux">
+
+You need a 64-bit Intel or AMD computer. Pick the file that suits your distribution.
+
+| File | Use it when |
+| --- | --- |
+| **AppImage** | You want one file that runs on most distributions. Make it executable, then run it. |
+| **Debian and Ubuntu (.deb)** | You use Debian, Ubuntu or a distribution based on them. |
+| **Fedora and RHEL (.rpm)** | You use Fedora, Red Hat Enterprise Linux or a distribution based on them. |
+
+Screen recording on Linux needs an X11 (Xorg) session. It does not work on a Wayland session yet.
+
+</Tab>
+</Tabs>
+
+## Check the download
+
+The [GitHub releases page](https://github.com/amajorai/backstage/releases) has the signature and checksum files for each release. It also has every earlier build.
+
+## The first time you open Backstage
+
+Backstage opens a short setup tour. It lets you pick a theme, add optional API keys, choose a background removal engine and set your privacy choices. You can press **Skip setup** at any time. To see the tour again later, open **Settings**, then **General**, and press **Reset** next to **Reset onboarding**.
+
+Recording needs one more download the first time you use it. Backstage downloads ffmpeg, a free video tool (about 60 MB), and keeps it in its own data folder. The [Quickstart](/docs/get-started/quickstart) walks you through it.
+
+## Next steps
+
+<Cards>
+<Card title="Quickstart" href="/docs/get-started/quickstart" description="Record, edit and export your first video." />
+<Card title="Keep Backstage up to date" href="/docs/get-started/updates" description="How updates are found and installed." />
+</Cards>

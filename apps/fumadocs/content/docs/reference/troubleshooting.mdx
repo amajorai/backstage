@@ -1,0 +1,86 @@
+---
+title: Troubleshooting
+description: Fix screen recording permission, camera, microphone, system audio and ffmpeg problems, using the messages Backstage shows.
+icon: Wrench
+---
+
+Find the message Backstage shows you, then follow the fix. This page covers recording. For export, import, license, update and AI problems, see [Fix export, license and other problems](/docs/reference/troubleshooting-projects).
+
+## Screen recording permission on macOS
+
+macOS asks you once to allow Backstage to record the screen. If you said no, the recorder shows **Allow screen recording**.
+
+<Steps>
+<Step>
+### Open the settings
+
+Press **Open settings**. macOS opens the Screen Recording list. If it does not open, open **System Settings** yourself, then **Privacy and Security**, then **Screen Recording**.
+</Step>
+<Step>
+### Turn on Backstage
+
+Switch on Backstage in the list. macOS may ask you to reopen the app.
+</Step>
+<Step>
+### Check again
+
+Back in Backstage, press **Check again**.
+</Step>
+</Steps>
+
+If you press **Start recording** and get "Backstage needs the Screen Recording permission", follow the same steps, then press **Try again**.
+
+Backstage does not need the Accessibility or Input Monitoring permission. It reads the pointer position without them.
+
+## "This screen cannot be recorded yet" on Linux
+
+| Message | Fix |
+| --- | --- |
+| Screen recording does not work on a Wayland session yet. | Log out and log in with an X11 (Xorg) session, then press **Check again**. |
+| No X11 display was found (DISPLAY is not set) | Start Backstage from a desktop session with an X11 display. |
+
+## Recording a window
+
+"Recording a single window is not available on this system yet" means you are on macOS or Linux. Record a display (**Screen**) or a **Region** instead. Window recording works on Windows.
+
+On Windows, "That window is no longer open" means the window closed. Pick it again. "That window is minimized" means you must restore it before you start.
+
+## Camera and microphone
+
+These messages show under the device list in the recorder.
+
+| Message | Fix |
+| --- | --- |
+| Backstage is not allowed to use the camera (or microphone) | Allow Backstage in your system's privacy settings for the camera or microphone, then pick the device again. |
+| This camera (or microphone) is not connected any more | Pick another device. |
+| The camera (or microphone) is busy, probably in use by another app | Close the other app and pick the device again. |
+
+## System audio
+
+Recording the sound your computer plays works on Windows only. On macOS and Linux the switch is off, and your microphone is still recorded.
+
+On Windows, "No playback device was found" means there is no output device to record. If you unplug or change your speakers or headphones while recording, system audio stops. The screen recording goes on, and the sound up to that moment is kept.
+
+## The ffmpeg download
+
+Backstage needs ffmpeg to record. The first time, the recorder shows **One download before your first recording**.
+
+| Message | Fix |
+| --- | --- |
+| The download did not finish | Check your internet connection and press **Download ffmpeg** again. |
+| ffmpeg is already being downloaded | Wait for the first download to finish. |
+| Recording is not available here | There is no ffmpeg download for your system. Press **Use my own ffmpeg**. |
+| This ffmpeg cannot be used | Pick ffmpeg 5.1 or newer. On Windows, pick the `.exe` file. |
+| This ffmpeg has no usable H.264 encoder | Use a full ffmpeg build that includes libx264. |
+
+Some messages say to set ffmpeg in **Settings**. There is no ffmpeg option in **Settings**. Use **Use my own ffmpeg** in the recorder.
+
+## Pause and stop keys from other apps
+
+The recording bar may say a key "is used by another program". Another app holds <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> (<kbd>Option</kbd> on macOS). Recording goes on. Use the recording bar, or the in-app keys while Backstage has focus. See [Keyboard shortcuts](/docs/reference/keyboard-shortcuts).
+
+## A recording stopped or did not save
+
+- "The recording stopped unexpectedly" means the screen capture ended, for example because a display was disconnected.
+- "A recording is already running" means you must stop the current recording first.
+- If a recording cannot be finished, the message ends with "The raw recording is kept in", followed by the folder. Your footage is in that folder as `display-001.ts` and following files.

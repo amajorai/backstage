@@ -1,0 +1,63 @@
+---
+title: Transcript and captions
+description: Turn the speech in a recording into text on your computer, cut words from the video, add captions and save subtitle files.
+icon: Captions
+---
+
+The video editor can write down what is said in your recording, with a time on every word. You can then cut words straight from the text, show captions in the video and save subtitle files. It all runs on your computer. Your audio never leaves it.
+
+## Transcribe a recording
+
+<Steps>
+<Step>
+### Open the Transcript section
+
+It is in the panel on the right of the video editor.
+</Step>
+<Step>
+### Click Transcribe
+
+The first time, Backstage downloads the speech model. It is 1.2 GB on a computer with a graphics card it can use, or 640 MB without. After that it works offline. A progress line shows while it runs. Click the stop button next to it to cancel.
+</Step>
+<Step>
+### Read the result
+
+The words appear in the section. A line under them says how many words there are.
+</Step>
+</Steps>
+
+The model, NVIDIA Parakeet, understands 25 languages. Backstage listens to the microphone track. Without one, it uses the sound of an imported video, or else the system audio. If the recording has no sound, the section says **This recording has no sound to transcribe**.
+
+Click **Transcribe again** to make a new transcript. It replaces the old one.
+
+## Cut words from the text
+
+- Click a word to jump to it in the video.
+- Hold <kbd>Shift</kbd> and click another word to select everything in between.
+- Press <kbd>Delete</kbd> or <kbd>Backspace</kbd> to remove the selected words from the video. The button under the words does the same. It reads **Cut selected words**, or for example **Cut 3 words** when three words are selected.
+- Press <kbd>Esc</kbd> to clear the selection.
+
+Words that are cut from the video are struck through. The word that is playing is lit up. One cut is one step you can undo with <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on macOS).
+
+## Show captions
+
+Captions are made from the transcript, so transcribe first.
+
+In the **Captions** section:
+
+- **Show captions** draws the captions in the preview and burns them into the export.
+- **Position** puts them at the **Bottom**, in the **Middle** or at the **Top**.
+- **Size** sets the size of the text, from 2% to 12%. It starts at 5%.
+- **Most words per line** sets how many words one caption shows at most, from 1 to 12. It starts at 6.
+
+Captions follow your edit. Words you cut do not show, and the timing follows cuts and speed changes.
+
+## Save subtitle files
+
+Click **Export SRT** or **Export VTT** in the **Captions** section. Choose where to save the file. It is named after the recording. **Subtitles saved** appears when it is written.
+
+The subtitle file matches the edited video, so you can upload it next to the exported video. You can save subtitle files without turning on **Show captions**.
+
+## The speech model
+
+To download the model before you need it, or to delete it, go to **Settings**, **AI**, **Local AI**. See [Settings](/docs/reference/settings).

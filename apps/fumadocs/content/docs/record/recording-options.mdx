@@ -1,0 +1,65 @@
+---
+title: Frame rate, countdown and shortcuts
+description: Choose the frame rate and countdown of a recording, and control it with keyboard shortcuts, also from other apps.
+icon: SlidersHorizontal
+---
+
+You set the frame rate and the countdown in the record dialog, next to the camera and microphone. Keyboard shortcuts open the recorder, pause it and stop it.
+
+## Frame rate
+
+**Frame rate** has two choices, **30 fps** and **60 fps**. It starts at 60 fps.
+
+- **60 fps** gives smoother motion, for example when you scroll or move windows.
+- **30 fps** asks less of your computer.
+
+If the recording bar shows **Dropping frames**, your computer cannot keep up. Close heavy apps or record at 30 fps.
+
+<Callout type="info">
+On Windows, a recording on a display other than the main one is made at 30 fps, even when you choose 60 fps.
+</Callout>
+
+The export has a frame rate setting of its own. See [Export a video](/docs/edit/export).
+
+## Countdown
+
+**Countdown** can be **Off**, **3 s** or **5 s**. It starts at 3 s.
+
+The countdown shows in the record dialog under the title **Get ready**. Backstage starts its video tools during the countdown, so the recording begins as soon as it reaches zero. In the editor, the video starts where the countdown ended.
+
+To cancel the countdown, press <kbd>Esc</kbd> or click **Cancel**. You go back to your choices.
+
+## Keyboard shortcuts
+
+These work while a Backstage window is in front:
+
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Open the record dialog | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
+| Start recording (in the dialog) | <kbd>Enter</kbd> | <kbd>Enter</kbd> |
+| Cancel the countdown | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
+| Pause or resume | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> |
+| Stop and open in the editor | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
+
+The open, pause and stop shortcuts also work while you type in a text field.
+
+### Shortcuts from other apps
+
+While a recording runs, Backstage also holds two system-wide keys. They work while another app is in front, for example the app you are recording.
+
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Pause or resume | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> |
+| Stop | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
+
+Backstage holds these keys only while a recording runs or is paused, and lets them go when the recording ends.
+
+If another program already uses one of these keys, the recording goes on without it. A warning sign on the recording bar says which key is taken. The in-app shortcut still works while Backstage is in front. The recording bar always shows the pause and stop keys that work.
+
+For every shortcut in the app, see [Keyboard shortcuts](/docs/reference/keyboard-shortcuts).
+
+## Cursor and clicks
+
+Your mouse pointer is not drawn into the screen video. Instead, Backstage notes where the pointer is and when you press the left, right or middle mouse button, 120 times a second. The editor uses this to draw a smooth cursor, show click effects and make automatic zooms. Backstage reads no keys while it does this.
+
+See [Cursor and click effects](/docs/edit/cursor) and [Zoom in on the action](/docs/edit/zooms).

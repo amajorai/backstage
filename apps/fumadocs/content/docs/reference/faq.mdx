@@ -1,0 +1,75 @@
+---
+title: FAQ
+description: Answers to common questions about Backstage, its price, its license, privacy, AI and agents.
+icon: CircleQuestionMark
+---
+
+Find quick answers here. Each answer links to the page with the details.
+
+<Accordions>
+<Accordion title="Wasn't Backstage a thumbnail app?">
+
+It started as one, and the thumbnail editor is still here. Backstage now also records your screen and edits video, and AI agents can use its tools. See the [Quickstart](/docs/get-started/quickstart).
+
+</Accordion>
+<Accordion title="Is Backstage free?">
+
+You can download and use it for free, with every feature and unlimited exports. Without a license, exported files have a small **Made with Backstage** badge in the corner. A license removes it. See [License and pricing](/docs/get-started/license).
+
+</Accordion>
+<Accordion title="What does lifetime mean?">
+
+You pay once. There is no subscription. Your purchase includes one year of updates. After that year your app keeps working, and the updater only offers versions released inside your year. You renew if you want newer versions. See [Keep Backstage up to date](/docs/get-started/updates).
+
+</Accordion>
+<Accordion title="Can I use it on more than one computer?">
+
+When your key is already active on another device, Backstage refuses it with **Already active on another device**. To move it, press **Deactivate** in **Settings** on the old computer, or deactivate the old device in the customer portal, then activate the key on the new one. See [License and pricing](/docs/get-started/license).
+
+</Accordion>
+<Accordion title="What about refunds?">
+
+The license includes a 30-day money back guarantee. The website says to reply to your receipt email or message A Major on X to ask for one.
+
+</Accordion>
+<Accordion title="Which systems does it run on?">
+
+Windows 10 or later, macOS 11 or later, and 64-bit Linux. There is no mobile version. Screen recording on Linux needs an X11 session, and recording a single window works on Windows only. See [Install Backstage](/docs/get-started/install).
+
+</Accordion>
+<Accordion title="Do I have to use AI?">
+
+No. The recorder, the video editor, the image editor, the gallery and export all work without AI. Background removal runs on your computer and needs no key. Its model downloads the first time you use it.
+
+</Accordion>
+<Accordion title="Why do I bring my own key?">
+
+AI image generation runs on Google's Gemini API with your own key, so you pay Google only for what you generate. Get a key at [Google AI Studio](https://aistudio.google.com/apikey) and add it in **Settings**, **AI**. See [AI images](/docs/design/ai-images).
+
+</Accordion>
+<Accordion title="Is my footage uploaded anywhere?">
+
+No. Recordings, edits and exports stay on your disk. AI requests you make go from your computer to the provider on your own key. Backstage also checks your license and looks for updates, and sends analytics and diagnostic logs unless you turn them off in **Settings**, **Privacy**. See [What Backstage sends over the network](/docs/reference/network).
+
+</Accordion>
+<Accordion title="Does it work offline?">
+
+Yes, once the tools and models you need are downloaded. If Backstage cannot reach the license server, it keeps your license active from the last successful check for up to 30 days.
+
+</Accordion>
+<Accordion title="Which agents can use it?">
+
+Claude Code, the Claude Agent SDK and Ryu can connect over the local agent bridge. It runs only while **Experimental features** is on in **Settings**, **General**, and every request needs your access token. See [Agents overview](/docs/agents/overview) and [Connect agents with the MCP bridge](/docs/agents/mcp-bridge).
+
+</Accordion>
+<Accordion title="Can I use the cutouts commercially?">
+
+The default background removal engine is **ISNet (img.ly)**. Some builds also offer **BRIA RMBG-1.4** and **BRIA RMBG-2.0**. The BRIA models are licensed for non-commercial use only. See [Remove backgrounds](/docs/design/background-removal).
+
+</Accordion>
+<Accordion title="What if the app shuts down?">
+
+Backstage is open source under AGPL-3.0, and the full source is on [GitHub](https://github.com/amajorai/backstage). Your installed copy keeps running. You can also build it yourself. See [Build from source](/docs/reference/build-from-source).
+
+</Accordion>
+</Accordions>

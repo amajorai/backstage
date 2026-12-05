@@ -1,0 +1,36 @@
+---
+title: Cursor and click effects
+description: Show a smooth cursor in your video, change its style and size, add click effects and hide it when it rests.
+icon: MousePointer2
+---
+
+Backstage does not film your mouse pointer. It notes where the pointer goes and when you click while you record, then the editor draws its own cursor on top of the video. That is why you can change the cursor after recording.
+
+## Change the cursor
+
+Open the **Cursor** section in the panel on the right of the video editor.
+
+- **Show cursor** turns the cursor on or off. It is on for a new recording.
+- **Style** picks **Arrow** or **Circle**.
+- **Size** makes the cursor smaller or larger, from 0.5x to 4.0x. It starts at 1.5x.
+- **Smoothing** evens out shaky movements, from 0% to 100%. At 0% the cursor follows your exact path. It starts at 50%.
+- **Click effect** shows a ring that grows out from the cursor when you press a mouse button. It is on for a new recording.
+- **Hide when idle** fades the cursor out when it rests. When you turn it on, **Hide after** appears. Drag it to set how long the cursor must rest first, from 0.5 to 10 seconds. It starts at 2.0 seconds.
+
+The other settings are off while **Show cursor** is off.
+
+Every change shows in the preview and goes into the export.
+
+## When there is no cursor
+
+The section says **This recording has no cursor data** when there is nothing to draw. This happens with an imported video, and with a recording whose mouse data could not be read. The settings are then off. The video itself is not affected.
+
+An imported video shows the pointer only if it was filmed into the file.
+
+## Zooms and the cursor
+
+The same mouse data drives the automatic zooms. With **Follow cursor**, a zoom keeps the pointer in view. See [Zoom in on the action](/docs/edit/zooms).
+
+## Privacy
+
+While you record, Backstage notes the pointer position and the left, right and middle mouse buttons. It reads no keys. The data stays in the project folder of the recording on your computer. See [Frame rate, countdown and shortcuts](/docs/record/recording-options#cursor-and-clicks).

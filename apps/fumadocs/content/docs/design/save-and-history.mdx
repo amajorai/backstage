@@ -1,0 +1,55 @@
+---
+title: Save and history
+description: Save a design, keep a copy, undo and redo, go back to an earlier save, and recover work after a crash.
+icon: FileClock
+---
+
+Backstage keeps your design work in three ways. **Save** writes the project to Home. The **History** tab holds the undo steps of this session. The **Saves** tab holds the versions you saved.
+
+## Save a design
+
+Click **Save** in the bottom right corner of the editor, then choose:
+
+- **Save** to update the project. <kbd>Ctrl</kbd> + <kbd>S</kbd> (<kbd>Cmd</kbd> + <kbd>S</kbd> on macOS) does the same without the menu.
+- **Save as New** to keep a separate copy. The copy gets "(Copy)" after its name, and the editor goes on with the copy.
+
+A pulsing orange dot on **Save** means there are changes you have not saved. Backstage confirms each save with **Project saved**.
+
+To rename the project, click its name at the top of the editor, type the new name and press <kbd>Enter</kbd>.
+
+## Undo and redo
+
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Undo | <kbd>Ctrl</kbd> + <kbd>Z</kbd> | <kbd>Cmd</kbd> + <kbd>Z</kbd> |
+| Redo | <kbd>Ctrl</kbd> + <kbd>Y</kbd> or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | <kbd>Cmd</kbd> + <kbd>Y</kbd> or <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> |
+
+The **Undo** and **Redo** buttons sit at the bottom of the left toolbar. Backstage keeps the last 50 steps.
+
+## Jump back with the History tab
+
+Open the **History** tab in the right panel. It lists every step of this session by name, such as "Add Shape" or "Edit Properties". The first row is **Initial**. Click a row to go back to that point. Steps after it stay in the list until you make a new change.
+
+## Go back to an earlier save
+
+Every **Save** also stores a version of the project. Open the **Saves** tab to see them. The newest is marked **latest**. Backstage keeps the 10 newest versions of each project.
+
+Hover a version to see two buttons:
+
+- **Restore this revision** puts that version on the canvas. Confirm with **Restore**. You can undo a restore.
+- **Delete this revision** removes the version. Confirm with **Delete**.
+
+Until you save a project for the first time, the tab says **No saved revisions yet. Save your project to create a checkpoint.**
+
+## Recover work after a crash
+
+While you have unsaved changes, Backstage stores a recovery copy at most once a minute. If the app closed before you saved, the next time you open the project you see **Recover Unsaved Work?**
+
+- **Recover** loads the recovered pages. They count as unsaved until you save.
+- **Discard** keeps the last saved version and deletes the recovery copy.
+
+A recovery copy is deleted when you next save the project.
+
+## Leaving with unsaved changes
+
+If you close a project tab with unsaved changes, Backstage asks first in an **Unsaved Changes** dialog. Click **Discard** to close without saving, or **Cancel** to go back and save.

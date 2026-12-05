@@ -1,0 +1,114 @@
+---
+title: Connect an agent over MCP
+description: Connect Claude Code, the Claude Agent SDK, Ryu or another MCP client to Backstage through the local MCP bridge.
+icon: Cable
+---
+
+The MCP bridge lets an agent that runs outside Backstage use the Backstage tools. It is a local HTTP server that only accepts connections from your own computer and asks for a token on every request.
+
+## Connect an agent
+
+<Steps>
+<Step>
+### Turn on experimental features
+
+The bridge only runs while experimental features are on. See [Turn on the agent features](/docs/agents/overview#turn-on-the-agent-features).
+</Step>
+<Step>
+### Check that the bridge runs
+
+Open **Settings**, choose the **AI** tab, and find **Agent bridge (MCP)**. The **MCP bridge** row shows **Running on 127.0.0.1:37842**, or the port you chose. To change the port, see [Bridge port and token](/docs/agents/bridge-settings).
+</Step>
+<Step>
+### Copy a snippet
+
+Under **Connect an agent**, find the card for your agent. **Copy with token** copies the snippet with your real token. **Copy** copies it with the placeholder `<BACKSTAGE_MCP_TOKEN>`, so you can paste the token in later.
+</Step>
+<Step>
+### Add it to your agent
+
+Run the command, or paste the entry into your agent's configuration. Backstage must stay open while the agent works.
+</Step>
+</Steps>
+
+## How the agent connects
+
+- **Transport.** MCP over HTTP. There is no stdio command in the app.
+- **Address.** `http://127.0.0.1:37842/mcp` by default. The port follows the **Port** setting.
+- **Sign-in.** Every request carries the header `Authorization: Bearer <token>`, with the token from **Access token**.
+
+## Snippets the app offers
+
+Each card carries a label. **Not verified against the current version** means the snippet was written from memory of that tool. **Shape read in source code, not run from here** means its shape was read in the other tool's source code.
+
+### Claude Code, one command
+
+```bash
+claude mcp add --transport http --scope user backstage http://127.0.0.1:37842/mcp --header "Authorization: Bearer <BACKSTAGE_MCP_TOKEN>"
+```
+
+Labeled **Not verified against the current version**. If Claude Code refuses the command, use the JSON entry below.
+
+### Claude Code, entry for mcpServers in ~/.claude.json
+
+```json
+{
+  "backstage": {
+    "type": "http",
+    "url": "http://127.0.0.1:37842/mcp",
+    "headers": {
+      "Authorization": "Bearer <BACKSTAGE_MCP_TOKEN>"
+    }
+  }
+}
+```
+
+Labeled **Shape read in source code, not run from here**. Put the entry inside the `mcpServers` object of `~/.claude.json`.
+
+### Claude Agent SDK (TypeScript)
+
+```ts
+import { query } from "@anthropic-ai/claude-agent-sdk";
+
+for await (const message of query({
+  prompt: "Make the title bigger and show me a screenshot",
+  options: {
+    mcpServers: {
+      backstage: {
+        type: "http",
+        url: "http://127.0.0.1:37842/mcp",
+        headers: { Authorization: `Bearer ${process.env.BACKSTAGE_MCP_TOKEN}` },
+      },
+    },
+    allowedTools: ["mcp__backstage__*"],
+  },
+})) {
+  console.log(message);
+}
+```
+
+Labeled **Not verified against the current version**. With **Copy**, the script reads the token from the `BACKSTAGE_MCP_TOKEN` environment variable. With **Copy with token**, the token is written into the script. If the SDK does not accept the wildcard in `allowedTools`, list the tool names one by one.
+
+### Ryu, register Backstage over HTTP
+
+```http
+POST http://127.0.0.1:7980/api/mcp/servers
+Authorization: Bearer <RYU_NODE_TOKEN>
+Content-Type: application/json
+
+{
+  "name": "backstage",
+  "type": "http",
+  "url": "http://127.0.0.1:37842/mcp",
+  "headers": {
+    "Authorization": "Bearer <BACKSTAGE_MCP_TOKEN>"
+  },
+  "description": "Drive the Backstage studio"
+}
+```
+
+Labeled **Shape read in source code, not run from here**. `<RYU_NODE_TOKEN>` is always a placeholder for your Ryu token. Ryu refuses loopback addresses unless its Core was started with `RYU_AGENT_EGRESS_ALLOW_HOSTS=127.0.0.1:37842`.
+
+## Clients that only speak stdio
+
+The source repository has a small stdio server in `packages/mcp-server` that forwards calls to the bridge. You build it from source. See [MCP protocol details](/docs/agents/mcp-protocol#stdio-proxy).
