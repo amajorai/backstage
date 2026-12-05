@@ -1,71 +1,52 @@
-import { type InferPageType, loader } from "fumadocs-core/source";
+import { docs } from "fumadocs-mdx:collections/server";
+import { type InferPageType, llms, loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
-import { metaSchema, pageSchema } from "fumadocs-core/source/schema";
-import { defineDocs } from "fumadocs-mdx/macro";
 
-import { docsContentRoute, docsImageRoute, docsRoute, siteUrl } from "./shared";
+import { siteUrl } from "@/lib/site";
 
-// MDX plugins (Mermaid, file trees) are global: see source.config.ts.
-const docs = defineDocs({
-  dir: "content/docs",
-  docs: {
-    // The date of the last Git commit that touched each page. A page with no
-    // Git history yet (a new file, or a build without .git) has none.
-    lastModified: true,
-    postprocess: {
-      includeProcessedMarkdown: true,
-    },
-    schema: pageSchema,
-  },
-  meta: {
-    schema: metaSchema,
-  },
-});
-
-// See https://fumadocs.dev/docs/headless/source-api for more info.
-export const source = loader(docs.toFumadocsSource(), {
-  baseUrl: docsRoute,
+// See https://fumadocs.dev/docs/headless/source-api for more info
+export const source = loader({
+  baseUrl: "/docs",
+  source: docs.toFumadocsSource(),
   plugins: [lucideIconsPlugin()],
 });
 
 export type DocsPage = InferPageType<typeof source>;
 
-/** Joins a route and page segments into a root-relative URL. */
-function routeUrl(page: DocsPage, route: string, segments: string[]): string {
-  return `/${[page.locale, ...route.split("/"), ...segments].filter(Boolean).join("/")}`;
-}
+/** The `llms.txt` index of every page, from the page tree. */
+export const docsLlms = llms(source);
 
-/** The page's share card, drawn by app/og/docs. */
-export function getPageImageUrl(page: DocsPage) {
+export function getPageImage(page: DocsPage) {
   const segments = [...page.slugs, "image.png"];
-  return { segments, url: routeUrl(page, docsImageRoute, segments) };
+
+  return {
+    segments,
+    url: `/og/docs/${segments.join("/")}`,
+  };
 }
 
-/** The page as plain Markdown, served by app/llms.mdx/docs. */
+/** The Markdown copy of a page, served at `/docs/<page>.md`. */
 export function getPageMarkdownUrl(page: DocsPage) {
   const segments = [...page.slugs, "content.md"];
-  return { segments, url: routeUrl(page, docsContentRoute, segments) };
+
+  return {
+    segments,
+    url: `/llms.mdx/docs/${segments.join("/")}`,
+  };
 }
 
-/** Absolute URL of a docs page. */
-export function getPageAbsoluteUrl(page: DocsPage): string {
-  return `${siteUrl}${page.url}`;
-}
-
-/** One page as Markdown with a short header, for the llms files. */
-export async function getLLMText(page: DocsPage): Promise<string> {
+/** One page as Markdown, with a short header agents can parse. */
+export async function getLLMText(page: DocsPage) {
   const processed = await page.data.getText("processed");
   const header = [
-    `Source: ${getPageAbsoluteUrl(page)}`,
-    page.data.description ? `Description: ${page.data.description}` : "",
-    page.data.lastModified
-      ? `Last updated: ${page.data.lastModified.toISOString().slice(0, 10)}`
-      : "",
-  ].filter(Boolean);
+    `Source: ${siteUrl}${page.url}`,
+    `Title: ${page.data.title}`,
+    `Description: ${page.data.description || "(no description)"}`,
+  ].join("\n");
 
-  return `# ${page.data.title}
+  return `${header}
 
-${header.join("\n")}
+# ${page.data.title}
 
 ${processed}`;
 }

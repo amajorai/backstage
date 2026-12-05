@@ -1,0 +1,46 @@
+name: Desktop targets
+description: >
+  The desktop installer targets as a job matrix, one list for release.yml and
+  build.yml (targets.json next to this file). Each entry has id, name,
+  platform (runner), target (Rust triple), args (passed to tauri build),
+  rustTargets (extra Rust targets to install) and bundleDir (where tauri build
+  puts the installers, from the repo root). The macOS Intel entry builds
+  without the local-embeddings feature: no ort prebuilt exists for
+  x86_64-apple-darwin, so the app falls back to Gemini embeddings there.
+
+inputs:
+  only:
+    description: >
+      Comma-separated target ids to keep (macos-arm64, macos-x64, linux-x64,
+      windows-x64). Empty keeps every target. An unknown id fails the step.
+    required: false
+    default: ""
+
+outputs:
+  matrix:
+    description: 'The matrix as JSON: {"include":[...]}'
+    value: ${{ steps.pick.outputs.matrix }}
+
+runs:
+  using: composite
+  steps:
+    - name: Pick the targets
+      id: pick
+      shell: bash
+      env:
+        ONLY: ${{ inputs.only }}
+        TARGETS: ${{ github.action_path }}/targets.json
+      run: |
+        set -euo pipefail
+        unknown=$(jq -r --arg only "$ONLY" '
+          ($only | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) - map(.id)
+          | join(", ")' "$TARGETS")
+        if [ -n "$unknown" ]; then
+          echo "::error::Unknown desktop target id: $unknown"
+          exit 1
+        fi
+        matrix=$(jq -c --arg only "$ONLY" '
+          ($only | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) as $ids
+          | {include: map(select(($ids | length) == 0 or (.id as $id | $ids | index($id) != null)))}' "$TARGETS")
+        echo "Desktop targets: $(jq -r '[.include[].id] | join(", ")' <<< "$matrix")"
+        echo "matrix=$matrix" >> "$GITHUB_OUTPUT"

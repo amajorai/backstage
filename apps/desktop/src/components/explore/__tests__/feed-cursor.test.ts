@@ -171,6 +171,14 @@ describe("applyPage", () => {
     expect(cursor.done).toBe(false);
   });
 
+  test("a first round of empty categories stops the rotating feed", () => {
+    let cursor = startCursor("", undefined);
+    for (const _category of TRENDING_CATEGORIES) {
+      cursor = applyPage(cursor, { videos: [] }).cursor;
+    }
+    expect(cursor.done).toBe(true);
+  });
+
   test("does not change the cursor it was given", () => {
     const start = startCursor("", undefined);
     applyPage(start, { videos: [video("a")] });

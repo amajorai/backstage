@@ -161,8 +161,8 @@ impl SecureStorageManager {
     /// * `Ok(())` if storage succeeds
     /// * `Err(SecureStorageError)` if storage fails
     pub fn store(&self, key: &str, data: &str) -> SecureStorageResult<()> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -192,8 +192,8 @@ impl SecureStorageManager {
     /// * `Ok(Option<String>)` with decrypted data or None if not found
     /// * `Err(SecureStorageError)` if retrieval fails
     pub fn retrieve(&self, key: &str) -> SecureStorageResult<Option<String>> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -229,8 +229,8 @@ impl SecureStorageManager {
     /// * `Ok(bool)` indicating whether data was removed
     /// * `Err(SecureStorageError)` if removal fails
     pub fn remove(&self, key: &str) -> SecureStorageResult<bool> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -255,8 +255,8 @@ impl SecureStorageManager {
     /// * `Ok(bool)` indicating whether the key exists
     /// * `Err(SecureStorageError)` if check fails
     pub fn exists(&self, key: &str) -> SecureStorageResult<bool> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -347,9 +347,8 @@ pub async fn secure_storage_store(
     key: String,
     value: String,
 ) -> Result<(), String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
         .map_err(|e| format!("Invalid storage value: {}", e))?;
@@ -365,9 +364,8 @@ pub async fn secure_storage_retrieve(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<Option<String>, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -380,9 +378,8 @@ pub async fn secure_storage_remove_encrypted(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<bool, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -395,9 +392,8 @@ pub async fn secure_storage_exists(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<bool, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -419,9 +415,8 @@ pub async fn secure_storage_store_batch(
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
 
     for (key, value) in items {
-        // SECURITY: Validate each item
-        crate::security::validate_user_input(&key, "storage key", 255)
-            .map_err(|e| format!("Invalid storage key '{}': {}", key, e))?;
+        // SECURITY: Validate each item. The name becomes a file name.
+        crate::secure_entry::check_window_name(&key)?;
 
         crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
             .map_err(|e| format!("Invalid storage value for key '{}': {}", key, e))?;
@@ -450,9 +445,8 @@ pub async fn secure_storage_retrieve_batch(
     let mut results = std::collections::HashMap::new();
 
     for key in keys {
-        // SECURITY: Validate each key
-        crate::security::validate_user_input(&key, "storage key", 255)
-            .map_err(|e| format!("Invalid storage key '{}': {}", key, e))?;
+        // SECURITY: Validate each key. The name becomes a file name.
+        crate::secure_entry::check_window_name(&key)?;
 
         let value = storage
             .retrieve(&key)
@@ -481,3 +475,4 @@ pub async fn secure_storage_clear_all(_app_handle: tauri::AppHandle) -> Result<(
 
     storage.clear_all().map_err(|e| e.to_string())
 }
+#[cfg(test)] #[path = "secure_storage_tests.rs"] mod entry_name_tests;

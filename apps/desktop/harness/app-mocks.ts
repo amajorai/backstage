@@ -61,18 +61,26 @@ const folderRows: Row[] = emptyData
       },
     ];
 
+const WHITESPACE = /\s+/g;
+const USER_VERSION = /user_version/i;
+const FROM_THUMBNAILS = /FROM thumbnails/i;
+const FROM_FOLDERS = /FROM folders/i;
+const COUNT_ALL = /COUNT\(\*\)/i;
+const LAST_PATH_SEGMENT = /\/[^/]*$/;
+const PATH_SEPARATOR = /[\\/]/;
+
 const selectRows = (query: string): Row[] => {
-  const sql = query.replace(/\s+/g, " ");
-  if (/user_version/i.test(sql)) {
+  const sql = query.replace(WHITESPACE, " ");
+  if (USER_VERSION.test(sql)) {
     return [{ user_version: 10 }];
   }
-  if (/FROM thumbnails/i.test(sql)) {
+  if (FROM_THUMBNAILS.test(sql)) {
     return sql.includes("archivedAt IS NOT NULL") ? [] : thumbnailRows;
   }
-  if (/FROM folders/i.test(sql)) {
+  if (FROM_FOLDERS.test(sql)) {
     return folderRows;
   }
-  if (/COUNT\(\*\)/i.test(sql)) {
+  if (COUNT_ALL.test(sql)) {
     return [{ count: 0, "COUNT(*)": 0 }];
   }
   // recordings come from the folder scan; trash, archive, revisions, YouTube
@@ -246,18 +254,12 @@ const windows = [
   },
 ];
 
-/** Commands the whole-app page answers; undefined means "not mine". */
-export const appCommand = async (
-  cmd: string,
-  record: Row
-): Promise<{ value: unknown } | undefined> => {
-  const value = (v: unknown) => ({ value: v });
-  if (cmd.startsWith("plugin:store|")) {
-    return value(storeCommand(cmd.slice("plugin:store|".length), record));
-  }
-  if (cmd.startsWith("plugin:sql|")) {
-    return value(sqlCommand(cmd.slice("plugin:sql|".length), record));
-  }
+type Answer = { value: unknown } | undefined;
+
+const value = (v: unknown): Answer => ({ value: v });
+
+/** plugin:path and plugin:fs: paths, and files served by the harness server. */
+const fileCommand = async (cmd: string, record: Row): Promise<Answer> => {
   switch (cmd) {
     case "plugin:path|resolve_directory":
       return value(APP_DATA_DIR);
@@ -266,7 +268,7 @@ export const appCommand = async (
       return value(parts.at(-1) ?? "");
     }
     case "plugin:path|dirname":
-      return value(String(record.path).replace(/\/[^/]*$/, "") || "/");
+      return value(String(record.path).replace(LAST_PATH_SEGMENT, "") || "/");
     case "plugin:path|extname":
       return value(String(record.path).split(".").at(-1) ?? "");
     case "plugin:path|normalize":
@@ -318,8 +320,16 @@ export const appCommand = async (
     case "plugin:fs|remove":
     case "plugin:fs|copy_file":
       return value(null);
+    default:
+      return undefined;
+  }
+};
+
+/** The app, window, dialog and recorder commands, answered from memory. */
+const nativeCommand = (cmd: string, record: Row): Answer => {
+  switch (cmd) {
     case "plugin:app|version":
-      return value("1.5.3");
+      return value("2.0.0");
     case "plugin:app|name":
       return value("Backstage");
     case "plugin:app|tauri_version":
@@ -342,7 +352,9 @@ export const appCommand = async (
       return value({ x: 0, y: 0 });
     case "plugin:dialog|save": {
       const options = (record.options ?? {}) as { defaultPath?: string };
-      const name = (options.defaultPath ?? "export.mp4").split(/[\\/]/).at(-1);
+      const name = (options.defaultPath ?? "export.mp4")
+        .split(PATH_SEPARATOR)
+        .at(-1);
       return value(`C:/Users/you/Videos/${name}`);
     }
     case "migrate_app_data":
@@ -387,4 +399,18 @@ export const appCommand = async (
     default:
       return undefined;
   }
+};
+
+/** Commands the whole-app page answers; undefined means "not mine". */
+export const appCommand = async (cmd: string, record: Row): Promise<Answer> => {
+  if (cmd.startsWith("plugin:store|")) {
+    return value(storeCommand(cmd.slice("plugin:store|".length), record));
+  }
+  if (cmd.startsWith("plugin:sql|")) {
+    return value(sqlCommand(cmd.slice("plugin:sql|".length), record));
+  }
+  if (cmd.startsWith("plugin:path|") || cmd.startsWith("plugin:fs|")) {
+    return await fileCommand(cmd, record);
+  }
+  return nativeCommand(cmd, record);
 };

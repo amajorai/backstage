@@ -82,7 +82,7 @@ const errors = await validateFiles(
   ),
   {
     // Links resolve against the linking page's URL, as in the browser.
-    baseUrl: "https://docs.backstage.amajor.ai",
+    baseUrl: "https://docs-backstage.amajor.ai",
     checkRelativePaths: "as-url",
     markdown: { components: { Card: { attributes: ["href"] } } },
     scanned,

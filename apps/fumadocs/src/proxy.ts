@@ -1,29 +1,28 @@
 import { isMarkdownPreferred, rewritePath } from "fumadocs-core/negotiation";
 import { type NextRequest, NextResponse } from "next/server";
 
-import { docsContentRoute, docsRoute } from "@/lib/shared";
-
+// `/docs/<page>.md`, and `/docs/<page>` asked for with `Accept: text/markdown`,
+// serve the page's Markdown copy from `/llms.mdx/docs/<page>/content.md`.
 const { rewrite: rewriteDocs } = rewritePath(
-  `${docsRoute}{/*path}`,
-  `${docsContentRoute}{/*path}/content.md`
+  "/docs{/*path}",
+  "/llms.mdx/docs{/*path}/content.md"
 );
 const { rewrite: rewriteSuffix } = rewritePath(
-  `${docsRoute}{/*path}.md`,
-  `${docsContentRoute}{/*path}/content.md`
+  "/docs{/*path}.md",
+  "/llms.mdx/docs{/*path}/content.md"
 );
 
 export default function proxy(request: NextRequest) {
-  const result = rewriteSuffix(request.nextUrl.pathname);
-  if (result) {
-    return NextResponse.rewrite(new URL(result, request.nextUrl));
+  const suffix = rewriteSuffix(request.nextUrl.pathname);
+  if (suffix) {
+    return NextResponse.rewrite(new URL(suffix, request.nextUrl));
   }
 
   if (isMarkdownPreferred(request)) {
-    const docsResult = rewriteDocs(request.nextUrl.pathname);
-
-    if (docsResult) {
-      return NextResponse.rewrite(new URL(docsResult, request.nextUrl), {
-        // this URL has two representations, selected by `Accept`
+    const markdown = rewriteDocs(request.nextUrl.pathname);
+    if (markdown) {
+      return NextResponse.rewrite(new URL(markdown, request.nextUrl), {
+        // This URL has two representations, selected by `Accept`.
         headers: { Vary: "Accept" },
       });
     }
@@ -31,3 +30,7 @@ export default function proxy(request: NextRequest) {
 
   return NextResponse.next();
 }
+
+export const config = {
+  matcher: ["/docs", "/docs.md", "/docs/:path*"],
+};

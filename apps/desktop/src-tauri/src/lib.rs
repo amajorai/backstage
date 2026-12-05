@@ -3,6 +3,7 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_decorum::WebviewWindowExt;
 
 // Declare modules
+mod acp_secrets;
 pub mod backup;
 #[cfg(feature = "bria")]
 pub mod background_removal;
@@ -10,7 +11,9 @@ pub mod acp;
 pub mod embeddings;
 pub mod http_bridge;
 mod http_auth;
+mod secure_entry;
 pub mod secure_storage;
+mod secure_storage_status;
 mod storage_key;
 mod data_migration;
 pub mod security;
@@ -19,6 +22,8 @@ pub mod tools;
 pub mod upscale;
 mod upscaler_integrity;
 mod logo_fetch;
+#[cfg(debug_assertions)]
+mod webview_args;
 pub mod youtube_oauth;
 
 #[tauri::command]
@@ -72,6 +77,17 @@ async fn import_backup(app: tauri::AppHandle, zip_path: String) -> Result<(), St
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // WebDriver (E2E) and webview debugging pass switches in an environment
+    // variable that WebView2 skips for apps with switches of their own. Debug
+    // builds only (E2E builds with --debug): a released build never takes
+    // browser switches from the environment.
+    #[cfg(debug_assertions)]
+    let context = {
+        let mut context = context;
+        webview_args::add_env_browser_args(context.config_mut());
+        context
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_decorum::init())
         .plugin(tauri_plugin_dialog::init())
@@ -90,6 +106,8 @@ pub fn run() {
         // recording runs (`studio::global_hotkeys`); no capability grants the
         // webview the plugin's own commands.
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        // The app's windows stay on the app page (`security::navigation_lock`).
+        .plugin(security::navigation_lock())
         // The frozen frame of a screenshot overlay session, served from
         // memory (`studio::capture_protocol`; 404 for anything but the
         // current session's frame). The BMP is built off the main thread.
@@ -112,8 +130,9 @@ pub fn run() {
             let app_name = app.package_info().name.clone();
 
             data_migration::migrate_app_data_to(&app_data_dir).map_err(std::io::Error::other)?;
-            secure_storage::init_secure_storage(&app_name, &app_data_dir)
-                .expect("Failed to initialize secure storage");
+            // Never a panic: without a key store the app starts with secure
+            // storage off and tells the user (`secure_storage_status`).
+            secure_storage_status::start(&app_name, &app_data_dir);
 
             // Initialize Embedding DB (sqlite-vec)
             let embedding_conn = embeddings::init_embedding_db(&app_data_dir)
@@ -162,7 +181,10 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        // Every command below answers only the app's own page: the main
+        // window for all of them, the capture toolbar and overlay only for
+        // their own few (`security::app_page_only`, `window_may_call`).
+        .invoke_handler(security::app_page_only(tauri::generate_handler![
             acp::acp_prompt,
             tools::agent_tool_result,
             tools::agent_tools_set_domains,
@@ -188,6 +210,7 @@ pub fn run() {
             secure_storage::secure_storage_retrieve_batch,
             secure_storage::secure_storage_list_keys,
             secure_storage::secure_storage_clear_all,
+            secure_storage_status::secure_storage_status,
             embeddings::store_embedding,
             embeddings::mark_embedding_failed,
             embeddings::delete_embedding,
@@ -275,7 +298,7 @@ pub fn run() {
             studio::capture_windows::studio_hud_hide,
             studio::capture_settings::studio_capture_settings_get,
             studio::capture_settings::studio_capture_settings_set,
-        ])
+        ]))
         .on_window_event(|window, event| {
             // The main window is gone (closed, or its webview crashed and
             // the window was torn down): a recording or an export must not
@@ -289,9 +312,13 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
+            // The event loop runs: a startup warning can be shown now.
+            if let tauri::RunEvent::Ready = event {
+                secure_storage_status::warn_if_unavailable(app_handle);
+            }
             // App exit: stop a running recording properly and kill export
             // jobs, so no ffmpeg process outlives Backstage.
             if let tauri::RunEvent::Exit = event {

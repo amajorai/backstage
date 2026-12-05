@@ -1,0 +1,38 @@
+[
+  {
+    "id": "macos-arm64",
+    "name": "macOS (Apple Silicon)",
+    "platform": "macos-latest",
+    "target": "aarch64-apple-darwin",
+    "args": "--target aarch64-apple-darwin",
+    "rustTargets": "aarch64-apple-darwin,x86_64-apple-darwin",
+    "bundleDir": "apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle"
+  },
+  {
+    "id": "macos-x64",
+    "name": "macOS (Intel)",
+    "platform": "macos-latest",
+    "target": "x86_64-apple-darwin",
+    "args": "--target x86_64-apple-darwin -- --no-default-features",
+    "rustTargets": "aarch64-apple-darwin,x86_64-apple-darwin",
+    "bundleDir": "apps/desktop/src-tauri/target/x86_64-apple-darwin/release/bundle"
+  },
+  {
+    "id": "linux-x64",
+    "name": "Linux",
+    "platform": "ubuntu-24.04",
+    "target": "x86_64-unknown-linux-gnu",
+    "args": "",
+    "rustTargets": "",
+    "bundleDir": "apps/desktop/src-tauri/target/release/bundle"
+  },
+  {
+    "id": "windows-x64",
+    "name": "Windows",
+    "platform": "windows-latest",
+    "target": "x86_64-pc-windows-msvc",
+    "args": "",
+    "rustTargets": "",
+    "bundleDir": "apps/desktop/src-tauri/target/release/bundle"
+  }
+]

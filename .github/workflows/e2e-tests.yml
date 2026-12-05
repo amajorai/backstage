@@ -24,18 +24,10 @@ jobs:
         steps:
             - uses: actions/checkout@v4
 
-            - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version-file: package.json
-
-            - name: Setup Rust
-              uses: dtolnay/rust-toolchain@stable
-
-            - name: Cache Rust dependencies
-              uses: Swatinem/rust-cache@v2
-              with:
-                  workspaces: apps/desktop/src-tauri
+            # Bun, Rust, the Rust cache and the frozen workspace install,
+            # shared with build.yml and release.yml.
+            - name: Set up the desktop build
+              uses: ./.github/actions/setup-desktop
 
             - name: Install tauri-driver
               run: cargo install tauri-driver --locked
@@ -48,9 +40,6 @@ jobs:
               run: |
                   & "$env:USERPROFILE\.cargo\bin\msedgedriver-tool.exe"
                   Move-Item -Path "msedgedriver.exe" -Destination "$env:USERPROFILE\.cargo\bin\" -Force
-
-            - name: Install dependencies
-              run: bun install --frozen-lockfile
 
             - name: Install E2E test dependencies
               run: npm ci
@@ -98,3 +87,11 @@ jobs:
                   }
                   exit $testExit
               working-directory: apps/desktop/e2e
+
+            # On failure: ask msedgedriver for one session with a verbose log
+            # and print how the app and its WebView2 started (see the script).
+            - name: WebDriver session diagnostics
+              if: failure()
+              shell: pwsh
+              run: ../../.github/scripts/e2e-session-diagnostics.ps1
+              working-directory: apps/desktop

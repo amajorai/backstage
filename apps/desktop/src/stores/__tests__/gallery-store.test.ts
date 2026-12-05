@@ -22,10 +22,20 @@ await (await getDb()).execute(
   "INSERT INTO thumbnails (id, name, createdAt, updatedAt) VALUES ('old', 'Old', 1, 2)"
 );
 fake.writeText(`${THUMBS}/old/full.webp`, "3000x1500");
-const { useGalleryStore } = await import("@/stores/use-gallery-store");
+const { startGallery, useGalleryStore } = await import(
+  "@/stores/use-gallery-store"
+);
 const { useTrashStore } = await import("@/stores/use-trash-store");
 const { useArchiveStore } = await import("@/stores/use-archive-store");
 await import("@/stores/use-embedding-store");
+// Bun loads a module once per run: when another test file imported these
+// stores first, importing them here starts nothing. So the start up runs here
+// on this file's database, whether or not the import also started it.
+await Promise.all([
+  startGallery(),
+  useTrashStore.getState().loadFromDb(),
+  useArchiveStore.getState().loadFromDb(),
+]);
 await until(
   () =>
     browser.storage.get("previewMigrationV3") === "1" &&

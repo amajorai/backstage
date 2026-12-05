@@ -64,9 +64,11 @@ class FakeImage {
 const GLOBAL_NAMES = ["Image", "document", "localStorage", "window"] as const;
 
 /**
- * One OS colour scheme for every file: modules keep the media query they got
- * at load (use-app-settings-store), and bun loads a module once per run, so
- * the scheme follows whichever fake browser was installed last.
+ * One OS colour scheme for the whole test run. Bun loads each module once per
+ * run, so a module that subscribed to `matchMedia` while an earlier test file
+ * was loading (use-app-settings-store) keeps that subscription: the scheme and
+ * its listeners must outlive each install and follow the browser installed
+ * last.
  */
 let activeBrowser: FakeBrowser | null = null;
 const schemeListeners: (() => void)[] = [];

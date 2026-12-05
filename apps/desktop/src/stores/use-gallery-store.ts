@@ -66,7 +66,9 @@ export const useGalleryStore = create<GalleryState>()((set, get) => ({
 }));
 
 async function migratePreviewsToV2() {
-  if (localStorage.getItem("previewMigrationV3") === "1") return;
+  if (localStorage.getItem("previewMigrationV3") === "1") {
+    return;
+  }
   const { thumbnails } = useGalleryStore.getState();
   for (const thumb of thumbnails) {
     const newUrl = await regeneratePreviewFromFull(thumb.id);
@@ -79,10 +81,11 @@ async function migratePreviewsToV2() {
   localStorage.setItem("previewMigrationV3", "1");
 }
 
+/** The gallery's start up: load the list, then rebuild previews made before V3. */
+export async function startGallery(): Promise<void> {
+  await useGalleryStore.getState().loadFromDb();
+  await migratePreviewsToV2();
+}
+
 // Initialize on module load
-useGalleryStore
-  .getState()
-  .loadFromDb()
-  .then(() => {
-    migratePreviewsToV2();
-  });
+startGallery();

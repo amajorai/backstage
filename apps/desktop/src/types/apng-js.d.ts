@@ -33,5 +33,8 @@ declare module "apng-js" {
 
   function parseAPNG(buffer: ArrayBuffer): APNG | Error;
 
+  /** True when `err` is the error parseAPNG returns for a PNG without animation. */
+  export function isNotAPNG(err: unknown): boolean;
+
   export default parseAPNG;
 }

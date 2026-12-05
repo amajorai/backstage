@@ -48,6 +48,11 @@ describe("getCurrentSeason", () => {
     expect(valentine?.isActive(on(2, 15))).toBe(false);
   });
 
+  test("Valentine's Day is picked on some day of February", () => {
+    const february = Array.from({ length: 28 }, (_, i) => seasonOn(2, i + 1));
+    expect(february).toContain("valentine");
+  });
+
   test("St. Patrick's Day wins over the Easter window on 17 March", () => {
     expect(seasonOn(3, 16)).toBe("easter");
     expect(seasonOn(3, 17)).toBe("st_patrick");

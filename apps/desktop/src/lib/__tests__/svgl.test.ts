@@ -3,6 +3,7 @@ import {
   fetchAllLogos,
   getLogoRoute,
   parseSvgDimensions,
+  type SvglLogo,
   searchLogos,
   svgUrlToDataUrl,
 } from "@/lib/svgl";
@@ -49,7 +50,9 @@ describe("parseSvgDimensions", () => {
 
   test("percentages are not pixel sizes (regression)", () => {
     expect(
-      parseSvgDimensions('<svg width="100%" height="100%" viewBox="0 0 300 150">')
+      parseSvgDimensions(
+        '<svg width="100%" height="100%" viewBox="0 0 300 150">'
+      )
     ).toEqual({ width: 300, height: 150 });
   });
 
@@ -79,7 +82,13 @@ describe("getLogoRoute", () => {
 });
 
 describe("API", () => {
-  const logo = { id: 1, title: "Bun", category: "Runtime", route: "/bun.svg" };
+  const logo: SvglLogo = {
+    id: 1,
+    title: "Bun",
+    category: "Runtime",
+    route: "/bun.svg",
+    url: "https://bun.sh",
+  };
 
   test("fetchAllLogos reads the list", async () => {
     fake.respond = () => jsonResponse([logo]);

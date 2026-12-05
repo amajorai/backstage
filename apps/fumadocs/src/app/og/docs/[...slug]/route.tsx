@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 
-import { getPageImageUrl, source } from "@/lib/source";
+import { getPageImage, source } from "@/lib/source";
 
 export const revalidate = false;
 
@@ -172,6 +172,6 @@ export async function GET(
 export function generateStaticParams() {
   return source.getPages().map((page) => ({
     lang: page.locale,
-    slug: getPageImageUrl(page).segments,
+    slug: getPageImage(page).segments,
   }));
 }
