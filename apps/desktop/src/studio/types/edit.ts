@@ -1,0 +1,204 @@
+// Edit settings and the project file. Re-exported by `@/studio/types`.
+
+import type { MediaAsset, StudioSources } from "@/studio/types/media";
+import type { Clip, Track, TrackFlags } from "@/studio/types/timeline";
+
+export type ZoomFocus =
+  | { mode: "cursor" }
+  | { mode: "fixed"; x: number; y: number };
+
+export interface ZoomSegment {
+  id: string;
+  /** Source time at which the zoom starts easing in. */
+  start: number;
+  /** Source time at which the zoom has fully eased out. */
+  end: number;
+  /** 1 is no zoom. */
+  scale: number;
+  focus: ZoomFocus;
+  /** "auto" segments were generated from clicks and are replaced on regenerate. */
+  origin: "auto" | "manual";
+  easeInMs?: number;
+  easeOutMs?: number;
+}
+
+export type AspectRatio =
+  | "auto"
+  | "16:9"
+  | "9:16"
+  | "1:1"
+  | "4:3"
+  | "4:5"
+  | "21:9";
+
+export type BackgroundStyle =
+  | { type: "none" }
+  | { type: "color"; color: string }
+  | { type: "gradient"; from: string; to: string; angle: number }
+  | {
+      type: "image";
+      /** File name inside the project folder, or an absolute path. */
+      path: string;
+      blur: number;
+    };
+
+export interface FrameStyle {
+  /**
+   * Output frame shape. "auto" takes the recording's shape, or in a project
+   * without one the shape of the first picture on the main track (16:9 when
+   * there is none).
+   */
+  aspect: AspectRatio;
+  background: BackgroundStyle;
+  /** Space around the video as a fraction of the shorter output side, 0 to 0.4. */
+  padding: number;
+  /** Corner radius as a fraction of the shorter side of the video rect, 0 to 0.5. */
+  radius: number;
+  /** Drop shadow strength, 0 to 1. */
+  shadow: number;
+}
+
+export type CursorStyle = "arrow" | "circle";
+
+export interface CursorSettings {
+  show: boolean;
+  /** Multiplier of the natural cursor size, 0.5 to 4. */
+  size: number;
+  /** 0 keeps the raw path, 1 is the heaviest smoothing. */
+  smoothing: number;
+  style: CursorStyle;
+  /** Expanding ring on press. */
+  clickEffect: boolean;
+  /** Fade the cursor out after it rests this long (ms). 0 never hides it. */
+  hideWhenIdleMs: number;
+}
+
+export type CameraShape = "circle" | "rounded" | "square";
+export type CameraCorner =
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
+
+export interface CameraSettings {
+  show: boolean;
+  shape: CameraShape;
+  /** Diameter or side as a fraction of the shorter output side, 0.08 to 0.5. */
+  size: number;
+  corner: CameraCorner;
+  /** Custom centre (normalized to the output frame); overrides `corner` when set. */
+  position?: { x: number; y: number };
+  mirror: boolean;
+  /** Shrink factor applied while a zoom is active, 0.5 to 1. 1 keeps the size. */
+  scaleDuringZoom: number;
+}
+
+/** Levels of the recording's own sound (microphone, system audio, the display file's sound). */
+export interface AudioSettings {
+  microphoneGain: number;
+  systemGain: number;
+  /** Silences the recording's own sound. Media from the bin keeps playing. */
+  muted: boolean;
+}
+
+export interface ZoomSettings {
+  /** Master switch: off renders every frame at scale 1. */
+  enabled: boolean;
+  /** How quickly the view follows the cursor inside a zoom, 0 (locked) to 1 (tight). */
+  followCursor: number;
+}
+
+export type CaptionPosition = "bottom" | "middle" | "top";
+
+export interface CaptionSettings {
+  /** Draw captions from the transcript in the preview and the export. */
+  enabled: boolean;
+  position: CaptionPosition;
+  /** Text height as a fraction of the shorter output side, 0.02 to 0.12. */
+  size: number;
+  /** Most words on one caption line, 1 to 12. */
+  maxWordsPerLine: number;
+}
+
+export interface VideoEdit {
+  frame: FrameStyle;
+  /** The main track (see `types/timeline.ts`). Empty in a fresh blank project. */
+  clips: Clip[];
+  zoom: ZoomSettings;
+  /** Zooms of the recording, in its source time. */
+  zooms: ZoomSegment[];
+  cursor: CursorSettings;
+  camera: CameraSettings;
+  audio: AudioSettings;
+  captions: CaptionSettings;
+  /**
+   * Media bin (schema 3). Part of the edit so importing and removing media
+   * are undo steps together with the clips that use it. Every read fills it.
+   */
+  media?: MediaAsset[];
+  /**
+   * Overlay and audio tracks (schema 3). Overlay tracks are drawn in array
+   * order, the first one just above the main track. Every read fills it.
+   */
+  tracks?: Track[];
+  /** Mute, lock and hide of the main track (schema 3). */
+  mainTrack?: TrackFlags;
+}
+
+// ---------------------------------------------------------------------------
+// Transcripts (local AI)
+// ---------------------------------------------------------------------------
+
+/** The audio a transcript was made from. */
+export type SpeechSourceKind = "microphone" | "display" | "systemAudio";
+
+/** One spoken word. Times are SOURCE time in milliseconds. */
+export interface TranscriptWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface TranscriptModel {
+  /**
+   * Engine that made the transcript, e.g. `parakeet-tdt-0.6b-v3`. Kept so
+   * transcripts of different engines can sit side by side.
+   */
+  engine: string;
+  /** Model name as the engine reports it. */
+  name: string;
+  version: string;
+}
+
+export interface Transcript {
+  /** Which audio of the project was transcribed. One transcript per source. */
+  source: SpeechSourceKind;
+  model: TranscriptModel;
+  /** ISO time of the run. */
+  createdAt: string;
+  /** Language code when the engine reports one. */
+  language?: string;
+  words: TranscriptWord[];
+}
+
+/**
+ * How the project began: a recording, a video imported as a project (v2
+ * "Import video"), or "New video" with nothing in it (schema 3).
+ */
+export type StudioProjectKind = "recording" | "imported" | "blank";
+
+export interface StudioProject {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  kind: StudioProjectKind;
+  sources: StudioSources;
+  edit: VideoEdit;
+  /**
+   * Transcripts made on this PC, at most one per audio source. Optional so
+   * code that creates a project need not know about it; every read fills it.
+   */
+  transcripts?: Transcript[];
+}

@@ -1,7 +1,13 @@
 // Clip timeline: maps between source time (the raw recording) and output time
-// (the edited video). Clips are kept pieces of the source, in source order,
-// never overlapping. Every function is pure and returns a new array.
+// (the edited video). Every function is pure and returns a new array.
+//
+// Schema 3 main tracks can mix the recording with other media, freeze frames
+// and reversed clips, in any order (`lib/editing/` edits them). The mappings
+// from recording time to output time below only match clips that play the
+// recording forward (`isRecordingFootage`); every clip still counts for the
+// output position. A v2 project has only such clips, in source order.
 
+import { isRecordingFootage } from "@/studio/lib/editing/media";
 import { clamp } from "@/studio/lib/math";
 import { type Clip, MAX_CLIP_SPEED, MIN_CLIP_SPEED } from "@/studio/types";
 
@@ -109,7 +115,8 @@ export const sourceToOutput = (
 ): number | null => {
   let elapsed = 0;
   for (const clip of clips) {
-    if (sourceMs >= clip.sourceStart && sourceMs <= clip.sourceEnd) {
+    const covers = sourceMs >= clip.sourceStart && sourceMs <= clip.sourceEnd;
+    if (covers && isRecordingFootage(clip)) {
       return elapsed + (sourceMs - clip.sourceStart) / clip.speed;
     }
     elapsed += clipOutputDuration(clip);
@@ -127,6 +134,10 @@ export const sourceToOutputSnapped = (
 ): number => {
   let elapsed = 0;
   for (const clip of clips) {
+    if (!isRecordingFootage(clip)) {
+      elapsed += clipOutputDuration(clip);
+      continue;
+    }
     if (sourceMs < clip.sourceStart) {
       return elapsed;
     }
@@ -153,7 +164,7 @@ export const sourceRangeToOutputRanges = (
   for (const clip of clips) {
     const from = Math.max(sourceStart, clip.sourceStart);
     const to = Math.min(sourceEnd, clip.sourceEnd);
-    if (to > from) {
+    if (to > from && isRecordingFootage(clip)) {
       ranges.push({
         start: elapsed + (from - clip.sourceStart) / clip.speed,
         end: elapsed + (to - clip.sourceStart) / clip.speed,
