@@ -60,3 +60,6 @@ dev-dist
 .open-next
 
 .vercel
+
+# The browser demo, built from apps/desktop (bun run demo:build there)
+/public/demo/

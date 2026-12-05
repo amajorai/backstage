@@ -1,16 +1,24 @@
-/* ── Nav: ink on the page, a frosted bar once you scroll ──────────────── */
+/* ── Nav: ink on the page over a progressive blur, as on ryuhq.com ────────
+   One layer behind the bar: a 12px backdrop blur with a page-colour wash at
+   the top, both masked so they fade out downward. No other background. */
 .bh-nav {
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
   color: var(--fg);
-  transition:
-    background-color 0.3s ease,
-    backdrop-filter 0.3s ease;
 }
-.bh-nav[data-scrolled] {
-  background: color-mix(in oklab, var(--bg) 86%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
+.bh-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100px;
+  pointer-events: none;
+  background: linear-gradient(to top, transparent, var(--bg));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent);
+  mask-image: linear-gradient(to bottom, black 50%, transparent);
 }
 .bh-nav-bar {
   display: flex;
@@ -29,11 +37,13 @@
   letter-spacing: -0.035em;
   text-decoration: none;
 }
+/* The bare b, no tile: it takes the text colour, and the record light stays red. */
 .bh-brand-tile {
   display: grid;
   place-items: center;
-  width: 30px;
   height: 30px;
+  /* Sit the foot of the b on the name's baseline. */
+  translate: 0 -6px;
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .bh-brand:hover .bh-brand-tile {

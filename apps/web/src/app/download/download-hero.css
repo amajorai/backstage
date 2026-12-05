@@ -30,11 +30,13 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: color-mix(in oklab, var(--bg) 16%, transparent);
+  background: #fff;
+  color: var(--c-ink);
 }
-.dh-icon svg {
-  width: 18px;
-  height: 18px;
+.dh-icon :is(svg, img) {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 .dh-file {
   margin: 12px 0 0;

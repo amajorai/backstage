@@ -1,9 +1,11 @@
 "use client";
 
-import { Check, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import "./agents.css";
 import { click as playClick } from "@/lib/sounds";
+import { type LogoFile, LogoImage, McpLogo } from "../site/logos";
+import { DrawCheck } from "../site/motion";
 import { useInView } from "../site/use-in-view";
 import { usePrefersReducedMotion } from "../site/use-media-query";
 import { AppWindow } from "./app-window";
@@ -45,7 +47,8 @@ function AgentRun() {
     }
     const id = window.setTimeout(
       () => setDone((d) => d + 1),
-      done === 0 ? 900 : 750
+      // One step lasts one shimmer sweep (--shimmer-dur in agents.css).
+      done === 0 ? 900 : 1200
     );
     return () => window.clearTimeout(id);
   }, [inView, done, finished, reduced]);
@@ -57,7 +60,9 @@ function AgentRun() {
           <b>Assistant</b>
           <span className="bh-app-spacer" />
           <span className="bh-ag-who">
-            <i /> Claude Code
+            {/* Claude Code's own mark, from svgl. */}
+            <LogoImage name="claude-code" size={16} />
+            Claude Code
           </span>
         </>
       }
@@ -72,11 +77,21 @@ function AgentRun() {
             return (
               <li data-state={state} key={label}>
                 <span className="bh-ag-mark">
-                  {state === "done" ? (
-                    <Check size={12} strokeWidth={3.2} />
-                  ) : null}
+                  <DrawCheck
+                    checked={state === "done"}
+                    size={12}
+                    strokeWidth={3}
+                  />
                 </span>
-                <span className="bh-ag-label">{label}</span>
+                {/* transitions.dev thinking state: the step at work shimmers. */}
+                <span
+                  className={
+                    state === "run" ? "bh-ag-label t-shimmer" : "bh-ag-label"
+                  }
+                  data-text={label}
+                >
+                  {label}
+                </span>
                 <span className="bh-ag-detail">{detail}</span>
               </li>
             );
@@ -111,11 +126,41 @@ function AgentRun() {
   );
 }
 
+// The agents that can connect today, each with its own logo.
+const WORKS_WITH: [name: string, logo: LogoFile][] = [
+  ["Claude Code", "claude-code"],
+  ["Claude Agent SDK", "claude"],
+  ["Ryu", "ryu"],
+];
+
+function WorksWith() {
+  return (
+    <div className="bh-ag-with">
+      <p>Works with</p>
+      <ul>
+        {WORKS_WITH.map(([name, logo]) => (
+          <li key={name}>
+            <span className="bh-ag-logo">
+              <LogoImage name={logo} size={16} />
+            </span>
+            {name}
+          </li>
+        ))}
+        <li className="bh-ag-over">
+          <McpLogo size={15} />
+          over a local MCP bridge
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 export function AgentsSection() {
   return (
     <Feature
       cast="bot"
       demo={<AgentRun />}
+      extra={<WorksWith />}
       eyebrow="Agents"
       flip
       id="agents"

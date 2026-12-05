@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "sileo";
 import "./tokens.css";
 import "./base.css";
+import "./motion.css";
 import { stageFonts } from "../fonts";
 import { Footer, Nav, type NavCta } from "./chrome";
 import { useGitHubStars } from "./use-github-stars";

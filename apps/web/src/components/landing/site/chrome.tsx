@@ -3,7 +3,6 @@
 import { Moon, Sun } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import "./chrome.css";
 import { click as playClick } from "@/lib/sounds";
 import { GITHUB_URL, PRICE } from "../content";
@@ -54,6 +53,7 @@ const FOOTER_COLUMNS = [
       ["https://twitter.com/amajor_ai", "X"],
       ["/privacy", "Privacy"],
       ["/credits", "Credits"],
+      ["/brand", "Brand kit"],
     ],
   },
 ] as const;
@@ -62,7 +62,7 @@ function Brand() {
   return (
     <a className="bh-brand" href="/">
       <span className="bh-brand-tile">
-        <BackstageMark size={30} />
+        <BackstageMark bare size={25} />
       </span>
       Backstage
     </a>
@@ -112,17 +112,8 @@ export function Nav({
   lights: HouseLights;
   stars: string | null;
 }) {
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
-    <header className="bh-nav" data-scrolled={scrolled ? "" : undefined}>
+    <header className="bh-nav">
       <div className="bh-wrap bh-nav-bar">
         <Brand />
         <nav aria-label="Sections" className="bh-nav-links">
@@ -159,7 +150,8 @@ export function Footer({ lights }: { lights: HouseLights }) {
           <div>
             <Brand />
             <p className="bh-footer-blurb">
-              Record, edit and design in one desktop app. Made by{" "}
+              The open-source Canva alternative, with screen recording and
+              video, on your own computer. Made by{" "}
               <a href="https://amajor.ai" onClick={playClick}>
                 A Major
               </a>

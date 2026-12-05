@@ -1,14 +1,10 @@
 "use client";
 
-import { motion } from "motion/react";
 import { useState } from "react";
 import "./faq.css";
 import { click as playClick } from "@/lib/sounds";
 import { FAQ_ITEMS } from "../content";
 import { Reveal } from "../site/reveal";
-
-const OPEN = { height: "auto", opacity: 1 };
-const CLOSED = { height: 0, opacity: 0 };
 
 export function Faq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -44,17 +40,13 @@ export function Faq() {
                   <span aria-hidden="true" className="bh-faq-mark" />
                 </button>
                 {/* Every answer stays in the server HTML so search engines
-                    can read it. Closed answers collapse to zero height. */}
-                <motion.div
-                  animate={open ? OPEN : CLOSED}
-                  className="bh-faq-a"
-                  id={`faq-a-${i}`}
-                  inert={!open}
-                  initial={false}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <p>{item.a}</p>
-                </motion.div>
+                    can read it. Closed answers collapse to zero height:
+                    the transitions.dev accordion, grid rows 0fr to 1fr. */}
+                <div className="bh-faq-a" id={`faq-a-${i}`} inert={!open}>
+                  <div className="bh-faq-a-inner">
+                    <p>{item.a}</p>
+                  </div>
+                </div>
               </div>
             );
           })}

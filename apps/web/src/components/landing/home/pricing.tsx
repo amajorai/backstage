@@ -6,6 +6,7 @@ import { Reveal } from "../site/reveal";
 import { BuyButton } from "./cta";
 
 const INCLUDED = [
+  "No watermark on your exports",
   "Recorder, video editor, image editor and agent tools",
   "Mac, Windows and Linux",
   "One year of updates, then keep what you have",
@@ -57,7 +58,9 @@ export function Pricing({ onDownload }: { onDownload: () => void }) {
                 Try it free first
               </button>
               <small>
-                Paid in USD through Polar. No renewal and no card kept on file.
+                The free version has every feature and unlimited exports, with a
+                small watermark. Paid in USD through Polar. No renewal and no
+                card kept on file.
               </small>
             </div>
           </div>

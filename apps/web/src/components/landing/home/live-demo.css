@@ -1,0 +1,207 @@
+/* The live demo in the hero set. The bar sits in the yellow strip above the
+   window; the window holds the drawn editor until the real app is ready. */
+.bh-live-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  height: clamp(18px, 4.4vw, 64px);
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 clamp(14px, 4.4vw, 64px);
+  color: var(--c-ink);
+}
+
+/* Clip peeks over the top right corner of the set (see hero.css), so the
+   demo's buttons stop short of it. */
+.bh-live:not([data-state="idle"]) .bh-live-bar {
+  padding-right: calc(clamp(20px, 6vw, 90px) + clamp(80px, 8vw, 116px) + 18px);
+}
+
+.bh-live-try,
+.bh-live-chip,
+.bh-live-cover-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.bh-live-try {
+  height: 40px;
+  padding: 0 18px 0 15px;
+  background: var(--c-ink);
+  color: var(--cream);
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--ease-out, ease),
+    background-color 0.2s ease;
+}
+
+.bh-live-try:hover {
+  background: color-mix(in oklab, var(--c-ink) 86%, var(--c-red));
+  transform: translateY(-1px);
+}
+
+.bh-live-try:active {
+  transform: translateY(1px);
+}
+
+.bh-live-note {
+  margin: 0 auto 0 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bh-live-chip {
+  height: 36px;
+  padding: 0 14px 0 12px;
+  background: rgb(28 26 26 / 0.12);
+  color: var(--c-ink);
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.bh-live-chip:hover {
+  background: rgb(28 26 26 / 0.2);
+}
+
+.bh-live-try:focus-visible,
+.bh-live-chip:focus-visible,
+.bh-live-cover:focus-visible .bh-live-cover-chip {
+  outline: 2px solid var(--c-ink);
+  outline-offset: 3px;
+}
+
+/* The drawn editor, with a cover that opens the demo on a click. */
+.bh-live-poster {
+  position: relative;
+}
+
+.bh-live-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 14px 14px 0 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
+  transition: background-color 0.3s ease;
+}
+
+button.bh-live-cover {
+  cursor: pointer;
+}
+
+.bh-live-cover-chip {
+  height: 52px;
+  padding: 0 24px 0 20px;
+  background: var(--c-ink);
+  color: var(--cream);
+  font-size: 1.05rem;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  transition:
+    opacity 0.25s ease,
+    transform 0.3s var(--ease-out, ease);
+}
+
+button.bh-live-cover:hover,
+button.bh-live-cover:focus-visible {
+  background: rgb(28 26 26 / 0.18);
+}
+
+button.bh-live-cover:hover .bh-live-cover-chip,
+button.bh-live-cover:focus-visible .bh-live-cover-chip,
+output.bh-live-cover .bh-live-cover-chip {
+  opacity: 1;
+  transform: none;
+}
+
+output.bh-live-cover {
+  background: rgb(28 26 26 / 0.32);
+}
+
+.bh-live-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid rgb(251 246 236 / 0.3);
+  border-top-color: var(--cream);
+  border-radius: 50%;
+  animation: bh-live-spin 0.8s linear infinite;
+}
+
+@keyframes bh-live-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* The app. It waits, hidden, over the drawn editor until it has drawn its
+   first screen, then takes the window: 16 by 10, like a laptop screen. Its
+   size and scale come from the component (the app's own window width). */
+.bh-live-window {
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+  border-radius: 14px 14px 0 0;
+}
+
+.bh-live-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  background: #161616;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transition: opacity 0.45s ease;
+}
+
+.bh-live[data-state="live"] .bh-live-window {
+  aspect-ratio: 16 / 10;
+}
+
+.bh-live[data-state="live"] .bh-live-frame {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The app needs a computer-sized window, so phones and small tablets keep
+   the drawn editor. */
+@media (max-width: 899px) {
+  .bh-live-bar,
+  .bh-live-cover {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bh-live-try,
+  .bh-live-cover-chip,
+  .bh-live-frame {
+    transition: none;
+  }
+
+  .bh-live-spinner {
+    animation-duration: 2s;
+  }
+}

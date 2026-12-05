@@ -1,3 +1,36 @@
+/* transitions.dev modal: it scales up from 0.96 on open and settles back
+   faster on close, so closing never feels like waiting. `scale` (not
+   transform) leaves the centring translate alone. */
+.t-modal[data-open] {
+  animation: t-modal-in var(--modal-open-dur) var(--modal-ease) both;
+}
+.t-modal[data-closed] {
+  animation: t-modal-out var(--modal-close-dur) var(--modal-ease) both;
+}
+[data-slot="dialog-overlay"]:has(~ .t-modal[data-open]) {
+  animation: t-modal-fade var(--modal-open-dur) var(--modal-ease) both;
+}
+[data-slot="dialog-overlay"]:has(~ .t-modal[data-closed]) {
+  animation: t-modal-fade var(--modal-close-dur) var(--modal-ease) reverse both;
+}
+@keyframes t-modal-in {
+  from {
+    opacity: 0;
+    scale: var(--modal-scale);
+  }
+}
+@keyframes t-modal-out {
+  to {
+    opacity: 0;
+    scale: var(--modal-scale);
+  }
+}
+@keyframes t-modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The tick that draws itself once the download link is on its way. */
 .t-success-check {
   display: inline-block;
@@ -35,6 +68,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .t-modal,
+  [data-slot="dialog-overlay"]:has(~ .t-modal) {
+    animation: none !important;
+  }
   .t-success-check {
     animation: none !important;
     opacity: 1;

@@ -1,6 +1,6 @@
 # Backstage
 
-> Backstage is an open-source desktop app for Mac, Windows and Linux that combines a screen recorder, a video editor, a layer-based image and thumbnail editor, and AI agents that use the same tools. It runs locally, works offline, and costs $29 once (free to download). Made by A Major.
+> Backstage is a modern, open-source alternative to Canva, Screen Studio and CapCut that runs on your own computer. It is an open-source desktop app for Mac, Windows and Linux that combines a screen recorder, a video editor, a layer-based image and thumbnail editor, and AI agents that use the same tools. It runs locally, works offline, and costs $29 once (free to download). Made by A Major.
 
 ## What it does
 

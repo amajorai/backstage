@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Check,
   Mic,
   Monitor,
   Square,
@@ -11,6 +10,7 @@ import {
 import { useEffect, useState } from "react";
 import "./record.css";
 import { click as playClick } from "@/lib/sounds";
+import { DrawCheck, SubtleNumber } from "../site/motion";
 import { AppWindow, Segmented } from "./app-window";
 import { Feature } from "./feature";
 
@@ -103,7 +103,7 @@ function SourceList({ mode }: { mode: Mode }) {
             type="button"
           >
             <span className="bh-rc-tick">
-              {picked === i ? <Check size={13} strokeWidth={3} /> : null}
+              <DrawCheck checked={picked === i} size={13} />
             </span>
             <span className="bh-rc-name">
               <b>{name}</b>
@@ -133,7 +133,9 @@ function RecorderOverlay({ rec }: { rec: ReturnType<typeof useRecorder> }) {
       <div className="bh-rc-over bh-rc-over-clear">
         <div className="bh-rc-bar">
           <i />
-          <b aria-live="polite">{`0:${String(rec.secs).padStart(2, "0")}`}</b>
+          <b aria-live="polite">
+            <SubtleNumber value={`0:${String(rec.secs).padStart(2, "0")}`} />
+          </b>
           <button
             onClick={() => {
               playClick();
@@ -150,8 +152,8 @@ function RecorderOverlay({ rec }: { rec: ReturnType<typeof useRecorder> }) {
   if (rec.phase === "saved") {
     return (
       <div className="bh-rc-over">
-        <p className="bh-rc-saved">
-          <Check aria-hidden="true" size={18} strokeWidth={3} />
+        <p className="bh-rc-saved t-toast-in">
+          <DrawCheck checked size={18} />
           Saved to your gallery
         </p>
       </div>

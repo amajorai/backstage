@@ -139,7 +139,7 @@ export function DownloadEmailDialog({
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="t-modal max-w-sm">
         {submitState === "success" ? (
           <div className="flex flex-col items-center gap-4 py-4 text-center">
             {/* The dialog keeps a name once the form's title is gone. */}
@@ -228,7 +228,9 @@ export function DownloadEmailDialog({
                 ) : (
                   <>
                     Send
-                    <ArrowRight className="ml-2 size-4" />
+                    <span className="t-learn-arrow ml-2">
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </span>
                   </>
                 )}
               </Button>

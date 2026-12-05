@@ -61,13 +61,13 @@
     text-transform: uppercase;
   }
 
-  /* ── Reveal: a short rise, no blur ────────────────────────────────────── */
+  /* ── Reveal: transitions.dev "texts reveal", a short rise, no blur ────── */
   .bh-reveal {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(var(--stagger-distance));
     transition:
-      opacity 0.7s ease var(--d, 0ms),
-      transform 0.9s var(--ease) var(--d, 0ms);
+      opacity var(--stagger-dur) var(--stagger-ease) var(--d, 0ms),
+      transform var(--stagger-dur) var(--stagger-ease) var(--d, 0ms);
   }
   .bh-reveal[data-in] {
     opacity: 1;

@@ -17,8 +17,8 @@ export const CHECKOUT_URL =
   "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_aGUui9yb3Gb4ebQMX2FFj13h4kBHGKrVW29fM0Nqp2m/redirect";
 
 export const SEO_TITLE =
-  "Backstage: Screen Recorder, Video Editor & Thumbnail Maker";
-export const SEO_DESCRIPTION = `Record your screen, edit the video and design thumbnails in one open-source desktop app for Mac, Windows and Linux. AI agents built in. Pay $${PRICE} once.`;
+  "Backstage: the open-source Canva alternative, with screen recording and video";
+export const SEO_DESCRIPTION = `A modern, open-source alternative to Canva, Screen Studio and CapCut that runs on your own computer. Agentic video and image editing, with screen recording and screenshots, for Mac, Windows and Linux. Do it yourself or hand it to an AI agent. Pay $${PRICE} once.`;
 
 export const SEO_KEYWORDS = [
   "screen recorder",
@@ -30,6 +30,11 @@ export const SEO_KEYWORDS = [
   "Loom alternative",
   "Screen Studio alternative",
   "Canva alternative",
+  "open source Canva alternative",
+  "self-hosted Canva alternative",
+  "local-first design app",
+  "CapCut alternative",
+  "open source Screen Studio alternative",
   "auto zoom screen recorder",
   "AI video editor",
   "Claude Code",
@@ -56,6 +61,18 @@ export const FAQ_ITEMS = [
   {
     q: "Wasn't Backstage a thumbnail app?",
     a: "It started as one, and the thumbnail maker is still here. Around it there is now a screen recorder, a video editor and a way in for AI agents, so the whole video gets made in one app.",
+  },
+  {
+    q: "Is it a Canva alternative?",
+    a: "For thumbnails, social images and video, yes. You get a layer editor with templates, background removal and export to PNG, JPEG, WebP, PDF and SVG, plus a screen recorder with automatic zooms and a timeline video editor. The difference is where it runs: everything happens on your own computer, the code is open source, and you pay once instead of every month.",
+  },
+  {
+    q: "Can I self-host it?",
+    a: "There's nothing to host. Backstage is a desktop app that runs entirely on your own computer and works offline, with no server of ours in the middle. The full source is on GitHub under AGPL-3.0, so you can also build it yourself.",
+  },
+  {
+    q: "Is there a free version?",
+    a: "Yes, and it isn't a trial. Every feature works for free, with unlimited recording, editing and exports. The only difference is a small “Made with Backstage” badge in the corner of exported files. A license removes it.",
   },
   {
     q: "What does lifetime mean?",

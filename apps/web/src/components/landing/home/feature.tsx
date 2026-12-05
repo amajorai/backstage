@@ -11,6 +11,7 @@ export function Feature({
   cast,
   demo,
   eyebrow,
+  extra,
   flip,
   hint,
   id,
@@ -25,6 +26,8 @@ export function Feature({
   cast: CastName;
   demo: ReactNode;
   eyebrow: string;
+  /** Something more under the points, such as a row of logos. */
+  extra?: ReactNode;
   /** Put the demo on the left. */
   flip?: boolean;
   /** One line under the demo saying what to try. */
@@ -60,6 +63,7 @@ export function Feature({
               <li key={point}>{point}</li>
             ))}
           </ul>
+          {extra}
         </Reveal>
         <Reveal className="bh-feature-demo" delay={100}>
           <div className="bh-feature-set">

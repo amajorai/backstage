@@ -4,6 +4,7 @@ import { ZoomIn, ZoomOut } from "lucide-react";
 import { useState } from "react";
 import "./edit.css";
 import { click as playClick } from "@/lib/sounds";
+import { SwapIcon, SwapText } from "../site/motion";
 import {
   AppWindow,
   Meter,
@@ -25,7 +26,6 @@ function LookDemo() {
   const [padding, setPadding] = useState(9);
   const [corners, setCorners] = useState(14);
   const [zoomed, setZoomed] = useState(false);
-  const ZoomIcon = zoomed ? ZoomOut : ZoomIn;
 
   return (
     <AppWindow className="bh-dr">
@@ -66,8 +66,12 @@ function LookDemo() {
             }}
             type="button"
           >
-            <ZoomIcon aria-hidden="true" size={14} />
-            {zoomed ? "Zoom out" : "Zoom to the click"}
+            <SwapIcon
+              a={<ZoomIn size={14} />}
+              b={<ZoomOut size={14} />}
+              on={zoomed}
+            />
+            <SwapText>{zoomed ? "Zoom out" : "Zoom to the click"}</SwapText>
           </button>
         </PanelSection>
       </Panel>

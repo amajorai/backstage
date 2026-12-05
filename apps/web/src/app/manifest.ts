@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Backstage",
     short_name: "Backstage",
     description:
-      "Screen recorder, video editor and thumbnail maker in one desktop app.",
+      "The open-source Canva alternative, with screen recording and video, on your own computer.",
     start_url: "/new",
     display: "standalone",
     background_color: "#ffffff",

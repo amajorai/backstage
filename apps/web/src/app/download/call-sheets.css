@@ -62,12 +62,14 @@
   width: 46px;
   height: 46px;
   border-radius: 14px;
-  background: var(--c-ink);
-  color: #fff;
+  /* A white tile, like an app icon, so each logo keeps its own colours. */
+  background: #fff;
+  color: var(--c-ink);
 }
-.sd-sheet-icon svg {
-  width: 20px;
-  height: 20px;
+.sd-sheet-icon :is(svg, img) {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 .sd-sheet h3 {
   margin: 0;

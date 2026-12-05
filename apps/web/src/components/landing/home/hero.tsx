@@ -1,7 +1,8 @@
 import "./hero.css";
+import { PlatformIcon } from "@/app/download/platforms";
 import { Character, type Placement, Scene } from "../site/cast";
 import { CtaRow } from "./cta";
-import { EditorWindow } from "./editor";
+import { LiveDemo } from "./live-demo";
 
 // Two dense clusters, each on soft floors: a lead character, a friend and
 // the props of the job (tokens, a lens for zooms, a reel, a mic).
@@ -86,6 +87,9 @@ const TABS = [
   ["#agents", "For agents", "var(--c-green)"],
 ] as const;
 
+// The three systems Backstage runs on, as logos beside the words.
+const OS = ["macos", "windows", "linux"] as const;
+
 export function Hero({ onDownload }: { onDownload: () => void }) {
   return (
     <section className="bh-hero">
@@ -94,19 +98,25 @@ export function Hero({ onDownload }: { onDownload: () => void }) {
       <div className="bh-wrap bh-hero-copy">
         <Scene className="bh-hero-row" items={ROW} />
         <p className="bh-hero-pill">
-          Screen recorder, video editor and thumbnail maker
+          The open-source Canva alternative, with video built in
         </p>
         <h1 className="bh-display bh-hero-title">
-          Make the whole video in one app.
+          Agentic video and <em>image editing</em>
         </h1>
         <p className="bh-lead bh-hero-lead">
-          Record your screen, edit the video and design the thumbnail on your
-          own desktop. AI agents can drive it too, and your footage never leaves
-          your machine.
+          Record your screen and take screenshots, then edit the video and
+          design the image. Do it yourself or hand it to an AI agent, and it all
+          stays on your own computer.
         </p>
         <CtaRow onDownload={onDownload} />
         <p className="bh-hero-meta">
-          Free to try on Mac, Windows and Linux. Open source.
+          <span aria-hidden="true" className="bh-hero-os">
+            {OS.map((id) => (
+              <PlatformIcon id={id} key={id} size={16} />
+            ))}
+          </span>
+          Free on Mac, Windows and Linux. Open source, and it runs on your own
+          computer.
         </p>
       </div>
       <div className="bh-wrap bh-hero-stage">
@@ -115,7 +125,7 @@ export function Hero({ onDownload }: { onDownload: () => void }) {
           <span aria-hidden="true" className="bh-hero-blob" data-n="1" />
           <span aria-hidden="true" className="bh-hero-blob" data-n="2" />
           <span aria-hidden="true" className="bh-hero-blob" data-n="3" />
-          <EditorWindow />
+          <LiveDemo onDownload={onDownload} />
         </div>
         <nav aria-label="What it is for" className="bh-hero-tabs">
           {TABS.map(([href, label, colour]) => (

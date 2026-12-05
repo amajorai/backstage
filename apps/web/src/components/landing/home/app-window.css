@@ -221,6 +221,15 @@
   .bh-app-seg[data-fit] > * {
     padding: 5px 0;
   }
+  /* transitions.dev tabs sliding: once the pill is placed it carries the
+     fill and slides between options. */
+  .bh-app-seg > .t-tabs-pill {
+    padding: 0;
+    background: #000;
+  }
+  .bh-app-seg[data-pill] > [data-on] {
+    background: transparent;
+  }
   .bh-app-seg > [data-on] {
     background: #000;
     color: #fff;

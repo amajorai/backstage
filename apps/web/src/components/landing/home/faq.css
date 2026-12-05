@@ -59,7 +59,7 @@
   height: 2px;
   border-radius: 2px;
   background: currentColor;
-  transition: transform 0.3s var(--ease);
+  transition: transform var(--acc-expand) var(--acc-ease);
 }
 .bh-faq-mark::after {
   transform: rotate(90deg);
@@ -67,8 +67,34 @@
 [data-open] .bh-faq-mark::after {
   transform: rotate(0deg);
 }
+/* transitions.dev accordion: the track grows from 0fr to 1fr, the inner
+   part clips and fades. No blur on the words. Padding stays on the inner
+   part, or a closed answer would keep a strip of height. */
 .bh-faq-a {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--acc-collapse) var(--acc-ease);
+}
+[data-open] > .bh-faq-a {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--acc-expand) var(--acc-ease);
+}
+.bh-faq-a-inner {
+  min-height: 0;
   overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--acc-collapse) var(--acc-ease);
+}
+[data-open] > .bh-faq-a > .bh-faq-a-inner {
+  opacity: 1;
+  transition: opacity var(--acc-expand) var(--acc-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bh-faq-a,
+  .bh-faq-a-inner,
+  .bh-faq-mark::after {
+    transition: none !important;
+  }
 }
 .bh-faq-a p {
   max-width: 38em;

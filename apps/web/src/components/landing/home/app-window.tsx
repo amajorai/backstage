@@ -7,6 +7,7 @@ import type { CSSProperties, ReactNode, Ref } from "react";
 import "./app-window.css";
 import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
+import { TabsPill } from "../site/motion";
 import { BACKDROPS } from "./backdrops";
 
 /** An app window. With a label it is one picture to screen readers. */
@@ -178,7 +179,8 @@ export function Segmented<T extends string>({
   value: T;
 }) {
   return (
-    <div className="bh-app-seg" data-fit={fit ? "" : undefined}>
+    <div className="bh-app-seg t-tabs" data-fit={fit ? "" : undefined}>
+      <TabsPill active={value} />
       {options.map(({ Icon, id, label }) => {
         const content = (
           <>

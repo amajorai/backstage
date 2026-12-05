@@ -1,1 +1,1 @@
-Backstage: make the whole video in one app. Screen recorder, video editor and thumbnail maker for your desktop.
+Backstage: agentic video and image editing. Record, screenshot and edit, by hand or with an AI agent.
