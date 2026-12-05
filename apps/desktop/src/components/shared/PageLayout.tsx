@@ -6,11 +6,11 @@ interface PageLayoutProps {
   toolbar: ReactNode;
   /** Extra classes for the toolbar bar (for example rounded corners). */
   toolbarClassName?: string;
-  /** The page body inside the bordered card. */
+  /** The page body, straight on the app floor. */
   children: ReactNode;
 }
 
-/** A tab page: the bordered content card with its toolbar bar underneath. */
+/** A tab page: the body on the app floor, its toolbar island underneath. */
 export function PageLayout({
   toolbar,
   toolbarClassName,
@@ -19,15 +19,15 @@ export function PageLayout({
   return (
     <>
       <div
-        className="relative mx-1 flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background"
+        className="bs-stage"
         data-dialog-container="active"
       >
         {children}
       </div>
-      <div className="mx-1 mb-1">
+      <div className="px-3 pt-2 pb-3">
         <div
           className={cn(
-            "relative flex h-12 items-center justify-between bg-muted px-4",
+            "bs-island bs-island-pill relative flex h-11 items-center justify-between px-4",
             toolbarClassName
           )}
         >

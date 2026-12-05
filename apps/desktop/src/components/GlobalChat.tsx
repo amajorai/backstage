@@ -120,7 +120,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-xl border-2 border-border bg-background">
+    <div className="bs-island bs-island-panel flex h-full flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-border border-b px-4 py-3">
         <div className="flex items-center gap-2">

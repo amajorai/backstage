@@ -1248,7 +1248,7 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
       />
 
       {/* Content card */}
-      <div className="mx-1 flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background">
+      <div className="flex flex-1 flex-col overflow-hidden">
         <div
           className="flex flex-1 items-center justify-center overflow-y-auto p-8"
           key={animKey}

@@ -84,9 +84,9 @@ export function ImageTabPane({
   return (
     <WorkspacePane tabId={tab.id}>
       <EditorStoreProvider tabId={tab.id}>
-        <div className="mx-1 mb-1 flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           <div
-            className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background"
+            className="bs-stage min-w-0"
             data-dialog-container={visible ? "active" : undefined}
           >
             <Suspense fallback={visible ? <PageFallback bare /> : null}>
@@ -104,7 +104,7 @@ export function ImageTabPane({
 
           {rightPanel && (
             <ResizablePanel
-              className="ml-1"
+              className="bs-island bs-island-panel mr-3 mb-3 ml-1"
               defaultWidth={600}
               maxWidth={1100}
               minWidth={400}
@@ -114,7 +114,7 @@ export function ImageTabPane({
                 {rightPanel === "settings" ? (
                   <SettingsPage onClose={() => onRightPanelChange(null)} />
                 ) : (
-                  <div className="flex h-full flex-col overflow-hidden rounded-xl border-2 border-border bg-background">
+                  <div className="flex h-full flex-col overflow-hidden">
                     <GeminiImagePage
                       canvasHeight={ai.canvasHeight}
                       canvasWidth={ai.canvasWidth}

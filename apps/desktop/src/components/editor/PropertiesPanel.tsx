@@ -132,7 +132,7 @@ export function PropertiesPanel() {
 
   if (!(activeLayer || isMultiple)) {
     return (
-      <div className="flex h-full w-full items-center justify-center border-border border-l bg-background p-4">
+      <div className="flex h-full w-full items-center justify-center p-4">
         <p className="text-center text-muted-foreground text-sm">
           Select a layer to edit properties
         </p>
@@ -157,7 +157,7 @@ export function PropertiesPanel() {
   const shownOpacity = (activeLayer ?? selectedLayers[0])?.opacity ?? 1;
 
   return (
-    <div className="h-full w-full shrink-0 overflow-y-auto border-border border-l bg-background">
+    <div className="h-full w-full shrink-0 overflow-y-auto">
       <div className="px-4 py-3">
         <span className="font-semibold text-muted-foreground text-xs uppercase">
           Properties
@@ -174,7 +174,7 @@ export function PropertiesPanel() {
         />
 
         {/* Common: Opacity */}
-        <div className="border-border border-t pt-3">
+        <div className="pt-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-muted-foreground text-xs">Opacity</span>
             <span className="text-muted-foreground text-xs">

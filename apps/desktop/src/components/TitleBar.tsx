@@ -59,12 +59,12 @@ export function TitleBar({
       `}</style>
       <div
         className={cn(
-          "relative flex h-11 select-none items-center justify-between pr-2 pl-[96px]",
+          "relative flex h-11 select-none items-center justify-between gap-2",
           className
         )}
       >
         <div
-          className="absolute inset-0 z-0 bg-background/50 backdrop-blur-md"
+          className="absolute inset-0 z-0"
           data-tauri-drag-region
         />
 
@@ -108,16 +108,16 @@ export function TitleBar({
               </TooltipContent>
             </Tooltip>
           )}
-          {title && <div className="flex items-center">{title}</div>}
+          {title && <div className="bs-island bs-island-pill flex h-10 items-center px-2">{title}</div>}
         </div>
 
         {center && (
-          <div className="absolute left-1/2 z-[1001] -translate-x-1/2">
+          <div className="bs-island bs-island-pill absolute left-1/2 z-[1001] flex h-10 -translate-x-1/2 items-center px-3">
             {center}
           </div>
         )}
 
-        <div className="relative z-[1001] flex items-center gap-2">
+        <div className={cn("relative z-[1001] flex items-center gap-2", actions && "bs-island bs-island-pill h-10 px-1.5")}>
           {actions}
         </div>
       </div>

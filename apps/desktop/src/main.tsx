@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { startGlassCheck } from "./lib/glass";
 
 // Disable right-click context menu for native desktop feel
 document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -10,6 +11,8 @@ const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("Root element not found");
 }
+
+startGlassCheck();
 
 createRoot(rootElement).render(
   <StrictMode>

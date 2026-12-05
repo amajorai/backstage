@@ -32,7 +32,7 @@ export function PageCarousel() {
   };
 
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-background/80 p-2 backdrop-blur-sm">
+    <div className="bs-island bs-island-pill flex items-center gap-2 p-1.5">
       <TooltipProvider>
         <div className="flex items-center gap-1">
           <Tooltip>

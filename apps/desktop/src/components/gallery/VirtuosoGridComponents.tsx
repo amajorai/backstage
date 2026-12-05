@@ -35,7 +35,8 @@ export const GridItem = forwardRef<
 GridItem.displayName = "GridItem";
 
 export function GridFooter() {
-  return <div className="col-span-full h-8" />;
+  // Room for the floating toolbar islands over the bottom of the grid.
+  return <div className="col-span-full h-20" />;
 }
 
 export function GridHeader() {

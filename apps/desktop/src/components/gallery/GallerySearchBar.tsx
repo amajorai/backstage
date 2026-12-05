@@ -27,10 +27,10 @@ export function GallerySearchBar({
   const semantic = searchMode === "semantic";
 
   return (
-    <div className="flex min-w-0 items-center justify-center gap-1.5">
+    <div className="bs-island bs-island-pill flex h-11 min-w-0 items-center justify-center gap-1 px-1.5">
       <HistorySearchField
         busy={isSemanticSearching}
-        className="min-w-0 max-w-full shrink"
+        className="h-9 min-w-0 max-w-full shrink rounded-full bg-transparent focus-within:ring-0"
         count={searchMode === "text" ? filteredCount : 0}
         escapeClears
         history="gallery"

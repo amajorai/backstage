@@ -66,7 +66,7 @@ export const VideoTabPane = ({
   const stopWatching = useRef<(() => void) | null>(null);
   return (
     <div
-      className="mx-1 mb-1 flex min-h-0 flex-1 overflow-hidden rounded-xl border-2 border-border bg-background"
+      className="flex min-h-0 flex-1 overflow-hidden"
       data-dialog-container={isVisible ? "active" : undefined}
     >
       <VideoEditor

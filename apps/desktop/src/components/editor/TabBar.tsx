@@ -841,13 +841,13 @@ export function TabBar({
   return (
     <>
       <div
-        className={`relative flex h-10 shrink-0 items-center bg-muted ${isMac ? "pr-2 pl-[96px]" : "pr-[148px] pl-2"}`}
+        className={`relative flex h-12 shrink-0 items-center gap-2 ${isMac ? "pr-2 pl-[96px]" : "pr-[148px] pl-3"}`}
         onMouseDown={handleBarMouseDown}
         ref={barRef}
       >
         {activeSeason && (
           <SnowfallBackground
-            className="pointer-events-none h-[40px]"
+            className="pointer-events-none h-[48px]"
             color={activeSeason.color}
             count={30}
             emoji={activeSeason.emoji}
@@ -878,13 +878,12 @@ export function TabBar({
                 size={16}
               />
             </button>
-
-            <div className="mx-1 h-4 w-px shrink-0 bg-border" />
           </>
         )}
 
-        {/* One strip for pages, images and recordings. Tabs shrink while they
-            fit; after that the strip scrolls and the "+" stays in reach. */}
+        {/* One island for the tabs: they shrink while they fit; after that
+            the strip scrolls and the "+" stays in reach. */}
+        <div className="bs-island bs-island-pill relative z-[1001] flex min-w-0 flex-[0_1_auto] items-center p-1">
         <div
           className="bs-tab-strip relative z-[1001] flex min-w-0 flex-[0_1_auto] items-center gap-1.5 overflow-x-auto overflow-y-hidden"
           data-dragging={drag ? "true" : undefined}
@@ -912,7 +911,7 @@ export function TabBar({
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="Open a new tab"
-            className="relative z-[1001] ml-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
+            className="relative z-[1001] ml-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
             onMouseDown={(e) => e.stopPropagation()}
             style={noDrag}
           >
@@ -1008,16 +1007,15 @@ export function TabBar({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-
-        {/* The empty part of the bar moves the window. */}
+        </div>
         <div className="min-w-4 flex-1 self-stretch" />
 
-        <RecordButton className="ml-2" />
+        <RecordButton className="bs-island bs-island-pill h-9 px-3.5" />
 
         {assistant && (
           <button
             aria-pressed={assistant.open}
-            className={`relative z-[1001] ml-2 flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+            className={`bs-island bs-island-pill relative z-[1001] flex h-9 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
               assistant.open
                 ? "bg-background text-foreground"
                 : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"

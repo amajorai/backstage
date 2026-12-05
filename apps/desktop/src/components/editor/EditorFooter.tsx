@@ -80,8 +80,8 @@ export function EditorFooter({
   const [showSaveMenu, setShowSaveMenu] = useState(false);
 
   return (
-    <div className="flex shrink-0 items-center justify-between border-border border-t bg-background px-3 py-2">
-      <div className="flex items-center gap-3">
+    <div className="flex shrink-0 items-center justify-between gap-3">
+      <div className="bs-island bs-island-pill flex h-11 items-center gap-3 px-3">
         <Tooltip>
           <TooltipTrigger
             className="cursor-pointer text-muted-foreground text-xs hover:text-foreground"
@@ -96,10 +96,10 @@ export function EditorFooter({
           <TooltipContent>Change Canvas Size</TooltipContent>
         </Tooltip>
 
-        <div className="h-4 w-px bg-border" />
+        <div className="w-1" />
 
         {/* View mode switcher */}
-        <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
+        <div className="flex items-center gap-0.5 rounded-full bg-(--bs-glass-active) p-0.5">
           {VIEW_MODES.map(({ mode, icon, label }) => {
             const isActive = editorViewMode === mode;
             return (
@@ -158,7 +158,7 @@ export function EditorFooter({
       />
 
       {/* Zoom controls */}
-      <div className="flex items-center gap-0.5 rounded-md px-0.5">
+      <div className="bs-island bs-island-pill flex h-11 items-center gap-0.5 px-1.5">
         <Button
           aria-label="Zoom Out"
           onClick={() => {
@@ -195,7 +195,7 @@ export function EditorFooter({
       </div>
 
       {/* Save/Export */}
-      <div className="flex gap-2">
+      <div className="bs-island bs-island-pill flex h-11 items-center gap-2 px-1.5">
         <Button
           onClick={() => {
             sounds.download();

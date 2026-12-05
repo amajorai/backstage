@@ -877,7 +877,7 @@ export function GeminiImagePage({
     return (
       <>
         <div
-          className="relative mx-1 flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background"
+          className="bs-stage"
           data-dialog-container="active"
         >
           <EmptyState
@@ -988,7 +988,7 @@ export function GeminiImagePage({
       <div
         className={
           fullPage
-            ? "relative mx-1 flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background"
+            ? "bs-stage"
             : "flex h-full flex-col bg-background"
         }
         data-dialog-container={fullPage ? "active" : undefined}

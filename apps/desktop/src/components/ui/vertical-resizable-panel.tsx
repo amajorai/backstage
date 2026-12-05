@@ -72,7 +72,7 @@ export function VerticalResizablePanel({
       <div className="min-h-0 flex-1 overflow-hidden">{bottomPanel}</div>
       {/* Resize handle — absolutely positioned at boundary, no layout space */}
       <div
-        className="absolute z-10 h-2 w-full cursor-row-resize border-border border-t"
+        className="absolute z-10 h-2 w-full cursor-row-resize"
         onMouseDown={handleMouseDown}
         style={{ top: `calc(${topHeight}% - 4px)` }}
       />

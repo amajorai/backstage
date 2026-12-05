@@ -787,7 +787,7 @@ export function LayersPanel() {
   }
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col border-border border-l bg-background">
+    <div className="flex min-h-0 w-full flex-1 flex-col">
       <ScrollFadeEffect
         className="flex-1 p-1.5"
         onClick={(e) => {
@@ -827,7 +827,7 @@ export function LayersPanel() {
         </div>
       </ScrollFadeEffect>
 
-      <div className="flex shrink-0 items-center border-border border-t px-1 py-1">
+      <div className="flex shrink-0 items-center px-2 py-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <button

@@ -63,7 +63,7 @@ export function ResizablePanel({
 
   return (
     <div className={cn("relative shrink-0", className)} style={{ width }}>
-      <div className="h-full w-full overflow-hidden">{children}</div>
+      <div className="h-full w-full overflow-hidden rounded-[inherit]">{children}</div>
       {/* Absolutely positioned handle — no layout space */}
       <div
         aria-label="Resize Panel"

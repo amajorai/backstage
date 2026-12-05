@@ -105,12 +105,12 @@ export function BottomToolbar({
     <header
       className={
         showDefaultToolbar
-          ? "@container/toolbar grid h-12 grid-cols-[1fr_minmax(7rem,auto)_1fr] items-center gap-3 bg-muted px-4"
-          : "@container/toolbar flex h-12 items-center justify-between bg-muted px-4"
+          ? "@container/toolbar grid h-11 grid-cols-[1fr_minmax(7rem,auto)_1fr] items-center gap-3"
+          : "@container/toolbar flex h-11 items-center justify-between gap-3"
       }
     >
       {showDefaultToolbar ? (
-        <div className="flex items-center gap-2 whitespace-nowrap">
+        <div className="bs-island bs-island-pill flex h-11 items-center gap-1.5 justify-self-start whitespace-nowrap px-2">
           <ViewModeButtons
             onViewModeChange={onViewModeChange}
             viewMode={viewMode}
@@ -157,7 +157,7 @@ export function BottomToolbar({
 
       {showDefaultToolbar && <GallerySearchBar inputRef={searchRef} />}
 
-      <div className="flex items-center gap-2 justify-self-end whitespace-nowrap">
+      <div className="bs-island bs-island-pill flex h-11 items-center gap-1.5 justify-self-end whitespace-nowrap px-2">
         <Button
           onClick={() => {
             sounds.click();

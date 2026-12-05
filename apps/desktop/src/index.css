@@ -4,6 +4,7 @@
 @import "@repo/ui/theme.css";
 @import "./components/agent-elements/agent-ui.css";
 @import "./components/tabs/tabs.css";
+@import "./components/islands.css";
 @source "../../../packages/ui/src";
 
 /* The neutral theme comes from @repo/ui/theme.css. Below are only the
@@ -15,7 +16,7 @@
   --spacing: 0.23rem;
   --radius: 0.8rem;
   /* Height of the custom window titlebar; dialog/sheet overlays start below it. */
-  --titlebar-height: 2.5rem;
+  --titlebar-height: 3rem;
 }
 
 .dark {

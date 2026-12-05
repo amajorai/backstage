@@ -158,7 +158,7 @@ export function EditorToolbar({
   const canSaveLayer = activeLayer?.type === "image";
 
   return (
-    <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-border border-r bg-background py-2">
+    <div className="bs-island bs-island-panel scrollbar-none flex max-h-full w-12 shrink-0 flex-col items-center gap-1 self-start overflow-y-auto py-2">
       <Tooltip>
         <TooltipTrigger
           aria-label="Select Tool"
@@ -380,7 +380,7 @@ export function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <div className="my-1 h-px w-8 bg-border" />
+      <div className="h-2 w-8 shrink-0" />
 
       <Tooltip>
         <TooltipTrigger
@@ -450,7 +450,7 @@ export function EditorToolbar({
 
       {experimentalFeaturesEnabled && (
         <>
-          <div className="my-1 h-px w-8 bg-border" />
+          <div className="h-2 w-8 shrink-0" />
 
           <Tooltip>
             <TooltipTrigger
@@ -637,7 +637,7 @@ export function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      <div className="my-1 h-px w-8 bg-border" />
+      <div className="h-2 w-8 shrink-0" />
 
       <Tooltip>
         <TooltipTrigger asChild>

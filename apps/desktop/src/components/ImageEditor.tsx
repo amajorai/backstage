@@ -1719,7 +1719,7 @@ export function ImageEditor({
 
   return (
     <div
-      className="relative flex h-full flex-col bg-background"
+      className="relative flex h-full flex-col gap-2 px-3 pb-3"
       onDragEnter={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
         editorDragCounterRef.current += 1;
@@ -1757,8 +1757,7 @@ export function ImageEditor({
         onShowConfirmClose={() => setShowConfirmClose(true)}
         projectName={projectName}
       />
-
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
         <EditorToolbar
           isProcessing={isProcessing}
           onAddColorBackground={() => setShowColorBgDialog(true)}
@@ -1784,9 +1783,9 @@ export function ImageEditor({
           showLogoPicker={showLogoPicker}
         />
 
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden">
           <div
-            className="relative flex flex-1 overflow-hidden"
+            className="relative flex flex-1 overflow-hidden rounded-[1.15rem]"
             onMouseDown={(e) => {
               if (editorViewMode === "single" && e.target === e.currentTarget) {
                 editorStore.getState().setActiveLayers([]);
@@ -1998,6 +1997,7 @@ export function ImageEditor({
         </div>
 
         <ResizablePanel
+          className="bs-island bs-island-panel"
           defaultWidth={340}
           maxWidth={500}
           minWidth={200}
@@ -2010,11 +2010,11 @@ export function ImageEditor({
             minTopHeight={25}
             topPanel={
               <div className="flex h-full flex-col overflow-hidden">
-                <div className="flex shrink-0 items-center border-border border-b">
+                <div className="m-2 flex shrink-0 items-center gap-1">
                   <button
-                    className={`flex-1 py-1.5 text-xs transition-colors ${
+                    className={`flex-1 rounded-full py-1.5 text-xs transition-colors ${
                       rightTab === "layers"
-                        ? "border-border border-b-2 text-foreground"
+                        ? "bg-(--bs-glass-active) text-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                     onClick={() => {
@@ -2026,9 +2026,9 @@ export function ImageEditor({
                     Layers
                   </button>
                   <button
-                    className={`flex-1 py-1.5 text-xs transition-colors ${
+                    className={`flex-1 rounded-full py-1.5 text-xs transition-colors ${
                       rightTab === "history"
-                        ? "border-border border-b-2 text-foreground"
+                        ? "bg-(--bs-glass-active) text-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                     onClick={() => {
@@ -2040,9 +2040,9 @@ export function ImageEditor({
                     History
                   </button>
                   <button
-                    className={`flex-1 py-1.5 text-xs transition-colors ${
+                    className={`flex-1 rounded-full py-1.5 text-xs transition-colors ${
                       rightTab === "revisions"
-                        ? "border-border border-b-2 text-foreground"
+                        ? "bg-(--bs-glass-active) text-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                     onClick={() => {

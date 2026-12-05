@@ -183,7 +183,7 @@ export function ExplorePage({
 
   if (!feed.apiKey) {
     return (
-      <PageLayout toolbar={toolbar} toolbarClassName="rounded-xl">
+      <PageLayout toolbar={toolbar}>
         <EmptyState
           action={{
             icon: <Settings className="size-4" />,
@@ -200,7 +200,7 @@ export function ExplorePage({
 
   return (
     <>
-      <PageLayout toolbar={toolbar} toolbarClassName="rounded-xl">
+      <PageLayout toolbar={toolbar}>
         <div className="relative flex flex-1 flex-col overflow-hidden">
           <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 py-3">
             {CATEGORIES.map((cat) => (

@@ -21,7 +21,6 @@ export function MyChannelPage({
     <>
       <PageLayout
         toolbar={<PageNav onBack={onClose} />}
-        toolbarClassName="rounded-xl"
       >
         <MyChannelTab
           onRemix={onRemix}

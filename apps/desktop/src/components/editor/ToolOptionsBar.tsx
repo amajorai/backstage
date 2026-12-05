@@ -6,7 +6,7 @@ import * as sounds from "@/lib/sounds";
 import { useEditorStore } from "@/stores/editor-store-context";
 
 function Divider() {
-  return <div className="mx-1 h-5 w-px shrink-0 bg-border" />;
+  return <div className="w-2 shrink-0" />;
 }
 
 function SliderField({

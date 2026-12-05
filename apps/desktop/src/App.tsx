@@ -470,9 +470,9 @@ export default function App() {
     await addThumbnail(dataUrl, "AI Generated");
   };
 
-  const contentClass =
-    "relative mx-1 flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-border bg-background";
-  const contentClassWithBottom = `${contentClass} mb-1`;
+  // No centre card: pages sit straight on the app floor.
+  const contentClass = "bs-stage";
+  const contentClassWithBottom = contentClass;
 
   const editorAi = {
     canvasWidth: aiCanvasWidth,
@@ -550,13 +550,13 @@ export default function App() {
   return (
     <TooltipProvider>
       <SidebarProvider
-        className="h-screen min-h-0 bg-muted"
+        className="h-screen min-h-0 bg-(--bs-floor)"
         defaultOpen={false}
         onOpenChange={setChatOpen}
         open={chatOpen}
         style={{ "--sidebar-width": "29rem" } as CSSProperties}
       >
-        <div className="flex h-screen min-w-0 flex-1 flex-col bg-muted">
+        <div className="flex h-screen min-w-0 flex-1 flex-col bg-(--bs-floor)">
           {/* The assistant launcher lives in the title bar (experimental
             features only). It used to be a floating button that sat on top of
             thumbnails and the editor's properties panel. */}
@@ -591,7 +591,7 @@ export default function App() {
                 />
               </div>
               {showGallery && (
-                <div className="mx-1 mb-1">
+                <div className="bs-island-dock absolute inset-x-0 bottom-0 z-20 px-3 pb-3">
                   <BottomToolbar
                     onAddVideoClick={() => setShowExtractor(true)}
                     onArchiveClick={() => openPageTab("archive")}

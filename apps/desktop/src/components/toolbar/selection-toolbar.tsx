@@ -96,7 +96,7 @@ export function SelectionToolbar({
   onArchive,
 }: SelectionToolbarProps) {
   return (
-    <div className="@container flex min-w-0 flex-1 items-center justify-center @[73rem]:gap-4 gap-1">
+    <div className="@container bs-island bs-island-pill flex h-11 min-w-0 flex-1 items-center justify-center @[73rem]:gap-4 gap-1 px-3">
       <div className="flex shrink-0 items-center gap-2">
         <Button
           aria-label="Clear selection"
@@ -114,7 +114,7 @@ export function SelectionToolbar({
           {selectedCount} selected
         </span>
       </div>
-      <div className="@[73rem]:mx-0 mx-2 h-4 w-px shrink-0 bg-border" />
+      <div className="@[73rem]:mx-0 mx-1 w-2 shrink-0" />
       <Action
         disabled={isDuplicating}
         hint="Ctrl+D"

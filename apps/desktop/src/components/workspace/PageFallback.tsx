@@ -10,7 +10,7 @@ export function PageFallback({
   screen = false,
 }: PageFallbackProps) {
   let frame =
-    "relative mx-1 mb-1 flex flex-1 items-center justify-center overflow-hidden rounded-xl border-2 border-border bg-background";
+    "relative flex flex-1 items-center justify-center overflow-hidden";
   if (screen) {
     frame = "flex h-screen items-center justify-center bg-muted";
   } else if (bare) {

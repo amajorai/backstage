@@ -1,0 +1,107 @@
+/* Floating islands: the app has no big centre card. Content sits on the app
+   floor, and each group of controls floats on it as a small frosted island.
+   Islands are told apart by space, a soft top light and a shadow, never by a
+   border line. */
+
+:root {
+  /* The floor the whole app sits on. */
+  --bs-floor: oklch(0.962 0.002 247);
+  /* Glass: a see-through fill over a blur. */
+  --bs-glass: oklch(1 0 0 / 0.7);
+  /* The same island without blur (old webviews, reduced transparency). */
+  --bs-glass-solid: oklch(0.993 0 0);
+  /* A light edge along the top of each island, like light on glass. */
+  --bs-glass-light: oklch(1 0 0 / 0.95);
+  /* A faint outline so white glass still reads on a light picture. */
+  --bs-glass-edge: oklch(0.2 0 0 / 0.05);
+  --bs-glass-shadow:
+    0 1px 2px oklch(0.2 0 0 / 0.05), 0 6px 20px -6px oklch(0.2 0 0 / 0.14);
+  /* Pressed or chosen control inside an island. */
+  --bs-glass-active: oklch(0.2 0 0 / 0.07);
+  --bs-glass-blur: 20px;
+  --bs-island-radius: 0.95rem;
+}
+
+.dark {
+  --bs-floor: oklch(0.13 0 0);
+  --bs-glass: oklch(0.25 0 0 / 0.62);
+  --bs-glass-solid: oklch(0.205 0 0);
+  --bs-glass-light: oklch(1 0 0 / 0.1);
+  --bs-glass-edge: oklch(1 0 0 / 0.045);
+  --bs-glass-shadow:
+    0 1px 2px oklch(0 0 0 / 0.4), 0 8px 24px -8px oklch(0 0 0 / 0.6);
+  --bs-glass-active: oklch(1 0 0 / 0.09);
+}
+
+/* In the components layer, so a utility class on an element still wins. */
+@layer components {
+  /* The page area, where the centre card used to be. No fill and no frame. */
+  .bs-stage {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    flex: 1 1 0%;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .bs-island {
+    border-radius: var(--bs-island-radius);
+    background-color: var(--bs-glass);
+    -webkit-backdrop-filter: blur(var(--bs-glass-blur)) saturate(1.6);
+    backdrop-filter: blur(var(--bs-glass-blur)) saturate(1.6);
+    box-shadow:
+      inset 0 1px 0 var(--bs-glass-light),
+      inset 0 0 0 1px var(--bs-glass-edge),
+      var(--bs-glass-shadow);
+  }
+
+  /* A pill island for a short row of buttons. */
+  .bs-island-pill {
+    border-radius: 999px;
+  }
+
+  /* A large island, such as a side panel, rounds a little more. */
+  .bs-island-panel {
+    border-radius: calc(var(--bs-island-radius) + 0.25rem);
+  }
+
+  /* A row of islands that floats over the content under it. Clicks pass
+     through the gaps to the content. */
+  .bs-island-dock {
+    pointer-events: none;
+  }
+
+  .bs-island-dock > * {
+    pointer-events: auto;
+  }
+
+  /* Inside an island, the chosen control is a soft fill, not a box. */
+  .bs-island [data-state="on"],
+  .bs-island [aria-pressed="true"] {
+    background-color: var(--bs-glass-active);
+  }
+
+  /* Without blur, or when the system asks for less transparency, islands turn
+     solid so text keeps its contrast. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .bs-island {
+      background-color: var(--bs-glass-solid);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .bs-island {
+      background-color: var(--bs-glass-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  /* Set by the app when blur is too slow on this machine (see glass.ts). */
+  :root[data-glass="solid"] .bs-island {
+    background-color: var(--bs-glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

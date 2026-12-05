@@ -70,11 +70,8 @@
 /* The tab with the focus. */
 .bs-tab[data-state="active"],
 .bs-tab[data-state="active"]:hover {
-  background-color: var(--background);
+  background-color: var(--bs-glass-active);
   color: var(--foreground);
-  box-shadow:
-    0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent),
-    0 1px 2px rgb(0 0 0 / 0.06);
 }
 
 /* On screen in a split, without the focus. */
@@ -255,4 +252,9 @@
   .bs-tab-logo-bounce {
     animation: none;
   }
+}
+
+/* Tabs inside the tab island are pills, like the island around them. */
+.bs-island .bs-tab {
+  border-radius: 999px;
 }

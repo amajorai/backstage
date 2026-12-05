@@ -29,7 +29,7 @@ export function GalleryFolderBar({
     setSelectedFolderId(selectedFolderId === id ? null : id);
 
   return (
-    <div className="scrollbar-none absolute top-0 right-0 left-0 z-20 flex items-center gap-1.5 overflow-x-auto px-5 py-3">
+    <div className="scrollbar-none bs-island bs-island-pill absolute top-2 left-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-1 overflow-x-auto p-1">
       <FilterChip
         active={selectedFolderId === null}
         count={totalCount}
