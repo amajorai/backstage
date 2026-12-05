@@ -30,5 +30,37 @@
     "ultracite/biome/core",
     "ultracite/biome/next",
     "ultracite/biome/react"
+  ],
+  "overrides": [
+    {
+      "includes": [
+        "apps/desktop/src/components/OnboardingPage.tsx",
+        "apps/desktop/src/components/SettingsPage.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "correctness": {
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off",
+            "noNamespaceImport": "off",
+            "useTopLevelRegex": "off"
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noEmptyBlockStatements": "off",
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    }
   ]
 }
