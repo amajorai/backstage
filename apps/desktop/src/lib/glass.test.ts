@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { pickGlassMode, SLOW_FRAME_MS } from "./glass";
 
-const frames = (ms: number, count = 60) => Array.from({ length: count }, () => ms);
+const frames = (ms: number, count = 60) =>
+  Array.from({ length: count }, () => ms);
 
 describe("pickGlassMode", () => {
   it("keeps the glass at a smooth frame rate", () => {
@@ -22,7 +23,13 @@ describe("pickGlassMode", () => {
   });
 
   it("ignores frame times that are not real numbers", () => {
-    const times = [...frames(16.7, 30), Number.NaN, -1, 0, Infinity];
+    const times = [
+      ...frames(16.7, 30),
+      Number.NaN,
+      -1,
+      0,
+      Number.POSITIVE_INFINITY,
+    ];
     expect(pickGlassMode(times)).toBe("glass");
   });
 

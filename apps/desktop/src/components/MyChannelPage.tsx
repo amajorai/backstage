@@ -19,9 +19,7 @@ export function MyChannelPage({
 
   return (
     <>
-      <PageLayout
-        toolbar={<PageNav onBack={onClose} />}
-      >
+      <PageLayout toolbar={<PageNav onBack={onClose} />}>
         <MyChannelTab
           onRemix={onRemix}
           onSelectVideo={setSelectedVideoId}

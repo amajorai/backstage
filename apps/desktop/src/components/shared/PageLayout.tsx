@@ -18,10 +18,7 @@ export function PageLayout({
 }: PageLayoutProps) {
   return (
     <>
-      <div
-        className="bs-stage"
-        data-dialog-container="active"
-      >
+      <div className="bs-stage" data-dialog-container="active">
         {children}
       </div>
       <div className="px-3 pt-2 pb-3">

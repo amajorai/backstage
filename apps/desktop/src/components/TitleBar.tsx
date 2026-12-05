@@ -63,10 +63,7 @@ export function TitleBar({
           className
         )}
       >
-        <div
-          className="absolute inset-0 z-0"
-          data-tauri-drag-region
-        />
+        <div className="absolute inset-0 z-0" data-tauri-drag-region />
 
         {activeSeason && (
           <SnowfallBackground
@@ -108,7 +105,11 @@ export function TitleBar({
               </TooltipContent>
             </Tooltip>
           )}
-          {title && <div className="bs-island bs-island-pill flex h-10 items-center px-2">{title}</div>}
+          {title && (
+            <div className="bs-island bs-island-pill flex h-10 items-center px-2">
+              {title}
+            </div>
+          )}
         </div>
 
         {center && (
@@ -117,7 +118,12 @@ export function TitleBar({
           </div>
         )}
 
-        <div className={cn("relative z-[1001] flex items-center gap-2", actions && "bs-island bs-island-pill h-10 px-1.5")}>
+        <div
+          className={cn(
+            "relative z-[1001] flex items-center gap-2",
+            actions && "bs-island bs-island-pill h-10 px-1.5"
+          )}
+        >
           {actions}
         </div>
       </div>

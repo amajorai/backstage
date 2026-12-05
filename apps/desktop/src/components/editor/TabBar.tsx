@@ -884,129 +884,129 @@ export function TabBar({
         {/* One island for the tabs: they shrink while they fit; after that
             the strip scrolls and the "+" stays in reach. */}
         <div className="bs-island bs-island-pill relative z-[1001] flex min-w-0 flex-[0_1_auto] items-center p-1">
-        <div
-          className="bs-tab-strip relative z-[1001] flex min-w-0 flex-[0_1_auto] items-center gap-1.5 overflow-x-auto overflow-y-hidden"
-          data-dragging={drag ? "true" : undefined}
-          data-fade-end={
-            overflow.scrolls && !overflow.atEnd ? "true" : undefined
-          }
-          data-fade-start={
-            overflow.scrolls && !overflow.atStart ? "true" : undefined
-          }
-          data-snap={snap ? "true" : undefined}
-          onScroll={measureOverflow}
-          onWheel={(e) => {
-            if (!overflow.scrolls || e.deltaX !== 0) {
-              return;
+          <div
+            className="bs-tab-strip relative z-[1001] flex min-w-0 flex-[0_1_auto] items-center gap-1.5 overflow-x-auto overflow-y-hidden"
+            data-dragging={drag ? "true" : undefined}
+            data-fade-end={
+              overflow.scrolls && !overflow.atEnd ? "true" : undefined
             }
-            e.currentTarget.scrollLeft += e.deltaY;
-          }}
-          ref={stripRef}
-          role="tablist"
-        >
-          {segments.map(segment)}
-        </div>
-
-        {/* New-tab button — opens any page as its own tab */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label="Open a new tab"
-            className="relative z-[1001] ml-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
-            onMouseDown={(e) => e.stopPropagation()}
-            style={noDrag}
+            data-fade-start={
+              overflow.scrolls && !overflow.atStart ? "true" : undefined
+            }
+            data-snap={snap ? "true" : undefined}
+            onScroll={measureOverflow}
+            onWheel={(e) => {
+              if (!overflow.scrolls || e.deltaX !== 0) {
+                return;
+              }
+              e.currentTarget.scrollLeft += e.deltaY;
+            }}
+            ref={stripRef}
+            role="tablist"
           >
-            <Plus className="size-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-64 whitespace-nowrap"
-            side="bottom"
-          >
-            <DropdownMenuItem
-              onClick={() => {
-                sounds.click();
-                openRecorder();
-              }}
-            >
-              <CircleDot className="size-3 shrink-0 text-red-600 dark:text-red-400" />
-              New Recording
-              <DropdownMenuShortcut>
-                {recorderHotkeyLabels(isMacPlatform()).record}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <CaptureToolbarMenuItem iconClassName="size-3" />
-            <DropdownMenuItem
-              onClick={() => {
-                sounds.click();
-                importVideoFromDisk().catch(() => undefined);
-              }}
-            >
-              <FileVideo className="size-3 shrink-0" />
-              Import Video to Edit
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {ADDABLE_PAGES.map((p) => (
-              <DropdownMenuItem
-                key={p}
-                onClick={() => {
-                  sounds.click();
-                  onPageChange?.(p);
-                }}
-              >
-                {PAGE_ICONS[p]}
-                {PAGE_LABELS[p]}
-                {EXPERIMENTAL_PAGES.has(p) && (
-                  // Neutral, not red: red reads as an error, and this is
-                  // only a "still in progress" label.
-                  <Badge
-                    className="ml-auto font-normal text-muted-foreground"
-                    variant="outline"
-                  >
-                    Experimental
-                  </Badge>
-                )}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+            {segments.map(segment)}
+          </div>
 
-        {/* Every open tab by name, once the strip has to scroll */}
-        {overflow.scrolls && (
+          {/* New-tab button — opens any page as its own tab */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label="Show all tabs"
-              className="relative z-[1001] ml-0.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06]"
+              aria-label="Open a new tab"
+              className="relative z-[1001] ml-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
               onMouseDown={(e) => e.stopPropagation()}
               style={noDrag}
-              title="All tabs"
             >
-              <ChevronDown className="size-4" />
+              <Plus className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
-              className="max-h-[70vh] w-64 overflow-y-auto"
+              className="w-64 whitespace-nowrap"
               side="bottom"
             >
-              {tabs.map((t) => (
+              <DropdownMenuItem
+                onClick={() => {
+                  sounds.click();
+                  openRecorder();
+                }}
+              >
+                <CircleDot className="size-3 shrink-0 text-red-600 dark:text-red-400" />
+                New Recording
+                <DropdownMenuShortcut>
+                  {recorderHotkeyLabels(isMacPlatform()).record}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <CaptureToolbarMenuItem iconClassName="size-3" />
+              <DropdownMenuItem
+                onClick={() => {
+                  sounds.click();
+                  importVideoFromDisk().catch(() => undefined);
+                }}
+              >
+                <FileVideo className="size-3 shrink-0" />
+                Import Video to Edit
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {ADDABLE_PAGES.map((p) => (
                 <DropdownMenuItem
-                  key={t.id}
+                  key={p}
                   onClick={() => {
                     sounds.click();
-                    setActiveTab(t.id);
+                    onPageChange?.(p);
                   }}
                 >
-                  <span className="flex size-3 shrink-0 items-center justify-center">
-                    <TabIcon strong={t.id === activeTabId} tab={t} />
-                  </span>
-                  <span className="min-w-0 truncate">{labelOf(t)}</span>
-                  {t.id === activeTabId && (
-                    <Check className="ml-auto size-3.5 shrink-0" />
+                  {PAGE_ICONS[p]}
+                  {PAGE_LABELS[p]}
+                  {EXPERIMENTAL_PAGES.has(p) && (
+                    // Neutral, not red: red reads as an error, and this is
+                    // only a "still in progress" label.
+                    <Badge
+                      className="ml-auto font-normal text-muted-foreground"
+                      variant="outline"
+                    >
+                      Experimental
+                    </Badge>
                   )}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+
+          {/* Every open tab by name, once the strip has to scroll */}
+          {overflow.scrolls && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Show all tabs"
+                className="relative z-[1001] ml-0.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06]"
+                onMouseDown={(e) => e.stopPropagation()}
+                style={noDrag}
+                title="All tabs"
+              >
+                <ChevronDown className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="max-h-[70vh] w-64 overflow-y-auto"
+                side="bottom"
+              >
+                {tabs.map((t) => (
+                  <DropdownMenuItem
+                    key={t.id}
+                    onClick={() => {
+                      sounds.click();
+                      setActiveTab(t.id);
+                    }}
+                  >
+                    <span className="flex size-3 shrink-0 items-center justify-center">
+                      <TabIcon strong={t.id === activeTabId} tab={t} />
+                    </span>
+                    <span className="min-w-0 truncate">{labelOf(t)}</span>
+                    {t.id === activeTabId && (
+                      <Check className="ml-auto size-3.5 shrink-0" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
         <div className="min-w-4 flex-1 self-stretch" />
 

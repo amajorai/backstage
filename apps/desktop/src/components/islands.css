@@ -84,7 +84,10 @@
 
   /* Without blur, or when the system asks for less transparency, islands turn
      solid so text keeps its contrast. */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @supports not (
+      (backdrop-filter: blur(1px)) or
+      (-webkit-backdrop-filter: blur(1px))
+    ) {
     .bs-island {
       background-color: var(--bs-glass-solid);
     }
