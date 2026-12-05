@@ -3,10 +3,10 @@
 // an agent tool) opens them through here; `StudioHost` renders them once.
 
 import { create } from "zustand";
-import type { StudioProject } from "@/studio/types";
+import type { RecordingProject } from "@/studio/types";
 
 export interface VideoExportRequest {
-  project: StudioProject;
+  project: RecordingProject;
   /** Absolute path of the project folder. */
   projectDir: string;
 }

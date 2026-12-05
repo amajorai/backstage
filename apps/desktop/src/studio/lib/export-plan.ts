@@ -9,7 +9,7 @@ import {
   outputDuration,
   outputToSource,
 } from "@/studio/lib/timeline";
-import type { Clip, StudioProject } from "@/studio/types";
+import type { Clip, RecordingProject, StudioProject } from "@/studio/types";
 
 export type ExportHeight = 720 | 1080 | 1440 | 2160;
 export type ExportFps = 30 | 60;
@@ -47,7 +47,7 @@ const GIF_MAX_HEIGHT: ExportHeight = 720;
 const GIF_MAX_FPS = 30;
 
 export const planExport = (
-  project: StudioProject,
+  project: RecordingProject,
   settings: ExportSettings
 ): ExportPlan => {
   const { display } = project.sources;
@@ -157,11 +157,12 @@ const audioTracksOf = (
     });
   }
   // An imported video carries its own sound in the display track.
-  if (sources.display.hasAudio) {
+  const { display } = sources;
+  if (display?.hasAudio) {
     tracks.push({
-      path: resolvePath(sources.display.path),
-      offsetMs: sources.display.offsetMs,
-      durationMs: sources.display.durationMs,
+      path: resolvePath(display.path),
+      offsetMs: display.offsetMs,
+      durationMs: display.durationMs,
       gain: edit.audio.systemGain,
     });
   }

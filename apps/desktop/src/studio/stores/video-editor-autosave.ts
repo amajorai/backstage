@@ -9,13 +9,13 @@ import type {
   VideoEditorState,
   VideoEditorStore,
 } from "@/studio/stores/video-editor-store";
-import type { StudioProject } from "@/studio/types";
+import type { RecordingProject, StudioProject } from "@/studio/types";
 
 export interface EditorAutosaveOptions {
   projectDir: string;
   saveFn: (
     projectDir: string,
-    project: StudioProject
+    project: RecordingProject
   ) => Promise<StudioProject>;
   delayMs: number;
   get: () => VideoEditorState;

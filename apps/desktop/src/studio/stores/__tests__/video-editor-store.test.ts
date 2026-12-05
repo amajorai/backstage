@@ -13,8 +13,8 @@ import {
 import {
   type CursorTrackFile,
   createDefaultEdit,
+  type RecordingProject,
   STUDIO_PROJECT_SCHEMA_VERSION,
-  type StudioProject,
   type ZoomSegment,
 } from "@/studio/types";
 
@@ -79,7 +79,7 @@ afterEach(() => {
 
 const DURATION = 10_000;
 
-const makeProject = (): StudioProject => {
+const makeProject = (): RecordingProject => {
   const edit = createDefaultEdit(DURATION);
   edit.clips = [{ id: "c1", sourceStart: 0, sourceEnd: DURATION, speed: 1 }];
   return {
@@ -121,7 +121,7 @@ const deferred = (): Deferred => {
 
 interface SaveCall {
   dir: string;
-  project: StudioProject;
+  project: RecordingProject;
 }
 
 const setup = (

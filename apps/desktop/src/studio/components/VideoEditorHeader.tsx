@@ -9,11 +9,11 @@ import {
   useVideoEditor,
   useVideoEditorStore,
 } from "@/studio/stores/video-editor-store";
-import type { StudioProject } from "@/studio/types";
+import type { RecordingProject } from "@/studio/types";
 
 interface VideoEditorHeaderProps {
   onClose: () => void;
-  onExport: (project: StudioProject) => void;
+  onExport: (project: RecordingProject) => void;
   /** Opens the session demo (dev builds with the collaboration switch on). */
   onOpenDemo?: () => void;
 }

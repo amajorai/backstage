@@ -24,12 +24,16 @@ import {
 } from "@/studio/ai/engines/types";
 import { outputDuration } from "@/studio/lib/timeline";
 import { createVideoEditorStore } from "@/studio/stores/video-editor-store";
-import { createDefaultEdit, type StudioProject } from "@/studio/types";
+import {
+  createDefaultEdit,
+  type RecordingProject,
+  type StudioProject,
+} from "@/studio/types";
 
 const MIC_OFFSET_MS = 500;
 const FRAME_MS = 32;
 
-const project = (): StudioProject => ({
+const project = (): RecordingProject => ({
   schemaVersion: 2,
   id: "p",
   name: "Demo",

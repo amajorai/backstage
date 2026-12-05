@@ -39,6 +39,7 @@ import type {
   CursorSettings,
   CursorTrackFile,
   FrameStyle,
+  RecordingProject,
   StudioProject,
   Transcript,
   VideoEdit,
@@ -91,7 +92,7 @@ export type ZoomDragMode = "move" | "start" | "end";
 export interface VideoEditorState {
   projectDir: string;
   /** Project metadata and sources. Its `edit` is NOT kept current: read `edit`. */
-  project: StudioProject;
+  project: RecordingProject;
   /** The current edit settings. */
   edit: VideoEdit;
   cursorTrack: CursorTrackFile | null;
@@ -199,13 +200,14 @@ export type VideoEditorStore = StoreApi<VideoEditorState>;
 
 export interface CreateVideoEditorStoreOptions {
   projectDir: string;
-  project: StudioProject;
+  /** Only a project with a recording opens in this editor (`hasRecording`). */
+  project: RecordingProject;
   cursorTrack: CursorTrackFile | null;
   media: EditorMediaUrls;
   /** Writes the project; tests pass a fake. Defaults to `saveProject`. */
   saveFn?: (
     projectDir: string,
-    project: StudioProject
+    project: RecordingProject
   ) => Promise<StudioProject>;
   autosaveDelayMs?: number;
 }

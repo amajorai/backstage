@@ -209,7 +209,7 @@ describe("finishRecording", () => {
     expect(saved.sources.camera).toBeUndefined();
     expect(saved.sources.microphone).toBeUndefined();
     expect(saved.sources.cursorPath).toBeUndefined();
-    expect(saved.sources.display.path).toBe("display.mp4");
+    expect(saved.sources.display?.path).toBe("display.mp4");
   });
 
   test("a missing cursor file is not a warning", async () => {

@@ -133,12 +133,17 @@ describe("migrateStudioProject", () => {
     expect(project.edit.zooms).toEqual(zooms as never);
   });
 
-  test("an empty or damaged clip list falls back to one full clip", () => {
-    for (const clips of [[], "nope", null, 7]) {
+  test("a damaged clip list falls back to one full clip", () => {
+    for (const clips of ["nope", null, 7, undefined]) {
       const project = migrateStudioProject(storedProject({ clips }));
       expect(project.edit.clips).toHaveLength(1);
       expect(project.edit.clips[0].sourceEnd).toBe(12_000);
     }
+  });
+
+  test("an empty clip list is kept: everything was deleted", () => {
+    const project = migrateStudioProject(storedProject({ clips: [] }));
+    expect(project.edit.clips).toEqual([]);
   });
 
   test("a damaged zoom list becomes empty", () => {

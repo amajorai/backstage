@@ -36,13 +36,16 @@ export interface PosterPlan {
  * Where the poster frame is and how big the poster is. Pure, unit-tested:
  * a little after the first kept frame (in file time, so the track offset is
  * taken off), never past the last frame, at most 640 px wide.
- * Null when the video has no picture size.
+ * Null when the video has no picture size or the project has no recording.
  */
 export const posterPlan = (
   project: StudioProject,
   video: { durationMs: number; width: number; height: number }
 ): PosterPlan | null => {
   const { display } = project.sources;
+  if (!display) {
+    return null;
+  }
   const firstKeptMs = project.edit.clips[0]?.sourceStart ?? 0;
   const mediaMs = Math.max(0, firstKeptMs - display.offsetMs) + POSTER_LEAD_MS;
   const durationMs =
@@ -71,6 +74,12 @@ export const savePoster = async (
   projectDir: string,
   project: StudioProject
 ): Promise<string> => {
+  const { display } = project.sources;
+  if (!display) {
+    throw new Error(
+      "The project has no screen recording to draw a poster from"
+    );
+  }
   const video = createVideoElement();
   /** The plan for the video as it reports itself now. */
   const planNow = (): PosterPlan => {
@@ -87,7 +96,7 @@ export const savePoster = async (
   try {
     await loadVideo(
       video,
-      await mediaUrl(projectDir, project.sources.display.path),
+      await mediaUrl(projectDir, display.path),
       READ_ERRORS,
       LOAD_TIMEOUT_MS
     );

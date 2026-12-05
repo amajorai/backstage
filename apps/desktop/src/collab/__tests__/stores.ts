@@ -25,13 +25,13 @@ import {
 } from "@/studio/stores/video-editor-store";
 import {
   type CaptionSettings,
+  type RecordingProject,
   STUDIO_PROJECT_SCHEMA_VERSION,
-  type StudioProject,
 } from "@/studio/types";
 
 export const COLLAB_ON = { VITE_BACKSTAGE_COLLAB: "1" } as const;
 
-export const makeProject = (): StudioProject => ({
+export const makeProject = (): RecordingProject => ({
   schemaVersion: STUDIO_PROJECT_SCHEMA_VERSION,
   id: "p1",
   name: "Shared",

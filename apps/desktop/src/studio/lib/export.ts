@@ -25,7 +25,7 @@ import { openFrameReader } from "@/studio/lib/frame-reader";
 import type { FrameReader } from "@/studio/lib/frame-reader/types";
 import { loadImage } from "@/studio/lib/media-element";
 import { exportCancel, exportFinish, exportStart } from "@/studio/lib/native";
-import type { CursorTrackFile, StudioProject } from "@/studio/types";
+import type { CursorTrackFile, RecordingProject } from "@/studio/types";
 
 export interface ExportProgressInfo {
   frame: number;
@@ -34,7 +34,7 @@ export interface ExportProgressInfo {
 }
 
 export interface ExportRequest {
-  project: StudioProject;
+  project: RecordingProject;
   /** Absolute path of the project folder. */
   projectDir: string;
   cursorTrack: CursorTrackFile | null;
@@ -65,7 +65,7 @@ const isAbsolutePath = (path: string): boolean =>
   path.startsWith("\\\\");
 
 const loadMedia = async (
-  project: StudioProject,
+  project: RecordingProject,
   projectDir: string,
   signal?: AbortSignal
 ): Promise<LoadedMedia> => {
@@ -105,7 +105,7 @@ const loadMedia = async (
 /** Reads the display, camera and background pictures of one output frame. */
 const readFrameSources = async (
   media: LoadedMedia,
-  sources: StudioProject["sources"],
+  sources: RecordingProject["sources"],
   sourceMs: number
 ): Promise<FrameSources> => {
   const display = await media.display.frameAt(

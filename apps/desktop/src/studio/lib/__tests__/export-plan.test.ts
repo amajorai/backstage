@@ -6,9 +6,15 @@ import {
   h264CodecCandidates,
   planExport,
 } from "@/studio/lib/export-plan";
-import { createDefaultEdit, type StudioProject } from "@/studio/types";
+import {
+  createDefaultEdit,
+  type RecordingProject,
+  type StudioProject,
+} from "@/studio/types";
 
-const project = (overrides: Partial<StudioProject> = {}): StudioProject => ({
+const project = (
+  overrides: Partial<RecordingProject> = {}
+): RecordingProject => ({
   schemaVersion: 1,
   id: "p",
   name: "Demo",
@@ -164,5 +170,13 @@ describe("audio edit list", () => {
     const list = buildAudioEditList(imported, resolve);
     expect(list).toHaveLength(1);
     expect(list[0].path).toBe("/proj/display.mp4");
+  });
+
+  test("a project without a recording still mixes its other audio", () => {
+    const { microphone } = project().sources;
+    const blank: StudioProject = { ...project(), sources: { microphone } };
+    const list = buildAudioEditList(blank, resolve);
+    expect(list).toHaveLength(1);
+    expect(list[0].path).toBe("/proj/mic.m4a");
   });
 });

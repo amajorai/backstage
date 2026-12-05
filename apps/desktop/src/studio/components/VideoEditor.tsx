@@ -20,6 +20,8 @@ import {
 } from "@/studio/stores/video-editor-store";
 import {
   type CursorTrackFile,
+  hasRecording,
+  type RecordingProject,
   type StudioProject,
   UnsupportedSchemaError,
 } from "@/studio/types";
@@ -36,7 +38,7 @@ export interface VideoEditorProps {
    */
   isVisible?: boolean;
   onClose: () => void;
-  onExport: (project: StudioProject) => void;
+  onExport: (project: RecordingProject) => void;
   /** Called with the editor store once the project is open, and null after. */
   onStoreChange?: (store: VideoEditorStore | null) => void;
 }
@@ -82,6 +84,17 @@ const loadCursorSafely = async (
 
 const openProject = async (projectDir: string): Promise<LoadState> => {
   const project = await loadProject(projectDir);
+  if (!hasRecording(project)) {
+    // A blank project (schema 3 "New video") has no recording, and this
+    // editor, its preview and the export all run on the recording.
+    return {
+      status: "failed",
+      kind: "newer-version",
+      title: "This video has no recording",
+      message:
+        "It was made as a new video from imported media, which this version of Backstage cannot edit yet. Update Backstage to open it. It was not changed.",
+    };
+  }
   const { display } = project.sources;
   if (!(await mediaExists(projectDir, display.path))) {
     return {

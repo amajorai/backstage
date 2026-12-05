@@ -29,12 +29,13 @@ export const speechTrackOf = (sources: StudioSources): SpeechTrack | null => {
   if (sources.microphone) {
     return { kind: "microphone", ...sources.microphone };
   }
-  if (sources.display.hasAudio) {
+  const { display } = sources;
+  if (display?.hasAudio) {
     return {
       kind: "display",
-      path: sources.display.path,
-      offsetMs: sources.display.offsetMs,
-      durationMs: sources.display.durationMs,
+      path: display.path,
+      offsetMs: display.offsetMs,
+      durationMs: display.durationMs,
     };
   }
   if (sources.systemAudio) {

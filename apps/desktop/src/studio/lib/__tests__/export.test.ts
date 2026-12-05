@@ -5,7 +5,7 @@ import {
 } from "@/studio/lib/__tests__/fake-video";
 import type { ExportProgressInfo } from "@/studio/lib/export";
 import type { ExportSettings } from "@/studio/lib/export-plan";
-import { createDefaultEdit, type StudioProject } from "@/studio/types";
+import { createDefaultEdit, type RecordingProject } from "@/studio/types";
 
 // bun's module mocks last for the whole run, and other test files replace
 // `invoke` (and `join`) without passing calls on to Tauri's IPC. These two
@@ -191,7 +191,7 @@ afterEach(() => {
  * speed, so the output is 1250 ms (38 frames at 30 fps). The camera starts
  * 500 ms into the recording and lasts one second.
  */
-const project = (): StudioProject => {
+const project = (): RecordingProject => {
   const edit = createDefaultEdit(2000);
   edit.clips = [
     { id: "a", sourceStart: 0, sourceEnd: 1000, speed: 1 },

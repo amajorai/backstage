@@ -20,6 +20,7 @@
 // - `types/defaults.ts`   limits, defaults, fresh and blank projects
 // - `types/migrations.ts` the read pipeline (v1 to v2 to v3)
 
+// biome-ignore lint/performance/noBarrelFile: keeps the 85 existing `@/studio/types` imports working after the split; every module here is needed by the data model.
 export * from "@/studio/types/defaults";
 export * from "@/studio/types/edit";
 export * from "@/studio/types/media";

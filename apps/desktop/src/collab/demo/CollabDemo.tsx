@@ -16,13 +16,13 @@ import {
   VideoEditorProvider,
   type VideoEditorState,
 } from "@/studio/stores/video-editor-store";
-import type { StudioProject } from "@/studio/types";
+import type { RecordingProject } from "@/studio/types";
 
 export interface CollabDemoProps {
   /** The editor the demo starts from; read once. */
   source: VideoEditorState;
   onClose: () => void;
-  onExport: (project: StudioProject) => void;
+  onExport: (project: RecordingProject) => void;
 }
 
 export const CollabDemo = ({ source, onClose, onExport }: CollabDemoProps) => {

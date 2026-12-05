@@ -81,8 +81,9 @@ export const recordingItemFromProject = (
     createdAt,
     updatedAt: toEpochMs(project.updatedAt, createdAt),
     durationMs: Math.max(0, Math.round(outputDuration(project.edit.clips))),
-    width: finiteOr(display.width, 0),
-    height: finiteOr(display.height, 0),
+    // A blank project has no recording, so no picture size of its own.
+    width: finiteOr(display?.width, 0),
+    height: finiteOr(display?.height, 0),
     posterPath: extras.posterPath ?? null,
     deletedAt: extras.deletedAt ?? null,
   };

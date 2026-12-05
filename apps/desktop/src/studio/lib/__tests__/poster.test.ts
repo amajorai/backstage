@@ -119,4 +119,14 @@ describe("posterPlan", () => {
     });
     expect(plan).toBeNull();
   });
+
+  test("is null for a blank project, which has no recording", () => {
+    const blank: StudioProject = { ...projectStartingAt(0), sources: {} };
+    const plan = posterPlan(blank, {
+      durationMs: 10_000,
+      width: 1920,
+      height: 1080,
+    });
+    expect(plan).toBeNull();
+  });
 });

@@ -9,11 +9,11 @@ import type { AiContext } from "@/studio/ai/actions";
 import type { PcmAudio } from "@/studio/ai/audio-source";
 import { outputDuration } from "@/studio/lib/timeline";
 import { createVideoEditorStore } from "@/studio/stores/video-editor-store";
-import { createDefaultEdit, type StudioProject } from "@/studio/types";
+import { createDefaultEdit, type RecordingProject } from "@/studio/types";
 
 const FRAME_MS = 32;
 
-const project = (): StudioProject => ({
+const project = (): RecordingProject => ({
   schemaVersion: 2,
   id: "rec-1",
   name: "Demo",

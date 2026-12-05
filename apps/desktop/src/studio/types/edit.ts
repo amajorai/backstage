@@ -1,6 +1,10 @@
 // Edit settings and the project file. Re-exported by `@/studio/types`.
 
-import type { MediaAsset, StudioSources } from "@/studio/types/media";
+import type {
+  MediaAsset,
+  StudioSources,
+  VideoTrackSource,
+} from "@/studio/types/media";
 import type { Clip, Track, TrackFlags } from "@/studio/types/timeline";
 
 export type ZoomFocus =
@@ -202,3 +206,17 @@ export interface StudioProject {
    */
   transcripts?: Transcript[];
 }
+
+/**
+ * A project with a recording: every v1 and v2 project, and every schema 3
+ * project except a blank one. The video editor, the preview and the export
+ * are built on the recording's picture and clock, so they take only these;
+ * `hasRecording` tells them apart.
+ */
+export interface RecordingProject extends StudioProject {
+  sources: StudioSources & { display: VideoTrackSource };
+}
+
+export const hasRecording = (
+  project: StudioProject
+): project is RecordingProject => project.sources.display !== undefined;

@@ -33,13 +33,10 @@ const V1_PROJECT = {
 };
 
 describe("project schema v2 (local AI)", () => {
-  test("the current version is 2", () => {
-    expect(STUDIO_PROJECT_SCHEMA_VERSION).toBe(2);
-  });
-
   test("a v1 project gains an empty transcript list and default captions, nothing is lost", () => {
     const project = migrateStudioProject(structuredClone(V1_PROJECT));
-    expect(project.schemaVersion).toBe(2);
+    // Read on through every later migration (v3: see schema-v3.test.ts).
+    expect(project.schemaVersion).toBe(STUDIO_PROJECT_SCHEMA_VERSION);
     expect(project.transcripts).toEqual([]);
     expect(project.edit.captions).toEqual(DEFAULT_CAPTION_SETTINGS);
     expect(project.edit.clips).toEqual(V1_PROJECT.edit.clips);
@@ -99,9 +96,12 @@ describe("project schema v2 (local AI)", () => {
     expect(project.transcripts).toEqual([]);
   });
 
-  test("a v3 project from a newer app is refused, so it is never saved back without its fields", () => {
+  test("a project from a newer app is refused, so it is never saved back without its fields", () => {
     expect(() =>
-      migrateStudioProject({ ...structuredClone(V1_PROJECT), schemaVersion: 3 })
+      migrateStudioProject({
+        ...structuredClone(V1_PROJECT),
+        schemaVersion: STUDIO_PROJECT_SCHEMA_VERSION + 1,
+      })
     ).toThrow(UnsupportedSchemaError);
   });
 });
