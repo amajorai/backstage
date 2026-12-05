@@ -144,8 +144,9 @@ fn run_acp_prompt(
     }
 
     // On failure, fold in the last few lines of the agent's stderr so the user
-    // sees the real cause instead of just a bare timeout.
-    result.map_err(|e| {
+    // sees the real cause instead of just a bare timeout. A key the agent
+    // printed is hidden before the text leaves Rust (`acp_secrets`).
+    crate::acp_secrets::scrub(&env_vars, result.map_err(|e| {
         let captured = stderr_buf
             .lock()
             .map(|s| s.trim().to_string())
@@ -157,7 +158,7 @@ fn run_acp_prompt(
             tail.reverse();
             format!("{e}\n\nAgent stderr:\n{}", tail.join("\n"))
         }
-    })
+    }))
 }
 
 /// Resolve an agent command to something the OS can actually spawn.

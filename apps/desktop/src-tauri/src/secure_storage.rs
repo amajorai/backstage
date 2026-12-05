@@ -161,8 +161,8 @@ impl SecureStorageManager {
     /// * `Ok(())` if storage succeeds
     /// * `Err(SecureStorageError)` if storage fails
     pub fn store(&self, key: &str, data: &str) -> SecureStorageResult<()> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -192,8 +192,8 @@ impl SecureStorageManager {
     /// * `Ok(Option<String>)` with decrypted data or None if not found
     /// * `Err(SecureStorageError)` if retrieval fails
     pub fn retrieve(&self, key: &str) -> SecureStorageResult<Option<String>> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -229,8 +229,8 @@ impl SecureStorageManager {
     /// * `Ok(bool)` indicating whether data was removed
     /// * `Err(SecureStorageError)` if removal fails
     pub fn remove(&self, key: &str) -> SecureStorageResult<bool> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -255,8 +255,8 @@ impl SecureStorageManager {
     /// * `Ok(bool)` indicating whether the key exists
     /// * `Err(SecureStorageError)` if check fails
     pub fn exists(&self, key: &str) -> SecureStorageResult<bool> {
-        // Validate key
-        if key.is_empty() || key.len() > 255 {
+        // The name becomes a file name: only the fixed alphabet may reach the disk.
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -347,9 +347,8 @@ pub async fn secure_storage_store(
     key: String,
     value: String,
 ) -> Result<(), String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
         .map_err(|e| format!("Invalid storage value: {}", e))?;
@@ -365,9 +364,8 @@ pub async fn secure_storage_retrieve(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<Option<String>, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -380,9 +378,8 @@ pub async fn secure_storage_remove_encrypted(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<bool, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -395,9 +392,8 @@ pub async fn secure_storage_exists(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<bool, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -419,9 +415,8 @@ pub async fn secure_storage_store_batch(
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
 
     for (key, value) in items {
-        // SECURITY: Validate each item
-        crate::security::validate_user_input(&key, "storage key", 255)
-            .map_err(|e| format!("Invalid storage key '{}': {}", key, e))?;
+        // SECURITY: Validate each item. The name becomes a file name.
+        crate::secure_entry::check_window_name(&key)?;
 
         crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
             .map_err(|e| format!("Invalid storage value for key '{}': {}", key, e))?;
@@ -450,9 +445,8 @@ pub async fn secure_storage_retrieve_batch(
     let mut results = std::collections::HashMap::new();
 
     for key in keys {
-        // SECURITY: Validate each key
-        crate::security::validate_user_input(&key, "storage key", 255)
-            .map_err(|e| format!("Invalid storage key '{}': {}", key, e))?;
+        // SECURITY: Validate each key. The name becomes a file name.
+        crate::secure_entry::check_window_name(&key)?;
 
         let value = storage
             .retrieve(&key)
@@ -480,4 +474,59 @@ pub async fn secure_storage_clear_all(_app_handle: tauri::AppHandle) -> Result<(
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
 
     storage.clear_all().map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod entry_name_tests {
+    use super::*;
+
+    /// A manager with a fixed key, so the test needs no credential vault.
+    fn manager(storage_dir: PathBuf) -> SecureStorageManager {
+        #[allow(deprecated)]
+        let master_key = *Key::<Aes256Gcm>::from_slice(&[7u8; 32]);
+        SecureStorageManager {
+            master_key,
+            storage_dir,
+        }
+    }
+
+    #[test]
+    fn an_entry_with_a_valid_name_is_stored_read_and_removed() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = manager(root.path().to_path_buf());
+        storage.store("gemini_api_key", "value").unwrap();
+        assert!(root.path().join("gemini_api_key.enc").is_file());
+        assert!(storage.exists("gemini_api_key").unwrap());
+        assert_eq!(
+            storage.retrieve("gemini_api_key").unwrap().as_deref(),
+            Some("value")
+        );
+        assert_eq!(storage.retrieve("never_stored").unwrap(), None);
+        assert!(storage.remove("gemini_api_key").unwrap());
+        assert!(!storage.exists("gemini_api_key").unwrap());
+    }
+
+    #[test]
+    fn a_name_that_leaves_the_storage_folder_is_refused_and_touches_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let storage_dir = root.path().join("secure_storage");
+        fs::create_dir_all(&storage_dir).unwrap();
+        let storage = manager(storage_dir.clone());
+
+        // A real entry file one folder up: readable with this key, so before
+        // the name check `retrieve("../outside")` returned its value.
+        storage.store("inside", "value").unwrap();
+        let outside = root.path().join("outside.enc");
+        fs::copy(storage_dir.join("inside.enc"), &outside).unwrap();
+        let before = fs::read(&outside).unwrap();
+
+        for name in ["../outside", "..\\outside", "./../outside", "sub/../../outside"] {
+            assert!(storage.store(name, "replaced").is_err(), "{name:?}");
+            assert!(storage.retrieve(name).is_err(), "{name:?}");
+            assert!(storage.exists(name).is_err(), "{name:?}");
+            assert!(storage.remove(name).is_err(), "{name:?}");
+        }
+        assert_eq!(fs::read(&outside).unwrap(), before);
+        assert_eq!(storage.list_keys().unwrap(), vec!["inside".to_string()]);
+    }
 }
