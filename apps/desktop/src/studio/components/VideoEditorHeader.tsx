@@ -1,8 +1,9 @@
 import { Button } from "@repo/ui/button";
-import { ArrowLeft, Download, Redo2, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Redo2, Undo2, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { TitleBar } from "@/components/TitleBar";
 import * as sounds from "@/lib/sounds";
+import { CollabPeers } from "@/studio/components/CollabPeers";
 import { SaveIndicator } from "@/studio/components/SaveIndicator";
 import {
   useVideoEditor,
@@ -13,11 +14,14 @@ import type { StudioProject } from "@/studio/types";
 interface VideoEditorHeaderProps {
   onClose: () => void;
   onExport: (project: StudioProject) => void;
+  /** Opens the session demo (dev builds with the collaboration switch on). */
+  onOpenDemo?: () => void;
 }
 
 export const VideoEditorHeader = ({
   onClose,
   onExport,
+  onOpenDemo,
 }: VideoEditorHeaderProps) => {
   const store = useVideoEditorStore();
   const name = useVideoEditor((state) => state.project.name);
@@ -40,6 +44,22 @@ export const VideoEditorHeader = ({
     <TitleBar
       actions={
         <div className="flex items-center gap-1">
+          <CollabPeers />
+          {onOpenDemo && (
+            <Button
+              className="mr-1"
+              onClick={() => {
+                sounds.click();
+                onOpenDemo();
+              }}
+              size="sm"
+              title="Two editors of this recording on one in-memory network"
+              variant="ghost"
+            >
+              <Users />
+              Session demo
+            </Button>
+          )}
           <Button
             aria-label={undoLabel ? `Undo ${undoLabel}` : "Undo"}
             disabled={!canUndo}

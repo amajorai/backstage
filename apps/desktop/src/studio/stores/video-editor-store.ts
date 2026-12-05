@@ -19,6 +19,7 @@ import {
 } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
 import type { RemotePeer } from "@/collab/presence";
+import type { PeerIdentity } from "@/collab/protocol";
 import type { SessionStatus } from "@/collab/session";
 import { replaceTranscript } from "@/studio/ai/transcript";
 import { type CursorSampler, createCursorSampler } from "@/studio/lib/cursor";
@@ -76,6 +77,8 @@ export interface EditorMediaUrls {
 export interface EditorCollabView {
   role: "host" | "guest";
   status: SessionStatus;
+  /** This user (peer id and how the others see them). */
+  self: { peerId: string; user: PeerIdentity };
   /** The other people in the session, with their presence. */
   peers: readonly RemotePeer[];
   /** Why the session failed (an incompatible app version), or null. */

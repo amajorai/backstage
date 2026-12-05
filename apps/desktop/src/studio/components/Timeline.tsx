@@ -9,6 +9,7 @@ import {
 import { AiMarksOverlay } from "@/studio/components/AiMarksOverlay";
 import { ClipTrack } from "@/studio/components/ClipTrack";
 import { Playhead } from "@/studio/components/Playhead";
+import { RemotePlayheads } from "@/studio/components/RemotePlayheads";
 import { TimeRuler } from "@/studio/components/TimeRuler";
 import { Transport } from "@/studio/components/Transport";
 import {
@@ -286,6 +287,7 @@ export const Timeline = () => {
                 ref={hoverLabelRef}
               />
             </div>
+            <RemotePlayheads pxPerSecond={pxPerSecond} />
             <Playhead pxPerSecond={pxPerSecond} />
           </div>
         </div>

@@ -103,6 +103,7 @@ export const startVideoEditorCollab = (
   const view = (): EditorCollabView => ({
     role: options.role,
     status: session.status,
+    self: { peerId: session.peerId, user: options.user },
     peers: session.peers,
     error: session.error?.message ?? null,
   });
