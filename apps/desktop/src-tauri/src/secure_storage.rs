@@ -162,7 +162,7 @@ impl SecureStorageManager {
     /// * `Err(SecureStorageError)` if storage fails
     pub fn store(&self, key: &str, data: &str) -> SecureStorageResult<()> {
         // Validate key
-        if key.is_empty() || key.len() > 255 {
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -193,7 +193,7 @@ impl SecureStorageManager {
     /// * `Err(SecureStorageError)` if retrieval fails
     pub fn retrieve(&self, key: &str) -> SecureStorageResult<Option<String>> {
         // Validate key
-        if key.is_empty() || key.len() > 255 {
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -230,7 +230,7 @@ impl SecureStorageManager {
     /// * `Err(SecureStorageError)` if removal fails
     pub fn remove(&self, key: &str) -> SecureStorageResult<bool> {
         // Validate key
-        if key.is_empty() || key.len() > 255 {
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -256,7 +256,7 @@ impl SecureStorageManager {
     /// * `Err(SecureStorageError)` if check fails
     pub fn exists(&self, key: &str) -> SecureStorageResult<bool> {
         // Validate key
-        if key.is_empty() || key.len() > 255 {
+        if !crate::secure_entry::is_valid_name(key) {
             return Err(SecureStorageError::InvalidFormat(
                 "Invalid storage key".to_string(),
             ));
@@ -347,12 +347,12 @@ pub async fn secure_storage_store(
     key: String,
     value: String,
 ) -> Result<(), String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name, and reserved entries are not the window's.
+    crate::secure_entry::check_window_name(&key)?;
 
     crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
         .map_err(|e| format!("Invalid storage value: {}", e))?;
+    crate::secure_entry::check_window_value(&value)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -365,9 +365,8 @@ pub async fn secure_storage_retrieve(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<Option<String>, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name, and reserved entries are not the window's.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -380,9 +379,8 @@ pub async fn secure_storage_remove_encrypted(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<bool, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name, and reserved entries are not the window's.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -395,9 +393,8 @@ pub async fn secure_storage_exists(
     _app_handle: tauri::AppHandle,
     key: String,
 ) -> Result<bool, String> {
-    // SECURITY: Validate input parameters
-    crate::security::validate_user_input(&key, "storage key", 255)
-        .map_err(|e| format!("Invalid storage key: {}", e))?;
+    // SECURITY: the name becomes a file name, and reserved entries are not the window's.
+    crate::secure_entry::check_window_name(&key)?;
 
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
@@ -420,8 +417,8 @@ pub async fn secure_storage_store_batch(
 
     for (key, value) in items {
         // SECURITY: Validate each item
-        crate::security::validate_user_input(&key, "storage key", 255)
-            .map_err(|e| format!("Invalid storage key '{}': {}", key, e))?;
+        crate::secure_entry::check_window_name(&key)?;
+        crate::secure_entry::check_window_value(&value)?;
 
         crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
             .map_err(|e| format!("Invalid storage value for key '{}': {}", key, e))?;
@@ -451,8 +448,7 @@ pub async fn secure_storage_retrieve_batch(
 
     for key in keys {
         // SECURITY: Validate each key
-        crate::security::validate_user_input(&key, "storage key", 255)
-            .map_err(|e| format!("Invalid storage key '{}': {}", key, e))?;
+        crate::secure_entry::check_window_name(&key)?;
 
         let value = storage
             .retrieve(&key)

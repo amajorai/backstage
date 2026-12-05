@@ -18,7 +18,12 @@ pub mod studio;
 pub mod tools;
 pub mod upscale;
 mod upscaler_integrity;
+mod acp_secrets;
+mod agent_in_app;
 mod logo_fetch;
+pub mod provider_http;
+mod secure_entry;
+mod secure_storage_status;
 pub mod youtube_oauth;
 
 #[tauri::command]
@@ -98,8 +103,9 @@ pub fn run() {
             let app_name = app.package_info().name.clone();
 
             data_migration::migrate_app_data_to(&app_data_dir).map_err(std::io::Error::other)?;
-            secure_storage::init_secure_storage(&app_name, &app_data_dir)
-                .expect("Failed to initialize secure storage");
+            // Never a panic: without a key store the app starts with secure
+            // storage off and tells the user (`secure_storage_status`).
+            secure_storage_status::start(&app_name, &app_data_dir);
 
             // Initialize Embedding DB (sqlite-vec)
             let embedding_conn = embeddings::init_embedding_db(&app_data_dir)
@@ -130,6 +136,9 @@ pub fn run() {
             // The tool registry that every agent surface calls into.
             app.manage(tools::ToolsState::new());
 
+            // AI provider requests in flight (`provider_http_*`).
+            app.manage(provider_http::ProviderHttpState::new());
+
             // Studio (recording, media tools, export): one state for all
             // `studio_*` commands. Nothing runs until a command asks for it.
             app.manage(studio::StudioState::new());
@@ -147,6 +156,13 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             acp::acp_prompt,
             tools::agent_tool_result,
+            agent_in_app::agent_tool_call_in_app,
+            provider_http::provider_http_send,
+            provider_http::provider_http_read,
+            provider_http::provider_http_cancel,
+            provider_http::custom_endpoint::provider_http_custom_endpoint,
+            provider_http::custom_endpoint::provider_http_allow_custom_endpoint,
+            provider_http::custom_endpoint::provider_http_forget_custom_endpoint,
             tools::agent_tools_set_domains,
             tools::agent_tools_list,
             tools::permissions::agent_permission_respond,
@@ -170,6 +186,7 @@ pub fn run() {
             secure_storage::secure_storage_retrieve_batch,
             secure_storage::secure_storage_list_keys,
             secure_storage::secure_storage_clear_all,
+            secure_storage_status::secure_storage_status,
             embeddings::store_embedding,
             embeddings::mark_embedding_failed,
             embeddings::delete_embedding,
@@ -256,6 +273,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {
+            // The event loop runs: a startup warning can be shown now.
+            if let tauri::RunEvent::Ready = event {
+                secure_storage_status::warn_if_unavailable(app_handle);
+            }
             // App exit: stop a running recording properly and kill export
             // jobs, so no ffmpeg process outlives Backstage.
             if let tauri::RunEvent::Exit = event {
