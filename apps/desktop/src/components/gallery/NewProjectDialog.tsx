@@ -7,18 +7,9 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
-import {
-  BookOpen,
-  Briefcase,
-  Camera,
-  Crop,
-  Globe,
-  MessageSquare,
-  Monitor,
-  PlayCircle,
-  Smartphone,
-} from "lucide-react";
+import { Crop } from "lucide-react";
 import { useState } from "react";
+import { BrandLogo, type BrandName } from "@/components/brand-logo";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 
@@ -28,13 +19,21 @@ export interface NewProjectDialogProps {
   onCreate: (width: number, height: number, name: string) => void;
 }
 
-const PRESETS = [
+// Platform presets show that platform's logo, from svgl, inside the frame.
+const PRESETS: {
+  brand: BrandName | null;
+  description: string;
+  height: number;
+  id: string;
+  label: string;
+  width: number;
+}[] = [
   {
     id: "yt-thumbnail",
     label: "YouTube Thumbnail",
     width: 1280,
     height: 720,
-    icon: PlayCircle,
+    brand: "youtube",
     description: "16:9 • 1280×720",
   },
   {
@@ -42,7 +41,7 @@ const PRESETS = [
     label: "YouTube Channel Art",
     width: 2560,
     height: 1440,
-    icon: PlayCircle,
+    brand: "youtube",
     description: "16:9 • 2560×1440",
   },
   {
@@ -50,7 +49,7 @@ const PRESETS = [
     label: "Instagram Feed",
     width: 1080,
     height: 1080,
-    icon: Camera,
+    brand: "instagram",
     description: "1:1 • 1080×1080",
   },
   {
@@ -58,7 +57,7 @@ const PRESETS = [
     label: "Story / Reels / TikTok",
     width: 1080,
     height: 1920,
-    icon: Smartphone,
+    brand: "tiktok",
     description: "9:16 • 1080×1920",
   },
   {
@@ -66,7 +65,7 @@ const PRESETS = [
     label: "Twitter / X Post",
     width: 1200,
     height: 675,
-    icon: MessageSquare,
+    brand: "x",
     description: "16:9 • 1200×675",
   },
   {
@@ -74,7 +73,7 @@ const PRESETS = [
     label: "LinkedIn Post",
     width: 1200,
     height: 627,
-    icon: Briefcase,
+    brand: "linkedin",
     description: "~16:9 • 1200×627",
   },
   {
@@ -82,7 +81,7 @@ const PRESETS = [
     label: "Facebook Post",
     width: 1200,
     height: 630,
-    icon: Globe,
+    brand: "facebook",
     description: "~16:9 • 1200×630",
   },
   {
@@ -90,7 +89,7 @@ const PRESETS = [
     label: "Pinterest Pin",
     width: 1000,
     height: 1500,
-    icon: BookOpen,
+    brand: "pinterest",
     description: "2:3 • 1000×1500",
   },
   {
@@ -98,7 +97,7 @@ const PRESETS = [
     label: "Presentation",
     width: 1920,
     height: 1080,
-    icon: Monitor,
+    brand: null,
     description: "16:9 • 1920×1080",
   },
   {
@@ -106,7 +105,7 @@ const PRESETS = [
     label: "4K / Wallpaper",
     width: 3840,
     height: 2160,
-    icon: Monitor,
+    brand: null,
     description: "16:9 • 3840×2160",
   },
   {
@@ -114,7 +113,7 @@ const PRESETS = [
     label: "Instagram Portrait",
     width: 1080,
     height: 1350,
-    icon: Camera,
+    brand: "instagram",
     description: "4:5 • 1080×1350",
   },
 ];
@@ -133,9 +132,9 @@ export function NewProjectDialog({
 
   const getAspectRatioStyle = (width: number, height: number) => {
     const ratio = width / height;
-    // Fit within a 48x48 box
-    let w = 48;
-    let h = 48;
+    // Fit within a 56x56 box, so wide frames still hold the logo tile
+    let w = 56;
+    let h = 56;
     if (ratio > 1) {
       h = w / ratio;
     } else {
@@ -192,9 +191,16 @@ export function NewProjectDialog({
               >
                 <div className="flex flex-1 items-center justify-center py-2">
                   <div
-                    className="rounded-sm border-2 border-primary/20 bg-primary/10 transition-colors group-hover:border-primary/40"
+                    className="flex items-center justify-center rounded-sm border-2 border-primary/20 bg-primary/10 transition-colors group-hover:border-primary/40"
                     style={getAspectRatioStyle(preset.width, preset.height)}
-                  />
+                  >
+                    {preset.brand && (
+                      <BrandLogo
+                        className="size-6 rounded-md"
+                        name={preset.brand}
+                      />
+                    )}
+                  </div>
                 </div>
                 <div>
                   <div className="font-medium text-sm">{preset.label}</div>

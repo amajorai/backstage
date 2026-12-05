@@ -22,6 +22,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { AiMockup } from "@/components/onboarding/AiMockup";
 import { EditorMockup } from "@/components/onboarding/EditorMockup";
 import { ExploreMockup } from "@/components/onboarding/ExploreMockup";
@@ -34,6 +35,7 @@ import {
 import { useBriaModels } from "@/hooks/use-bria-models";
 import { getGeminiApiKey, setGeminiApiKey } from "@/lib/gemini-store";
 import { getHfToken, setHfToken } from "@/lib/hf-store";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { getYoutubeApiKey, setYoutubeApiKey } from "@/lib/youtube-store";
 import {
@@ -318,7 +320,9 @@ function GeminiKeyStep() {
           className="h-14 flex-1 text-lg"
           onChange={(e) => setGeminiKeyValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") save();
+            if (e.key === "Enter" && !isComposing(e)) {
+              save();
+            }
           }}
           placeholder="Gemini API key"
           type="password"
@@ -534,7 +538,9 @@ function YoutubeKeyStep() {
           className="h-14 flex-1 text-lg"
           onChange={(e) => setYoutubeKeyValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") save();
+            if (e.key === "Enter" && !isComposing(e)) {
+              save();
+            }
           }}
           placeholder="YouTube API key"
           type="password"
@@ -674,10 +680,10 @@ function BgRemovalStep() {
             >
               {bria.v1.error ??
                 (briaStatus === null
-                ? "Checking..."
-                : briaStatus.exists
-                  ? `Downloaded (${(briaStatus.size_bytes / 1024 / 1024).toFixed(0)} MB)`
-                  : "Not downloaded yet (~176 MB)")}
+                  ? "Checking..."
+                  : briaStatus.exists
+                    ? `Downloaded (${(briaStatus.size_bytes / 1024 / 1024).toFixed(0)} MB)`
+                    : "Not downloaded yet (~176 MB)")}
             </p>
           </div>
           {!briaStatus?.exists && (
@@ -744,7 +750,9 @@ function BgRemovalStep() {
                   className="h-8 w-36 text-sm"
                   onChange={(e) => setHfTokenValue(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSaveHfToken();
+                    if (e.key === "Enter" && !isComposing(e)) {
+                      handleSaveHfToken();
+                    }
                   }}
                   placeholder="hf_…"
                   type="password"
@@ -771,10 +779,10 @@ function BgRemovalStep() {
               >
                 {bria.v2.error ??
                   (briaV2Status === null
-                  ? "Checking..."
-                  : briaV2Status.exists
-                    ? `Downloaded (${(briaV2Status.size_bytes / 1024 / 1024).toFixed(0)} MB)`
-                    : "Not downloaded yet (~890 MB)")}
+                    ? "Checking..."
+                    : briaV2Status.exists
+                      ? `Downloaded (${(briaV2Status.size_bytes / 1024 / 1024).toFixed(0)} MB)`
+                      : "Not downloaded yet (~890 MB)")}
               </p>
             </div>
             {!briaV2Status?.exists && (
@@ -1262,6 +1270,14 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
               <div
                 style={{ animation: "fade-slide-up 0.38s ease-out 0ms both" }}
               >
+                {/* The two steps that ask for another service's key show
+                    that service's logo. */}
+                {isGeminiStep || isYoutubeStep ? (
+                  <BrandLogo
+                    className="mb-4 size-11 rounded-xl"
+                    name={isGeminiStep ? "gemini" : "youtube"}
+                  />
+                ) : null}
                 {/* The first screen gets a real headline; later steps keep the
                     quieter title-and-continuation pair. */}
                 <h1

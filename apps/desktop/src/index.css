@@ -226,26 +226,50 @@
   app-region: no-drag;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Scrollbar: thin, on a transparent track. The thumb follows the theme: a
+   hard-coded white thumb vanished in light mode. In the base layer so the
+   scrollbar-none and [scrollbar-width:*] utilities still win. */
+@layer base {
+  * {
+    --scrollbar-thumb: color-mix(in oklch, var(--foreground) 16%, transparent);
+    --scrollbar-thumb-hover: color-mix(
+      in oklch,
+      var(--foreground) 28%,
+      transparent
+    );
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+/* WebKit without scrollbar-color (Safari before 26.2, older macOS). */
+@supports not (scrollbar-color: auto) {
+  /* thin would switch the ::-webkit-scrollbar styling off */
+  @layer base {
+    * {
+      scrollbar-width: auto;
+    }
+  }
 
-/* Follows the theme: a hard-coded white thumb vanished in light mode. */
-::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--foreground) 16%, transparent);
-  border-radius: 3px;
-}
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, var(--foreground) 28%, transparent);
-}
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-::-webkit-scrollbar-corner {
-  background: transparent;
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }

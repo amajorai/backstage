@@ -95,7 +95,7 @@ export function TitleBar({
                 >
                   <BackstageMark
                     className={cn(
-                      "text-foreground transition-opacity hover:opacity-80 active:opacity-60",
+                      "transition-opacity hover:opacity-85 active:opacity-60",
                       bounceKey > 0 && "logo-bounce"
                     )}
                     key={bounceKey}
