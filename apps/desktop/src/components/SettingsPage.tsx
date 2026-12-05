@@ -53,6 +53,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { sileo } from "sileo";
+import { agentBrand, BrandLogo } from "@/components/brand-logo";
+import { CaptureSettings } from "@/components/settings/CaptureSettings";
 import { LocalAiSettings } from "@/components/settings/LocalAiSettings";
 import { McpBridgeSettings } from "@/components/settings/McpBridgeSettings";
 import {
@@ -96,6 +98,7 @@ import {
   getFailureReasons,
   resetFailedEmbeddings,
 } from "@/lib/semantic-search";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { getOAuthCredentials } from "@/lib/youtube-oauth";
 import {
@@ -246,11 +249,14 @@ interface SettingRowProps {
   title: React.ReactNode;
   description?: React.ReactNode;
   children: React.ReactNode;
+  /** A logo shown before the title, for rows about another company's service. */
+  icon?: React.ReactNode;
 }
 
-function SettingRow({ title, description, children }: SettingRowProps) {
+function SettingRow({ title, description, children, icon }: SettingRowProps) {
   return (
     <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
+      {icon ? <div className="mr-3 shrink-0">{icon}</div> : null}
       <div className="flex-1 pr-4">
         <p className="font-medium text-sm">{title}</p>
         {description && (
@@ -373,6 +379,7 @@ function GeminiKeySection({ hasKey, onKeyChange }: GeminiKeySectionProps) {
       <div>
         <SettingRow
           description="Required for AI image generation."
+          icon={<BrandLogo name="gemini" />}
           title="Gemini"
         >
           {hasKey ? (
@@ -394,7 +401,9 @@ function GeminiKeySection({ hasKey, onKeyChange }: GeminiKeySectionProps) {
                 id="gemini-api-key"
                 onChange={(e) => setApiKey(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSave();
+                  if (e.key === "Enter" && !isComposing(e)) {
+                    handleSave();
+                  }
                 }}
                 placeholder="Enter your API key"
                 type="password"
@@ -525,6 +534,7 @@ function ExploreSettings() {
                 ? "Channel connected."
                 : "Required to upload thumbnails and view your channel analytics."
             }
+            icon={<BrandLogo name="google" />}
             title="Google OAuth"
           >
             {isConnecting ? (
@@ -619,6 +629,7 @@ function ExploreSettings() {
         <div>
           <SettingRow
             description="Required for the Discovery page."
+            icon={<BrandLogo name="youtube" />}
             title="YouTube"
           >
             {hasYoutubeKey ? (
@@ -640,7 +651,9 @@ function ExploreSettings() {
                   id="youtube-api-key"
                   onChange={(e) => setYoutubeKey(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSave();
+                    if (e.key === "Enter" && !isComposing(e)) {
+                      handleSave();
+                    }
                   }}
                   placeholder="Enter your API key"
                   type="password"
@@ -768,6 +781,7 @@ function GeneralSettings() {
       <h2 className="pl-2 font-semibold text-lg">General</h2>
       <AppearanceSettings />
       <SoundsSettings />
+      <CaptureSettings />
       <OnboardingSettings />
       <BillingSettings />
       <ExperimentalSettings />
@@ -1471,7 +1485,6 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
     setBgRemovalGeminiAutoRemove,
   } = useAppSettingsStore();
 
-
   // HuggingFace token (for gated models like RMBG-2.0)
   const [hfToken, setHfTokenState] = useState("");
   const [hfTokenSaved, setHfTokenSaved] = useState(false);
@@ -1702,7 +1715,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
                           className="w-52"
                           onChange={(e) => setHfTokenState(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") handleSaveHfToken();
+                            if (e.key === "Enter" && !isComposing(e)) {
+                              handleSaveHfToken();
+                            }
                           }}
                           placeholder="hf_…"
                           type="password"
@@ -2466,7 +2481,7 @@ function BillingSettings() {
               ? validatedData?.customerEmail
                 ? `${validatedData.customerEmail} · To transfer to another device, deactivate here first and reactivate via the portal.`
                 : "To transfer to another device, deactivate here first and reactivate via the portal."
-              : "Not activated. The app is free to use. Activate a license to export your thumbnails."
+              : 'Not activated. Every feature is free, exports included. Free exports carry a small "Made with Backstage" badge; activate a license to remove it.'
           }
           title="License"
         >
@@ -3115,9 +3130,16 @@ function AgentSettings() {
                 <SelectValue placeholder="Choose a preset or start from scratch…" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="custom">Custom</SelectItem>
+                <SelectItem value="custom">
+                  <BrandLogo className="size-5 rounded-md" name={null} />
+                  Custom
+                </SelectItem>
                 {AGENT_PRESETS.map((p) => (
                   <SelectItem key={p.name} value={p.name}>
+                    <BrandLogo
+                      className="size-5 rounded-md"
+                      name={agentBrand(p)}
+                    />
                     {p.name}
                   </SelectItem>
                 ))}
@@ -3208,7 +3230,8 @@ function AgentSettings() {
               className="flex items-center justify-between px-4 py-3"
               key={agent.id}
             >
-              <div className="min-w-0">
+              <BrandLogo className="mr-3" name={agentBrand(agent)} />
+              <div className="min-w-0 flex-1">
                 <p className="font-medium text-sm">{agent.name}</p>
                 <p className="truncate text-muted-foreground text-xs">
                   {agent.command} {agent.args.join(" ")}
