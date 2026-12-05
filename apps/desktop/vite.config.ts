@@ -29,7 +29,16 @@ export default defineConfig({
     ],
     esbuildOptions: { target: "esnext" },
   },
-  build: { target: "esnext" },
+  build: {
+    target: "esnext",
+    rollupOptions: {
+      // The capture toolbar and overlay windows load their own small page.
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        capture: path.resolve(__dirname, "capture.html"),
+      },
+    },
+  },
   clearScreen: false,
   server: {
     port: 1420,

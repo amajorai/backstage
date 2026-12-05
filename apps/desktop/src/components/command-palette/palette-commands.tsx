@@ -7,6 +7,7 @@ import {
   MonitorIcon,
   MoonIcon,
   PlusIcon,
+  ScreenShareIcon,
   SettingsIcon,
   SparklesIcon,
   SunIcon,
@@ -15,6 +16,7 @@ import {
   VideoIcon,
 } from "lucide-react";
 import type { AppTheme } from "@/stores/use-app-settings-store";
+import { captureShortcutLabelNow } from "@/studio/capture-bridge/capture-settings-store";
 import {
   isMacPlatform,
   recorderHotkeyLabels,
@@ -41,6 +43,8 @@ export type PaletteActions = {
   onNewRecording?: () => void;
   /** Imports a video file into a new video project. */
   onImportVideo?: () => void;
+  /** Shows or hides the capture toolbar. */
+  onCaptureToolbar?: () => void;
 };
 
 /** Plays the click sound, closes the palette, then runs fn. */
@@ -104,6 +108,13 @@ const ACTIONS: (CommandSpec & { handler: ActionHandler })[] = [
     label: "Import Video to Edit",
     icon: <FileVideoIcon />,
     keywords: ["import", "video", "edit", "open", "file"],
+  },
+  {
+    handler: "onCaptureToolbar",
+    value: "capture-toolbar",
+    label: "Capture Toolbar",
+    icon: <ScreenShareIcon />,
+    keywords: ["capture", "toolbar", "screenshot", "screen", "record", "snip"],
   },
   {
     handler: "onNewProject",
@@ -176,10 +187,12 @@ export function actionCommands(
   return ACTIONS.flatMap(({ handler, ...spec }) => {
     const action = actions[handler];
     if (!action) return [];
-    const shortcut =
-      handler === "onNewRecording"
-        ? recorderHotkeyLabels(isMacPlatform()).record
-        : undefined;
+    let shortcut: string | undefined;
+    if (handler === "onNewRecording") {
+      shortcut = recorderHotkeyLabels(isMacPlatform()).record;
+    } else if (handler === "onCaptureToolbar") {
+      shortcut = captureShortcutLabelNow("toggleToolbar") || undefined;
+    }
     return [{ ...spec, shortcut, onSelect: () => run(action) }];
   });
 }

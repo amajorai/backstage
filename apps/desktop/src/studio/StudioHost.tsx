@@ -5,6 +5,8 @@
 
 import { lazy, Suspense, useEffect } from "react";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
+import { captureShowsCountdown } from "@/studio/capture-bridge/capture-bridge-store";
+import { useCaptureBridge } from "@/studio/capture-bridge/use-capture-bridge";
 import { onRecorderHotkey } from "@/studio/lib/native";
 import { RecorderDialog } from "@/studio/recorder/RecorderDialog";
 import { RecordingBar } from "@/studio/recorder/RecordingBar";
@@ -109,7 +111,9 @@ const useRecorderHotkeys = (): void => {
 /**
  * Brings the record dialog up for a countdown that began without it
  * (Restart on the recording bar), so the countdown is seen and can be
- * cancelled; the dialog closes itself when recording begins.
+ * cancelled; the dialog closes itself when recording begins. A countdown
+ * the capture toolbar shows (started there or by the record shortcut)
+ * needs no dialog.
  */
 const useCountdownDialog = (): void => {
   useEffect(
@@ -118,7 +122,8 @@ const useCountdownDialog = (): void => {
         const ui = useStudioUiStore.getState();
         if (
           !ui.recorderOpen &&
-          opensRecorderDialog(previous.phase, state.phase)
+          opensRecorderDialog(previous.phase, state.phase) &&
+          !captureShowsCountdown()
         ) {
           ui.openRecorder();
         }
@@ -135,6 +140,7 @@ export const StudioHost = () => {
 
   useRecorderHotkeys();
   useCountdownDialog();
+  useCaptureBridge();
 
   // The gallery and the tab restore both read the library.
   useEffect(() => {

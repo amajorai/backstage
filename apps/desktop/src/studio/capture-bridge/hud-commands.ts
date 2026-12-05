@@ -1,0 +1,208 @@
+// What the main window does for each command of the capture windows and for
+// the system-wide record shortcut. Every native or app call goes through
+// `CaptureCommandDeps`, so `__tests__/hud-commands.test.ts` drives the rules
+// with fakes.
+
+import { chosenDisplayId, modeOfTarget } from "@/capture/hud/hud-model";
+import type { CaptureHudCommand } from "@/capture/protocol";
+import type { CaptureBridgeState } from "@/studio/capture-bridge/capture-bridge-store";
+import type { OverlayMode } from "@/studio/lib/capture-native";
+import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
+import type { RecorderState } from "@/studio/stores/recorder-store/types";
+
+export interface CaptureCommandDeps {
+  recorder: () => RecorderState;
+  bridge: () => CaptureBridgeState;
+  setBridge: (patch: Partial<CaptureBridgeState>) => void;
+  /** Sends the snapshot to the capture windows now. */
+  publish: () => void;
+  /** null when a take can start, else why not as a sentence. */
+  checkReadiness: () => Promise<string | null>;
+  /** Waits until the camera and microphone chosen are open (or failed). */
+  waitForDevices: () => Promise<void>;
+  openRecorderDialog: () => void;
+  focusMain: () => Promise<void>;
+  showToolbar: (focus: boolean) => Promise<void>;
+  stop: () => Promise<void>;
+  restart: () => Promise<void>;
+  discard: () => Promise<void>;
+  editScreenshot: (path: string) => Promise<void>;
+  overlayHide: () => Promise<void>;
+  overlaySetPassthrough: (passthrough: boolean) => Promise<void>;
+  /** Re-reads the displays and what this system can capture. */
+  refreshSources: () => Promise<void>;
+  /** Opens or closes the recorder setup for the HUD's visibility. */
+  syncSetup: () => void;
+  logFailure: (action: string) => (error: unknown) => void;
+}
+
+/** Phases in which a new take may begin. */
+const canBegin = (phase: RecorderState["phase"]): boolean =>
+  phase === "idle" || phase === "setup" || phase === "error";
+
+/**
+ * The take the toolbar would record now, or null when its mode has no
+ * usable target yet (a window or an area must be picked first).
+ */
+export const toolbarTarget = (
+  mode: OverlayMode,
+  target: CaptureTarget | null,
+  displays: readonly CaptureDisplay[]
+): CaptureTarget | null => {
+  if (mode === "display") {
+    if (target?.kind === "display" && displays.length === 0) {
+      return target;
+    }
+    const displayId = chosenDisplayId(displays, target);
+    return displayId ? { kind: "display", displayId } : null;
+  }
+  if (mode === "window") {
+    return target?.kind === "window" ? target : null;
+  }
+  return target?.kind === "region" ? target : null;
+};
+
+export interface CaptureCommands {
+  run: (command: CaptureHudCommand) => Promise<void>;
+  /** The system-wide record key: start, cancel the countdown or stop. */
+  recordShortcut: () => Promise<void>;
+}
+
+export const createCaptureCommands = (
+  deps: CaptureCommandDeps
+): CaptureCommands => {
+  /**
+   * Starts a take of `target` with the toolbar's devices. A region picked
+   * on the overlay keeps its dashed outline there, click-through.
+   */
+  const startTake = async (
+    target: CaptureTarget,
+    outline: boolean
+  ): Promise<void> => {
+    if (!canBegin(deps.recorder().phase)) {
+      return;
+    }
+    const notReady = await deps.checkReadiness();
+    if (notReady) {
+      deps.setBridge({ readinessNotice: notReady });
+      if (outline) {
+        await deps.overlayHide().catch(deps.logFailure("overlay hide"));
+      }
+      // The record dialog shows the setup that is missing.
+      deps.openRecorderDialog();
+      await deps.focusMain().catch(deps.logFailure("focus"));
+      return;
+    }
+    deps.setBridge({
+      readinessNotice: null,
+      takeFromCapture: true,
+      mode: modeOfTarget(target),
+    });
+    const recorder = deps.recorder();
+    recorder.setTarget(target);
+    if (recorder.phase !== "setup") {
+      recorder.openSetup();
+    }
+    await deps.waitForDevices();
+    if (outline && target.kind === "region") {
+      deps.setBridge({ regionOutline: true });
+      await deps
+        .overlaySetPassthrough(true)
+        .catch(deps.logFailure("overlay passthrough"));
+    }
+    await deps.recorder().start();
+  };
+
+  const startToolbarChoice = async (): Promise<void> => {
+    const { mode, displays } = deps.bridge();
+    const target = toolbarTarget(mode, deps.recorder().target, displays);
+    if (target) {
+      await startTake(target, false);
+    } else {
+      await deps.showToolbar(true);
+    }
+  };
+
+  const run = async (command: CaptureHudCommand): Promise<void> => {
+    const recorder = deps.recorder();
+    switch (command.type) {
+      case "hello":
+        deps.publish();
+        await deps.refreshSources();
+        return;
+      case "setTarget":
+        recorder.setTarget(command.target);
+        if (command.target) {
+          deps.setBridge({ mode: modeOfTarget(command.target) });
+        }
+        return;
+      case "setMode":
+        deps.setBridge({ mode: command.mode });
+        return;
+      case "setCamera":
+        recorder.setCameraDeviceId(command.deviceId);
+        return;
+      case "setMicrophone":
+        recorder.setMicrophoneDeviceId(command.deviceId);
+        return;
+      case "setSystemAudio":
+        recorder.setSystemAudio(command.on);
+        return;
+      case "start":
+        await startToolbarChoice();
+        return;
+      case "startWithTarget":
+        await startTake(command.target, command.target.kind === "region");
+        return;
+      case "cancelCountdown":
+        await recorder.cancelCountdown();
+        return;
+      case "pause":
+        await recorder.pause();
+        return;
+      case "resume":
+        await recorder.resume();
+        return;
+      case "stop":
+        await deps.stop();
+        return;
+      case "restart":
+        await deps.restart();
+        return;
+      case "discard":
+        await deps.discard();
+        return;
+      case "openApp":
+        await deps.focusMain();
+        return;
+      case "editScreenshot":
+        await deps.editScreenshot(command.path);
+        return;
+      case "hudPresentation":
+        deps.setBridge({ presentation: command.presentation });
+        deps.syncSetup();
+        return;
+      default:
+        return;
+    }
+  };
+
+  const recordShortcut = async (): Promise<void> => {
+    const recorder = deps.recorder();
+    switch (recorder.phase) {
+      case "countdown":
+        await recorder.cancelCountdown();
+        return;
+      case "recording":
+      case "paused":
+        await deps.stop();
+        return;
+      case "finishing":
+        return;
+      default:
+        await startToolbarChoice();
+    }
+  };
+
+  return { run, recordShortcut };
+};

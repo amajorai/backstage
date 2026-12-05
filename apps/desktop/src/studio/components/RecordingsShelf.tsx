@@ -40,10 +40,12 @@ import {
 import { useState } from "react";
 import { sileo } from "sileo";
 import { messageOf } from "@/lib/error-message";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
+import { CaptureToolbarButton } from "@/studio/capture-bridge/CaptureToolbarEntry";
 import {
   fileInDir,
   formatRecordingDuration,
@@ -242,6 +244,7 @@ export const RecordingsShelf = ({
             <Plus />
             Record
           </Button>
+          <CaptureToolbarButton />
         </div>
       </header>
       <ul className="scrollbar-none -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
@@ -275,7 +278,11 @@ export const RecordingsShelf = ({
             autoFocus
             onChange={(event) => setNewName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && newName.trim()) {
+              if (
+                event.key === "Enter" &&
+                newName.trim() &&
+                !isComposing(event)
+              ) {
                 confirmRename().catch(() => undefined);
               }
             }}

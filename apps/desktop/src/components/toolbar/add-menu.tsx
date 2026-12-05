@@ -20,6 +20,7 @@ import { openAndLoadImages } from "@/lib/image-file-utils";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useGalleryStore } from "@/stores/use-gallery-store";
+import { CaptureToolbarMenuItem } from "@/studio/capture-bridge/CaptureToolbarEntry";
 import { openRecorder } from "@/studio/stores/studio-ui-store";
 import { importVideoFromDisk } from "@/studio/studio-actions";
 
@@ -125,6 +126,7 @@ export function AddMenu({
             <CircleDot className="size-4 text-red-600 dark:text-red-400" />
             New Recording
           </DropdownMenuItem>
+          <CaptureToolbarMenuItem onSelect={() => setOpen(false)} />
           <DropdownMenuItem
             onClick={() => {
               sounds.click();

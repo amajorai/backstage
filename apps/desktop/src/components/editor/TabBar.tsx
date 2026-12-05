@@ -91,6 +91,7 @@ import { findSplit, type SplitGroup, visibleTabIds } from "@/stores/tab-splits";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import type { PageId, TabEntry } from "@/stores/use-tabs-store";
 import { isTabDirty, useTabsStore } from "@/stores/use-tabs-store";
+import { CaptureToolbarMenuItem } from "@/studio/capture-bridge/CaptureToolbarEntry";
 import { RecordButton } from "@/studio/components/RecordButton";
 import {
   isMacPlatform,
@@ -872,7 +873,7 @@ export function TabBar({
               type="button"
             >
               <BackstageMark
-                className={`text-foreground opacity-70 transition-opacity hover:opacity-100 active:opacity-50 ${bounceKey > 0 ? "bs-tab-logo-bounce" : ""}`}
+                className={`transition-opacity hover:opacity-85 active:opacity-60 ${bounceKey > 0 ? "bs-tab-logo-bounce" : ""}`}
                 key={bounceKey}
                 size={16}
               />
@@ -934,6 +935,7 @@ export function TabBar({
                 {recorderHotkeyLabels(isMacPlatform()).record}
               </DropdownMenuShortcut>
             </DropdownMenuItem>
+            <CaptureToolbarMenuItem iconClassName="size-3" />
             <DropdownMenuItem
               onClick={() => {
                 sounds.click();

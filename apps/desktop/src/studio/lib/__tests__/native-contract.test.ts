@@ -460,14 +460,15 @@ describe("events", () => {
   });
 });
 
-test("every studio command registered in lib.rs is called by native.ts", () => {
+// The capture toolbar, overlay and screenshot commands are declared in
+// `capture-native.ts` instead (see `capture-native-contract.test.ts`).
+test("every studio command registered in lib.rs is called by native.ts or capture-native.ts", () => {
   const registered = [...libRs.matchAll(REGISTERED_COMMAND)].map(
     (match) => match[1]
   );
-  const nativeSource = readFileSync(
-    join(import.meta.dir, "../native.ts"),
-    "utf8"
-  );
+  const nativeSource = ["../native.ts", "../capture-native.ts"]
+    .map((file) => readFileSync(join(import.meta.dir, file), "utf8"))
+    .join("\n");
   const used = [...nativeSource.matchAll(INVOKED_COMMAND)].map(
     (match) => match[1]
   );

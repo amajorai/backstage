@@ -1,0 +1,278 @@
+import { describe, expect, test } from "bun:test";
+import type { CaptureBridgeState } from "@/studio/capture-bridge/capture-bridge-store";
+import {
+  type CaptureCommandDeps,
+  createCaptureCommands,
+  toolbarTarget,
+} from "@/studio/capture-bridge/hud-commands";
+import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
+import type { RecorderState } from "@/studio/stores/recorder-store/types";
+
+const DISPLAYS: CaptureDisplay[] = [
+  {
+    id: "main",
+    name: "Main",
+    x: 0,
+    y: 0,
+    width: 1920,
+    height: 1080,
+    scaleFactor: 1,
+    isPrimary: true,
+  },
+];
+
+const REGION: CaptureTarget = {
+  kind: "region",
+  displayId: "main",
+  rect: { x: 10, y: 10, width: 640, height: 360 },
+};
+
+/** A recorder and bridge that log every call in order. */
+const harness = (
+  phase: RecorderState["phase"] = "idle",
+  bridgePatch: Partial<CaptureBridgeState> = {},
+  notReady: string | null = null
+) => {
+  const log: string[] = [];
+  const recorder = {
+    phase,
+    target: null as CaptureTarget | null,
+    setTarget: (target: CaptureTarget | null) => {
+      recorder.target = target;
+      log.push(`setTarget ${target?.kind ?? "none"}`);
+    },
+    openSetup: () => {
+      recorder.phase = "setup";
+      log.push("openSetup");
+    },
+    start: () => {
+      log.push("start");
+      return Promise.resolve();
+    },
+    cancelCountdown: () => {
+      log.push("cancelCountdown");
+      return Promise.resolve();
+    },
+    pause: () => {
+      log.push("pause");
+      return Promise.resolve();
+    },
+    resume: () => {
+      log.push("resume");
+      return Promise.resolve();
+    },
+    setCameraDeviceId: (id: string | null) => log.push(`camera ${id}`),
+    setMicrophoneDeviceId: (id: string | null) => log.push(`mic ${id}`),
+    setSystemAudio: (on: boolean) => log.push(`systemAudio ${on}`),
+  };
+  let bridge: CaptureBridgeState = {
+    hudVisible: true,
+    presentation: "toolbar",
+    mode: "display",
+    displays: DISPLAYS,
+    systemAudioSupported: true,
+    readinessNotice: null,
+    toolbarRequest: 0,
+    takeFromCapture: false,
+    regionOutline: false,
+    ...bridgePatch,
+  };
+  const step = (name: string) => () => {
+    log.push(name);
+    return Promise.resolve();
+  };
+  const deps: CaptureCommandDeps = {
+    recorder: () => recorder as unknown as RecorderState,
+    bridge: () => bridge,
+    setBridge: (patch) => {
+      bridge = { ...bridge, ...patch };
+    },
+    publish: () => log.push("publish"),
+    checkReadiness: () => Promise.resolve(notReady),
+    waitForDevices: step("waitForDevices"),
+    openRecorderDialog: () => log.push("openRecorderDialog"),
+    focusMain: step("focusMain"),
+    showToolbar: (focus) => {
+      log.push(`showToolbar ${focus}`);
+      return Promise.resolve();
+    },
+    stop: step("stop"),
+    restart: step("restart"),
+    discard: step("discard"),
+    editScreenshot: (path) => {
+      log.push(`edit ${path}`);
+      return Promise.resolve();
+    },
+    overlayHide: step("overlayHide"),
+    overlaySetPassthrough: (on) => {
+      log.push(`passthrough ${on}`);
+      return Promise.resolve();
+    },
+    refreshSources: step("refreshSources"),
+    syncSetup: () => log.push("syncSetup"),
+    logFailure: () => () => undefined,
+  };
+  return {
+    log,
+    recorder,
+    bridge: () => bridge,
+    commands: createCaptureCommands(deps),
+  };
+};
+
+describe("toolbarTarget", () => {
+  test("Display mode records the chosen or primary display", () => {
+    expect(toolbarTarget("display", null, DISPLAYS)).toEqual({
+      kind: "display",
+      displayId: "main",
+    });
+    expect(
+      toolbarTarget("display", { kind: "display", displayId: "x" }, [])
+    ).toEqual({ kind: "display", displayId: "x" });
+    expect(toolbarTarget("display", null, [])).toBeNull();
+  });
+
+  test("Window and Area need a picked target of their kind", () => {
+    expect(toolbarTarget("window", REGION, DISPLAYS)).toBeNull();
+    expect(toolbarTarget("area", REGION, DISPLAYS)).toEqual(REGION);
+    expect(
+      toolbarTarget("window", { kind: "window", windowId: "w" }, DISPLAYS)
+    ).toEqual({ kind: "window", windowId: "w" });
+  });
+});
+
+describe("startWithTarget", () => {
+  test("an area take opens the setup, waits for devices, goes click-through, starts", async () => {
+    const { log, bridge, commands } = harness("idle");
+    await commands.run({ type: "startWithTarget", target: REGION });
+    expect(log).toEqual([
+      "setTarget region",
+      "openSetup",
+      "waitForDevices",
+      "passthrough true",
+      "start",
+    ]);
+    expect(bridge()).toMatchObject({
+      takeFromCapture: true,
+      regionOutline: true,
+      mode: "area",
+    });
+  });
+
+  test("a window take keeps the open setup and needs no outline", async () => {
+    const { log, bridge, commands } = harness("setup");
+    await commands.run({
+      type: "startWithTarget",
+      target: { kind: "window", windowId: "w" },
+    });
+    expect(log).toEqual(["setTarget window", "waitForDevices", "start"]);
+    expect(bridge().regionOutline).toBe(false);
+    expect(bridge().mode).toBe("window");
+  });
+
+  test("without ffmpeg the record dialog opens instead and the overlay goes", async () => {
+    const { log, bridge, commands } = harness("idle", {}, "Set up first.");
+    await commands.run({ type: "startWithTarget", target: REGION });
+    expect(log).toEqual(["overlayHide", "openRecorderDialog", "focusMain"]);
+    expect(bridge().readinessNotice).toBe("Set up first.");
+    expect(bridge().takeFromCapture).toBe(false);
+  });
+
+  test("nothing starts while a take runs", async () => {
+    const { log, commands } = harness("recording");
+    await commands.run({ type: "startWithTarget", target: REGION });
+    expect(log).toEqual([]);
+  });
+});
+
+describe("other commands", () => {
+  test("hello publishes at once and refreshes the sources", async () => {
+    const { log, commands } = harness();
+    await commands.run({ type: "hello" });
+    expect(log).toEqual(["publish", "refreshSources"]);
+  });
+
+  test("setters reach the recorder and the bridge", async () => {
+    const { log, bridge, commands } = harness();
+    await commands.run({ type: "setMode", mode: "window" });
+    expect(bridge().mode).toBe("window");
+    await commands.run({
+      type: "setTarget",
+      target: { kind: "display", displayId: "main" },
+    });
+    expect(bridge().mode).toBe("display");
+    await commands.run({ type: "setCamera", deviceId: null });
+    await commands.run({ type: "setMicrophone", deviceId: "" });
+    await commands.run({ type: "setSystemAudio", on: true });
+    expect(log).toEqual([
+      "setTarget display",
+      "camera null",
+      "mic ",
+      "systemAudio true",
+    ]);
+  });
+
+  test("session controls and the screenshot editor", async () => {
+    const { log, commands } = harness("recording");
+    for (const type of [
+      "pause",
+      "resume",
+      "stop",
+      "restart",
+      "discard",
+      "cancelCountdown",
+      "openApp",
+    ] as const) {
+      await commands.run({ type });
+    }
+    await commands.run({ type: "editScreenshot", path: "/p/a.png" });
+    expect(log).toEqual([
+      "pause",
+      "resume",
+      "stop",
+      "restart",
+      "discard",
+      "cancelCountdown",
+      "focusMain",
+      "edit /p/a.png",
+    ]);
+  });
+
+  test("the HUD's presentation is kept and the setup follows it", async () => {
+    const { log, bridge, commands } = harness();
+    await commands.run({ type: "hudPresentation", presentation: "preview" });
+    expect(bridge().presentation).toBe("preview");
+    expect(log).toEqual(["syncSetup"]);
+  });
+});
+
+describe("the record shortcut", () => {
+  test("idle in Display mode starts the display at once", async () => {
+    const { log, commands } = harness("idle");
+    await commands.recordShortcut();
+    expect(log).toEqual([
+      "setTarget display",
+      "openSetup",
+      "waitForDevices",
+      "start",
+    ]);
+  });
+
+  test("idle in Window mode without a window shows the toolbar", async () => {
+    const { log, commands } = harness("idle", { mode: "window" });
+    await commands.recordShortcut();
+    expect(log).toEqual(["showToolbar true"]);
+  });
+
+  test("cancels the countdown and stops a running take", async () => {
+    const counting = harness("countdown");
+    await counting.commands.recordShortcut();
+    expect(counting.log).toEqual(["cancelCountdown"]);
+    const paused = harness("paused");
+    await paused.commands.recordShortcut();
+    expect(paused.log).toEqual(["stop"]);
+    const finishing = harness("finishing");
+    await finishing.commands.recordShortcut();
+    expect(finishing.log).toEqual([]);
+  });
+});

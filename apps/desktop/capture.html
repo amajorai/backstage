@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backstage Capture</title>
+    <style>
+    /* The capture toolbar and the overlay are transparent windows: only what
+       the page draws shows on the desktop. */
+    html,
+    body {
+      background: transparent !important;
+      margin: 0;
+      overflow: hidden;
+      color-scheme: dark;
+    }
+    </style>
+    <script>
+    "use strict";
+    // No browser context menu and no middle-click autoscroll in a capture window.
+    document.addEventListener("contextmenu", (e) => e.preventDefault(), true);
+    document.addEventListener(
+      "mousedown",
+      (e) => {
+        if (e.button === 1) e.preventDefault();
+      },
+      true
+    );
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/capture/main.tsx"></script>
+  </body>
+</html>
