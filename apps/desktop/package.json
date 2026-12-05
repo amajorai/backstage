@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "tauri dev -- --features bria",
     "vite:dev": "vite",
+    "demo:dev": "vite --config demo/vite.config.ts",
+    "demo:build": "vite build --config demo/vite.config.ts",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",

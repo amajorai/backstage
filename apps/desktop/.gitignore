@@ -16,6 +16,9 @@ dist-ssr/
 # Tauri
 src-tauri/target/
 
+# UI harness cache and screenshots
+.harness/
+
 # Editor directories
 .idea/
 .vscode/*

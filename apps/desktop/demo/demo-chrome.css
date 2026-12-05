@@ -1,0 +1,102 @@
+/* The window buttons. They sit in the room the title bar keeps for the ones
+   the operating system draws: 148px on the right for Windows and Linux, 96px
+   on the left for the Mac's three lights. */
+.demo-window-buttons {
+  position: fixed;
+  top: 0;
+  z-index: 1001;
+  display: flex;
+  height: var(--titlebar-height, 2.5rem);
+  align-items: center;
+}
+
+.demo-window-buttons button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Windows and Linux: three flat keys, the close key turning red. */
+.demo-window-buttons[data-os="windows"] {
+  right: 0;
+  width: 148px;
+  justify-content: flex-end;
+}
+
+.demo-window-buttons[data-os="windows"] button {
+  width: 46px;
+  height: 100%;
+  background: transparent;
+  color: var(--foreground);
+  transition: background-color 120ms ease;
+}
+
+.demo-window-buttons[data-os="windows"] svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
+}
+
+.demo-window-buttons[data-os="windows"] [data-id="maximize"] svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+}
+
+.demo-window-buttons[data-os="windows"] button:hover,
+.demo-window-buttons[data-os="windows"] button:focus-visible {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+.demo-window-buttons[data-os="windows"] [data-id="close"]:hover,
+.demo-window-buttons[data-os="windows"] [data-id="close"]:focus-visible {
+  background: #c42b1c;
+  color: #fff;
+}
+
+/* Mac: the three lights, their signs showing when the pointer is near. */
+.demo-window-buttons[data-os="mac"] {
+  left: 0;
+  width: 96px;
+  gap: 8px;
+  padding-left: 14px;
+}
+
+.demo-window-buttons[data-os="mac"] button {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  color: rgb(0 0 0 / 0.55);
+}
+
+.demo-window-buttons[data-os="mac"] [data-id="close"] {
+  background: #ff5f57;
+}
+
+.demo-window-buttons[data-os="mac"] [data-id="minimize"] {
+  background: #febc2e;
+}
+
+.demo-window-buttons[data-os="mac"] [data-id="maximize"] {
+  background: #28c840;
+}
+
+.demo-window-buttons[data-os="mac"] svg {
+  width: 8px;
+  height: 8px;
+  stroke-width: 3;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.demo-window-buttons[data-os="mac"]:hover svg,
+.demo-window-buttons[data-os="mac"] button:focus-visible svg {
+  opacity: 1;
+}
+
+.demo-window-buttons[data-os="mac"] button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}

@@ -1,0 +1,20 @@
+/* The two typefaces the example designs use, shipped with the demo so a
+   design looks the same on every visitor's computer. Both are under the SIL
+   Open Font License (see public/fonts). */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: block;
+  src: url("/fonts/bricolage-grotesque-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url("/fonts/instrument-sans-latin-wght-normal.woff2")
+    format("woff2-variations");
+}

@@ -1,0 +1,206 @@
+{
+  "files": [
+    [
+      "/appdata/recordings/rec-demo-walkthrough/display.mp4",
+      2440298
+    ],
+    [
+      "/appdata/recordings/rec-demo-walkthrough/poster.jpg",
+      30782
+    ],
+    [
+      "/appdata/recordings/rec-demo-walkthrough/project.json",
+      1090
+    ],
+    [
+      "/appdata/recordings/rec-demo-walkthrough/cursor.json",
+      9572
+    ],
+    [
+      "/appdata/thumbnails/c449b7a7-6cc5-4f6e-b873-571d01ee695d/full.webp",
+      28506
+    ],
+    [
+      "/appdata/thumbnails/c449b7a7-6cc5-4f6e-b873-571d01ee695d/preview.webp",
+      18386
+    ],
+    [
+      "/appdata/thumbnails/c449b7a7-6cc5-4f6e-b873-571d01ee695d/layers.json",
+      4880
+    ],
+    [
+      "/appdata/thumbnails/8e25c674-3e3f-48bf-b0a3-e93485b1d92c/full.webp",
+      26958
+    ],
+    [
+      "/appdata/thumbnails/8e25c674-3e3f-48bf-b0a3-e93485b1d92c/preview.webp",
+      17670
+    ],
+    [
+      "/appdata/thumbnails/8e25c674-3e3f-48bf-b0a3-e93485b1d92c/layers.json",
+      4908
+    ],
+    [
+      "/appdata/thumbnails/4728f670-30ed-44ea-b709-87290a9f346e/full.webp",
+      44804
+    ],
+    [
+      "/appdata/thumbnails/4728f670-30ed-44ea-b709-87290a9f346e/preview.webp",
+      28984
+    ],
+    [
+      "/appdata/thumbnails/4728f670-30ed-44ea-b709-87290a9f346e/layers.json",
+      9386
+    ],
+    [
+      "/appdata/thumbnails/aae6b875-7bc2-4dc0-a3e0-f86cff8c06e8/full.webp",
+      35732
+    ],
+    [
+      "/appdata/thumbnails/aae6b875-7bc2-4dc0-a3e0-f86cff8c06e8/preview.webp",
+      23852
+    ],
+    [
+      "/appdata/thumbnails/aae6b875-7bc2-4dc0-a3e0-f86cff8c06e8/layers.json",
+      4904
+    ],
+    [
+      "/appdata/thumbnails/3c684d67-75b9-420a-9e80-397045d15b18/full.webp",
+      31758
+    ],
+    [
+      "/appdata/thumbnails/3c684d67-75b9-420a-9e80-397045d15b18/preview.webp",
+      21090
+    ],
+    [
+      "/appdata/thumbnails/3c684d67-75b9-420a-9e80-397045d15b18/layers.json",
+      5464
+    ],
+    [
+      "/appdata/thumbnails/7fb1aa81-639c-4e20-abbf-2cbc9f077ff5/full.webp",
+      25778
+    ],
+    [
+      "/appdata/thumbnails/7fb1aa81-639c-4e20-abbf-2cbc9f077ff5/preview.webp",
+      16972
+    ],
+    [
+      "/appdata/thumbnails/7fb1aa81-639c-4e20-abbf-2cbc9f077ff5/layers.json",
+      5367
+    ],
+    [
+      "/appdata/thumbnails/f203c89f-020d-409f-af60-77db006e939f/full.webp",
+      28170
+    ],
+    [
+      "/appdata/thumbnails/f203c89f-020d-409f-af60-77db006e939f/preview.webp",
+      19032
+    ],
+    [
+      "/appdata/thumbnails/f203c89f-020d-409f-af60-77db006e939f/layers.json",
+      4403
+    ],
+    [
+      "/appdata/thumbnails/c48a65f5-1e59-4c19-ac61-9b88922c0829/full.webp",
+      33112
+    ],
+    [
+      "/appdata/thumbnails/c48a65f5-1e59-4c19-ac61-9b88922c0829/preview.webp",
+      21466
+    ],
+    [
+      "/appdata/thumbnails/c48a65f5-1e59-4c19-ac61-9b88922c0829/layers.json",
+      4893
+    ]
+  ],
+  "folders": [
+    {
+      "id": "4a80766b-23bf-4838-a9b6-3799f6829da6",
+      "name": "Launch week",
+      "createdAgeMs": 1209600000,
+      "sortOrder": 0,
+      "color": "#ff5a47"
+    },
+    {
+      "id": "07709375-ffbb-41aa-b64c-002e9c00cefc",
+      "name": "Podcast",
+      "createdAgeMs": 1123200000,
+      "sortOrder": 1,
+      "color": "#4f9dff"
+    }
+  ],
+  "thumbnails": [
+    {
+      "id": "c48a65f5-1e59-4c19-ac61-9b88922c0829",
+      "name": "Launch day thumbnail",
+      "createdAgeMs": 28800000,
+      "updatedAgeMs": 7200000,
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "folderId": "4a80766b-23bf-4838-a9b6-3799f6829da6"
+    },
+    {
+      "id": "f203c89f-020d-409f-af60-77db006e939f",
+      "name": "Launch day, teal version",
+      "createdAgeMs": 39600000,
+      "updatedAgeMs": 18000000,
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "folderId": "4a80766b-23bf-4838-a9b6-3799f6829da6"
+    },
+    {
+      "id": "7fb1aa81-639c-4e20-abbf-2cbc9f077ff5",
+      "name": "Edit in half the time",
+      "createdAgeMs": 115200000,
+      "updatedAgeMs": 93600000,
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "folderId": null
+    },
+    {
+      "id": "3c684d67-75b9-420a-9e80-397045d15b18",
+      "name": "My agent made this",
+      "createdAgeMs": 129600000,
+      "updatedAgeMs": 108000000,
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "folderId": null
+    },
+    {
+      "id": "aae6b875-7bc2-4dc0-a3e0-f86cff8c06e8",
+      "name": "The Backstage Show, cover",
+      "createdAgeMs": 208800000,
+      "updatedAgeMs": 187200000,
+      "canvasWidth": 1080,
+      "canvasHeight": 1080,
+      "folderId": "07709375-ffbb-41aa-b64c-002e9c00cefc"
+    },
+    {
+      "id": "4728f670-30ed-44ea-b709-87290a9f346e",
+      "name": "Channel art",
+      "createdAgeMs": 291600000,
+      "updatedAgeMs": 270000000,
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "folderId": null
+    },
+    {
+      "id": "8e25c674-3e3f-48bf-b0a3-e93485b1d92c",
+      "name": "Record. Edit. Done.",
+      "createdAgeMs": 468000000,
+      "updatedAgeMs": 446400000,
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "folderId": null
+    },
+    {
+      "id": "c449b7a7-6cc5-4f6e-b873-571d01ee695d",
+      "name": "New video this Friday",
+      "createdAgeMs": 633600000,
+      "updatedAgeMs": 612000000,
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "folderId": null
+    }
+  ]
+}

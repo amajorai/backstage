@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Backstage, live demo</title>
+    <script>
+    "use strict";
+    // Paint the theme the landing page asked for on the first frame.
+    (() => {
+      const asked = new URLSearchParams(window.location.search).get("theme");
+      const theme = asked === "light" ? "light" : "dark";
+      try {
+        localStorage.setItem("backstage:theme", theme);
+      } catch {
+        // Storage can be off; the class below still sets the first frame.
+      }
+      document.documentElement.classList.toggle("dark", theme === "dark");
+    })();
+    </script>
+    <style>
+    html {
+      background: #f5f5f5;
+    }
+    html.dark {
+      background: #161616;
+    }
+    </style>
+    <script src="./vendor/sql-wasm.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
