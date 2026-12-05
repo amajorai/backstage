@@ -3,8 +3,18 @@
  * the page drawn like the export (without its Background rect) at a preview
  * size, shown on a checkerboard so the transparent parts read as transparent.
  */
+import {
+  defaultCreateCanvas,
+  defaultLoadImage,
+  sourceSize,
+} from "@/lib/canvas-renderer";
 import { getOutputSize, type Size } from "@/lib/export-options";
-import { type RenderPageOptions, renderPageForExport } from "@/lib/export-render";
+import {
+  type RenderPageOptions,
+  renderPageForExport,
+} from "@/lib/export-render";
+import type { CreateCanvas } from "@/lib/image-layer-composite";
+import { drawWatermark } from "@/lib/watermark";
 import type { Layer } from "@/stores/use-editor-store";
 
 /** Longest side of the preview image in pixels (the box is about 400 wide). */
@@ -31,6 +41,37 @@ export const renderTransparentPreview = async (
     transparentBackground: true,
     ...options,
   });
+  return canvas.toDataURL("image/png");
+};
+
+/**
+ * The preview image with the free-version badge drawn where the export puts
+ * it (same layout, proportional to the image), as a PNG data URL. Returns
+ * the source unchanged when it cannot be decoded.
+ */
+export const watermarkPreview = async (
+  src: string,
+  options: {
+    createCanvas?: CreateCanvas;
+    loadImage?: (src: string) => Promise<CanvasImageSource | null>;
+  } = {}
+): Promise<string> => {
+  const image = await (options.loadImage ?? defaultLoadImage)(src);
+  const natural = image ? sourceSize(image) : { width: 0, height: 0 };
+  if (!(image && natural.width > 0 && natural.height > 0)) {
+    return src;
+  }
+  const size = previewSize(natural);
+  const canvas = (options.createCanvas ?? defaultCreateCanvas)(
+    size.width,
+    size.height
+  );
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return src;
+  }
+  ctx.drawImage(image, 0, 0, size.width, size.height);
+  drawWatermark(ctx);
   return canvas.toDataURL("image/png");
 };
 

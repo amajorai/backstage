@@ -33,6 +33,7 @@ import {
 import { buildPdf, type PdfPage, PT_PER_CSS_PX } from "@/lib/pdf-writer";
 import { buildSvg } from "@/lib/svg-export";
 import type { MeasureText } from "@/lib/text-layout";
+import { watermarkSvg } from "@/lib/watermark";
 import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
 export interface PdfExportOptions {
@@ -44,6 +45,8 @@ export interface PdfExportOptions {
   /** JPEG quality 0..1. */
   quality: number;
   title?: string;
+  /** Draw the free-version badge on every page. */
+  watermark?: boolean;
   createCanvas?: RenderPageOptions["createCanvas"];
   renderOptions?: RenderPageOptions["renderOptions"];
   /** Encode a page canvas as JPEG (tests inject this). */
@@ -71,6 +74,7 @@ export const exportPagesToPdf = async (
       outputSize: options.outputSize,
       format: "pdf",
       transparentBackground: false,
+      watermark: options.watermark,
       createCanvas: options.createCanvas,
       renderOptions: options.renderOptions,
     });
@@ -92,6 +96,8 @@ export interface SvgExportOptions {
   /** Width and height written on the document (the chosen resolution). */
   outputSize?: Size;
   transparentBackground: boolean;
+  /** Add the free-version badge as the topmost element. */
+  watermark?: boolean;
   loadImage?: (src: string) => Promise<CanvasImageSource | null>;
   createCanvas?: CreateCanvas;
   loadFonts?: (fonts: string[]) => Promise<void>;
@@ -187,10 +193,13 @@ export const exportPageToSvg = async (
       return measure(text);
     };
   };
-  return buildSvg(layers, options.size.width, options.size.height, {
+  const svg = buildSvg(layers, options.size.width, options.size.height, {
     transparentBackground: options.transparentBackground,
     measureText,
     bitmaps,
     outputSize: options.outputSize,
   });
+  return options.watermark
+    ? watermarkSvg(svg, options.size.width, options.size.height)
+    : svg;
 };

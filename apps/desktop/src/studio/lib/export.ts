@@ -4,6 +4,7 @@
 
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
+import { drawWatermark } from "@/lib/watermark";
 import { cueAt, projectCaptionCues } from "@/studio/ai/captions";
 import {
   drawFrame,
@@ -38,6 +39,8 @@ export interface ExportRequest {
   projectDir: string;
   cursorTrack: CursorTrackFile | null;
   settings: ExportSettings;
+  /** Burn the free-version badge into every frame (lib/watermark.ts). */
+  watermark: boolean;
   onProgress?: (progress: ExportProgressInfo) => void;
   /** Aborting cancels the job and deletes the partial file. */
   signal?: AbortSignal;
@@ -97,6 +100,37 @@ const loadMedia = async (
     throw error;
   }
   return { display, camera, background };
+};
+
+/** Reads the display, camera and background pictures of one output frame. */
+const readFrameSources = async (
+  media: LoadedMedia,
+  sources: StudioProject["sources"],
+  sourceMs: number
+): Promise<FrameSources> => {
+  const display = await media.display.frameAt(
+    sourceMs - sources.display.offsetMs
+  );
+  // Like the preview: the camera is drawn only while it has a picture.
+  const cameraMs = sources.camera ? sourceMs - sources.camera.offsetMs : -1;
+  const camera =
+    media.camera &&
+    sources.camera &&
+    cameraMs >= 0 &&
+    cameraMs <= sources.camera.durationMs
+      ? await media.camera.frameAt(cameraMs)
+      : null;
+  return {
+    display: display.image,
+    displayWidth: display.width || sources.display.width,
+    displayHeight: display.height || sources.display.height,
+    camera: camera?.image ?? null,
+    cameraWidth: camera?.width,
+    cameraHeight: camera?.height,
+    backgroundImage: media.background,
+    backgroundWidth: media.background?.naturalWidth,
+    backgroundHeight: media.background?.naturalHeight,
+  };
 };
 
 /**
@@ -195,39 +229,17 @@ export const exportProject = async (
       if (!time) {
         break;
       }
-      const display = await media.display.frameAt(
-        time.sourceMs - sources.display.offsetMs
-      );
-      // Like the preview: the camera is drawn only while it has a picture.
-      const cameraMs = sources.camera
-        ? time.sourceMs - sources.camera.offsetMs
-        : -1;
-      const camera =
-        media.camera &&
-        sources.camera &&
-        cameraMs >= 0 &&
-        cameraMs <= sources.camera.durationMs
-          ? await media.camera.frameAt(cameraMs)
-          : null;
-      const frameSources: FrameSources = {
-        display: display.image,
-        displayWidth: display.width || sources.display.width,
-        displayHeight: display.height || sources.display.height,
-        camera: camera?.image ?? null,
-        cameraWidth: camera?.width,
-        cameraHeight: camera?.height,
-        backgroundImage: media.background,
-        backgroundWidth: media.background?.naturalWidth,
-        backgroundHeight: media.background?.naturalHeight,
-      };
       drawFrame(
         context,
         layout,
         edit,
-        frameSources,
+        await readFrameSources(media, sources, time.sourceMs),
         frameStateAt(edit, sampler, time.sourceMs),
         cueAt(captions, time.outputMs)?.text ?? null
       );
+      if (request.watermark) {
+        drawWatermark(context);
+      }
       await sink.push(canvas, index);
       onProgress?.({
         frame: index + 1,

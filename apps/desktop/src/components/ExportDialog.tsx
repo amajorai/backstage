@@ -12,11 +12,11 @@ import {
 import { Slider } from "@repo/ui/slider";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { CheckSquare2, Layers, Square } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
 import { ExportChoiceButton } from "@/components/export-choice-button";
 import { ExportDialogFrame } from "@/components/export-dialog-frame";
+import { ExportLayerScopeOptions } from "@/components/export-layer-scope-options";
 import { ExportOutputOptions } from "@/components/export-output-options";
 import { ExportPreview } from "@/components/export-preview";
 import {
@@ -24,6 +24,7 @@ import {
   UPSCALE_MODELS,
   type UpscaleScale,
 } from "@/components/export-upscale-options";
+import { ExportWatermarkNote } from "@/components/export-watermark-note";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
 import { fileInFolder, pagePath, safeFileStem } from "@/lib/export-file-name";
@@ -53,6 +54,8 @@ import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { exportCanvasFramesToMp4 } from "@/lib/video-encoder";
+import { watermarkCanvas } from "@/lib/watermark";
+import { useWatermarkRequired } from "@/lib/watermark-entitlement";
 import type { EditorStore, Layer } from "@/stores/use-editor-store";
 import {
   type ThumbnailItem,
@@ -65,6 +68,8 @@ interface ExportDialogProps {
   onClose: () => void;
   /** Store of the image tab that asked: export its live, unsaved work too. */
   liveEditor?: EditorStore;
+  /** Opens license activation, then this export again (free users only). */
+  onRemoveWatermark?: () => void;
 }
 
 type Resolution = string;
@@ -74,7 +79,10 @@ export function ExportDialog({
   thumbnails,
   onClose,
   liveEditor,
+  onRemoveWatermark,
 }: ExportDialogProps) {
+  // Free exports carry the "Made with Backstage" badge; a license removes it
+  const watermark = useWatermarkRequired();
   const isBatchMode = !!thumbnails && thumbnails.length > 1;
   const primaryThumbnail = thumbnail ?? thumbnails?.[0];
   const [format, setFormat] = useState<ExportFormat>("png");
@@ -366,6 +374,7 @@ export function ExportDialog({
           outputSize,
           quality: quality / 100,
           title: primaryThumbnail?.name,
+          watermark,
         });
         await writeFile(exportPath, pdf);
         sileo.success({ title: "PDF exported" });
@@ -384,13 +393,14 @@ export function ExportDialog({
           } as any);
         }
 
-        const renderPage = () =>
+        const renderPage = (withWatermark: boolean) =>
           renderPageForExport({
             layers: layersOf(pageIndex),
             sourceSize,
             outputSize,
             format,
             transparentBackground,
+            watermark: withWatermark,
           });
 
         let exportBytes: Uint8Array;
@@ -400,10 +410,12 @@ export function ExportDialog({
             size: sourceSize,
             outputSize: dims,
             transparentBackground,
+            watermark,
           });
           exportBytes = new TextEncoder().encode(svg);
         } else if (upscaleEnabled && isImageFormat(format)) {
-          const canvas = await renderPage();
+          // The badge goes on the upscaled file, at its final size
+          const canvas = await renderPage(false);
           sileo.show({
             title: `Upscaling ${upscaleScale}×…`,
             type: "loading",
@@ -450,6 +462,9 @@ export function ExportDialog({
           upscaledCanvas
             .getContext("2d")!
             .drawImage(upscaledImg, 0, 0, outW, outH);
+          if (watermark) {
+            watermarkCanvas(upscaledCanvas);
+          }
 
           exportBytes = await canvasToBytes(
             upscaledCanvas,
@@ -458,7 +473,7 @@ export function ExportDialog({
           );
         } else {
           exportBytes = await canvasToBytes(
-            await renderPage(),
+            await renderPage(watermark),
             formatInfo.mime,
             quality / 100
           );
@@ -506,6 +521,7 @@ export function ExportDialog({
     currentPageIndex,
     pixelRatio,
     transparentBackground,
+    watermark,
   ]);
 
   // Animated export handler for GIF/MP4
@@ -656,6 +672,9 @@ export function ExportDialog({
           if (needsScaling) {
             frameCtx.restore();
           }
+          if (watermark) {
+            watermarkCanvas(frameCanvas);
+          }
 
           capturedFrames.push({
             canvas: frameCanvas,
@@ -721,6 +740,7 @@ export function ExportDialog({
     primaryThumbnail?.name,
     originalDimensions,
     currentPageIndex,
+    watermark,
   ]);
 
   const handleMultiThumbnailExport = useCallback(async () => {
@@ -783,6 +803,9 @@ export function ExportDialog({
             .getContext("2d")
             ?.drawImage(img, 0, 0, outputSize.width, outputSize.height);
         }
+        if (watermark) {
+          watermarkCanvas(canvas);
+        }
         const bytes = await canvasToBytes(
           canvas,
           formatInfo.mime,
@@ -820,6 +843,7 @@ export function ExportDialog({
     onClose,
     pixelRatio,
     transparentBackground,
+    watermark,
   ]);
 
   const footer = (
@@ -909,8 +933,11 @@ export function ExportDialog({
             format,
             transparentBackground
           )}
+          watermark={watermark}
         />
       )}
+
+      {watermark && <ExportWatermarkNote onRemove={onRemoveWatermark} />}
 
       {/* Pages Info & Selection (single mode only) */}
       {!isBatchMode && pages && pages.length > 1 && (
@@ -1025,110 +1052,17 @@ export function ExportDialog({
       )}
 
       {/* Layer scope (one page, image and document formats) */}
-      {pages &&
-        layerPage !== null &&
-        !isAnimatedFormat(format) &&
-        (() => {
-          const layerList = pages[layerPage]?.layers ?? [];
-          if (layerList.length <= 1) return null;
-          return (
-            <div className="space-y-3 rounded-lg bg-muted/40 p-4">
-              <h3 className="font-medium text-sm">Layer Export</h3>
-              <RadioGroup
-                className="flex flex-row gap-2"
-                onValueChange={(v) => {
-                  const scope = v as LayerScope;
-                  setLayerScope(scope);
-                  if (scope === "select") {
-                    setSelectedLayerIndices(
-                      new Set(layerList.map((_: any, i: number) => i))
-                    );
-                  }
-                }}
-                value={layerScope}
-              >
-                <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                  <RadioGroupItem id="layer-composite" value="composite" />
-                  <Label
-                    className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
-                    htmlFor="layer-composite"
-                  >
-                    <Layers className="size-3 shrink-0" />
-                    All layers
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                  <RadioGroupItem id="layer-single" value="single" />
-                  <Label
-                    className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
-                    htmlFor="layer-single"
-                  >
-                    <Square className="size-3 shrink-0" />
-                    Single
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-                  <RadioGroupItem id="layer-select" value="select" />
-                  <Label
-                    className="flex cursor-pointer items-center gap-1.5 font-normal text-xs"
-                    htmlFor="layer-select"
-                  >
-                    <CheckSquare2 className="size-3 shrink-0" />
-                    Pick layers
-                  </Label>
-                </div>
-              </RadioGroup>
-              {layerScope === "single" && (
-                <Select
-                  onValueChange={(v) => setSelectedLayerIndex(Number(v))}
-                  value={String(selectedLayerIndex)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {layerList[selectedLayerIndex]?.name ||
-                        `Layer ${selectedLayerIndex + 1}`}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {layerList.map((layer: any, i: number) => (
-                      <SelectItem key={layer.id ?? i} value={String(i)}>
-                        {layer.name || `Layer ${i + 1}`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              {layerScope === "select" && (
-                <div className="space-y-1 rounded-md border border-border bg-background/30 p-2">
-                  {layerList.map((layer: any, i: number) => (
-                    <label
-                      className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-muted"
-                      key={layer.id ?? i}
-                    >
-                      <input
-                        checked={selectedLayerIndices.has(i)}
-                        className="accent-primary"
-                        onChange={(e) => {
-                          const next = new Set(selectedLayerIndices);
-                          if (e.target.checked) {
-                            next.add(i);
-                          } else {
-                            next.delete(i);
-                          }
-                          setSelectedLayerIndices(next);
-                        }}
-                        type="checkbox"
-                      />
-                      <span className="text-xs">
-                        {layer.name || `Layer ${i + 1}`}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })()}
+      {pages && layerPage !== null && !isAnimatedFormat(format) && (
+        <ExportLayerScopeOptions
+          layers={pages[layerPage]?.layers ?? []}
+          onScopeChange={setLayerScope}
+          onSelectedIndexChange={setSelectedLayerIndex}
+          onSelectedIndicesChange={setSelectedLayerIndices}
+          scope={layerScope}
+          selectedIndex={selectedLayerIndex}
+          selectedIndices={selectedLayerIndices}
+        />
+      )}
 
       {/* Format */}
       <div>

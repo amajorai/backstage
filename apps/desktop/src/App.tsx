@@ -48,6 +48,7 @@ import { useLicenseStore } from "@/stores/use-license-store";
 import { useNavigationStore } from "@/stores/use-navigation-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
 import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
+import { toggleCaptureToolbar } from "@/studio/capture-bridge/capture-actions";
 import { StudioHost } from "@/studio/StudioHost";
 import { openRecorder } from "@/studio/stores/studio-ui-store";
 import { importVideoFromDisk } from "@/studio/studio-actions";
@@ -220,13 +221,6 @@ export default function App() {
     openLicenseGate,
     closeLicenseGate,
   } = useLicenseStore();
-  // Export the user intended before hitting the license gate. Replayed once the
-  // license activates so they land straight in the export dialog they wanted.
-  const pendingExportRef = useRef<
-    | { kind: "single"; thumbnail: ThumbnailItem; fromTabId: string | null }
-    | { kind: "multi"; thumbnails: ThumbnailItem[] }
-    | null
-  >(null);
   const {
     loadSettings,
     isInitialLoadDone,
@@ -273,21 +267,13 @@ export default function App() {
     void useTabsStore.getState().restorePersistedTabs();
   }, [isInitialLoadDone, isGalleryLoaded]);
 
-  // Once the license activates while the gate is open, close it and replay the
-  // export the user was reaching for.
+  // Once the license activates while the activation page is open, close it;
+  // closing reopens the export dialog the user came from, now unwatermarked.
   useEffect(() => {
     if (!(isValidated && licenseGateOpen)) {
       return;
     }
     closeLicenseGate();
-    const pending = pendingExportRef.current;
-    pendingExportRef.current = null;
-    if (pending?.kind === "single") {
-      setExportingFromTabId(pending.fromTabId);
-      setExportingThumbnail(pending.thumbnail);
-    } else if (pending?.kind === "multi") {
-      setExportingThumbnails(pending.thumbnails);
-    }
   }, [isValidated, licenseGateOpen, closeLicenseGate]);
 
   // ACP tool runner: handle tool calls from AI agents
@@ -331,31 +317,38 @@ export default function App() {
     );
   }
 
-  // Route an export request through the license gate. Activated users go
-  // straight to the export dialog; everyone else sees the activation page and
-  // their export is replayed once they activate.
+  // Export is free for everyone: the dialog opens straight away, and without
+  // a license the files carry the watermark.
   // `fromTabId` is the image tab that asked, so the export uses its live
   // (maybe unsaved) work instead of what is on disk.
   const requestExportThumbnail = (
     thumbnail: ThumbnailItem,
     fromTabId: string | null = null
   ) => {
-    if (isValidated) {
-      setExportingFromTabId(fromTabId);
-      setExportingThumbnail(thumbnail);
-      return;
-    }
-    pendingExportRef.current = { kind: "single", thumbnail, fromTabId };
-    openLicenseGate();
+    setExportingFromTabId(fromTabId);
+    setExportingThumbnail(thumbnail);
   };
 
   const requestExportThumbnails = (items: ThumbnailItem[]) => {
-    if (isValidated) {
-      setExportingThumbnails(items);
-      return;
-    }
-    pendingExportRef.current = { kind: "multi", thumbnails: items };
-    openLicenseGate();
+    setExportingThumbnails(items);
+  };
+
+  // "Remove watermark" in the export dialog: show the activation page, then
+  // reopen the same export, activated or not.
+  const removeWatermarkFromExport = () => {
+    const single = exportingThumbnail;
+    const fromTabId = exportingFromTabId;
+    const multi = exportingThumbnails;
+    setExportingThumbnail(null);
+    setExportingFromTabId(null);
+    setExportingThumbnails([]);
+    openLicenseGate(() => {
+      if (single) {
+        requestExportThumbnail(single, fromTabId);
+      } else if (multi.length > 0) {
+        requestExportThumbnails(multi);
+      }
+    });
   };
 
   const handleExportSelected = () => {
@@ -688,23 +681,20 @@ export default function App() {
                   setExportingThumbnail(null);
                   setExportingFromTabId(null);
                 }}
+                onRemoveWatermark={removeWatermarkFromExport}
                 thumbnail={exportingThumbnail}
               />
             )}
             {exportingThumbnails.length > 0 && (
               <ExportDialog
                 onClose={() => setExportingThumbnails([])}
+                onRemoveWatermark={removeWatermarkFromExport}
                 thumbnails={exportingThumbnails}
               />
             )}
             {licenseGateOpen && !isValidated && (
               <div className="fixed inset-0 z-[1100]">
-                <LicenseActivation
-                  onBack={() => {
-                    pendingExportRef.current = null;
-                    closeLicenseGate();
-                  }}
-                />
+                <LicenseActivation onBack={closeLicenseGate} />
               </div>
             )}
           </Suspense>
@@ -727,6 +717,7 @@ export default function App() {
           <CommandPalette
             onAddVideo={() => setShowExtractor(true)}
             onAiGenerate={handleOpenAiGenerateFromGallery}
+            onCaptureToolbar={toggleCaptureToolbar}
             onImportVideo={() => {
               importVideoFromDisk().catch(() => undefined);
             }}

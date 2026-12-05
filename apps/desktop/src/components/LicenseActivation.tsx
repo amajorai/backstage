@@ -17,10 +17,16 @@ import {
   usePolarCheckout,
 } from "@/hooks/use-polar-checkout";
 import { POLAR_CONFIG } from "@/lib/polar-config";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
+import { WATERMARK_TEXT } from "@/lib/watermark";
 import { useLicenseStore } from "@/stores/use-license-store";
 
 const BENEFITS = [
+  {
+    title: "No watermark on exports",
+    desc: `Images, PDFs, GIFs and videos without the "${WATERMARK_TEXT}" badge.`,
+  },
   {
     title: "One-time payment",
     desc: "No subscription. Pay once, own it forever.",
@@ -59,6 +65,9 @@ export function LicenseActivation({ onBack }: { onBack?: () => void }) {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (isComposing(e)) {
+        return;
+      }
       if (e.key === "Enter" && !isValidating && licenseKey.trim()) {
         handleActivate();
       }
@@ -89,11 +98,10 @@ export function LicenseActivation({ onBack }: { onBack?: () => void }) {
           {view === "pricing" ? (
             <div className="flex w-full max-w-md flex-col gap-6">
               <div>
-                <h1 className="font-medium text-xl">
-                  Make thumbnails that click
-                </h1>
+                <h1 className="font-medium text-xl">Remove the watermark</h1>
                 <p className="font-medium text-muted-foreground text-xl">
-                  One-time payment. Yours forever.
+                  Every feature is already free. A license keeps your exports
+                  clean.
                 </p>
               </div>
 

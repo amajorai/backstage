@@ -12,10 +12,13 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { CircleCheck, FolderOpen, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
+import { ExportWatermarkNote } from "@/components/export-watermark-note";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
+import { useWatermarkRequired } from "@/lib/watermark-entitlement";
+import { useLicenseStore } from "@/stores/use-license-store";
 import { SegmentedField } from "@/studio/components/SegmentedField";
 import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { createDialogGuard } from "@/studio/lib/dialog-guard";
@@ -41,7 +44,10 @@ import {
 } from "@/studio/lib/export-dialog-model";
 import type { ExportFps, ExportHeight } from "@/studio/lib/export-plan";
 import type { ExportFormat } from "@/studio/lib/native";
-import type { VideoExportRequest } from "@/studio/stores/studio-ui-store";
+import {
+  useStudioUiStore,
+  type VideoExportRequest,
+} from "@/studio/stores/studio-ui-store";
 
 interface VideoExportDialogProps {
   request: VideoExportRequest;
@@ -64,6 +70,7 @@ const runExport = async (
   request: VideoExportRequest,
   choices: ExportChoices,
   outputPath: string,
+  watermark: boolean,
   onProgress: (progress: ExportProgressInfo) => void,
   signal: AbortSignal
 ): Promise<void> => {
@@ -79,6 +86,7 @@ const runExport = async (
     projectDir: request.projectDir,
     cursorTrack,
     settings: { ...choices, outputPath },
+    watermark,
     onProgress,
     signal,
   });
@@ -97,6 +105,16 @@ export const VideoExportDialog = ({
   const abortRef = useRef<AbortController | null>(null);
   // One save dialog at a time: a double click on Export opens one.
   const [claimSaveDialog] = useState(createDialogGuard);
+  // Free exports carry the "Made with Backstage" badge; a license removes it
+  const watermark = useWatermarkRequired();
+
+  // Close this dialog for license activation, then reopen the same export
+  const removeWatermark = (): void => {
+    onClose();
+    useLicenseStore
+      .getState()
+      .openLicenseGate(() => useStudioUiStore.getState().openExport(request));
+  };
 
   // Closing the app view (or the tab) while exporting cancels the job.
   useEffect(
@@ -149,6 +167,7 @@ export const VideoExportDialog = ({
         request,
         choices,
         outputPath,
+        watermark,
         (progress) => setPhase({ kind: "running", progress }),
         controller.signal
       );
@@ -251,6 +270,12 @@ export const VideoExportDialog = ({
         <p className="text-muted-foreground text-xs sm:col-span-2">
           GIFs are made at up to 720p and 30 fps, without sound.
         </p>
+      ) : null}
+      {watermark ? (
+        <ExportWatermarkNote
+          className="sm:col-span-2"
+          onRemove={removeWatermark}
+        />
       ) : null}
     </div>
   );

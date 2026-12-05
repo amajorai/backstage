@@ -5,6 +5,7 @@
 // is in `app-host.ts`.
 
 import type { EditorState, Layer } from "@/stores/use-editor-store";
+import { readImageSource } from "./image-source";
 import {
   checkLayerUpdates,
   describeLayer,
@@ -71,6 +72,11 @@ export interface RenderRequest {
   boxes?: BoundsBox[];
   canvasHeight: number;
   canvasWidth: number;
+  /**
+   * The image becomes an exported file: the host adds the free-version
+   * badge when the user has no license (lib/watermark.ts).
+   */
+  forExport?: boolean;
   format: "png" | "jpeg";
   layers: readonly Layer[];
   outputHeight: number;
@@ -122,7 +128,6 @@ const DEFAULT_CANVAS_WIDTH = 1280;
 const DEFAULT_CANVAS_HEIGHT = 720;
 const DEFAULT_JPEG_QUALITY = 0.8;
 const MAX_BOXES = 60;
-const HTTP_URL = /^https?:\/\//i;
 
 const TEXT_CREATE_KEYS = [
   "x",
@@ -369,33 +374,6 @@ export const createImageHandlers = (host: ImageToolHost): ToolHandlerTable => {
     return ok({ layerId: created.id, layer: describeById(created.id) });
   };
 
-  const readImageSource = (args: ToolArgs): ImageSource | string => {
-    const source = obj(args, "source") ?? {};
-    const path = str(source, "path");
-    const url = str(source, "url");
-    const base64 = str(source, "base64");
-    const given = [path, url, base64].filter(
-      (value) => value !== undefined
-    ).length;
-    if (given !== 1) {
-      return "source needs exactly one of path, url or base64";
-    }
-    if (path !== undefined) {
-      return { kind: "path", path };
-    }
-    if (url !== undefined) {
-      if (!HTTP_URL.test(url)) {
-        return "source.url must start with http:// or https://";
-      }
-      return { kind: "url", url };
-    }
-    const mimeType = str(source, "mimeType");
-    if (!mimeType) {
-      return "source.mimeType is required with source.base64";
-    }
-    return { kind: "base64", base64: base64 ?? "", mimeType };
-  };
-
   const addImageLayer = async (args: ToolArgs): Promise<ToolOutcome> => {
     const refused = wrongProject(args);
     if (refused) {
@@ -576,6 +554,7 @@ export const createImageHandlers = (host: ImageToolHost): ToolHandlerTable => {
       outputHeight: canvasHeight,
       format: "png",
       quality: 1,
+      forExport: true,
     });
     const fileName =
       str(args, "fileName") ?? host.activeProject()?.name ?? "export";

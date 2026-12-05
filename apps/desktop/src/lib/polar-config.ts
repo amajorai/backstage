@@ -28,4 +28,6 @@ export const POLAR_CONFIG = {
   customerPortalUrl:
     import.meta.env.VITE_POLAR_CUSTOMER_PORTAL_URL ||
     `${WEB_URLS[polarEnv]}/${orgSlug}/portal`,
+  /** The website's pricing section (renewals of the update window). */
+  pricingUrl: "https://backstage.amajor.ai/#pricing",
 } as const;

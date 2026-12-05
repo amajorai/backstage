@@ -4,6 +4,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
+import { watermarkCanvas } from "@/lib/watermark";
+import { isWatermarkRequired } from "@/lib/watermark-entitlement";
 import { editorStoreForTab } from "@/stores/editor-store-registry";
 import {
   createEditorStore,
@@ -169,6 +171,11 @@ const render = async (request: RenderRequest): Promise<RenderedImage> => {
     if (boxes.length > 0) {
       drawBoxes(ctx, boxes, request.outputWidth / request.canvasWidth);
     }
+  }
+
+  // Exported files of a free user carry the badge, like the Export dialog's
+  if (request.forExport && isWatermarkRequired()) {
+    watermarkCanvas(output);
   }
 
   const mimeType = request.format === "png" ? "image/png" : "image/jpeg";

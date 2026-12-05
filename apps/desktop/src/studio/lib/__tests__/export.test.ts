@@ -64,6 +64,7 @@ interface Call {
 let calls: Call[] = [];
 let failWriteAt = -1;
 let draws: unknown[] = [];
+let texts: string[] = [];
 /** Aborted while `studio_export_finish` waits, like a click on Cancel then. */
 let abortDuringFinish: AbortController | null = null;
 /** Rejects the waiting finish the way Rust does when the job is cancelled. */
@@ -84,6 +85,9 @@ const makeContext = (canvas: FakeCanvas): CanvasRenderingContext2D => {
       draws.push(image);
     },
     measureText: () => ({ width: 10 }),
+    fillText: (text: string) => {
+      texts.push(text);
+    },
     createLinearGradient: () => ({ addColorStop: noop }),
     createRadialGradient: () => ({ addColorStop: noop }),
     createPattern: () => ({ setTransform: noop }),
@@ -162,6 +166,7 @@ beforeEach(() => {
   }
   calls = [];
   draws = [];
+  texts = [];
   failWriteAt = -1;
   abortDuringFinish = null;
   rejectFinish = null;
@@ -246,6 +251,7 @@ describe("export", () => {
       project: project(),
       projectDir: "/rec/p",
       cursorTrack: null,
+      watermark: false,
       settings,
     });
     expect(plan.totalFrames).toBe(38);
@@ -268,11 +274,33 @@ describe("export", () => {
     expect(commands()).not.toContain("studio_export_cancel");
   });
 
+  test("a free export burns the badge into every frame, a licensed one never", async () => {
+    await exportProject({
+      project: project(),
+      projectDir: "/rec/p",
+      cursorTrack: null,
+      watermark: true,
+      settings,
+    });
+    const badges = texts.filter((text) => text === "Made with Backstage");
+    expect(badges).toHaveLength(38);
+    texts = [];
+    await exportProject({
+      project: project(),
+      projectDir: "/rec/p",
+      cursorTrack: null,
+      watermark: false,
+      settings,
+    });
+    expect(texts).not.toContain("Made with Backstage");
+  });
+
   test("the camera is drawn only while it has a picture", async () => {
     await exportProject({
       project: project(),
       projectDir: "/rec/p",
       cursorTrack: null,
+      watermark: false,
       settings,
     });
     const camera = writes().map((bytes) => bytes[1]);
@@ -294,6 +322,7 @@ describe("export", () => {
       project: hidden,
       projectDir: "/rec/p",
       cursorTrack: null,
+      watermark: false,
       settings,
     });
     // Only the screen recording was opened (and released at the end).
@@ -313,6 +342,7 @@ describe("export", () => {
       project: withAbsolute,
       projectDir: "/rec/p/",
       cursorTrack: null,
+      watermark: false,
       settings,
     });
     const start = calls.find((call) => call.command === "studio_export_start");
@@ -350,6 +380,7 @@ describe("export", () => {
       project: project(),
       projectDir: "/rec/p",
       cursorTrack: null,
+      watermark: false,
       settings,
       onProgress: (info) => progress.push(info),
     });
@@ -375,6 +406,7 @@ describe("export", () => {
       project: project(),
       projectDir: "/rec/p",
       cursorTrack: null,
+      watermark: false,
       settings,
       signal: controller.signal,
       onProgress: (info) => {
@@ -401,6 +433,7 @@ describe("export", () => {
         project: project(),
         projectDir: "/rec/p",
         cursorTrack: null,
+        watermark: false,
         settings,
         signal: controller.signal,
       })
@@ -421,6 +454,7 @@ describe("export", () => {
         project: project(),
         projectDir: "/rec/p",
         cursorTrack: null,
+        watermark: false,
         settings,
         signal: controller.signal,
       })
@@ -436,6 +470,7 @@ describe("export", () => {
         project: project(),
         projectDir: "/rec/p",
         cursorTrack: null,
+        watermark: false,
         settings,
       })
     ).rejects.toThrow("ffmpeg pipe closed");

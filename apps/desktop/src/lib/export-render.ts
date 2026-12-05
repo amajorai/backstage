@@ -13,6 +13,7 @@ import {
   wantsTransparentBackground,
 } from "@/lib/export-options";
 import type { CreateCanvas } from "@/lib/image-layer-composite";
+import { drawWatermark } from "@/lib/watermark";
 import type { Layer } from "@/stores/use-editor-store";
 
 export interface RenderPageOptions {
@@ -23,6 +24,8 @@ export interface RenderPageOptions {
   outputSize: Size;
   format: ExportFormat;
   transparentBackground: boolean;
+  /** Draw the free-version badge on top (lib/watermark.ts). */
+  watermark?: boolean;
   createCanvas?: CreateCanvas;
   /** Passed through to renderLayersToCanvas (tests inject image and font loading). */
   renderOptions?: Omit<RenderLayersOptions, "transparentBackground">;
@@ -84,6 +87,9 @@ export const renderPageForExport = async (
   ctx.restore();
   if (needsMatte(format)) {
     applyJpegMatte(canvas);
+  }
+  if (options.watermark) {
+    drawWatermark(ctx);
   }
   return canvas;
 };

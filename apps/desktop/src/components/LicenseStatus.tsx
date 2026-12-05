@@ -2,6 +2,7 @@ import { Button } from "@repo/ui/button";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { LogOut, RefreshCw, ShieldCheck, WifiOff } from "lucide-react";
 import { useCallback } from "react";
+import { POLAR_CONFIG } from "@/lib/polar-config";
 import * as sounds from "@/lib/sounds";
 import {
   isUpdateWindowExpired,
@@ -73,7 +74,7 @@ export function LicenseStatus() {
         {windowExpired && (
           <Button
             className="h-6 gap-1 px-2 text-xs"
-            onClick={() => openUrl("https://backstage.amajorai.com/#pricing")}
+            onClick={() => openUrl(POLAR_CONFIG.pricingUrl)}
             size="sm"
             variant="outline"
           >

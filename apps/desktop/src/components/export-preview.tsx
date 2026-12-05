@@ -4,6 +4,7 @@ import type { Size } from "@/lib/export-options";
 import {
   CHECKERBOARD_STYLE,
   renderTransparentPreview,
+  watermarkPreview,
 } from "@/lib/export-preview";
 import { logger } from "@/lib/logger";
 import type { Layer } from "@/stores/use-editor-store";
@@ -41,6 +42,40 @@ const useTransparentPreview = (
   return url;
 };
 
+/** `src` with the free-version badge on it while `enabled`, else `src`. */
+const useWatermarkedPreview = (
+  src: string | null,
+  enabled: boolean
+): string | null => {
+  const [marked, setMarked] = useState<{ from: string; url: string } | null>(
+    null
+  );
+  useEffect(() => {
+    if (!(enabled && src)) {
+      return;
+    }
+    let cancelled = false;
+    watermarkPreview(src)
+      .then((url) => {
+        if (!cancelled) {
+          setMarked({ from: src, url });
+        }
+      })
+      .catch((err) => {
+        logger.error({ err }, "[Export] Watermark preview failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [src, enabled]);
+  if (!(enabled && src)) {
+    return src;
+  }
+  // Until the badge is drawn on this source, show nothing new (no flash of
+  // an unmarked preview that the file will not match).
+  return marked?.from === src ? marked.url : null;
+};
+
 interface ExportPreviewProps {
   loading: boolean;
   /** The page as it looks with its background (or the flat image). */
@@ -51,6 +86,8 @@ interface ExportPreviewProps {
   size: Size;
   /** The chosen format will leave out the page background. */
   transparent: boolean;
+  /** The export will carry the free-version badge: show it. */
+  watermark?: boolean;
 }
 
 /** The page preview at the top of the Export dialog. */
@@ -61,16 +98,19 @@ export function ExportPreview({
   layers,
   size,
   transparent,
+  watermark = false,
 }: ExportPreviewProps) {
   const transparentUrl = useTransparentPreview(layers, size, transparent);
-  const src = transparent && transparentUrl ? transparentUrl : imageUrl;
+  const plainSrc = transparent && transparentUrl ? transparentUrl : imageUrl;
+  const src = useWatermarkedPreview(plainSrc, watermark);
+  const drawing = watermark && !!plainSrc && !src;
   return (
     <div
       className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-black"
       data-transparent={transparent && transparentUrl ? "true" : undefined}
       style={transparent && transparentUrl ? CHECKERBOARD_STYLE : undefined}
     >
-      {loading ? (
+      {loading || drawing ? (
         <Loader2 className="size-8 animate-spin text-muted-foreground" />
       ) : src ? (
         <img alt={alt} className="h-full w-full object-contain" src={src} />

@@ -24,6 +24,7 @@ window.__harness.runExport = async (settings) => {
       project,
       projectDir,
       cursorTrack,
+      watermark: false,
       settings: {
         outputPath: "harness-export.mp4",
         format: "mp4",
