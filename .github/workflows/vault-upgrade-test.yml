@@ -1,0 +1,58 @@
+name: Vault upgrade test
+
+# Release checklist item (docs/RELEASE.md, Security 2 Dec): saved logins in the
+# credential vault must survive the upgrade from the last release. This run
+# installs the old release on a macOS runner, saves two API keys through the
+# app's own onboarding screens, installs the new build over it and checks in
+# the new build's Settings that both keys still read back. Screenshots and the
+# vault file listings are uploaded as the "vault-upgrade-macos" artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_tag:
+        description: Release to upgrade from
+        default: v1.5.3
+        required: true
+      build_run_id:
+        description: Build run to take the new macOS arm64 installer from (empty = newest green master Build)
+        default: ""
+        required: false
+  # workflow_dispatch only works once this file is on master; until then a
+  # push to this branch runs it with the defaults.
+  push:
+    branches:
+      - eng/vault-upgrade-test
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  macos:
+    name: Vault upgrade (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Run the upgrade test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OLD_TAG: ${{ inputs.old_tag || 'v1.5.3' }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          OUT: ${{ runner.temp }}/vault-upgrade
+        run: bash .github/scripts/vault-upgrade-macos.sh
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-upgrade-macos
+          path: ${{ runner.temp }}/vault-upgrade
+          retention-days: 14
+          if-no-files-found: warn
