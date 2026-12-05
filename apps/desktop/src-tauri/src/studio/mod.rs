@@ -49,6 +49,7 @@ pub mod clipboard;
 pub mod cursor_tracker;
 pub mod export;
 pub mod ffmpeg;
+pub(crate) mod file_manager;
 pub mod global_hotkeys;
 pub mod media;
 pub mod recorder;

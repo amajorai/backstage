@@ -39,6 +39,7 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::{watch, Notify};
 
 use super::ffmpeg::{self, ffmpeg_command, ProgressParser, ReadyBinary, StderrTail, StdinMode};
+use super::file_manager::spawn_file_manager;
 use super::{
     app_data_dir, body_bytes, header_value, lock, recordings_root, require_absolute_file, uuid_v4,
     StudioError, StudioResult, StudioState,
@@ -1621,24 +1622,6 @@ pub async fn studio_reveal_export(path: String) -> StudioResult<()> {
     }
     spawn_file_manager(&file)
         .map_err(|e| StudioError::new(format!("The folder could not be opened: {e}")))
-}
-
-#[cfg(target_os = "windows")]
-pub(crate) fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
-    let mut select = std::ffi::OsString::from("/select,");
-    select.push(file.as_os_str());
-    std::process::Command::new("explorer.exe").arg(select).spawn().map(|_| ())
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
-    std::process::Command::new("open").arg("-R").arg(file).spawn().map(|_| ())
-}
-
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
-pub(crate) fn spawn_file_manager(file: &Path) -> std::io::Result<()> {
-    let folder = file.parent().unwrap_or(file);
-    std::process::Command::new("xdg-open").arg(folder).spawn().map(|_| ())
 }
 
 /// Called at app exit (see `studio::shutdown_blocking`): every job is

@@ -29,7 +29,7 @@ use super::capture_settings::{load, CaptureSettings};
 use super::capture_windows::{self, OVERLAY_LABEL};
 use super::screenshot_files::{base_name, local_now, save_folder, saved_screenshot, write_new_file};
 use super::{
-    capture_log, clipboard, elapsed_ms, export, lock, screen_grab, studio_state, uuid_v4, StudioError, StudioResult, StudioState,
+    capture_log, clipboard, elapsed_ms, file_manager, lock, screen_grab, studio_state, uuid_v4, StudioError, StudioResult, StudioState,
 };
 
 pub const OVERLAY_SESSION_EVENT: &str = "capture-overlay-session";
@@ -467,7 +467,7 @@ pub async fn studio_screenshot_delete(app: AppHandle, path: String) -> StudioRes
 pub async fn studio_screenshot_reveal(app: AppHandle, path: String) -> StudioResult<()> {
     let folder = load(&app).save_folder;
     let file = saved_screenshot(&app, folder.as_deref(), &path)?;
-    export::spawn_file_manager(&file).map_err(|e| StudioError::new(format!("The folder could not be opened: {e}")))
+    file_manager::spawn_file_manager(&file).map_err(|e| StudioError::new(format!("The folder could not be opened: {e}")))
 }
 
 #[tauri::command]
