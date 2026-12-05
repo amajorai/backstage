@@ -18,6 +18,7 @@ import {
   removeGeminiApiKey,
   setGeminiApiKey,
 } from "@/lib/gemini-store";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 
 interface ApiKeyDialogProps {
@@ -112,7 +113,7 @@ export function ApiKeyDialog({ open, onOpenChange }: ApiKeyDialogProps) {
                   id="api-key"
                   onChange={(e) => setApiKey(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !isComposing(e)) {
                       handleSave();
                     }
                   }}

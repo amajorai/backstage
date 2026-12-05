@@ -8,10 +8,16 @@ import {
 import { ChevronDown, Grid2X2, Ruler } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { TitleBar } from "@/components/TitleBar";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editor-store-context";
 import { ToolOptionsBar } from "./ToolOptionsBar";
+
+// field-sizing: content fits the name input to its text. WebKit before
+// Safari 26.2 (older macOS) lacks it, so a hidden span measures there instead.
+const FITS_CONTENT =
+  typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
 interface EditorHeaderProps {
   projectName: string;
@@ -34,7 +40,7 @@ export function EditorHeader({
   const { showRulers, showGrid, toggleRulers, toggleGrid } = useEditorStore();
 
   useLayoutEffect(() => {
-    if (nameInputRef.current && measureRef.current) {
+    if (!FITS_CONTENT && nameInputRef.current && measureRef.current) {
       nameInputRef.current.style.width = `${measureRef.current.scrollWidth}px`;
     }
   }, [editValue, isEditingName]);
@@ -46,25 +52,30 @@ export function EditorHeader({
       showIcon={false}
       title={
         <div className="flex items-center gap-3">
-          {/* hidden span to measure text width */}
-          <span
-            aria-hidden
-            className="pointer-events-none invisible absolute whitespace-pre font-medium text-sm"
-            ref={measureRef}
-          >
-            {editValue || " "}
-          </span>
+          {/* hidden span to measure text width without field-sizing */}
+          {!FITS_CONTENT && (
+            <span
+              aria-hidden
+              className="pointer-events-none invisible absolute whitespace-pre font-medium text-sm"
+              ref={measureRef}
+            >
+              {editValue || " "}
+            </span>
+          )}
 
           {isEditingName ? (
             <input
               autoFocus
-              className="border-none bg-transparent font-medium text-sm outline-none"
+              className="field-sizing-content min-w-1 border-none bg-transparent font-medium text-sm outline-none"
               onBlur={() => {
                 onNameChange(editValue);
                 setIsEditingName(false);
               }}
               onChange={(e) => setEditValue(e.target.value)}
               onKeyDown={(e) => {
+                if (isComposing(e)) {
+                  return;
+                }
                 if (e.key === "Enter") {
                   e.currentTarget.blur();
                 }

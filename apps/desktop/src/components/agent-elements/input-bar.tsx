@@ -2,6 +2,7 @@
 
 import type { ChatStatus } from "ai";
 import { memo, useCallback } from "react";
+import { isComposing } from "@/lib/shortcut-match";
 import { AttachmentButton } from "./input/attachment-button";
 import { AttachmentList } from "./input/attachment-list";
 import { hasInfoBar, InfoBar, type InfoBarConfig } from "./input/info-bar";
@@ -107,6 +108,10 @@ export const InputBar = memo(function InputBar({
   }, [input, isStreaming, disabled, onSend, setInput]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // An IME (Chinese, Japanese, Korean) uses Enter to confirm a candidate
+    if (isComposing(e)) {
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();

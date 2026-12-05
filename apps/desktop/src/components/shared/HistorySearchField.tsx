@@ -2,6 +2,7 @@ import { Loader2, Search, X } from "lucide-react";
 import { type RefObject, useRef, useState } from "react";
 import { SearchHistoryDropdown } from "@/components/SearchHistoryDropdown";
 import { useSearchHistory } from "@/hooks/use-search-history";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { SearchHistoryContext } from "@/stores/use-search-history-store";
@@ -89,6 +90,9 @@ export function HistorySearchField({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposing(e)) {
+      return;
+    }
     if (e.key === "Tab" && ghostText) {
       e.preventDefault();
       onChange(suggestion);

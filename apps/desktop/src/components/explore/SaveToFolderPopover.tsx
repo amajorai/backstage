@@ -3,6 +3,7 @@ import { Check, Folder, Heart, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { OverlayButton } from "@/components/explore/VideoCardFrame";
 import { countLabel } from "@/lib/count-label";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { YoutubeVideo } from "@/lib/youtube-api";
@@ -122,7 +123,7 @@ export function SaveToFolderPopover({
             className="h-7 flex-1 rounded-md border border-border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-primary/30"
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !isComposing(e)) {
                 createFolder();
               }
             }}

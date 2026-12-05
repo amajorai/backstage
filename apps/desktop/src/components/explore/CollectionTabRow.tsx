@@ -10,6 +10,7 @@ import {
 } from "@repo/ui/context-menu";
 import { Bookmark, Check, Folder, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import {
@@ -204,6 +205,9 @@ export function CollectionTabRow({
                 onBlur={commitRename}
                 onChange={(e) => setDraftName(e.target.value)}
                 onKeyDown={(e) => {
+                  if (isComposing(e)) {
+                    return;
+                  }
                   if (e.key === "Enter") commitRename();
                   else if (e.key === "Escape") cancelRename();
                 }}

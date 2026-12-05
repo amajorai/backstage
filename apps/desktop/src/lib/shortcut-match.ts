@@ -33,6 +33,20 @@ export function matchesShortcut(e: KeyState, shortcut: Shortcut): boolean {
   return shortcut.shift === undefined || shortcut.shift === e.shiftKey;
 }
 
+type CompositionState = Pick<KeyboardEvent, "isComposing" | "keyCode">;
+
+/**
+ * True while an IME (Chinese, Japanese, Korean typing) composes text: its Enter
+ * confirms a candidate and must not submit. Takes a native or React key event.
+ * keyCode 229 catches Safari, which clears isComposing before that keydown.
+ */
+export function isComposing(
+  e: CompositionState | { nativeEvent: CompositionState }
+): boolean {
+  const native = "nativeEvent" in e ? e.nativeEvent : e;
+  return native.isComposing || native.keyCode === 229;
+}
+
 /** True when the event comes from a text field, where typing must not trigger shortcuts. */
 export function isEditableTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;

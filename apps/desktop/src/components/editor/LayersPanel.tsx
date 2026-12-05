@@ -34,6 +34,7 @@ import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { generateThumbnailName } from "@/lib/gemini-rename";
 import { getGeminiApiKey } from "@/lib/gemini-store";
 import { getSpanEnd } from "@/lib/layer-stack";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editor-store-context";
@@ -561,14 +562,6 @@ export function LayersPanel() {
           data-real-idx={realIdx}
           onClick={(e) => {
             if (draggingRealIdx !== null) return;
-            if (isGroup) {
-              if (e.metaKey || e.ctrlKey || e.shiftKey) {
-                toggleLayerSelection(layer.id);
-              } else {
-                setActiveLayers([layer.id]);
-              }
-              return;
-            }
             if (e.metaKey || e.ctrlKey || e.shiftKey) {
               toggleLayerSelection(layer.id);
             } else {
@@ -655,6 +648,9 @@ export function LayersPanel() {
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => {
                 e.stopPropagation();
+                if (isComposing(e)) {
+                  return;
+                }
                 if (e.key === "Enter") finishEditing();
                 if (e.key === "Escape") cancelEditing();
               }}

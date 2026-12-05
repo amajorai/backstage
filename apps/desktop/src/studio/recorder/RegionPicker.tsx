@@ -1,6 +1,7 @@
 import { Input } from "@repo/ui/input";
 import { NativeSelect, NativeSelectOption } from "@repo/ui/native-select";
 import { useId, useState } from "react";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
@@ -63,7 +64,7 @@ const NumberField = ({
         onBlur={commit}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !isComposing(event)) {
             commit();
           }
         }}

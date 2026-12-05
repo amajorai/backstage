@@ -9,6 +9,7 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import type { ReactNode } from "react";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 
 export interface NameInputDialogProps {
@@ -50,7 +51,9 @@ export function NameInputDialog({
           autoFocus={autoFocus}
           onChange={(e) => onValueChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && name) onSubmit(name);
+            if (e.key === "Enter" && name && !isComposing(e)) {
+              onSubmit(name);
+            }
           }}
           placeholder={placeholder}
           value={value}

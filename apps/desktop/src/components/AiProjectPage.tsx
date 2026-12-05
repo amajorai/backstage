@@ -17,6 +17,7 @@ import { ArrowLeft, Check, GitBranch, Pencil, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GeminiImagePage } from "@/components/GeminiImagePage";
 import type { AiGenerationNode } from "@/lib/ai-project-storage";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { useAiProjectStore } from "@/stores/use-ai-project-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
@@ -220,6 +221,9 @@ export function AiProjectPage({
               onBlur={commitRename}
               onChange={(e) => setRenameValue(e.target.value)}
               onKeyDown={(e) => {
+                if (isComposing(e)) {
+                  return;
+                }
                 if (e.key === "Enter") commitRename();
                 if (e.key === "Escape") cancelRename();
               }}

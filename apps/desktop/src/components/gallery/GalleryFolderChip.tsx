@@ -8,6 +8,7 @@ import { useState } from "react";
 import type { FolderChipActions } from "@/components/gallery/use-folder-actions";
 import type { FolderDrag } from "@/components/gallery/use-folder-drag";
 import { ContextMenuGroups } from "@/components/shared/ContextMenuGroups";
+import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { Folder } from "@/stores/use-folder-store";
@@ -87,6 +88,9 @@ export function GalleryFolderChip({
                 onChange={(e) => setDraftName(e.target.value)}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
+                  if (isComposing(e)) {
+                    return;
+                  }
                   if (e.key === "Enter") {
                     commitRename();
                   } else if (e.key === "Escape") {

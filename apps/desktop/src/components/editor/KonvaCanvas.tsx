@@ -24,6 +24,7 @@ import { updateNewLayer } from "@/components/editor/new-layer-placement";
 import { dragEndPositions } from "@/lib/drag-commit";
 import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
 import type { SelectionSegments } from "@/lib/magic-select";
+import { isComposing } from "@/lib/shortcut-match";
 import { registerTextMeasurer } from "@/lib/text-measure";
 import {
   useEditorStore,
@@ -3422,6 +3423,9 @@ export function KonvaCanvas({
                 e.target.style.height = `${e.target.scrollHeight}px`;
               }}
               onKeyDown={(e) => {
+                if (isComposing(e)) {
+                  return;
+                }
                 if (e.key === "Escape") {
                   finishTextEdit();
                 } else if (e.key === "Enter" && e.shiftKey) {

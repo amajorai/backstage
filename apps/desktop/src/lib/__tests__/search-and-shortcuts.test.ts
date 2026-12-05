@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { matchSearchHistory } from "@/lib/search-history-match";
 import {
+  isComposing,
   isEditableTarget,
   matchesShortcut,
   type Shortcut,
@@ -124,5 +125,23 @@ describe("isEditableTarget", () => {
       isEditableTarget({ tagName: "BUTTON" } as unknown as EventTarget)
     ).toBe(false);
     expect(isEditableTarget(null)).toBe(false);
+  });
+});
+
+describe("isComposing", () => {
+  test("is true while an IME composes, for native and React events", () => {
+    expect(isComposing({ isComposing: true, keyCode: 13 })).toBe(true);
+    // Safari clears isComposing before the confirming Enter but sends 229
+    expect(isComposing({ isComposing: false, keyCode: 229 })).toBe(true);
+    expect(
+      isComposing({ nativeEvent: { isComposing: true, keyCode: 229 } })
+    ).toBe(true);
+  });
+
+  test("is false for a plain Enter", () => {
+    expect(isComposing({ isComposing: false, keyCode: 13 })).toBe(false);
+    expect(
+      isComposing({ nativeEvent: { isComposing: false, keyCode: 13 } })
+    ).toBe(false);
   });
 });
