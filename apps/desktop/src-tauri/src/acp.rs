@@ -143,9 +143,8 @@ fn run_acp_prompt(
         let _ = t.join();
     }
 
-    // On failure, fold in the last few lines of the agent's stderr so the user
-    // sees the real cause instead of just a bare timeout. A key the agent
-    // printed is hidden before the text leaves Rust (`acp_secrets`).
+    // On failure, fold in the last few lines of the agent's stderr so the user sees
+    // the real cause. A key the agent printed is hidden first (`acp_secrets`).
     crate::acp_secrets::scrub(&env_vars, result.map_err(|e| {
         let captured = stderr_buf
             .lock()
