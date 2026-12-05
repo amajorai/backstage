@@ -13,8 +13,8 @@ COPY . .
 # native and extension apps are not needed here.
 RUN bun install --frozen-lockfile --filter fumadocs --ignore-scripts
 # `postinstall` is fumadocs-mdx, which writes the .source folder the build reads.
-# This image has no git, so pages carry no "last updated" date
-# (source.config.ts leaves it unset instead of failing).
+# This image has no git and no .git, so the "last updated" dates come from the
+# committed content-timestamps.json (src/lib/content-history.ts).
 RUN cd apps/fumadocs && bun run postinstall && bun run build
 
 FROM node:22-alpine AS runner
