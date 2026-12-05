@@ -413,6 +413,37 @@ describe("license gate and update window", () => {
     expect(store().gateOpen).toBe(false);
   });
 
+  test("closing the overlay resumes what opened it, once", () => {
+    let resumed = 0;
+    store().openLicenseGate(() => {
+      resumed += 1;
+    });
+    expect(resumed).toBe(0);
+    store().closeLicenseGate();
+    expect(resumed).toBe(1);
+    // A later open without a resume does not replay the old one
+    store().openLicenseGate();
+    store().closeLicenseGate();
+    expect(resumed).toBe(1);
+  });
+
+  test("free users need the watermark, licensed users on a covered version do not", async () => {
+    const { isWatermarkRequired } = await import("@/lib/watermark-entitlement");
+    const { useVersionGateStore } = await import(
+      "@/stores/use-version-gate-store"
+    );
+    useLicenseStore.setState({ isValidated: false });
+    expect(isWatermarkRequired()).toBe(true);
+    useLicenseStore.setState({ isValidated: true });
+    expect(isWatermarkRequired()).toBe(false);
+    // A version newer than the update window works like the free one
+    useVersionGateStore.getState().setGate("2.0.0", "1.5.0");
+    expect(isWatermarkRequired()).toBe(true);
+    useVersionGateStore.getState().clearGate();
+    expect(isWatermarkRequired()).toBe(false);
+    useLicenseStore.setState({ isValidated: false });
+  });
+
   test("the update window has passed only after its end date", () => {
     setSystemTime(new Date(NOW));
     const at = (expiresAt: string | null) => ({ ...cached(NOW), expiresAt });

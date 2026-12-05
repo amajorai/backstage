@@ -69,6 +69,12 @@ async function fetchAllReleases(): Promise<GitHubRelease[]> {
   return cachedReleases;
 }
 
+/** Forgets the cached list, so the next read goes to GitHub (tests). */
+export function resetReleaseCache(): void {
+  cachedReleases = null;
+  cacheExpiry = 0;
+}
+
 /**
  * Stable releases only, used by the license entitlement and version-gate
  * checks, which must never consider pre-releases.

@@ -7,24 +7,37 @@ import {
   DialogTitle,
 } from "@repo/ui/dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { RefreshCw, ShieldAlert } from "lucide-react";
+import { Info, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { sileo } from "sileo";
-import {
-  checkVersionGate,
-  resetUpdateSession,
-  useVersionGateStore,
-} from "@/hooks/use-app-updater";
+import { checkVersionGate, resetUpdateSession } from "@/hooks/use-app-updater";
 import { releaseTagUrl } from "@/lib/github-releases";
+import { POLAR_CONFIG } from "@/lib/polar-config";
+import { WATERMARK_TEXT } from "@/lib/watermark";
 import { useLicenseStore } from "@/stores/use-license-store";
+import { useVersionGateStore } from "@/stores/use-version-gate-store";
 
+/**
+ * Shown once per launch when the running version came out after the
+ * license's update window. Nothing is blocked: this version works like the
+ * free one (exports carry the badge) until the user renews or reinstalls the
+ * version their license covers.
+ */
 export function VersionGateModal() {
-  const { blocked, runningVersion, entitledVersion, clearGate } =
-    useVersionGateStore();
+  const {
+    uncovered,
+    dismissed,
+    runningVersion,
+    entitledVersion,
+    clearGate,
+    dismiss,
+  } = useVersionGateStore();
   const loadStoredLicense = useLicenseStore((s) => s.loadStoredLicense);
   const [refreshing, setRefreshing] = useState(false);
 
-  if (!blocked) return null;
+  if (!uncovered || dismissed) {
+    return null;
+  }
 
   const releaseUrl = releaseTagUrl(entitledVersion);
 
@@ -53,8 +66,8 @@ export function VersionGateModal() {
       // their entitlement window.
       clearGate();
       await checkVersionGate();
-      const stillBlocked = useVersionGateStore.getState().blocked;
-      if (stillBlocked) {
+      const stillUncovered = useVersionGateStore.getState().uncovered;
+      if (stillUncovered) {
         sileo.info({
           title: "Still outside entitlement",
           description:
@@ -77,13 +90,22 @@ export function VersionGateModal() {
   };
 
   return (
-    <Dialog open>
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) {
+          dismiss();
+        }
+      }}
+      open
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-destructive/10">
-            <ShieldAlert className="size-5 text-destructive" />
+          <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-muted">
+            <Info className="size-5 text-foreground" />
           </div>
-          <DialogTitle>Version not covered by your license</DialogTitle>
+          <DialogTitle>
+            Your license covers up to v{entitledVersion}
+          </DialogTitle>
           <DialogDescription className="space-y-2">
             <span className="block">
               You are running{" "}
@@ -93,9 +115,9 @@ export function VersionGateModal() {
               <strong className="text-foreground">v{entitledVersion}</strong>.
             </span>
             <span className="block text-muted-foreground">
-              Your app and all your projects are safe — you just need to
-              reinstall the version your license includes, or renew to unlock
-              the latest.
+              Everything keeps working. On this version your exports get the
+              free "{WATERMARK_TEXT}" badge. Renew to remove it, or reinstall v
+              {entitledVersion} to export without it.
             </span>
           </DialogDescription>
         </DialogHeader>
@@ -109,10 +131,10 @@ export function VersionGateModal() {
           </Button>
           <Button
             className="w-full"
-            onClick={() => openUrl("https://backstage.amajorai.com/#pricing")}
+            onClick={() => openUrl(POLAR_CONFIG.pricingUrl)}
             variant="outline"
           >
-            Renew updates — get the latest version
+            Renew updates
           </Button>
           <Button
             className="w-full gap-2"
@@ -124,7 +146,15 @@ export function VersionGateModal() {
             <RefreshCw
               className={`size-3 ${refreshing ? "animate-spin" : ""}`}
             />
-            I've already renewed — refresh license
+            I've already renewed, refresh license
+          </Button>
+          <Button
+            className="w-full"
+            onClick={dismiss}
+            size="sm"
+            variant="ghost"
+          >
+            Keep using this version
           </Button>
         </div>
       </DialogContent>

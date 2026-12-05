@@ -1,5 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { appCacheDir } from "@tauri-apps/api/path";
+import { appCacheDir, join } from "@tauri-apps/api/path";
 import { exists, remove } from "@tauri-apps/plugin-fs";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
@@ -23,11 +23,12 @@ import {
   isUpdateWindowExpired,
   useLicenseStore,
 } from "@/stores/use-license-store";
+import { useVersionGateStore } from "@/stores/use-version-gate-store";
 
 async function cleanInstallerCache() {
   try {
-    const cacheDir = await appCacheDir();
-    const updatesDir = `${cacheDir}updates`;
+    // appCacheDir has no trailing separator: join, do not append.
+    const updatesDir = await join(await appCacheDir(), "updates");
     if (await exists(updatesDir)) {
       await remove(updatesDir, { recursive: true });
     }
@@ -80,25 +81,6 @@ function notifyManualUpdate(update: ManualUpdate) {
     },
   });
 }
-
-// ─── Version gate store ───────────────────────────────────────────────────────
-
-interface VersionGateStore {
-  blocked: boolean;
-  runningVersion: string;
-  entitledVersion: string;
-  setGate: (running: string, entitled: string) => void;
-  clearGate: () => void;
-}
-
-export const useVersionGateStore = create<VersionGateStore>()((set) => ({
-  blocked: false,
-  runningVersion: "",
-  entitledVersion: "",
-  setGate: (running, entitled) =>
-    set({ blocked: true, runningVersion: running, entitledVersion: entitled }),
-  clearGate: () => set({ blocked: false }),
-}));
 
 // ─── Session guards (resettable so renewal mid-session can re-fire checks) ───
 
@@ -276,11 +258,14 @@ export function useAppUpdater() {
   const isInitialLoadDone = useAppSettingsStore((s) => s.isInitialLoadDone);
   const autoCheckForUpdates = useAppSettingsStore((s) => s.autoCheckForUpdates);
   const isValidated = useLicenseStore((s) => s.isValidated);
+  const isValidating = useLicenseStore((s) => s.isValidating);
 
   useEffect(() => {
-    if (!(isInitialLoadDone && isValidated)) return;
+    // Everyone gets update checks, licensed or not. Wait for the stored
+    // license to load so a licensee's update window is respected.
+    if (!isInitialLoadDone || isValidating) return;
 
-    if (!sessionGateChecked) {
+    if (isValidated && !sessionGateChecked) {
       sessionGateChecked = true;
       // Delay slightly so license data is fully settled
       setTimeout(() => checkVersionGate(), 4000);
@@ -290,5 +275,5 @@ export function useAppUpdater() {
     if (sessionChecked) return;
     sessionChecked = true;
     setTimeout(() => checkForUpdate(), 3000);
-  }, [isInitialLoadDone, autoCheckForUpdates, isValidated]);
+  }, [isInitialLoadDone, autoCheckForUpdates, isValidated, isValidating]);
 }
