@@ -11,15 +11,17 @@ mod windows {
     use crate::studio::capture::RectPx;
     use crate::studio::capture_image::{crop, encode_png};
     use crate::studio::clipboard::copy_image;
-    use crate::studio::screen_grab::platform::{grab_rect, CAPTUREBLT, GRAB_ROP, SRCCOPY};
+    use crate::studio::screen_grab::platform::{
+        grab_rect, BitmapInfo, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
+        SelectObject, CAPTUREBLT, DIB_RGB_COLORS, GRAB_ROP, SRCCOPY,
+    };
     use crate::studio::screenshot_files::write_new_file;
     use crate::studio::elapsed_ms;
 
+    // Only the functions `screen_grab.rs` does not declare.
     #[link(name = "user32")]
     extern "system" {
         fn GetSystemMetrics(index: i32) -> i32;
-        fn GetDC(hwnd: isize) -> isize;
-        fn ReleaseDC(hwnd: isize, dc: isize) -> i32;
         #[allow(clippy::too_many_arguments)]
         fn CreateWindowExW(
             ex_style: u32,
@@ -49,15 +51,6 @@ mod windows {
             blend: *const [u8; 4],
             flags: u32,
         ) -> i32;
-    }
-
-    #[link(name = "gdi32")]
-    extern "system" {
-        fn CreateCompatibleDC(dc: isize) -> isize;
-        fn DeleteDC(dc: isize) -> i32;
-        fn CreateDIBSection(dc: isize, info: *const [u32; 11], usage: u32, bits: *mut *mut c_void, section: isize, offset: u32) -> isize;
-        fn SelectObject(dc: isize, object: isize) -> isize;
-        fn DeleteObject(object: isize) -> i32;
     }
 
     fn primary_size() -> (u32, u32) {
@@ -148,8 +141,10 @@ mod windows {
             let class: Vec<u16> = "Static\0".encode_utf16().collect();
             let title: Vec<u16> = "\0".encode_utf16().collect();
             // SAFETY: test-only GDI and window calls with handles created
-            // here and released here; the DIB section has `size * size` 32-bit
-            // pixels, which is what the slice covers.
+            // here and released here. `info` is the 32-bit top-down BI_RGB
+            // BITMAPINFO `grab_rect` uses, for `size` x `size`, so the DIB
+            // section has `size * size` 32-bit pixels, which is what the
+            // slice covers.
             unsafe {
                 let hwnd = CreateWindowExW(
                     WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
@@ -168,9 +163,9 @@ mod windows {
                 assert_ne!(hwnd, 0, "CreateWindowExW failed");
                 let screen = GetDC(0);
                 let memory = CreateCompatibleDC(screen);
-                let header: [u32; 11] = [40, size as u32, (-size) as u32, 1 | (32 << 16), 0, 0, 0, 0, 0, 0, 0];
+                let info = BitmapInfo::top_down_32(size as u32, size as u32);
                 let mut bits: *mut c_void = std::ptr::null_mut();
-                let bitmap = CreateDIBSection(memory, &header, 0, &mut bits, 0, 0);
+                let bitmap = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &mut bits, 0, 0);
                 assert!(bitmap != 0 && !bits.is_null());
                 let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (size * size * 4) as usize);
                 for pixel in pixels.chunks_exact_mut(4) {

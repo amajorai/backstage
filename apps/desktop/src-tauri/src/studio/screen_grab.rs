@@ -38,11 +38,12 @@ pub(crate) mod platform {
     /// Also copies layered windows. Measured in `screen_grab_tests.rs`. With
     /// DWM composition (every Windows from 8 on) layered windows are in the
     /// grab without it too, and BitBlt is faster without it, so it is not used.
+    #[cfg(test)]
     pub(crate) const CAPTUREBLT: u32 = 0x4000_0000;
     /// The raster operation screenshots use (see `CAPTUREBLT`).
     pub(crate) const GRAB_ROP: u32 = SRCCOPY;
 
-    const DIB_RGB_COLORS: u32 = 0;
+    pub(super) const DIB_RGB_COLORS: u32 = 0;
 
     #[repr(C)]
     struct BitmapInfoHeader {
@@ -61,22 +62,46 @@ pub(crate) mod platform {
 
     /// BITMAPINFO with its one (unused) color table entry.
     #[repr(C)]
-    struct BitmapInfo {
+    pub(super) struct BitmapInfo {
         header: BitmapInfoHeader,
         colors: [u32; 1],
     }
 
+    impl BitmapInfo {
+        /// A 32-bit BI_RGB bitmap of `width` x `height` with top-down rows.
+        pub(super) fn top_down_32(width: u32, height: u32) -> Self {
+            BitmapInfo {
+                header: BitmapInfoHeader {
+                    size: std::mem::size_of::<BitmapInfoHeader>() as u32,
+                    width: width as i32,
+                    // Negative: top-down rows.
+                    height: -(height as i32),
+                    planes: 1,
+                    bit_count: 32,
+                    compression: 0,
+                    size_image: 0,
+                    x_pels_per_meter: 0,
+                    y_pels_per_meter: 0,
+                    clr_used: 0,
+                    clr_important: 0,
+                },
+                colors: [0],
+            }
+        }
+    }
+
+    // Shared with `screen_grab_tests.rs`, so each function is declared once.
     #[link(name = "user32")]
     extern "system" {
-        fn GetDC(hwnd: isize) -> isize;
-        fn ReleaseDC(hwnd: isize, dc: isize) -> i32;
+        pub(super) fn GetDC(hwnd: isize) -> isize;
+        pub(super) fn ReleaseDC(hwnd: isize, dc: isize) -> i32;
     }
 
     #[link(name = "gdi32")]
     extern "system" {
-        fn CreateCompatibleDC(dc: isize) -> isize;
-        fn DeleteDC(dc: isize) -> i32;
-        fn CreateDIBSection(
+        pub(super) fn CreateCompatibleDC(dc: isize) -> isize;
+        pub(super) fn DeleteDC(dc: isize) -> i32;
+        pub(super) fn CreateDIBSection(
             dc: isize,
             info: *const BitmapInfo,
             usage: u32,
@@ -84,8 +109,8 @@ pub(crate) mod platform {
             section: isize,
             offset: u32,
         ) -> isize;
-        fn SelectObject(dc: isize, object: isize) -> isize;
-        fn DeleteObject(object: isize) -> i32;
+        pub(super) fn SelectObject(dc: isize, object: isize) -> isize;
+        pub(super) fn DeleteObject(object: isize) -> i32;
         #[allow(clippy::too_many_arguments)]
         fn BitBlt(dest: isize, x: i32, y: i32, cx: i32, cy: i32, src: isize, x1: i32, y1: i32, rop: u32) -> i32;
         fn GdiFlush() -> i32;
@@ -134,23 +159,7 @@ pub(crate) mod platform {
         }
         ensure_thread_dpi_awareness();
         let failed = |step: &str| StudioError::new(format!("The screen could not be captured ({step} failed)."));
-        let info = BitmapInfo {
-            header: BitmapInfoHeader {
-                size: std::mem::size_of::<BitmapInfoHeader>() as u32,
-                width: width as i32,
-                // Negative: top-down rows.
-                height: -(height as i32),
-                planes: 1,
-                bit_count: 32,
-                compression: 0,
-                size_image: 0,
-                x_pels_per_meter: 0,
-                y_pels_per_meter: 0,
-                clr_used: 0,
-                clr_important: 0,
-            },
-            colors: [0],
-        };
+        let info = BitmapInfo::top_down_32(width, height);
         let byte_len = width as usize * height as usize * 4;
         let mut bits: *mut c_void = std::ptr::null_mut();
         let mut gdi = Gdi { screen: 0, memory: 0, bitmap: 0, previous: 0 };
