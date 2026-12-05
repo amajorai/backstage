@@ -11,12 +11,12 @@ import { StagePlan } from "./stage-plan";
 // Every fact on this page was checked against the app's code on master
 // (2 December 2026). When the app changes what it sends, change this page
 // and the date below.
-const UPDATED = "2 December 2026";
+const UPDATED = "5 December 2026";
 
 export const metadata = pageMetadata({
   title: "Privacy",
   description:
-    "What Backstage keeps on your machine, and every time the app or this site sends something out: model downloads, a license check, AI you ask for, and analytics you can switch off.",
+    "What Backstage keeps on your machine, and every time the app or this site sends something out: model downloads, a license check, AI you ask for, cookieless visitor counts on this site, and analytics you can switch off.",
   path: "/privacy",
 });
 
@@ -235,9 +235,14 @@ export default function PrivacyPage() {
               <h3>On this site</h3>
               <ul className="hn-list">
                 <li>
-                  The public pages, such as the home page, the download page and
-                  this one, load no analytics. The home page asks GitHub for the
-                  star count, straight from your browser.
+                  Every page counts visits with Plausible, which we run on our
+                  own server. It sets no cookies and keeps no personal data: it
+                  counts page views, the site that sent you and the links you
+                  follow out, with no ID that follows you between visits.
+                </li>
+                <li>
+                  The home page asks GitHub for the star count, straight from
+                  your browser.
                 </li>
                 <li>
                   The account pages (sign in, your account and the page after
