@@ -83,6 +83,7 @@ import {
   getActiveEmbeddingModelVersion,
   getEmbeddingProviderStatus,
 } from "@/lib/embedding-provider";
+import { FEEDBACK_URL } from "@/lib/feedback";
 import {
   getGeminiApiKey,
   removeGeminiApiKey,
@@ -141,7 +142,6 @@ const TABS: { value: SettingsTab; label: string }[] = [
 export function SettingsPage({ onClose }: SettingsPageProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [isTransferring, setIsTransferring] = useState(false);
-  const appTheme = useAppSettingsStore((s) => s.theme);
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
@@ -213,17 +213,9 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
                 className="ml-auto shrink-0 gap-1.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   sounds.click();
-                  // biome-ignore lint/suspicious/noExplicitAny: userjot sdk
-                  const uj = (window as any).uj;
-                  const resolved =
-                    appTheme === "system"
-                      ? window.matchMedia("(prefers-color-scheme: dark)")
-                          .matches
-                        ? "dark"
-                        : "light"
-                      : appTheme;
-                  uj?.setTheme?.(resolved);
-                  uj?.showWidget?.();
+                  // The feedback board opens in the system browser: no
+                  // remote script runs inside the app window.
+                  openUrl(FEEDBACK_URL);
                 }}
                 size="sm"
                 type="button"

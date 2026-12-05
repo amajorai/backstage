@@ -16,13 +16,13 @@ runs:
   using: composite
   steps:
     - name: Setup Bun
-      uses: oven-sh/setup-bun@v2
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
       with:
         # The version pinned in the root package.json ("packageManager").
         bun-version-file: package.json
 
     - name: Setup Rust
-      uses: dtolnay/rust-toolchain@stable
+      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       with:
         targets: ${{ inputs.rust-targets }}
 
@@ -39,7 +39,7 @@ runs:
           libgtk-3-dev
 
     - name: Rust cache
-      uses: Swatinem/rust-cache@v2
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       with:
         workspaces: apps/desktop/src-tauri
         # Branch and pull request runs read master's cache but do not write

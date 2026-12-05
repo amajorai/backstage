@@ -21,7 +21,7 @@ jobs:
       matrix: ${{ steps.targets.outputs.matrix }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           sparse-checkout: .github
 
@@ -43,7 +43,7 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -262,7 +262,9 @@ jobs:
             echo "::error::Bundle folder not found: $BUNDLE_DIR"
             exit 1
           fi
-          mapfile -t files < <(find "$BUNDLE_DIR" -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \))
+          # No mapfile: the macOS runners have Bash 3.2.
+          files=()
+          while IFS= read -r f; do files+=("$f"); done < <(find "$BUNDLE_DIR" -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \))
           if [ "${#files[@]}" -eq 0 ]; then
             echo "::error::No installers found in $BUNDLE_DIR"
             exit 1

@@ -33,6 +33,7 @@ import {
   useUpdateStore,
 } from "@/hooks/use-app-updater";
 import { useBriaModels } from "@/hooks/use-bria-models";
+import { FEEDBACK_URL } from "@/lib/feedback";
 import { getGeminiApiKey, setGeminiApiKey } from "@/lib/gemini-store";
 import { getHfToken, setHfToken } from "@/lib/hf-store";
 import { isComposing } from "@/lib/shortcut-match";
@@ -879,18 +880,10 @@ function PrivacyStep() {
 }
 
 function FeedbackStep() {
-  const appTheme = useAppSettingsStore((s) => s.theme);
-
+  // The feedback board opens in the system browser: no remote script runs
+  // inside the app window.
   const openFeedback = () => {
-    const uj = (window as any).uj;
-    const resolved =
-      appTheme === "system"
-        ? window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light"
-        : appTheme;
-    uj?.setTheme?.(resolved);
-    uj?.showWidget?.();
+    openUrl(FEEDBACK_URL);
   };
 
   return (
@@ -912,7 +905,7 @@ function FeedbackStep() {
         className="text-muted-foreground text-xs"
         style={{ animation: "fade-slide-up 0.38s ease-out 200ms both" }}
       >
-        Always available in the bottom right of Settings
+        Always available from Feedback in Settings
       </p>
     </div>
   );
