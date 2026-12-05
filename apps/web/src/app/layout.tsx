@@ -83,6 +83,13 @@ export const viewport: Viewport = {
   ],
 };
 
+/**
+ * Visitor counts with our self-hosted Plausible: cookieless, no personal data.
+ * Only in the live site's build on Vercel, so local runs, preview deploys and
+ * any app shell built from this folder never load it.
+ */
+const PLAUSIBLE = process.env.VERCEL_ENV === "production";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -94,6 +101,16 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
     >
+      {/* biome-ignore lint/style/noHeadElement: the App Router root layout owns <head>; this rule is for the pages router */}
+      <head>
+        {PLAUSIBLE ? (
+          <script
+            data-domain="backstage.amajor.ai"
+            defer
+            src="https://data.amajor.ai/js/script.outbound-links.js"
+          />
+        ) : null}
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
