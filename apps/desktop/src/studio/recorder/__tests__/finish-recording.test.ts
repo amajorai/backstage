@@ -72,9 +72,9 @@ const fakeDeps = (
         ? { ...CAMERA, offsetMs: args.offsetMs }
         : { path: "mic.m4a", durationMs: 16_950, offsetMs: args.offsetMs },
     readCursorTrack: async () => CURSOR,
-    saveProject: async (_dir, project) => {
+    saveProject: (_dir, project) => {
       saved.push(project);
-      return project;
+      return Promise.resolve(project);
     },
     createId,
     ...overrides,
@@ -170,15 +170,13 @@ describe("finishRecording", () => {
 
   test("a failing camera, microphone and cursor still leave a project that opens", async () => {
     const deps = fakeDeps({
-      finalizeWebviewTrack: async (args) => {
+      finalizeWebviewTrack: (args) => {
         if (args.kind === "camera") {
-          throw new Error("ffmpeg exited with code 1");
+          return Promise.reject(new Error("ffmpeg exited with code 1"));
         }
-        return { path: "mic.m4a", durationMs: 1, offsetMs: 0 };
+        return Promise.resolve({ path: "mic.m4a", durationMs: 1, offsetMs: 0 });
       },
-      readCursorTrack: async () => {
-        throw new Error("Unexpected token");
-      },
+      readCursorTrack: () => Promise.reject(new Error("Unexpected token")),
     });
     const output = await finishRecording(
       {
@@ -224,9 +222,7 @@ describe("finishRecording", () => {
 
   test("only a failed project write throws, naming the folder", async () => {
     const deps = fakeDeps({
-      saveProject: async () => {
-        throw new Error("access denied");
-      },
+      saveProject: () => Promise.reject(new Error("access denied")),
     });
     await expect(
       finishRecording(

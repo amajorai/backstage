@@ -207,7 +207,9 @@ jobs:
 
       - name: Build and release
         id: tauri
-        uses: tauri-apps/tauri-action@v0
+        # Pinned to a commit (v0.6.2, what @v0 pointed at on 6 Dec 2026): this
+        # step holds the updater signing key, so a moved tag must not change it.
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -243,62 +245,34 @@ jobs:
           gh api -X PATCH "repos/$REPO/releases/$RELEASE_ID" \
             -F "body=@$RUNNER_TEMP/release-notes.md" --jq '"notes set on \(.tag_name): \(.body | length) characters"'
 
-      - name: Generate checksums
-        shell: bash
-        run: |
-          cd apps/desktop/src-tauri/target
-
-          # Find the bundle directory based on target
-          if [ -n "${{ matrix.target }}" ]; then
-            BUNDLE_DIR="${{ matrix.target }}/release/bundle"
-          else
-            BUNDLE_DIR="release/bundle"
-          fi
-
-          echo "Looking for artifacts in $BUNDLE_DIR"
-
-          if [ -d "$BUNDLE_DIR" ]; then
-            cd "$BUNDLE_DIR"
-            
-            # Generate checksums for all release files
-            find . -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.tar.gz" \) | while read file; do
-              filename=$(basename "$file")
-              
-              # Generate SHA256
-              if command -v sha256sum &> /dev/null; then
-                sha256sum "$file" | cut -d' ' -f1 > "${file}.sha256"
-              elif command -v shasum &> /dev/null; then
-                shasum -a 256 "$file" | cut -d' ' -f1 > "${file}.sha256"
-              fi
-              
-              echo "Generated checksum for $filename"
-            done
-            
-            # List generated files
-            find . -name "*.sha256" -type f
-          fi
-
-      - name: Upload checksums
+      # One .sha256 file (the hash only) per installer, uploaded next to it.
+      # The folder comes from targets.json (bundleDir): building from
+      # matrix.target looked in <triple>/release/bundle, which only the macOS
+      # builds use, so Windows and Linux got no checksums (v1.5.3, rc.1).
+      # The .app.tar.gz updater bundles are signed (.sig) and skipped here.
+      - name: Generate and upload checksums
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          BUNDLE_DIR: ${{ matrix.bundleDir }}
         run: |
-          cd apps/desktop/src-tauri/target
-
-          if [ -n "${{ matrix.target }}" ]; then
-            BUNDLE_DIR="${{ matrix.target }}/release/bundle"
-          else
-            BUNDLE_DIR="release/bundle"
+          set -euo pipefail
+          if [ ! -d "$BUNDLE_DIR" ]; then
+            echo "::error::Bundle folder not found: $BUNDLE_DIR"
+            exit 1
           fi
-
-          if [ -d "$BUNDLE_DIR" ]; then
-            cd "$BUNDLE_DIR"
-            
-            # Upload all checksum files
-            find . -name "*.sha256" -type f | while read file; do
-              filename=$(basename "$file")
-              echo "Uploading $filename"
-              gh release upload "$RELEASE_TAG" "$file" --clobber || true
-            done
+          mapfile -t files < <(find "$BUNDLE_DIR" -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \))
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No installers found in $BUNDLE_DIR"
+            exit 1
           fi
+          for file in "${files[@]}"; do
+            if command -v sha256sum > /dev/null; then
+              sha256sum "$file" | cut -d' ' -f1 > "$file.sha256"
+            else
+              shasum -a 256 "$file" | cut -d' ' -f1 > "$file.sha256"
+            fi
+            echo "Uploading $(basename "$file").sha256"
+            gh release upload "$RELEASE_TAG" "$file.sha256" --clobber
+          done

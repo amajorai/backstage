@@ -59,9 +59,12 @@ interface LoadedMedia {
   background: HTMLImageElement | null;
 }
 
+const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[\\/]/;
+const TRAILING_SEPARATORS = /[\\/]+$/;
+
 const isAbsolutePath = (path: string): boolean =>
   path.startsWith("/") ||
-  /^[A-Za-z]:[\\/]/.test(path) ||
+  WINDOWS_DRIVE_PATH.test(path) ||
   path.startsWith("\\\\");
 
 const loadMedia = async (
@@ -207,7 +210,7 @@ export const exportProject = async (
       // ffmpeg reads these itself, so they are file system paths, not URLs.
       isAbsolutePath(fileName)
         ? fileName
-        : `${projectDir.replace(/[\\/]+$/, "")}/${fileName}`
+        : `${projectDir.replace(TRAILING_SEPARATORS, "")}/${fileName}`
     );
     jobId = await exportStart({
       outputPath: settings.outputPath,
