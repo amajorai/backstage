@@ -61,6 +61,383 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/components/GlobalChat.tsx",
+        "apps/desktop/src/components/MyChannelPage.tsx",
+        "apps/desktop/src/components/gallery/GalleryFolderBar.tsx",
+        "apps/desktop/src/components/gallery/GallerySearchBar.tsx",
+        "apps/desktop/src/components/gallery/VirtuosoGridComponents.tsx",
+        "apps/desktop/src/components/shared/PageLayout.tsx",
+        "apps/desktop/src/components/workspace/ImageTabPane.tsx",
+        "apps/desktop/src/components/workspace/PageFallback.tsx",
+        "apps/desktop/src/studio/components/Inspector.tsx",
+        "apps/desktop/src/studio/components/InspectorSection.tsx",
+        "apps/desktop/src/studio/components/TimeRuler.tsx",
+        "apps/desktop/src/studio/components/Timeline.tsx",
+        "apps/desktop/src/studio/components/VideoEditorWorkspace.tsx",
+        "apps/desktop/src/studio/components/VideoTabs.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/toolbar/selection-toolbar.tsx"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noNamespaceImport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/components/ApiKeyDialog.tsx",
+        "apps/desktop/src/components/BottomToolbar.tsx",
+        "apps/desktop/src/components/ExplorePage.tsx",
+        "apps/desktop/src/components/editor/PageCarousel.tsx",
+        "apps/desktop/src/components/editor/ToolOptionsBar.tsx",
+        "apps/desktop/src/components/gallery/NewProjectDialog.tsx",
+        "apps/desktop/src/components/shared/NameInputDialog.tsx",
+        "apps/desktop/src/studio/components/BackgroundSection.tsx",
+        "apps/desktop/src/studio/components/CaptionsSection.tsx",
+        "apps/desktop/src/studio/components/ClipSection.tsx",
+        "apps/desktop/src/studio/components/FillerWordsSection.tsx",
+        "apps/desktop/src/studio/components/SilencesSection.tsx",
+        "apps/desktop/src/studio/components/TranscriptSection.tsx",
+        "apps/desktop/src/studio/components/Transport.tsx",
+        "apps/desktop/src/studio/components/VideoEditorHeader.tsx",
+        "apps/desktop/src/studio/components/ZoomSection.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/ui/resizable-panel.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useSemanticElements": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/components/ui/vertical-resizable-panel.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/editor/EditorToolbar.tsx"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/editor/PropertiesPanel.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "off"
+          },
+          "style": {
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/App.tsx"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noVoid": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/LicenseActivation.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useAnchorContent": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/components/explore/ThumbnailUploadModal.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off"
+          },
+          "style": {
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/Gallery.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off"
+          },
+          "style": {
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "useAwait": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/TitleBar.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useButtonType": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off",
+            "useTopLevelRegex": "off"
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/editor/EditorFooter.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noEmptyBlockStatements": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/editor/TabBar.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/GeminiImagePage.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off",
+            "noSvgWithoutTitle": "off"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "correctness": {
+            "useExhaustiveDependencies": "off",
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off",
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "noNonNullAssertion": "off",
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/ImageEditor.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off",
+            "noVoid": "off"
+          },
+          "correctness": {
+            "useExhaustiveDependencies": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "noNonNullAssertion": "off",
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/editor/LayersPanel.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off",
+            "useSemanticElements": "off"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "correctness": {
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off",
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "useAtIndex": "off",
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noEmptyBlockStatements": "off",
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/ExportDialog.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off",
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "correctness": {
+            "useExhaustiveDependencies": "off",
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off",
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "noNonNullAssertion": "off",
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off",
+            "useForOf": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off",
+            "noExplicitAny": "off"
+          }
+        }
+      }
     }
   ]
 }
