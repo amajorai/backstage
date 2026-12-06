@@ -33,12 +33,20 @@ shot() { screencapture -x "$OUT/$1.png" || log "screenshot $1 failed"; }
 # UI driver: Vision OCR finds text on screen, CGEvent clicks and types. The
 # accessibility tree of the web view is not readable on the runner.
 UI="$WORK/screen-ui"
+# Vision OCR returns no text on the runner's paravirtual GPU; screen-ui falls
+# back to Tesseract then.
+if ! command -v tesseract >/dev/null 2>&1; then
+  HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install tesseract >"$OUT/brew-tesseract.log" 2>&1 \
+    || log "tesseract install failed"
+fi
 swiftc -O -o "$UI" "$(dirname "$0")/screen-ui.swift"
 ui() { "$UI" "$@"; }
-screen_text() { ui text >"$OUT/$1.ocr.txt" 2>&1 || true; }
+screen_text() { local rc=0; ui text >"$OUT/$1.ocr.txt" 2>&1 || rc=$?; echo "screen-ui exit $rc" >>"$OUT/$1.ocr.txt"; }
 click() { log "click $1: $(ui click "$1" 2>&1)"; sleep "${2:-2}"; }
 next_until() { # next_until <text>: press Next until <text> shows on screen
-  for _ in $(seq 1 16); do
+  local i
+  for i in $(seq 1 16); do
+    ui text >"$OUT/step-${1// /_}-$i.ocr.txt" 2>&1 || true
     ui find "$1" >/dev/null 2>&1 && return 0
     ui click "Next" >/dev/null 2>&1 || true
     sleep 2
@@ -90,8 +98,14 @@ rm -rf "$DATA"
 launch
 shot 01-old-first-launch
 screen_text 01-old-first-launch
+# OCR diagnostics: which engine ran and what Tesseract reads on its own.
+log "tesseract: $(command -v tesseract || echo missing) $(tesseract --version 2>&1 | head -1)"
+tesseract "$OUT/01-old-first-launch.png" stdout --psm 11 >"$OUT/01-old-first-launch.tesseract.txt" 2>&1 || true
 
-check "old onboarding reaches the Gemini key step" next_until "Gemini API key"
+# 1.5.3 titles the step "Supercharge with AI" (OCR may read AI as Al); its
+# key field has autoFocus and
+# a grey placeholder that OCR may not read, so the click is only a backup.
+check "old onboarding reaches the Gemini key step" next_until "Supercharge with"
 click "Gemini API key" 1                       # focus the key field
 ui type "$GEMINI_KEY"
 ui key return
@@ -100,14 +114,15 @@ shot 02-old-gemini-saved
 screen_text 02-old-gemini-saved
 check "old UI shows: Gemini API key saved" ui find "Gemini API key saved"
 
-check "old onboarding reaches the YouTube key step" next_until "YouTube API key"
+check "old onboarding reaches the YouTube key step" next_until "Enable Discovery"
 click "YouTube API key" 1
 ui type "$YOUTUBE_KEY"
 ui key return
 sleep 3
 shot 03-old-youtube-saved
 screen_text 03-old-youtube-saved
-check "old UI shows: YouTube API key saved" ui find "YouTube API key saved"
+# OCR reads "API" as "APl" here; only this step is on screen, so "key saved" is enough.
+check "old UI shows: YouTube API key saved" ui find "key saved"
 
 check "old onboarding reaches its last step" next_until "Get Started"
 click "Get Started" 5
@@ -141,10 +156,11 @@ for round in 1 2; do
     log "round $round: the new build opened on its onboarding"
     click "Skip setup" 4
   fi
-  ui key cmdk; sleep 2                        # command palette
-  ui type "Settings"; sleep 2
-  ui key return; sleep 4
-  click "AI" 3
+  click "No projects yet" 1                   # give the window keyboard focus
+  # Settings: the gear in the bottom toolbar (1024x768 runner screen); Cmd+K
+  # did not open the palette on the runner.
+  log "click Settings gear: $(ui clickxy 954 683 2>&1)"; sleep 4
+  if ui find "AI" >/dev/null 2>&1; then click "AI" 3; else click "Al" 3; fi
   shot "1${round}-new-settings-ai-$round"
   screen_text "1${round}-new-settings-ai-$round"
   click "Discovery" 3
@@ -159,8 +175,9 @@ for round in 1 2; do
   check "round $round: .mk removed after the move to the keychain" test ! -e "$VAULT/.mk"
   check "round $round: vault key in the login keychain (service Backstage, $ACCOUNT)" \
     security find-generic-password -s Backstage -a "$ACCOUNT"
-  enc_sums >"$WORK/after.sums" || true
-  check "round $round: encrypted files unchanged (sha256)" diff "$WORK/before.sums" "$WORK/after.sums"
+  # Only the files 1.5.3 wrote: 2.0.0 can add others (mcp_bridge_token.enc
+  # appeared on a Windows upgrade, not on this runner).
+  check "round $round: encrypted files unchanged (sha256)" bash -c 'cd "$1" && shasum -a 256 -c "$2"' _ "$VAULT" "$WORK/before.sums"
 done
 
 cp -R "$HOME/Library/Logs/$BUNDLE_ID" "$OUT/app-logs" 2>/dev/null || true

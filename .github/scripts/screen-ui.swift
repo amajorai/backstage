@@ -27,10 +27,14 @@ func captureScreen() -> CGImage? {
   task.arguments = ["-x", "-m", "-t", "png", file.path]
   guard (try? task.run()) != nil else { return nil }
   task.waitUntilExit()
+  // Read the bytes now: the image decodes lazily, and the deferred removal of
+  // the file used to leave Vision (and Tesseract) a blank screen to read.
   guard task.terminationStatus == 0,
-    let source = CGImageSourceCreateWithURL(file as CFURL, nil)
+    let bytes = try? Data(contentsOf: file),
+    let source = CGImageSourceCreateWithData(bytes as CFData, nil)
   else { return nil }
-  return CGImageSourceCreateImageAtIndex(source, 0, nil)
+  return CGImageSourceCreateImageAtIndex(
+    source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
 }
 
 func recognize(_ image: CGImage, level: VNRequestTextRecognitionLevel, cpuOnly: Bool)
@@ -57,6 +61,85 @@ func recognize(_ image: CGImage, level: VNRequestTextRecognitionLevel, cpuOnly: 
   return request.results ?? []
 }
 
+// One Hit per text line Tesseract finds (its TSV output, words grouped by
+// block, paragraph and line), at the centre of the line, in screen points.
+func tesseractHits(_ image: CGImage, bounds: CGRect) -> [Hit]? {
+  let binary = ["/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract"]
+    .first { FileManager.default.isExecutableFile(atPath: $0) }
+  guard let binary else {
+    FileHandle.standardError.write("tesseract not installed\n".data(using: .utf8)!)
+    return nil
+  }
+  // Tesseract reads dark text on a light ground best, and misses small grey
+  // labels (the onboarding "Next") on the app's dark screens: give it a 2x
+  // grey copy with the light and dark swapped.
+  let factor = 2
+  let width = image.width * factor
+  let height = image.height * factor
+  guard let context = CGContext(
+    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+  else { FileHandle.standardError.write("tesseract: no grey context\n".data(using: .utf8)!); return nil }
+  context.interpolationQuality = .high
+  context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+  guard let pixels = context.data?.bindMemory(to: UInt8.self, capacity: width * height)
+  else { FileHandle.standardError.write("tesseract: no pixel buffer\n".data(using: .utf8)!); return nil }
+  for i in 0..<(width * height) { pixels[i] = 255 - pixels[i] }
+  guard let prepared = context.makeImage() else { FileHandle.standardError.write("tesseract: no prepared image\n".data(using: .utf8)!); return nil }
+
+  let file = FileManager.default.temporaryDirectory
+    .appendingPathComponent("screen-ui-ocr-\(getpid()).png")
+  defer { try? FileManager.default.removeItem(at: file) }
+  guard let dest = CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil)
+  else { FileHandle.standardError.write("tesseract: no PNG destination\n".data(using: .utf8)!); return nil }
+  CGImageDestinationAddImage(dest, prepared, nil)
+  guard CGImageDestinationFinalize(dest) else { FileHandle.standardError.write("tesseract: PNG not written\n".data(using: .utf8)!); return nil }
+
+  let task = Process()
+  let pipe = Pipe()
+  task.executableURL = URL(fileURLWithPath: binary)
+  task.arguments = [file.path, "stdout", "--psm", "11", "tsv"]
+  task.standardOutput = pipe
+  task.standardError = FileHandle.nullDevice
+  guard (try? task.run()) != nil else { FileHandle.standardError.write("tesseract: did not start\n".data(using: .utf8)!); return nil }
+  let data = pipe.fileHandleForReading.readDataToEndOfFile()
+  task.waitUntilExit()
+  guard task.terminationStatus == 0, let tsv = String(data: data, encoding: .utf8) else {
+    FileHandle.standardError.write("tesseract exit \(task.terminationStatus)\n".data(using: .utf8)!)
+    return nil
+  }
+
+  let scaleX = Double(bounds.width) / Double(width)
+  let scaleY = Double(bounds.height) / Double(height)
+  struct Line { var words: [String] = []; var minX = Double.infinity; var minY = Double.infinity; var maxX = 0.0; var maxY = 0.0 }
+  var lines: [String: Line] = [:]
+  var order: [String] = []
+  for row in tsv.split(separator: "\n").dropFirst() {
+    let c = row.split(separator: "\t", omittingEmptySubsequences: false)
+    guard c.count >= 12, c[0] == "5",
+      let left = Double(c[6]), let top = Double(c[7]), let w = Double(c[8]), let h = Double(c[9])
+    else { continue }
+    let word = c[11].trimmingCharacters(in: .whitespaces)
+    if word.isEmpty { continue }
+    let key = "\(c[2])-\(c[3])-\(c[4])"
+    if lines[key] == nil { order.append(key) }
+    var line = lines[key] ?? Line()
+    line.words.append(word)
+    line.minX = min(line.minX, left); line.minY = min(line.minY, top)
+    line.maxX = max(line.maxX, left + w); line.maxY = max(line.maxY, top + h)
+    lines[key] = line
+  }
+  FileHandle.standardError.write(
+    "tesseract: \(tsv.split(separator: "\n").count) rows, \(order.count) lines\n".data(using: .utf8)!)
+  return order.compactMap { key in
+    guard let line = lines[key] else { return nil }
+    return Hit(
+      text: line.words.joined(separator: " "),
+      x: Double(bounds.minX) + (line.minX + line.maxX) / 2 * scaleX,
+      y: Double(bounds.minY) + (line.minY + line.maxY) / 2 * scaleY)
+  }
+}
+
 func screenText() -> [Hit] {
   let bounds = CGDisplayBounds(CGMainDisplayID())
   guard let image = captureScreen() else {
@@ -70,14 +153,20 @@ func screenText() -> [Hit] {
     results = recognize(image, level: level, cpuOnly: cpuOnly)
     if !results.isEmpty { break }
   }
-  return results.compactMap { obs in
-    guard let top = obs.topCandidates(1).first else { return nil }
+  let visionHits: [Hit] = results.compactMap { obs in
+    guard let top = obs.topCandidates(1).first, !top.string.isEmpty else { return nil }
     let box = obs.boundingBox
     return Hit(
       text: top.string,
       x: Double(bounds.minX) + Double(box.midX) * Double(bounds.width),
       y: Double(bounds.minY) + (1 - Double(box.midY)) * Double(bounds.height))
   }
+  // Tesseract, installed by the test script, reads the same screenshot when
+  // Vision finds nothing on the runner's paravirtual GPU.
+  if visionHits.isEmpty, let hits = tesseractHits(image, bounds: bounds) {
+    return hits
+  }
+  return visionHits
 }
 
 func find(_ target: String) -> Hit? {
