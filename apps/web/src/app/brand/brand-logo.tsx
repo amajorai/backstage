@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { Character } from "@/components/landing/site/cast";
 import { Reveal } from "@/components/landing/site/reveal";
 import { Files, SectionHead } from "./brand-bits";
-import { CAST, castFiles, LOCKUPS, MARK, MARK_SMALL, MARK_SQUARE } from "./kit";
+import { APP_ICON, CAST, castFiles, LOCKUPS, MARK, MARK_SMALL } from "./kit";
 
 export function LogoSection() {
   return (
@@ -10,7 +10,7 @@ export function LogoSection() {
       <div className="bh-wrap">
         <SectionHead
           eyebrow="The logo"
-          lead="A small b that is also a camera. The bowl is the lens, and the stem carries the viewfinder and a red record light. It is drawn with the same round shapes as the cast, so the two always sit well together."
+          lead="A curtain drawn aside, and the record light behind it. Together they make the b of Backstage. Two solid pieces in one colour, so it reads at any size and sits well next to the cast."
           title={
             <>
               One mark, <em>three drawings.</em>
@@ -34,7 +34,7 @@ export function LogoSection() {
                 />
               </div>
               <h3>The mark</h3>
-              <p>On its rounded tile. Use this one first.</p>
+              <p>No tile, in black or in white. Use this one first.</p>
               <Files files={MARK.files} what="the mark" />
             </li>
             <li className="bk-card">
@@ -47,16 +47,16 @@ export function LogoSection() {
                   alt=""
                   className="bk-mark"
                   height={128}
-                  src={MARK_SQUARE.src}
+                  src={APP_ICON.src}
                   width={128}
                 />
               </div>
-              <h3>Square</h3>
+              <h3>App icon</h3>
               <p>
-                For places that round the corners for you, like app stores and
-                avatars.
+                In white on its black tile, rounded or square, for app stores
+                and avatars.
               </p>
-              <Files files={MARK_SQUARE.files} what="the square mark" />
+              <Files files={APP_ICON.files} what="the app icon" />
             </li>
             <li className="bk-card">
               <div
@@ -70,7 +70,7 @@ export function LogoSection() {
                       <img
                         alt=""
                         height={size}
-                        src={size > 32 ? MARK.src : MARK_SMALL.src}
+                        src={size > 32 ? APP_ICON.src : MARK_SMALL.src}
                         width={size}
                       />
                       <small>{size}</small>
@@ -80,7 +80,8 @@ export function LogoSection() {
               </div>
               <h3>Small</h3>
               <p>
-                A simpler drawing for 32 pixels and under, so the b still reads.
+                A second cut for 32 pixels and under, with a wider gap, so the b
+                still reads.
               </p>
               <Files files={MARK_SMALL.files} what="the small mark" />
             </li>

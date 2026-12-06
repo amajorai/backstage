@@ -37,7 +37,7 @@
   letter-spacing: -0.035em;
   text-decoration: none;
 }
-/* The bare b, no tile: it takes the text colour, and the record light stays red. */
+/* The bare mark, no tile: it takes the text colour. */
 .bh-brand-tile {
   display: grid;
   place-items: center;

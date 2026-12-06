@@ -8,30 +8,43 @@ const BASE = "/brand";
 /** The whole kit in one archive. */
 export const KIT = {
   href: `${BASE}/backstage-brand-kit.zip`,
-  note: "19 files, 0.3 MB",
+  note: "24 files, 0.3 MB",
 } as const;
 
 export const CONTACT = "hello@amajor.ai";
 
 export type KitFile = readonly [label: string, href: string];
 
+/** The mark alone, with no tile: black, and white for dark backgrounds. */
 export const MARK = {
   src: `${BASE}/logo/backstage-mark.svg`,
+  white: `${BASE}/logo/backstage-mark-white.svg`,
   files: [
     ["SVG", `${BASE}/logo/backstage-mark.svg`],
+    ["SVG white", `${BASE}/logo/backstage-mark-white.svg`],
     ["PNG 1024", `${BASE}/logo/backstage-mark-1024.png`],
-    ["PNG 256", `${BASE}/logo/backstage-mark-256.png`],
+    ["PNG white", `${BASE}/logo/backstage-mark-white-1024.png`],
   ],
 } as const;
 
-export const MARK_SQUARE = {
-  src: `${BASE}/logo/backstage-mark-square.svg`,
-  files: [["SVG", `${BASE}/logo/backstage-mark-square.svg`]],
+/** The app icon: the mark in white on its black tile. */
+export const APP_ICON = {
+  src: `${BASE}/logo/backstage-icon.svg`,
+  files: [
+    ["SVG", `${BASE}/logo/backstage-icon.svg`],
+    ["SVG square", `${BASE}/logo/backstage-icon-square.svg`],
+    ["PNG 1024", `${BASE}/logo/backstage-icon-1024.png`],
+    ["PNG 256", `${BASE}/logo/backstage-icon-256.png`],
+  ],
 } as const;
 
+/** The second cut, for 32 pixels and under. */
 export const MARK_SMALL = {
-  src: `${BASE}/logo/backstage-mark-small.svg`,
-  files: [["SVG", `${BASE}/logo/backstage-mark-small.svg`]],
+  src: `${BASE}/logo/backstage-icon-small.svg`,
+  files: [
+    ["SVG", `${BASE}/logo/backstage-mark-small.svg`],
+    ["SVG icon", `${BASE}/logo/backstage-icon-small.svg`],
+  ],
 } as const;
 
 export const LOCKUPS = [
@@ -87,16 +100,17 @@ export const castFiles = (name: string): KitFile[] => [
   ["PNG", `${BASE}/cast/backstage-${name}.png`],
 ];
 
-/** The four colours of the logo itself. */
+/** The logo's two colours, and the two the site is set in. */
 export const MAIN_COLOURS = [
-  ["Red", "#FF5A47", "The record light on top of the b"],
-  ["Cream", "#FBF6EC", "The b itself"],
-  ["Ink", "#1C1A1A", "The tile and all text"],
+  ["Black", "#000000", "The logo, and the tile of the app icon"],
+  ["White", "#FFFFFF", "The logo on dark backgrounds"],
+  ["Ink", "#1C1A1A", "All text"],
   ["Paper", "#FDFCFA", "Light backgrounds"],
 ] as const;
 
 /** The rest of the cast's colours. */
 export const CAST_COLOURS = [
+  ["Red", "#FF5A47"],
   ["Yellow", "#FFC83D"],
   ["Orange", "#FF9A3D"],
   ["Green", "#2FC27F"],

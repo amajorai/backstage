@@ -1,8 +1,0 @@
-/* The dark half of the logo tile, lifted a little in dark mode so the tile
-   keeps its shape against the window. */
-.bs-mark-tile {
-  fill: #1c1a1a;
-}
-.dark .bs-mark-tile {
-  fill: #2e2d33;
-}

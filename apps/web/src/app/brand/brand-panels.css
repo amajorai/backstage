@@ -190,7 +190,8 @@
   scale: 1.7 0.82;
 }
 .bk-rule-art[data-look="recolour"] img {
-  filter: hue-rotate(205deg) saturate(1.3);
+  /* The logo is black and white, so tint it to show a wrong colour. */
+  filter: invert(0.3) sepia(1) saturate(7) hue-rotate(215deg);
 }
 .bk-rule-art[data-look="tilt"] img {
   rotate: 24deg;

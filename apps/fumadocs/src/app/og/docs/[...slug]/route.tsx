@@ -10,7 +10,7 @@ export const revalidate = false;
 
 /*
  * The share card for a docs page, in the website's colours: the bright paper
- * page, warm ink, the app-icon tile of the camera b with its red record light,
+ * page, warm ink, the black app-icon tile of the Backstage mark,
  * and a strip of the cast's colours along the foot.
  */
 const PAGE = "#fdfcfa";
@@ -21,7 +21,7 @@ const ACCENT = "#d9402a";
 const CAST = ["#ff5a47", "#ff9a3d", "#ffc83d", "#2fc27f", "#4f9dff", "#8d74ff"];
 
 // The app icon, the same drawing as the site's BackstageMark tile.
-const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><mask id="b" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect fill="#fff" x="110" y="70" width="98" height="378" rx="42"/><circle fill="#fff" cx="288" cy="318" r="130"/><rect fill="#000" x="136" y="118" width="46" height="46" rx="18"/><circle fill="#000" cx="292" cy="318" r="72"/><circle fill="#fff" cx="292" cy="318" r="40"/><circle fill="#000" cx="307" cy="303" r="12"/></mask></defs><rect fill="#1c1a1a" width="512" height="512" rx="116"/><rect fill="#ff5a47" x="126" y="42" width="66" height="56" rx="18"/><rect fill="#fbf6ec" width="512" height="512" mask="url(#b)"/></svg>`;
+const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect fill="#000000" width="512" height="512" rx="116"/><path fill="#ffffff" transform="translate(256 256) scale(0.86) translate(-256 -256)" d="M101 146A62 62 0 0 1 163 84A62 62 0 0 1 225 146V189.52A24 24 0 0 1 215.7 208.5A136 136 0 0 0 189.28 396.36A18 18 0 0 1 174.76 425H151A50 50 0 0 1 101 375ZM187 316a112 112 0 1 0 224 0a112 112 0 1 0 -224 0Z"/></svg>`;
 const MARK_SRC = `data:image/svg+xml;base64,${Buffer.from(MARK_SVG).toString("base64")}`;
 
 const fontDir = join(process.cwd(), "src", "app", "og", "fonts");

@@ -63,7 +63,7 @@ export function ColourSection() {
       <div className="bh-wrap">
         <SectionHead
           eyebrow="Colours"
-          lead="Four colours make the logo. Seven more come from the cast. Press a colour to copy its code."
+          lead="The logo is black or white. The site is set in ink on paper, and eight more colours come from the cast. Press a colour to copy its code."
           title={
             <>
               Bright, <em>on warm paper.</em>

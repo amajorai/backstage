@@ -42,8 +42,6 @@
     --cast-disk: light-dark(#f1ede6, #1c1c1f);
     --cast-disk-2: light-dark(#ebe6dd, #26262a);
     --cast-limb: light-dark(#1c1a1a, #ece8e1);
-    /* The dark half of the logo tile. */
-    --bs-mark-tile: light-dark(#1c1a1a, #2e2d33);
     --fg: light-dark(#151414, #f4f3f0);
     --fg-2: light-dark(rgb(21 20 20 / 0.68), rgb(244 243 240 / 0.7));
     --fg-3: light-dark(rgb(21 20 20 / 0.46), rgb(244 243 240 / 0.46));

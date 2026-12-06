@@ -1,25 +1,25 @@
 import { Reveal } from "@/components/landing/site/reveal";
 import { SectionHead, Verdict } from "./brand-bits";
-import { MARK } from "./kit";
+import { APP_ICON } from "./kit";
 
 const RULES = [
   {
     ok: true,
     look: "room",
     title: "Give it room",
-    text: "Leave at least half the tile's width clear on every side.",
+    text: "Leave at least half its width clear on every side.",
   },
   {
     ok: false,
     look: "stretch",
     title: "Don't stretch it",
-    text: "Scale it evenly, so the tile stays square.",
+    text: "Scale it evenly, so the dot stays round.",
   },
   {
     ok: false,
     look: "recolour",
     title: "Don't recolour it",
-    text: "Keep the red, the cream and the ink as they are.",
+    text: "Keep it black, or white on dark backgrounds.",
   },
   {
     ok: false,
@@ -55,7 +55,7 @@ export function RulesSection() {
               <li className="bk-card bk-rule" key={rule.look}>
                 <div className="bk-rule-art" data-look={rule.look}>
                   {/* biome-ignore lint/performance/noImgElement: the kit file itself */}
-                  <img alt="" height={76} src={MARK.src} width={76} />
+                  <img alt="" height={76} src={APP_ICON.src} width={76} />
                   <Verdict ok={rule.ok} />
                 </div>
                 <h3>{rule.title}</h3>
