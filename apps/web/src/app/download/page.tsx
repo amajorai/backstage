@@ -80,7 +80,16 @@ export default async function DownloadPage() {
   try {
     const res = await fetch(
       "https://api.github.com/repos/amajorai/backstage/releases/latest",
-      { next: { revalidate: 3600 } }
+      {
+        // A new release shows here within 10 minutes. GitHub's recommended
+        // headers; they also keyed this request apart from the hourly copy
+        // that kept v1.5.3 after v2.0.0 was out.
+        headers: {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        next: { revalidate: 600 },
+      }
     );
     if (res.ok) {
       release = await res.json();
