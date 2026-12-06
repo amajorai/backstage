@@ -1,21 +1,19 @@
 "use client";
 
+import { env } from "@backstage/env/web";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { sileo } from "sileo";
 import { PRICE } from "@/components/landing/content";
 import { authClient } from "@/lib/auth-client";
 import { click as playClick } from "@/lib/sounds";
 
-/** The parts of Polar's customer state this card reads. */
-interface CustomerState {
-  activeSubscriptions?: readonly unknown[];
-  grantedBenefits?: readonly unknown[];
-}
-
 /**
- * The ticket card: whether this account owns Backstage, the way to its
- * receipts and license key, and signing out.
+ * What the account server said about this account and Backstage: it owns it,
+ * it does not, its email is not verified yet, or the lookup failed.
  */
+export type Ownership = "owned" | "none" | "unverified" | "unavailable";
+
 /** Why the purchase lookup gave no answer, and what the account can do. */
 const LOOKUP_FAILED = {
   unverified: {
@@ -28,14 +26,38 @@ const LOOKUP_FAILED = {
   },
 } as const;
 
-export default function Dashboard({
-  customerState,
-  lookup,
-}: {
-  customerState: CustomerState | null | undefined;
-  /** "ok" when Polar answered; otherwise why it did not. */
-  lookup: "ok" | keyof typeof LOOKUP_FAILED;
-}) {
+/** Opens the Polar customer portal of the signed-in, verified account. */
+async function openPortal() {
+  try {
+    const response = await fetch(
+      `${env.NEXT_PUBLIC_SERVER_URL}/api/polar/customer-session`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      }
+    );
+    const body = response.ok
+      ? ((await response.json()) as { customerPortalUrl?: unknown })
+      : null;
+    if (typeof body?.customerPortalUrl === "string") {
+      window.location.assign(body.customerPortalUrl);
+      return;
+    }
+  } catch {
+    // Falls through to the message below.
+  }
+  sileo.error({
+    title: "We could not open your receipts. Try again in a little while.",
+  });
+}
+
+/**
+ * The ticket card: whether this account owns Backstage, the way to its
+ * receipts and license key, and signing out.
+ */
+export default function Dashboard({ ownership }: { ownership: Ownership }) {
   const router = useRouter();
   const signOut = (
     <button
@@ -52,21 +74,17 @@ export default function Dashboard({
       Sign out
     </button>
   );
-  if (lookup !== "ok") {
+  if (ownership === "unverified" || ownership === "unavailable") {
     return (
       <section className="ac-card ac-ticket-card">
         <span className="bh-sign ac-card-kicker">Your ticket</span>
-        <h2 className="bh-display bh-h3">{LOOKUP_FAILED[lookup].title}</h2>
-        <p className="ac-card-body">{LOOKUP_FAILED[lookup].body}</p>
+        <h2 className="bh-display bh-h3">{LOOKUP_FAILED[ownership].title}</h2>
+        <p className="ac-card-body">{LOOKUP_FAILED[ownership].body}</p>
         <div className="bh-cta-row">{signOut}</div>
       </section>
     );
   }
-  // A one-time purchase grants benefits (the license key) rather than a
-  // subscription, so either one means the account owns Backstage.
-  const owns =
-    (customerState?.activeSubscriptions?.length ?? 0) > 0 ||
-    (customerState?.grantedBenefits?.length ?? 0) > 0;
+  const owns = ownership === "owned";
 
   return (
     <section
@@ -87,9 +105,9 @@ export default function Dashboard({
           <button
             className="bh-btn"
             data-look="velvet"
-            onClick={async () => {
+            onClick={() => {
               playClick();
-              await authClient.customer.portal();
+              openPortal();
             }}
             type="button"
           >

@@ -9,6 +9,7 @@ mock.module("@backstage/env/server", () => ({
   env: {
     CORS_ORIGIN: "https://backstage.test",
     POLAR_ACCESS_TOKEN: "test-admin-token",
+    POLAR_LICENSE_BENEFIT_IDS: "own-benefit, older-benefit",
   },
 }));
 const client = new MongoClient(
@@ -25,6 +26,9 @@ const calls: { url: string; body?: string }[] = [];
 let paid = true;
 let product = "renewal-product";
 let keyOrg = "own-org";
+// The organization sells other products: this is one of their benefits.
+let keyBenefit = "own-benefit";
+let grantedBenefits = ["other-product-benefit"];
 let deactivateOk = true;
 let expiresAt = "2030-01-01T00:00:00.000Z";
 const response = (value: unknown, status = 200) =>
@@ -44,7 +48,16 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
         });
       }
       if (url.includes("/v1/customers/?")) {
-        return response({ items: [{ id: "own-customer" }] });
+        return response({
+          items: [{ id: "own-customer", email: "Owner@example.com" }],
+        });
+      }
+      if (url.endsWith("/v1/customers/own-customer/state")) {
+        return response({
+          granted_benefits: grantedBenefits.map((benefit_id) => ({
+            benefit_id,
+          })),
+        });
       }
       if (url.endsWith("/v1/customer-sessions/")) {
         return response({
@@ -54,7 +67,14 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
       }
       if (url.includes("/customer-portal/license-keys/?")) {
         return response({
-          items: [{ id: "own-key", key: "license", organization_id: keyOrg }],
+          items: [
+            {
+              id: "own-key",
+              key: "license",
+              organization_id: keyOrg,
+              benefit_id: keyBenefit,
+            },
+          ],
         });
       }
       if (url.endsWith("/deactivate")) {
@@ -64,8 +84,17 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
         return response({
           items: [
             {
+              id: "other-product-key",
+              customer_id: "own-customer",
+              benefit_id: "other-product-benefit",
+              expires_at: null,
+              status: "granted",
+              created_at: "2026-01-01",
+            },
+            {
               id: "own-key",
               customer_id: "own-customer",
+              benefit_id: "own-benefit",
               expires_at: expiresAt,
               status: "granted",
               created_at: "2025-01-01",
@@ -161,6 +190,25 @@ test("portal and transfer require verified identity and enforce owner organizati
     )
   ).toBe(false);
   keyOrg = "own-org";
+  // A key of another product in the same organization is not Backstage's.
+  calls.length = 0;
+  keyBenefit = "other-product-benefit";
+  expect(
+    (
+      await post("/transfer", {
+        licenseKey: "license",
+        organizationId: "own-org",
+      })
+    ).status
+  ).toBe(404);
+  expect(
+    calls.some(
+      (call) =>
+        call.url.includes("/v1/license-keys/own-key") ||
+        call.url.endsWith("/deactivate")
+    )
+  ).toBe(false);
+  keyBenefit = "own-benefit";
   expect(
     (
       await post("/transfer", {
@@ -178,6 +226,27 @@ test("portal and transfer require verified identity and enforce owner organizati
       })
     ).status
   ).toBe(502);
+});
+test("ownership counts only a grant of Backstage's own license benefits", async () => {
+  const ownership = () => polarRouter.request("/ownership");
+  session = null;
+  calls.length = 0;
+  expect((await ownership()).status).toBe(401);
+  session = { user: { email: "Owner@example.com ", emailVerified: false } };
+  expect((await ownership()).status).toBe(403);
+  expect(calls).toHaveLength(0);
+  session.user.emailVerified = true;
+  // The customer bought another product of the organization, not Backstage.
+  grantedBenefits = ["other-product-benefit"];
+  let answer = await ownership();
+  expect(answer.status).toBe(200);
+  expect(await answer.json()).toEqual({ owns: false });
+  expect(calls[0]?.url).toContain("email=owner%40example.com");
+  grantedBenefits = ["other-product-benefit", "older-benefit"];
+  answer = await ownership();
+  expect(await answer.json()).toEqual({ owns: true });
+  // Nothing is written to Polar.
+  expect(calls.every((call) => call.body === undefined)).toBe(true);
 });
 test("renewals require a real paid product order, and retries extend once", async () => {
   if (!process.env.POLAR_TEST_MONGO_URL) {
@@ -210,6 +279,21 @@ test("renewals require a real paid product order, and retries extend once", asyn
     (await post("/renew-updates", { orderId: "order-1" }, headers)).status
   ).toBe(200);
   expect(expiresAt).toBe("2031-01-01T00:00:00.000Z");
+  // Only Backstage's benefits are asked for, and the newer key of another
+  // product is never the one extended.
+  expect(
+    calls.some(
+      (call) =>
+        call.url.includes("/v1/license-keys/?") &&
+        call.url.includes("benefit_id=own-benefit") &&
+        call.url.includes("benefit_id=older-benefit")
+    )
+  ).toBe(true);
+  expect(
+    calls.some((call) =>
+      call.url.includes("/v1/license-keys/other-product-key")
+    )
+  ).toBe(false);
   expect(
     (await post("/renew-updates", { orderId: "order-1" }, headers)).status
   ).toBe(200);

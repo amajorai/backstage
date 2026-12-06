@@ -15,15 +15,9 @@ mock.module("@backstage/env/server", () => ({
     POSTHOG_API_KEY: "configured",
     POSTHOG_HOST: "https://analytics.example",
     CORS_ORIGIN: "https://frontend.example",
-    POLAR_SUCCESS_URL: "https://frontend.example/success",
   },
 }));
 mock.module("@better-auth/expo", () => ({ expo: () => ({ id: "expo" }) }));
-mock.module("@polar-sh/better-auth", () => ({
-  checkout: () => ({ id: "checkout" }),
-  polar: () => ({ id: "polar" }),
-  portal: () => ({ id: "portal" }),
-}));
 mock.module("better-auth", () => ({
   betterAuth: (options: Record<string, unknown>) => {
     configuration = options;
@@ -33,7 +27,6 @@ mock.module("better-auth", () => ({
 mock.module("better-auth/adapters/mongodb", () => ({
   mongodbAdapter: () => ({}),
 }));
-mock.module("./lib/payments", () => ({ polarClient: {} }));
 test("configured analytics cannot collect server auth events without account consent", async () => {
   await import("./index");
   expect(analyticsClients).toBe(0);
