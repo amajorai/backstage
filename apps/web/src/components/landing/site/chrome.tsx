@@ -15,6 +15,8 @@ export type NavCta = { label: string } & (
   | { onClick: () => void }
 );
 
+const DOCS_URL = "https://docs-backstage.amajor.ai";
+
 // Section links start with "/" so they work from every page of the site.
 const NAV_LINKS = [
   ["/#record", "Record"],
@@ -22,6 +24,7 @@ const NAV_LINKS = [
   ["/#design", "Design"],
   ["/#agents", "Agents"],
   ["/#pricing", "Pricing"],
+  [DOCS_URL, "Docs"],
 ] as const;
 
 const FOOTER_COLUMNS = [
@@ -34,6 +37,7 @@ const FOOTER_COLUMNS = [
       ["/#agents", "AI agents"],
       ["/#pricing", `Pricing ($${PRICE})`],
       ["/download", "Download"],
+      [DOCS_URL, "Docs"],
     ],
   },
   {
