@@ -19,11 +19,18 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const { data: customerState } = await authClient.customer.state({
-    fetchOptions: {
-      headers: await headers(),
-    },
-  });
+  const { data: customerState, error: stateError } =
+    await authClient.customer.state({
+      fetchOptions: {
+        headers: await headers(),
+      },
+    });
+  // A failed lookup is not "owns nothing": the card must not offer to sell
+  // Backstage to someone whose purchase could not be read.
+  let lookup: "ok" | "unverified" | "unavailable" = "ok";
+  if (stateError) {
+    lookup = session.user.emailVerified ? "unavailable" : "unverified";
+  }
 
   const firstName = session.user.name.split(" ")[0] || session.user.name;
 
@@ -39,7 +46,7 @@ export default async function DashboardPage() {
         </div>
       </section>
       <div className="bh-wrap ac-room">
-        <Dashboard customerState={customerState} />
+        <Dashboard customerState={customerState} lookup={lookup} />
         <SettingsTab />
       </div>
     </>

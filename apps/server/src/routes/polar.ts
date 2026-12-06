@@ -5,6 +5,14 @@ import { POLAR_BASE, verifiedCustomerEmail } from "./polar/shared";
 
 export const polarRouter = new Hono();
 
+// Every route here calls Polar with the server's token.
+polarRouter.use("*", async (c, next) => {
+  if (!env.POLAR_ACCESS_TOKEN) {
+    return c.json({ error: "Billing is unavailable" }, 503);
+  }
+  await next();
+});
+
 /**
  * POST /api/polar/customer-session
  * Creates a portal session for the authenticated, email-verified account.

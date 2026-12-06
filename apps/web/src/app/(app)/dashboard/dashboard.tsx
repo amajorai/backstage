@@ -16,12 +16,52 @@ interface CustomerState {
  * The ticket card: whether this account owns Backstage, the way to its
  * receipts and license key, and signing out.
  */
+/** Why the purchase lookup gave no answer, and what the account can do. */
+const LOOKUP_FAILED = {
+  unverified: {
+    title: "Check your inbox first.",
+    body: "We sent a link to your email when you made this account. Open it to confirm the address, then come back here to see your ticket.",
+  },
+  unavailable: {
+    title: "We could not check your ticket.",
+    body: "Your purchases could not be read just now. They are safe with our payment provider. Try again in a little while.",
+  },
+} as const;
+
 export default function Dashboard({
   customerState,
+  lookup,
 }: {
   customerState: CustomerState | null | undefined;
+  /** "ok" when Polar answered; otherwise why it did not. */
+  lookup: "ok" | keyof typeof LOOKUP_FAILED;
 }) {
   const router = useRouter();
+  const signOut = (
+    <button
+      className="bh-btn"
+      data-look="quiet"
+      onClick={() => {
+        playClick();
+        authClient.signOut({
+          fetchOptions: { onSuccess: () => router.push("/") },
+        });
+      }}
+      type="button"
+    >
+      Sign out
+    </button>
+  );
+  if (lookup !== "ok") {
+    return (
+      <section className="ac-card ac-ticket-card">
+        <span className="bh-sign ac-card-kicker">Your ticket</span>
+        <h2 className="bh-display bh-h3">{LOOKUP_FAILED[lookup].title}</h2>
+        <p className="ac-card-body">{LOOKUP_FAILED[lookup].body}</p>
+        <div className="bh-cta-row">{signOut}</div>
+      </section>
+    );
+  }
   // A one-time purchase grants benefits (the license key) rather than a
   // subscription, so either one means the account owns Backstage.
   const owns =
@@ -65,19 +105,7 @@ export default function Dashboard({
             Buy for ${PRICE}
           </Link>
         )}
-        <button
-          className="bh-btn"
-          data-look="quiet"
-          onClick={() => {
-            playClick();
-            authClient.signOut({
-              fetchOptions: { onSuccess: () => router.push("/") },
-            });
-          }}
-          type="button"
-        >
-          Sign out
-        </button>
+        {signOut}
       </div>
     </section>
   );

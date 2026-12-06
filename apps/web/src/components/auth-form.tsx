@@ -1,6 +1,6 @@
 import { useForm } from "@tanstack/react-form";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { sileo } from "sileo";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -11,6 +11,7 @@ import {
 } from "@/lib/sounds";
 import { type Placement, Scene } from "./landing/site/cast";
 import Loader from "./loader";
+import { CAPTCHA_HEADER, Turnstile, type TurnstileHandle } from "./turnstile";
 
 /** One input of an auth form: its value key, label, input type and rule. */
 export interface AuthFieldSpec<Name extends string> {
@@ -37,8 +38,10 @@ export const passwordField: AuthFieldSpec<"password"> = {
   rule: z.string().min(8, "Use at least 8 characters"),
 };
 
-/** The fetch callbacks handed to the better-auth call. */
+/** The fetch options handed to the better-auth call. */
 export interface AuthCallbacks {
+  /** Carries the human check's token to the account server. */
+  headers: Record<string, string>;
   onError: (context: {
     error: { message?: string; statusText: string };
   }) => void;
@@ -71,8 +74,8 @@ const BOX_OFFICE: Placement[] = [
 /**
  * The sign in and sign up page: a box office window with the title, and the
  * counter with a form of `fields`, validated on submit by their rules. Then
- * `submit` runs the auth call. Success goes to the dashboard; either outcome
- * shows a toast and plays a sound.
+ * `submit` runs the auth call, with the token of the human check. Success goes
+ * to the dashboard; either outcome shows a toast and plays a sound.
  */
 export function AuthForm<Name extends string>({
   blurb,
@@ -86,6 +89,12 @@ export function AuthForm<Name extends string>({
 }: AuthFormProps<Name>) {
   const router = useRouter();
   const { isPending } = authClient.useSession();
+  // The human check's token: state for the button, a ref for the submit.
+  const [humanCheck, setHumanCheck] = useState<"waiting" | "ready" | "failed">(
+    "waiting"
+  );
+  const captchaToken = useRef<string | null>(null);
+  const captcha = useRef<TurnstileHandle>(null);
 
   const form = useForm({
     defaultValues: Object.fromEntries(
@@ -93,6 +102,9 @@ export function AuthForm<Name extends string>({
     ) as Record<string, string>,
     onSubmit: async ({ value }) => {
       await submit(value as Record<Name, string>, {
+        headers: captchaToken.current
+          ? { [CAPTCHA_HEADER]: captchaToken.current }
+          : {},
         onSuccess: () => {
           router.push("/dashboard");
           sileo.success({ title: successTitle });
@@ -103,6 +115,8 @@ export function AuthForm<Name extends string>({
             title: error.error.message || error.error.statusText,
           });
           playError();
+          // A token works once, so the next try needs a new one.
+          captcha.current?.reset();
         },
       });
     },
@@ -166,12 +180,31 @@ export function AuthForm<Name extends string>({
                   );
                 })}
 
+                <Turnstile
+                  onError={() => setHumanCheck("failed")}
+                  onToken={(token) => {
+                    captchaToken.current = token;
+                    setHumanCheck(token ? "ready" : "waiting");
+                  }}
+                  ref={captcha}
+                />
+                {humanCheck === "failed" && (
+                  <p className="ac-captcha-note" role="alert">
+                    The check that you are human could not load. Turn off
+                    content blockers for this page, then reload it.
+                  </p>
+                )}
+
                 <form.Subscribe>
                   {(state) => (
                     <button
                       className="bh-btn ac-submit"
                       data-look="velvet"
-                      disabled={!state.canSubmit || state.isSubmitting}
+                      disabled={
+                        !state.canSubmit ||
+                        state.isSubmitting ||
+                        humanCheck !== "ready"
+                      }
                       type="submit"
                     >
                       {state.isSubmitting ? "One moment..." : submitLabel}

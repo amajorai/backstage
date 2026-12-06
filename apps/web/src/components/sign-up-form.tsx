@@ -32,7 +32,13 @@ export default function SignUpForm({
       onSwitch={onSwitchToSignIn}
       submit={(value, callbacks) =>
         authClient.signUp.email(
-          { email: value.email, password: value.password, name: value.name },
+          {
+            email: value.email,
+            password: value.password,
+            name: value.name,
+            // Where the link in the verification email lands.
+            callbackURL: "/dashboard",
+          },
           callbacks
         )
       }
