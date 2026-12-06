@@ -61,7 +61,7 @@ export const VideoEditorWorkspace = ({
   return (
     <div
       className={cn(
-        "flex h-full w-full flex-col overflow-hidden bg-background",
+        "flex h-full w-full flex-col overflow-hidden",
         STUDIO_ACCENT
       )}
     >
@@ -70,16 +70,18 @@ export const VideoEditorWorkspace = ({
         onExport={onExport}
         onOpenDemo={openDemo}
       />
-      <div className="flex min-h-0 flex-1">
-        <div className="relative flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 bg-muted/50">
+      {/* Preview, timeline and settings float on the floor as islands. */}
+      <div className="flex min-h-0 flex-1 gap-2 px-3 pb-3">
+        <div className="relative flex min-w-0 flex-1 flex-col gap-2">
+          <div className="bs-island bs-island-panel min-h-0 flex-1 overflow-hidden">
             <PreviewCanvas />
           </div>
-          <div className="shrink-0 border-border border-t">
+          <div className="bs-island bs-island-panel shrink-0 overflow-hidden">
             <Timeline />
           </div>
         </div>
         <ResizablePanel
+          className="bs-island bs-island-panel"
           defaultWidth={320}
           maxWidth={480}
           minWidth={260}

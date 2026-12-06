@@ -1,4 +1,4 @@
-﻿import { Badge } from "@repo/ui/badge";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
   Dialog,
@@ -146,10 +146,7 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {/* Content card */}
-      <div
-        className="bs-stage"
-        data-dialog-container="active"
-      >
+      <div className="bs-stage" data-dialog-container="active">
         <div className="min-h-0 flex-1 overflow-auto px-6 pt-10 pb-6">
           <div className="mx-auto max-w-2xl">
             {activeTab === "general" && <GeneralSettings />}
@@ -164,13 +161,14 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
         </div>
       </div>
 
-      {/* Bottom bar */}
-      <div className="mx-1 mb-1 shrink-0">
-        {/* Sized by its own width, not the window's: in a split pane the
-            tabs tighten, Feedback drops its label, and the tabs scroll last. */}
-        <div className="@container/settingsbar relative flex h-12 items-center bg-muted px-4">
+      {/* Bottom bar: three islands on the floor, like the gallery's. Sized by
+          its own width, not the window's: in a split pane the tabs tighten,
+          Feedback drops its label, and the tabs scroll last. */}
+      <div className="@container/settingsbar grid shrink-0 grid-cols-[minmax(2.75rem,1fr)_minmax(0,auto)_minmax(2.75rem,1fr)] items-center gap-2 px-3 pt-2 pb-3">
+        <div className="bs-island bs-island-pill flex size-11 items-center justify-center justify-self-start">
           <Button
             aria-label="Close settings"
+            className="rounded-full"
             disabled={isTransferring}
             onClick={() => {
               sounds.click();
@@ -183,34 +181,36 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
           >
             <ArrowLeft className="size-4" />
           </Button>
-          {/* Centered tabs */}
-          <div className="@max-[34rem]/settingsbar:static absolute left-1/2 @max-[34rem]/settingsbar:mx-1 flex @max-[34rem]/settingsbar:min-w-0 @max-[34rem]/settingsbar:flex-1 -translate-x-1/2 @max-[34rem]/settingsbar:translate-x-0 gap-1 @max-[34rem]/settingsbar:overflow-x-auto [scrollbar-width:none]">
-            {TABS.map((tab) => (
-              <button
-                className={`shrink-0 rounded-md @max-[46rem]/settingsbar:px-2 px-3 py-1.5 text-sm transition-colors ${
-                  activeTab === tab.value
-                    ? "bg-muted-foreground/15 font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                } disabled:pointer-events-none disabled:opacity-40`}
-                disabled={isTransferring}
-                key={tab.value}
-                onClick={() => {
-                  sounds.click();
-                  setActiveTab(tab.value);
-                }}
-                type="button"
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        </div>
+        {/* Centered tabs */}
+        <div className="bs-island bs-island-pill flex h-11 min-w-0 items-center gap-0.5 justify-self-center overflow-x-auto px-1.5 [scrollbar-width:none]">
+          {TABS.map((tab) => (
+            <button
+              className={`h-8 shrink-0 rounded-full @max-[46rem]/settingsbar:px-2.5 px-3.5 text-sm transition-colors ${
+                activeTab === tab.value
+                  ? "bg-[var(--bs-glass-active)] font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              } disabled:pointer-events-none disabled:opacity-40`}
+              disabled={isTransferring}
+              key={tab.value}
+              onClick={() => {
+                sounds.click();
+                setActiveTab(tab.value);
+              }}
+              type="button"
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div className="bs-island bs-island-pill flex h-11 items-center justify-self-end px-1.5">
           {/* Feedback sits in the bar with a label: a floating bubble covered
               the settings list and used the same icon as the Assistant. */}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 aria-label="Feedback"
-                className="ml-auto shrink-0 gap-1.5 text-muted-foreground hover:text-foreground"
+                className="shrink-0 gap-1.5 rounded-full text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   sounds.click();
                   // The feedback board opens in the system browser: no
@@ -247,7 +247,7 @@ interface SettingRowProps {
 
 function SettingRow({ title, description, children, icon }: SettingRowProps) {
   return (
-    <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
+    <div className="flex items-center justify-between rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
       {icon ? <div className="mr-3 shrink-0">{icon}</div> : null}
       <div className="flex-1 pr-4">
         <p className="font-medium text-sm">{title}</p>
@@ -956,7 +956,7 @@ function EmbeddingSettings() {
           )}
         </SettingRow>
         {isDownloading && (
-          <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-4 py-3">
+          <div className="flex items-center gap-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
             <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
             <p className="text-muted-foreground text-xs">
               {downloadPct !== null
@@ -988,7 +988,7 @@ function EmbeddingSettings() {
           </SettingRow>
         )}
         {isBackfilling && (
-          <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-4 py-3">
+          <div className="flex items-center gap-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
             <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
             <p className="text-muted-foreground text-xs">
               {backfillProgress && backfillProgress.total > 0
@@ -1024,7 +1024,7 @@ function EmbeddingSettings() {
             </div>
           )}
         {showClearPrompt && (
-          <div className="space-y-3 rounded-lg bg-muted/50 px-4 py-3">
+          <div className="space-y-3 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
             <p className="font-medium text-sm">Clear embeddings?</p>
             <p className="text-muted-foreground text-xs leading-snug">
               Stored embeddings are kept on disk. Keep them so they're ready if
@@ -2767,7 +2767,7 @@ function UpdateSettings() {
             </div>
           </SettingRow>
           {available && (
-            <div className="rounded-lg bg-muted/50 p-4">
+            <div className="rounded-xl bg-[var(--bs-glass-solid)] p-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-0.5">
                   <p className="font-medium text-sm">
@@ -2811,7 +2811,7 @@ function UpdateSettings() {
             </div>
           )}
           {manualUpdate && (
-            <div className="rounded-lg bg-muted/50 p-4">
+            <div className="rounded-xl bg-[var(--bs-glass-solid)] p-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">

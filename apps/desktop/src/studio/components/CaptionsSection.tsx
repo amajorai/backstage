@@ -155,7 +155,7 @@ export const CaptionsSection = () => {
               exportSubtitles(store, format).catch(() => undefined);
             }}
             size="sm"
-            variant="outline"
+            variant="secondary"
           >
             <FileDown />
             {`Export ${format.toUpperCase()}`}

@@ -140,7 +140,7 @@ export const SilencesSection = () => {
         disabled={busy}
         onClick={find}
         size="sm"
-        variant="outline"
+        variant="secondary"
       >
         <AudioLines />
         {silences ? "Find again" : "Find silences"}

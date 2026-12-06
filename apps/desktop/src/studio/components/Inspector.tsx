@@ -14,7 +14,7 @@ import { ZoomSection } from "@/studio/components/ZoomSection";
 export const Inspector = () => (
   <aside
     aria-label="Video settings"
-    className="flex h-full flex-col overflow-y-auto border-border border-l bg-background"
+    className="flex h-full flex-col overflow-y-auto"
   >
     <ClipSection />
     <TranscriptSection />

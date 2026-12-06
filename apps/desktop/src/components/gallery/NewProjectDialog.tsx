@@ -1,10 +1,12 @@
-﻿import { Button } from "@repo/ui/button";
+import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaBody,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
 import { Crop } from "lucide-react";
@@ -118,6 +120,16 @@ const PRESETS: {
   },
 ];
 
+/** A preset is a soft fill; the chosen one turns the accent colour. */
+function presetCardClass(selected: boolean) {
+  return cn(
+    "group flex flex-col gap-3 rounded-2xl p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+    selected
+      ? "bg-primary/12 text-primary"
+      : "bg-[var(--bs-option)] hover:bg-[var(--bs-option-hover)]"
+  );
+}
+
 export function NewProjectDialog({
   open,
   onOpenChange,
@@ -165,22 +177,20 @@ export function NewProjectDialog({
   };
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Create New Project</DialogTitle>
-        </DialogHeader>
+    <Credenza onOpenChange={onOpenChange} open={open}>
+      <CredenzaContent className="sm:max-w-2xl">
+        <CredenzaHeader>
+          <CredenzaTitle>Create New Project</CredenzaTitle>
+        </CredenzaHeader>
 
-        <div className="grid gap-6 py-4">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <CredenzaBody className="grid gap-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {PRESETS.map((preset) => (
               <button
-                className={cn(
-                  "flex flex-col gap-3 rounded-xl border-2 bg-card p-4 text-left transition-all hover:border-primary/50 hover:bg-muted/50",
-                  selectedPreset === preset.id &&
-                    !isCustom &&
-                    "border-primary bg-muted/30 ring-2 ring-primary/20 ring-offset-2"
+                className={presetCardClass(
+                  selectedPreset === preset.id && !isCustom
                 )}
+                data-selected={selectedPreset === preset.id && !isCustom}
                 key={preset.id}
                 onClick={() => {
                   sounds.click();
@@ -191,7 +201,7 @@ export function NewProjectDialog({
               >
                 <div className="flex flex-1 items-center justify-center py-2">
                   <div
-                    className="flex items-center justify-center rounded-sm border-2 border-primary/20 bg-primary/10 transition-colors group-hover:border-primary/40"
+                    className="flex items-center justify-center rounded-md bg-foreground/8 transition-colors group-data-[selected=true]:bg-primary/20"
                     style={getAspectRatioStyle(preset.width, preset.height)}
                   >
                     {preset.brand && (
@@ -204,7 +214,7 @@ export function NewProjectDialog({
                 </div>
                 <div>
                   <div className="font-medium text-sm">{preset.label}</div>
-                  <div className="text-muted-foreground text-xs">
+                  <div className="text-muted-foreground text-xs group-data-[selected=true]:text-primary/70">
                     {preset.description}
                   </div>
                 </div>
@@ -212,11 +222,8 @@ export function NewProjectDialog({
             ))}
 
             <button
-              className={cn(
-                "flex flex-col gap-3 rounded-xl border-2 bg-card p-4 text-left transition-all hover:border-primary/50 hover:bg-muted/50",
-                isCustom &&
-                  "border-primary bg-muted/30 ring-2 ring-primary/20 ring-offset-2"
-              )}
+              className={presetCardClass(isCustom)}
+              data-selected={isCustom}
               onClick={() => {
                 sounds.click();
                 setIsCustom(true);
@@ -224,11 +231,11 @@ export function NewProjectDialog({
               type="button"
             >
               <div className="flex flex-1 items-center justify-center py-2">
-                <Crop className="size-8 text-muted-foreground/50" />
+                <Crop className="size-8 text-muted-foreground/60 group-data-[selected=true]:text-primary" />
               </div>
               <div>
                 <div className="font-medium text-sm">Custom Size</div>
-                <div className="text-muted-foreground text-xs">
+                <div className="text-muted-foreground text-xs group-data-[selected=true]:text-primary/70">
                   Set dimensions
                 </div>
               </div>
@@ -236,7 +243,7 @@ export function NewProjectDialog({
           </div>
 
           {isCustom && (
-            <div className="grid grid-cols-2 gap-4 rounded-lg border bg-muted/50 p-4">
+            <div className="grid grid-cols-2 gap-4 rounded-2xl bg-[var(--bs-option)] p-4">
               <div className="space-y-2">
                 <Label htmlFor="width">Width (px)</Label>
                 <Input
@@ -261,14 +268,13 @@ export function NewProjectDialog({
               </div>
             </div>
           )}
-
-          <div className="flex justify-end pt-2">
-            <Button onClick={handleCreate} size="lg">
-              Create Project
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </CredenzaBody>
+        <CredenzaFooter>
+          <Button onClick={handleCreate} size="lg">
+            Create Project
+          </Button>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

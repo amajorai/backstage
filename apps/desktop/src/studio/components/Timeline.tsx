@@ -211,17 +211,14 @@ export const Timeline = () => {
   };
 
   return (
-    <section aria-label="Timeline" className="flex flex-col bg-background">
+    <section aria-label="Timeline" className="flex flex-col">
       <Transport />
       <div className="flex">
         <div
           aria-hidden="true"
-          className="flex w-14 shrink-0 select-none flex-col border-border border-r text-[11px] text-muted-foreground"
+          className="flex w-14 shrink-0 select-none flex-col bg-muted/20 text-[11px] text-muted-foreground"
         >
-          <div
-            className="border-border border-b"
-            style={{ height: RULER_HEIGHT_PX }}
-          />
+          <div className="bg-muted/30" style={{ height: RULER_HEIGHT_PX }} />
           <div
             className="flex items-center px-2"
             style={{ height: CLIP_TRACK_HEIGHT_PX }}

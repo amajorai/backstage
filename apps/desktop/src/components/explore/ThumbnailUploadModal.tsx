@@ -212,7 +212,7 @@ export function ThumbnailUploadModal({
             <p className="font-medium text-sm">Upload a File</p>
             <div className="flex items-center gap-3">
               <button
-                className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm transition-colors hover:bg-muted"
+                className="flex items-center gap-2 rounded-full bg-muted px-3.5 py-2 text-sm transition-colors hover:bg-muted-foreground/15"
                 onClick={() => fileInputRef.current?.click()}
                 type="button"
               >
@@ -226,7 +226,7 @@ export function ThumbnailUploadModal({
               )}
             </div>
             {filePreviewUrl && selectedSource?.type === "file" && (
-              <div className="mt-1 h-[90px] w-[160px] overflow-hidden rounded-md border border-border bg-muted">
+              <div className="mt-1 h-[90px] w-[160px] overflow-hidden rounded-lg bg-muted">
                 <img
                   alt="Selected file preview"
                   className="h-full w-full object-cover"

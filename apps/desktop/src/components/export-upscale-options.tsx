@@ -38,7 +38,7 @@ export function ExportUpscaleOptions({
   onModelChange,
 }: ExportUpscaleOptionsProps) {
   return (
-    <div className="space-y-3 rounded-lg bg-muted/40 p-4">
+    <div className="space-y-3 rounded-2xl bg-[var(--bs-option)] p-4">
       <div className="flex items-center justify-between">
         <div>
           <Label className="font-medium text-sm" htmlFor="export-upscale">
@@ -80,10 +80,7 @@ export function ExportUpscaleOptions({
           </div>
           <div className="flex-[2] space-y-1">
             <span className="block text-muted-foreground text-xs">Model</span>
-            <Select
-              onValueChange={(v) => v && onModelChange(v)}
-              value={model}
-            >
+            <Select onValueChange={(v) => v && onModelChange(v)} value={model}>
               <SelectTrigger className="h-9 w-full">
                 <SelectValue>
                   {UPSCALE_MODELS.find((m) => m.value === model)?.label}

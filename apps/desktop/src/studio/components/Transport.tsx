@@ -74,7 +74,7 @@ export const Transport = memo(() => {
   };
 
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1 border-border border-b px-3">
+    <div className="flex h-11 shrink-0 items-center gap-1 px-3">
       <Button
         aria-label="Go to start"
         onClick={() => {

@@ -1,12 +1,13 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaBody,
+  CredenzaClose,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import type { ReactNode } from "react";
 import { isComposing } from "@/lib/shortcut-match";
@@ -42,29 +43,31 @@ export function NameInputDialog({
 }: NameInputDialogProps) {
   const name = value.trim();
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <Input
-          autoFocus={autoFocus}
-          onChange={(e) => onValueChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && name && !isComposing(e)) {
-              onSubmit(name);
-            }
-          }}
-          placeholder={placeholder}
-          value={value}
-        />
-        {children}
-        <DialogFooter>
-          <DialogClose
+    <Credenza onOpenChange={onOpenChange} open={open}>
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle>{title}</CredenzaTitle>
+        </CredenzaHeader>
+        <CredenzaBody className="grid gap-4">
+          <Input
+            autoFocus={autoFocus}
+            onChange={(e) => onValueChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && name && !isComposing(e)) {
+                onSubmit(name);
+              }
+            }}
+            placeholder={placeholder}
+            value={value}
+          />
+          {children}
+        </CredenzaBody>
+        <CredenzaFooter>
+          <CredenzaClose
             render={<Button onClick={() => sounds.click()} variant="ghost" />}
           >
             Cancel
-          </DialogClose>
+          </CredenzaClose>
           <Button
             disabled={!name}
             onClick={() => {
@@ -74,8 +77,8 @@ export function NameInputDialog({
           >
             {submitLabel}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

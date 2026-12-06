@@ -194,7 +194,7 @@ export const BackgroundSection = () => {
               chooseImage().catch(() => undefined);
             }}
             size="sm"
-            variant="outline"
+            variant="secondary"
           >
             <ImageUp />
             Choose another image

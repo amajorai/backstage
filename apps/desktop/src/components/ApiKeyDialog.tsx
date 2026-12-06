@@ -1,4 +1,4 @@
-﻿import { Button } from "@repo/ui/button";
+import { Button } from "@repo/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -87,7 +87,7 @@ export function ApiKeyDialog({ open, onOpenChange }: ApiKeyDialogProps) {
         ) : (
           <div className="flex flex-col gap-4 py-2">
             {hasKey ? (
-              <div className="flex items-center justify-between rounded-md border border-border bg-muted/50 p-3">
+              <div className="flex items-center justify-between rounded-xl bg-muted/60 p-3">
                 <div className="flex items-center gap-2 text-sm">
                   <div className="size-2 rounded-full bg-green-500" />
                   <span>API key is configured</span>

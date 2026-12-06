@@ -243,7 +243,7 @@ export const TranscriptSection = () => {
               disabled={!bounds || busy}
               onClick={cutSelection}
               size="sm"
-              variant="outline"
+              variant="secondary"
             >
               <Scissors />
               {bounds

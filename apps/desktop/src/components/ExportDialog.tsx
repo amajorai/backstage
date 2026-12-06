@@ -1076,7 +1076,7 @@ export function ExportDialog({
             .filter((group) => group.length > 0)
             .map((group, i) => (
               <Fragment key={group[0].value}>
-                {i > 0 && <div className="h-6 w-px bg-border" />}
+                {i > 0 && <span aria-hidden className="w-2" />}
                 {group.map((f) => (
                   <ExportChoiceButton
                     key={f.value}

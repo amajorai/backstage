@@ -19,7 +19,7 @@ export function ExportWatermarkNote({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-4 py-3",
+        "flex items-center justify-between gap-3 rounded-2xl bg-[var(--bs-option)] px-4 py-3",
         className
       )}
       data-slot="export-watermark-note"
@@ -33,7 +33,7 @@ export function ExportWatermarkNote({
           className="shrink-0"
           onClick={onRemove}
           size="sm"
-          variant="outline"
+          variant="secondary"
         >
           Remove watermark
         </Button>

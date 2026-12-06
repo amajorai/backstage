@@ -122,7 +122,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   return (
     <div className="bs-island bs-island-panel flex h-full flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-border border-b px-4 py-3">
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
         <div className="flex items-center gap-2">
           <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
             <Bot className="size-4 text-primary" />
@@ -145,7 +145,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* Agent / model selector */}
-      <div className="flex items-center gap-2 border-border border-b px-4 py-2">
+      <div className="flex items-center gap-2 px-4 py-2">
         <span className="shrink-0 text-muted-foreground text-xs">Agent</span>
         <Select
           onValueChange={(v) => setAcpTextGenAgentId(v === "none" ? null : v)}

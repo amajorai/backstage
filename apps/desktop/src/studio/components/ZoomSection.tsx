@@ -91,7 +91,7 @@ export const ZoomSection = () => {
             state.regenerateAutoZooms();
           }}
           size="sm"
-          variant="outline"
+          variant="secondary"
         >
           <MousePointerClick />
           Generate from clicks

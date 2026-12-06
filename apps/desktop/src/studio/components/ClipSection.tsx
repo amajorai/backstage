@@ -41,7 +41,7 @@ export const ClipSection = () => {
             state.splitAtPlayhead();
           }}
           size="sm"
-          variant="outline"
+          variant="secondary"
         >
           <Scissors />
           Split at playhead

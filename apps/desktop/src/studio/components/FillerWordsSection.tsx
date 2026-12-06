@@ -101,7 +101,7 @@ export const FillerWordsSection = () => {
         disabled={busy}
         onClick={find}
         size="sm"
-        variant="outline"
+        variant="secondary"
       >
         <MessageCircleOff />
         {fillers ? "Find again" : "Find filler words"}
