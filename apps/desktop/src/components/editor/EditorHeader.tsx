@@ -48,7 +48,6 @@ export function EditorHeader({
   return (
     <TitleBar
       center={<ToolOptionsBar />}
-      className="h-12 border-b-0"
       showIcon={false}
       title={
         <div className="flex items-center gap-3">

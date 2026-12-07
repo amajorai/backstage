@@ -61,7 +61,7 @@ export const VideoEditorWorkspace = ({
   return (
     <div
       className={cn(
-        "flex h-full w-full flex-col overflow-hidden",
+        "flex h-full w-full flex-col gap-2 overflow-hidden px-3 pb-3",
         STUDIO_ACCENT
       )}
     >
@@ -71,7 +71,7 @@ export const VideoEditorWorkspace = ({
         onOpenDemo={openDemo}
       />
       {/* Preview, timeline and settings float on the floor as islands. */}
-      <div className="flex min-h-0 flex-1 gap-2 px-3 pb-3">
+      <div className="flex min-h-0 flex-1 gap-2">
         <div className="relative flex min-w-0 flex-1 flex-col gap-2">
           <div className="bs-island bs-island-panel min-h-0 flex-1 overflow-hidden">
             <PreviewCanvas />
