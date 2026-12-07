@@ -59,7 +59,9 @@ export function TitleBar({
       `}</style>
       <div
         className={cn(
-          "relative flex h-11 select-none items-center justify-between gap-2",
+          // One pill tall, with the same 8px above (4px here, 4px under the
+          // tab bar) as the page leaves below it between its panels.
+          "relative mt-1 flex h-10 shrink-0 select-none items-center justify-between gap-2",
           className
         )}
       >

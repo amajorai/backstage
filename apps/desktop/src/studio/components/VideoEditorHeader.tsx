@@ -105,7 +105,6 @@ export const VideoEditorHeader = ({
           </Button>
         </div>
       }
-      className="h-12"
       showIcon={false}
       title={
         <div className="flex min-w-0 items-center gap-2">

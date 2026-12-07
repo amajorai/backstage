@@ -24,8 +24,8 @@ import {
   EditorFooter,
   type EditorViewMode,
 } from "@/components/editor/EditorFooter";
-import { EditorHeader } from "@/components/editor/EditorHeader";
 import { EditorToolbar } from "@/components/editor/EditorToolbar";
+import { EditorHeader } from "@/components/editor/editor-header";
 import { HistoryPanel } from "@/components/editor/HistoryPanel";
 import { HorizontalSlideView } from "@/components/editor/HorizontalSlideView";
 import { KonvaCanvas } from "@/components/editor/KonvaCanvas";
