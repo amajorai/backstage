@@ -32,7 +32,7 @@ export const RecordButton = ({ className }: RecordButtonProps) => {
           aria-keyshortcuts={ariaKeyShortcuts(shortcut)}
           aria-label={live ? "Recording in progress" : "New recording"}
           className={cn(
-            "relative z-[1001] flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 disabled:cursor-default",
+            "bs-over-drag relative flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 disabled:cursor-default",
             live
               ? "bg-red-500/12 text-red-600 dark:bg-red-500/18 dark:text-red-400"
               : "text-red-600 hover:bg-red-500/10 dark:text-red-400",

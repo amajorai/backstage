@@ -84,7 +84,7 @@ export function TitleBar({
           />
         )}
 
-        <div className="relative z-[1001] flex items-center gap-3">
+        <div className="bs-over-drag relative flex items-center gap-3">
           {showIcon && !isMac && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -115,14 +115,14 @@ export function TitleBar({
         </div>
 
         {center && (
-          <div className="bs-island bs-island-pill absolute left-1/2 z-[1001] flex h-10 -translate-x-1/2 items-center px-3">
+          <div className="bs-island bs-island-pill bs-over-drag absolute left-1/2 flex h-10 -translate-x-1/2 items-center px-3">
             {center}
           </div>
         )}
 
         <div
           className={cn(
-            "relative z-[1001] flex items-center gap-2",
+            "bs-over-drag relative flex items-center gap-2",
             actions && "bs-island bs-island-pill h-10 px-1.5"
           )}
         >

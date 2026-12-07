@@ -39,18 +39,34 @@ export function useDialogContainer<T>(container?: T) {
   );
 }
 
+/**
+ * For a dialog of the whole window, such as Settings: it and every dialog
+ * opened from inside it mount on the document body, over the panes, instead
+ * of inside the pane on screen. Pass it to `DialogContainerContext.Provider`.
+ */
+export const WINDOW_DIALOG_CONTAINER: RefObject<HTMLElement | null> = {
+  get current() {
+    return typeof document === "undefined" ? null : document.body;
+  },
+  set current(_container) {
+    // Always the document body.
+  },
+};
+
 /** True when dialogs mount inside a pane, so they sit absolute, not fixed. */
 export function useHasDialogContainer() {
   const containerRef = useContext(DialogContainerContext);
-  return Boolean(containerRef?.current || getActiveDialogContainer());
+  const container = containerRef?.current ?? getActiveDialogContainer();
+  return Boolean(container) && container !== document.body;
 }
 
-/** The dimmed backdrop behind a dialog, placed to match its container. */
-export function dialogOverlayClassName(insideContainer: boolean) {
-  return [
-    "data-open:fade-in-0 data-closed:fade-out-0 right-0 bottom-0 left-0 isolate z-50 bg-black/30 duration-100 data-closed:animate-out data-open:animate-in supports-backdrop-filter:backdrop-blur-sm",
-    insideContainer
-      ? "absolute top-0 rounded-[inherit]"
-      : "fixed top-[var(--titlebar-height,0px)]",
-  ];
+/**
+ * The dimmed backdrop behind a dialog. It covers the whole window, the tab
+ * bar and page header included, even when the dialog itself sits in a pane:
+ * fixed escapes the pane, as long as nothing between them sets a transform,
+ * filter or contain. The app keeps its own header controls under it (see
+ * bs-over-drag in the desktop app's index.css).
+ */
+export function dialogOverlayClassName() {
+  return "data-open:fade-in-0 data-closed:fade-out-0 fixed inset-0 isolate z-50 bg-black/30 duration-100 data-closed:animate-out data-open:animate-in supports-backdrop-filter:backdrop-blur-sm";
 }

@@ -39,10 +39,9 @@ function AlertDialogOverlay({
   className,
   ...props
 }: AlertDialogPrimitive.Backdrop.Props) {
-  const insideContainer = useHasDialogContainer();
   return (
     <AlertDialogPrimitive.Backdrop
-      className={cn(dialogOverlayClassName(insideContainer), className)}
+      className={cn(dialogOverlayClassName(), className)}
       data-slot="alert-dialog-overlay"
       {...props}
     />

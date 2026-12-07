@@ -15,7 +15,7 @@
   --ring: oklch(0.685 0.169 237.323);
   --spacing: 0.23rem;
   --radius: 0.8rem;
-  /* Height of the custom window titlebar; dialog/sheet overlays start below it. */
+  /* Height of the custom window titlebar; sheet overlays start below it. */
   --titlebar-height: 3rem;
 }
 
@@ -225,6 +225,26 @@
 [data-tauri-drag-region] {
   -webkit-app-region: no-drag;
   app-region: no-drag;
+}
+
+/* The floating header: the tab bar sits over the page and its veil. Its
+   controls, and the header pills of a page, take clicks above everything in
+   the page. */
+.bs-tab-bar {
+  z-index: 55;
+}
+
+.bs-over-drag {
+  z-index: 1001;
+}
+
+/* While a dialog is open its backdrop (z-index 50) dims the whole window, so
+   the tab bar and the header controls drop under it, still above the page
+   and the header veil. Only the window buttons stay above the backdrop, so
+   the window can still be minimised and closed. */
+:root:has([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"])
+  :is(.bs-over-drag, .bs-tab-bar) {
+  z-index: 40;
 }
 
 /* Scrollbar: thin, on a transparent track. The thumb follows the theme: a

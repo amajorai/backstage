@@ -37,10 +37,9 @@ function DialogOverlay({
   className,
   ...props
 }: DialogPrimitive.Backdrop.Props) {
-  const insideContainer = useHasDialogContainer();
   return (
     <DialogPrimitive.Backdrop
-      className={cn(dialogOverlayClassName(insideContainer), className)}
+      className={cn(dialogOverlayClassName(), className)}
       data-slot="dialog-overlay"
       {...props}
     />

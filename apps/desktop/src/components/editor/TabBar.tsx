@@ -841,7 +841,7 @@ export function TabBar({
   return (
     <>
       <div
-        className={`absolute inset-x-0 top-0 z-[55] flex h-12 items-center gap-2 ${isMac ? "pr-2 pl-[96px]" : "pr-[139px] pl-3"}`}
+        className={`bs-tab-bar absolute inset-x-0 top-0 flex h-12 items-center gap-2 ${isMac ? "pr-2 pl-[96px]" : "pr-[139px] pl-3"}`}
         onMouseDown={handleBarMouseDown}
         ref={barRef}
       >
@@ -866,7 +866,7 @@ export function TabBar({
           <>
             {/* Logo */}
             <button
-              className="relative z-[1001] flex shrink-0 cursor-pointer items-center px-1.5 outline-none"
+              className="bs-over-drag relative flex shrink-0 cursor-pointer items-center px-1.5 outline-none"
               onClick={() => setBounceKey((k) => k + 1)}
               onMouseDown={(e) => e.stopPropagation()}
               style={noDrag}
@@ -883,9 +883,9 @@ export function TabBar({
 
         {/* One island for the tabs: they shrink while they fit; after that
             the strip scrolls and the "+" stays in reach. */}
-        <div className="bs-island bs-island-pill relative z-[1001] flex min-w-0 flex-[0_1_auto] items-center p-1">
+        <div className="bs-island bs-island-pill bs-over-drag relative flex min-w-0 flex-[0_1_auto] items-center p-1">
           <div
-            className="bs-tab-strip relative z-[1001] flex min-w-0 flex-[0_1_auto] items-center gap-1.5 overflow-x-auto overflow-y-hidden"
+            className="bs-tab-strip bs-over-drag relative flex min-w-0 flex-[0_1_auto] items-center gap-1.5 overflow-x-auto overflow-y-hidden"
             data-dragging={drag ? "true" : undefined}
             data-fade-end={
               overflow.scrolls && !overflow.atEnd ? "true" : undefined
@@ -911,7 +911,7 @@ export function TabBar({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Open a new tab"
-              className="relative z-[1001] ml-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
+              className="bs-over-drag relative ml-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
               onMouseDown={(e) => e.stopPropagation()}
               style={noDrag}
             >
@@ -975,7 +975,7 @@ export function TabBar({
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Show all tabs"
-                className="relative z-[1001] ml-0.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06]"
+                className="bs-over-drag relative ml-0.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06]"
                 onMouseDown={(e) => e.stopPropagation()}
                 style={noDrag}
                 title="All tabs"
@@ -1015,7 +1015,7 @@ export function TabBar({
         {assistant && (
           <button
             aria-pressed={assistant.open}
-            className={`bs-island bs-island-pill relative z-[1001] flex h-9 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+            className={`bs-island bs-island-pill bs-over-drag relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
               assistant.open
                 ? "bg-background text-foreground"
                 : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
