@@ -5,6 +5,7 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { captcha } from "better-auth/plugins";
 import { sendAccountVerification } from "./email-verification";
+import { requireOwnSession } from "./verification-session";
 
 // Sign-up sends mail and sign-in checks passwords, so both need the human check.
 // A production server refuses to start without it rather than run unprotected.
@@ -12,6 +13,14 @@ const turnstileSecret = env.TURNSTILE_SECRET_KEY;
 if (env.NODE_ENV === "production" && !turnstileSecret) {
   throw new Error("TURNSTILE_SECRET_KEY is required in production");
 }
+
+// The link in the verification mail only counts in a browser that is signed in
+// as that account. Anyone else is sent to the sign-in form (see
+// verification-session.ts for why).
+const verifiedBySameAccount = requireOwnSession(
+  (headers) => auth.api.getSession({ headers }),
+  new URL("/login?verify=sign-in", env.CORS_ORIGIN).href
+);
 
 // Billing is not part of the auth server. Backstage shares its Polar
 // organization with other products, and Polar allows one external ID per
@@ -29,6 +38,7 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     sendVerificationEmail: ({ user, url }) =>
       sendAccountVerification(user, url),
+    onEmailVerification: verifiedBySameAccount,
   },
   advanced: {
     defaultCookieAttributes: {

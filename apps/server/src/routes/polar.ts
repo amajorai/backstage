@@ -84,16 +84,20 @@ async function portalSession(
   | { ok: false; status: 404 | 502; error: string }
 > {
   const customersRes = await fetch(
-    `${POLAR_BASE}/v1/customers/?email=${encodeURIComponent(email)}&limit=1`,
+    `${POLAR_BASE}/v1/customers/?email=${encodeURIComponent(email)}&limit=2`,
     { headers: { Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}` } }
   );
   if (!customersRes.ok) {
     return { ok: false, status: 502, error: "Failed to reach Polar" };
   }
   const customers = (await customersRes.json()) as {
-    items: Array<{ id: string }>;
+    items?: Array<{ id: string; email?: string | null }>;
   };
-  const customer = customers.items?.[0];
+  // The portal shows every purchase in the organization, so the customer
+  // Polar returns must carry exactly this email, as /ownership also checks.
+  const customer = (customers.items ?? []).find(
+    (item) => item.email?.trim().toLowerCase() === email
+  );
   if (!customer) {
     return {
       ok: false,

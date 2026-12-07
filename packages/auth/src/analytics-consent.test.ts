@@ -33,4 +33,9 @@ test("configured analytics cannot collect server auth events without account con
   expect(configuration.databaseHooks).toBeUndefined();
   expect(configuration.emailAndPassword).toEqual({ enabled: true });
   expect(configuration.trustedOrigins).toContain("https://frontend.example");
+  // The verification link is checked against the session (verification-session.ts).
+  expect(
+    (configuration.emailVerification as Record<string, unknown>)
+      .onEmailVerification
+  ).toBeFunction();
 });

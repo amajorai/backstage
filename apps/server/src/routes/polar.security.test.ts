@@ -30,6 +30,7 @@ let keyOrg = "own-org";
 let keyBenefit = "own-benefit";
 let grantedBenefits = ["other-product-benefit"];
 let deactivateOk = true;
+let customerEmail = "Owner@example.com";
 let expiresAt = "2030-01-01T00:00:00.000Z";
 const response = (value: unknown, status = 200) =>
   Promise.resolve(Response.json(value, { status }));
@@ -49,7 +50,7 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
       }
       if (url.includes("/v1/customers/?")) {
         return response({
-          items: [{ id: "own-customer", email: "Owner@example.com" }],
+          items: [{ id: "own-customer", email: customerEmail }],
         });
       }
       if (url.endsWith("/v1/customers/own-customer/state")) {
@@ -172,6 +173,22 @@ test("portal and transfer require verified identity and enforce owner organizati
     ).status
   ).toBe(200);
   expect(calls[0]?.url).toContain("email=owner%40example.com");
+  // A customer Polar returns under another email never opens a portal.
+  calls.length = 0;
+  customerEmail = "someone-else@example.com";
+  expect(
+    (
+      await post(
+        "/customer-session",
+        {},
+        { cookie: "session=test", origin: "https://backstage.test" }
+      )
+    ).status
+  ).toBe(404);
+  expect(calls.some((call) => call.url.endsWith("/customer-sessions/"))).toBe(
+    false
+  );
+  customerEmail = "Owner@example.com";
   calls.length = 0;
   keyOrg = "foreign-org";
   expect(
