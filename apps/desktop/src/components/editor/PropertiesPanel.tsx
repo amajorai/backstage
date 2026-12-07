@@ -1,6 +1,5 @@
 ﻿import { Slider } from "@repo/ui/slider";
-import { useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
+import { useRef } from "react";
 import { AdjustmentProperties } from "@/components/editor/adjustment-properties";
 import { ImageProperties } from "@/components/editor/image-properties";
 import { PositionProperties } from "@/components/editor/position-properties";
@@ -10,41 +9,6 @@ import { SvgProperties } from "@/components/editor/svg-properties";
 import { TextProperties } from "@/components/editor/text-properties";
 import { useEditorStore } from "@/stores/editor-store-context";
 import { DEFAULT_ADJUSTMENTS, type Layer } from "@/stores/use-editor-store";
-
-const FALLBACK_FONTS = [
-  "Inter",
-  "Arial",
-  "Helvetica",
-  "Times New Roman",
-  "Georgia",
-  "Verdana",
-  "Courier New",
-  "Impact",
-  "Comic Sans MS",
-];
-
-async function getSystemFonts(): Promise<string[]> {
-  try {
-    if ("queryLocalFonts" in window) {
-      const fonts = await (
-        window as unknown as {
-          queryLocalFonts: () => Promise<
-            { fullName: string; family: string }[]
-          >;
-        }
-      ).queryLocalFonts();
-      // Use the CSS `family` name (e.g. "Arial"), not `fullName` (e.g.
-      // "Arial Bold"). Only the family name is valid for font-family /
-      // canvas ctx.font; fullName silently falls back to a default font.
-      // Weight/style are applied separately via the Bold/Italic toggles.
-      const fontNames = [...new Set(fonts.map((f) => f.family))].sort();
-      return fontNames.length > 0 ? fontNames : FALLBACK_FONTS;
-    }
-  } catch (error) {
-    console.warn("Could not query local fonts:", error);
-  }
-  return FALLBACK_FONTS;
-}
 
 /** Types whose panel can edit several layers at once (svg colour maps are per file). */
 const MULTI_EDITABLE_TYPES = new Set<Layer["type"]>([
@@ -81,13 +45,8 @@ export function PropertiesPanel() {
       ? selectedLayers[0]
       : null);
 
-  const [fontFamilies, setFontFamilies] = useState<string[]>(FALLBACK_FONTS);
   // Last property edit: which layers + which properties, and when (B43)
   const lastEditRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
-
-  useEffect(() => {
-    getSystemFonts().then(setFontFamilies);
-  }, []);
 
   // One undo step per gesture on one property: a new step starts when the
   // edited layers or properties change, or after a 500 ms pause since the
@@ -140,20 +99,6 @@ export function PropertiesPanel() {
     );
   }
 
-  const handleRefreshFonts = async () => {
-    sileo.show({ title: "Refreshing fonts..." });
-    try {
-      const fonts = await getSystemFonts();
-      console.log("Loaded fonts:", fonts);
-      setFontFamilies(fonts);
-      sileo.success({
-        title: `Found ${fonts.length} fonts. Check console for list.`,
-      });
-    } catch (e) {
-      sileo.error({ title: "Failed to load fonts" });
-    }
-  };
-
   const shownOpacity = (activeLayer ?? selectedLayers[0])?.opacity ?? 1;
 
   return (
@@ -201,11 +146,9 @@ export function PropertiesPanel() {
         {panelLayer?.type === "text" && (
           <>
             <TextProperties
-              fontFamilies={fontFamilies}
               key={panelLayer.id}
               layer={panelLayer}
               multi={isMultiple}
-              onRefreshFonts={handleRefreshFonts}
               onUpdate={updateWithHistory}
             />
             <ShadowProperties layer={panelLayer} onUpdate={updateWithHistory} />
