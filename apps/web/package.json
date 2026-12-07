@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "bun run --cwd ../desktop demo:build && next build",
     "start": "next start",
     "check-types": "fumadocs-mdx && next typegen && tsc --noEmit",
     "lint:links": "fumadocs-mdx && bun --preload ./scripts/mdx-preload.ts ./scripts/lint-links.ts",
