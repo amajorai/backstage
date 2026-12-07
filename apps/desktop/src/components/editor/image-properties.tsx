@@ -24,7 +24,7 @@ interface ImagePropertiesProps {
 function SectionDivider({ label }: { label: string }) {
   return (
     <div className="border-border border-t pt-3">
-      <span className="mb-2 block font-medium text-muted-foreground text-xs uppercase">
+      <span className="mb-2 block font-medium text-muted-foreground text-xs">
         {label}
       </span>
     </div>

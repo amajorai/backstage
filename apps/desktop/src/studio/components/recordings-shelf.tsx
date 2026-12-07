@@ -39,9 +39,15 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { sileo } from "sileo";
+import { CollapsibleSection } from "@/components/collapsible-section";
 import { messageOf } from "@/lib/error-message";
 import { isComposing } from "@/lib/shortcut-match";
-import * as sounds from "@/lib/sounds";
+import {
+  click as playClick,
+  delete_ as playDelete,
+  error as playError,
+  success as playSuccess,
+} from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
@@ -70,7 +76,7 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
   const [posterFailed, setPosterFailed] = useState(false);
   const src = posterFailed ? null : posterSrc(item);
   const open = (): void => {
-    sounds.click();
+    playClick();
     openRecordingTab(item);
   };
   return (
@@ -86,19 +92,23 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
           >
             <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
               {src ? (
+                // biome-ignore lint/performance/noImgElement: the desktop app is Vite and Tauri, it has no next/image
+                // biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError is a load event, not something the user does
                 <img
                   alt=""
                   className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                   draggable={false}
+                  height={117}
                   onError={() => setPosterFailed(true)}
                   src={src}
+                  width={208}
                 />
               ) : (
                 <span className="flex size-full items-center justify-center text-muted-foreground">
                   <Clapperboard aria-hidden="true" className="size-6" />
                 </span>
               )}
-              <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 font-medium text-[10px] text-white uppercase tracking-wide">
+              <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 font-medium text-[11px] text-white">
                 <Clapperboard aria-hidden="true" className="size-3" />
                 {item.kind === "imported" ? "Video" : "Recording"}
               </span>
@@ -125,7 +135,7 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
         </ContextMenuItem>
         <ContextMenuItem
           onClick={() => {
-            sounds.click();
+            playClick();
             onRename(item);
           }}
         >
@@ -136,7 +146,7 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
         <ContextMenuItem
           className="text-destructive"
           onClick={() => {
-            sounds.click();
+            playClick();
             onDelete(item);
           }}
         >
@@ -178,9 +188,9 @@ export const RecordingsShelf = ({
     try {
       await useRecordingsStore.getState().rename(target.id, name);
       useTabsStore.getState().updateVideoTabName(target.id, name);
-      sounds.success();
+      playSuccess();
     } catch (error) {
-      sounds.error();
+      playError();
       sileo.error({
         title: "The recording could not be renamed",
         description: messageOf(error),
@@ -197,10 +207,10 @@ export const RecordingsShelf = ({
     try {
       useTabsStore.getState().closeVideoTabs(target.id);
       await useRecordingsStore.getState().deleteForever(target.id);
-      sounds.delete_();
+      playDelete();
       sileo.success({ title: `Deleted "${target.name}"` });
     } catch (error) {
-      sounds.error();
+      playError();
       sileo.error({
         title: "The recording could not be deleted",
         description: messageOf(error),
@@ -209,57 +219,55 @@ export const RecordingsShelf = ({
   };
 
   return (
-    <section
-      aria-label="Recordings"
-      className={cn("flex flex-col gap-2 px-5 pt-3 pb-1", className)}
-    >
-      <header className="flex items-center gap-2">
-        <h2 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-          Recordings
-        </h2>
-        <span className="rounded bg-muted px-1 py-0.5 text-muted-foreground text-xs tabular-nums">
-          {visible.length}
-        </span>
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            onClick={() => {
-              sounds.click();
-              importVideoFromDisk().catch(() => undefined);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <FileVideo />
-            Import
-          </Button>
-          <Button
-            className="text-red-600 dark:text-red-400"
-            onClick={() => {
-              sounds.click();
-              openRecorder();
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <Plus />
-            Record
-          </Button>
-          <CaptureToolbarButton />
-        </div>
-      </header>
-      <ul className="scrollbar-none -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-        {visible.map((item) => (
-          <RecordingCard
-            item={item}
-            key={item.id}
-            onDelete={setDeleting}
-            onRename={(target) => {
-              setNewName(target.name);
-              setRenaming(target);
-            }}
-          />
-        ))}
-      </ul>
+    <>
+      <CollapsibleSection
+        actions={
+          <>
+            <Button
+              onClick={() => {
+                playClick();
+                importVideoFromDisk().catch(() => undefined);
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              <FileVideo />
+              Import
+            </Button>
+            <Button
+              className="text-red-600 dark:text-red-400"
+              onClick={() => {
+                playClick();
+                openRecorder();
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              <Plus />
+              Record
+            </Button>
+            <CaptureToolbarButton />
+          </>
+        }
+        className={cn("px-5 pt-3 pb-1", className)}
+        count={visible.length}
+        id="home-recordings"
+        title="Recordings"
+      >
+        <ul className="scrollbar-none -mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-2">
+          {visible.map((item) => (
+            <RecordingCard
+              item={item}
+              key={item.id}
+              onDelete={setDeleting}
+              onRename={(target) => {
+                setNewName(target.name);
+                setRenaming(target);
+              }}
+            />
+          ))}
+        </ul>
+      </CollapsibleSection>
 
       <Dialog
         onOpenChange={(open) => {
@@ -322,7 +330,7 @@ export const RecordingsShelf = ({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => sounds.click()}>
+            <AlertDialogCancel onClick={() => playClick()}>
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
@@ -336,6 +344,6 @@ export const RecordingsShelf = ({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </>
   );
 };

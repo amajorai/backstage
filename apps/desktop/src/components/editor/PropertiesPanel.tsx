@@ -159,7 +159,7 @@ export function PropertiesPanel() {
   return (
     <div className="h-full w-full shrink-0 overflow-y-auto">
       <div className="px-4 py-3">
-        <span className="font-semibold text-muted-foreground text-xs uppercase">
+        <span className="font-semibold text-muted-foreground text-xs">
           Properties
         </span>
       </div>
