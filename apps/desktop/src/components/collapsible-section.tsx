@@ -10,7 +10,7 @@ import {
 } from "@repo/ui/collapsible";
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 
 const STORAGE_PREFIX = "backstage:section-open:";
@@ -71,7 +71,7 @@ export function CollapsibleSection({
     <Collapsible
       className={cn("flex flex-col", className)}
       onOpenChange={(next) => {
-        sounds.click();
+        playClick();
         saveSectionOpen(id, next);
         setOpen(next);
       }}

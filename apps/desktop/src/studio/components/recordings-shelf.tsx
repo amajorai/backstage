@@ -42,7 +42,12 @@ import { sileo } from "sileo";
 import { CollapsibleSection } from "@/components/collapsible-section";
 import { messageOf } from "@/lib/error-message";
 import { isComposing } from "@/lib/shortcut-match";
-import * as sounds from "@/lib/sounds";
+import {
+  click as playClick,
+  delete_ as playDelete,
+  error as playError,
+  success as playSuccess,
+} from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
@@ -71,7 +76,7 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
   const [posterFailed, setPosterFailed] = useState(false);
   const src = posterFailed ? null : posterSrc(item);
   const open = (): void => {
-    sounds.click();
+    playClick();
     openRecordingTab(item);
   };
   return (
@@ -87,12 +92,16 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
           >
             <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
               {src ? (
+                // biome-ignore lint/performance/noImgElement: the desktop app is Vite and Tauri, it has no next/image
+                // biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError is a load event, not something the user does
                 <img
                   alt=""
                   className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                   draggable={false}
+                  height={117}
                   onError={() => setPosterFailed(true)}
                   src={src}
+                  width={208}
                 />
               ) : (
                 <span className="flex size-full items-center justify-center text-muted-foreground">
@@ -126,7 +135,7 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
         </ContextMenuItem>
         <ContextMenuItem
           onClick={() => {
-            sounds.click();
+            playClick();
             onRename(item);
           }}
         >
@@ -137,7 +146,7 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
         <ContextMenuItem
           className="text-destructive"
           onClick={() => {
-            sounds.click();
+            playClick();
             onDelete(item);
           }}
         >
@@ -179,9 +188,9 @@ export const RecordingsShelf = ({
     try {
       await useRecordingsStore.getState().rename(target.id, name);
       useTabsStore.getState().updateVideoTabName(target.id, name);
-      sounds.success();
+      playSuccess();
     } catch (error) {
-      sounds.error();
+      playError();
       sileo.error({
         title: "The recording could not be renamed",
         description: messageOf(error),
@@ -198,10 +207,10 @@ export const RecordingsShelf = ({
     try {
       useTabsStore.getState().closeVideoTabs(target.id);
       await useRecordingsStore.getState().deleteForever(target.id);
-      sounds.delete_();
+      playDelete();
       sileo.success({ title: `Deleted "${target.name}"` });
     } catch (error) {
-      sounds.error();
+      playError();
       sileo.error({
         title: "The recording could not be deleted",
         description: messageOf(error),
@@ -216,7 +225,7 @@ export const RecordingsShelf = ({
           <>
             <Button
               onClick={() => {
-                sounds.click();
+                playClick();
                 importVideoFromDisk().catch(() => undefined);
               }}
               size="xs"
@@ -228,7 +237,7 @@ export const RecordingsShelf = ({
             <Button
               className="text-red-600 dark:text-red-400"
               onClick={() => {
-                sounds.click();
+                playClick();
                 openRecorder();
               }}
               size="xs"
@@ -321,7 +330,7 @@ export const RecordingsShelf = ({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => sounds.click()}>
+            <AlertDialogCancel onClick={() => playClick()}>
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction

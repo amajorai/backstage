@@ -4,7 +4,7 @@ import { useState } from "react";
 import { SliderRow } from "@/components/editor/fields/field-rows";
 import { PillToggle } from "@/components/editor/fields/toggle-buttons";
 import { hasNoAdjustments } from "@/lib/adjustments";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import {
   DEFAULT_ADJUSTMENTS,
   type LayerAdjustments,
@@ -53,7 +53,9 @@ export function AdjustmentProperties({
     onUpdate({ ...adjustments, ...patch });
 
   const handleAuto = async () => {
-    if (!onAutoAdjust) return;
+    if (!onAutoAdjust) {
+      return;
+    }
     setIsAutoLoading(true);
     try {
       const suggested = await onAutoAdjust();
@@ -75,7 +77,7 @@ export function AdjustmentProperties({
               className="h-6 gap-1 px-2 text-xs"
               disabled={isAutoLoading}
               onClick={() => {
-                sounds.click();
+                playClick();
                 handleAuto();
               }}
               size="sm"
@@ -93,7 +95,7 @@ export function AdjustmentProperties({
             <Button
               className="h-6 gap-1 px-2 text-xs"
               onClick={() => {
-                sounds.click();
+                playClick();
                 onUpdate({ ...DEFAULT_ADJUSTMENTS });
               }}
               size="sm"

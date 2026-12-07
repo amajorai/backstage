@@ -1,9 +1,10 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the desktop components are PascalCase files; renaming this one pulls RestorableToolbar, RestorablePage, ArchivePage, TrashPage and App.tsx into an unrelated change
 import { Loader2, Search, X } from "lucide-react";
 import { type RefObject, useRef, useState } from "react";
-import { SearchHistoryDropdown } from "@/components/SearchHistoryDropdown";
+import { SearchHistoryDropdown } from "@/components/search-history-dropdown";
 import { useSearchHistory } from "@/hooks/use-search-history";
 import { isComposing } from "@/lib/shortcut-match";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { SearchHistoryContext } from "@/stores/use-search-history-store";
 
@@ -82,7 +83,7 @@ export function HistorySearchField({
   };
 
   const handleClear = () => {
-    sounds.click();
+    playClick();
     cancelBlur();
     onClear?.();
     setFocused(true);
