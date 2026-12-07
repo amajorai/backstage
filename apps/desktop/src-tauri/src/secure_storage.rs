@@ -347,8 +347,10 @@ pub async fn secure_storage_store(
     key: String,
     value: String,
 ) -> Result<(), String> {
-    // SECURITY: the name becomes a file name.
+    // SECURITY: the name becomes a file name, and reserved entries are not
+    // the window's (`secure_entry`).
     crate::secure_entry::check_window_name(&key)?;
+    crate::secure_entry::check_window_value(&value)?;
 
     crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
         .map_err(|e| format!("Invalid storage value: {}", e))?;
@@ -415,8 +417,10 @@ pub async fn secure_storage_store_batch(
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
 
     for (key, value) in items {
-        // SECURITY: Validate each item. The name becomes a file name.
+        // SECURITY: Validate each item. The name becomes a file name, and
+        // reserved entries are not the window's (`secure_entry`).
         crate::secure_entry::check_window_name(&key)?;
+        crate::secure_entry::check_window_value(&value)?;
 
         crate::security::validate_user_input(&value, "storage value", MAX_STORAGE_VALUE_LENGTH)
             .map_err(|e| format!("Invalid storage value for key '{}': {}", key, e))?;

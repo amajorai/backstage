@@ -1,18 +1,12 @@
 import { create } from "zustand";
-import { acpPrompt } from "@/lib/acp-client";
-import { generateThumbnailName } from "@/lib/gemini-rename";
-import { getGeminiApiKey } from "@/lib/gemini-store";
+import { generateThumbnailName } from "@/lib/ai-providers/rename";
 import {
   createJobQueue,
   type JobItem,
   type JobQueueSlice,
   type JobStatus,
 } from "./create-job-queue";
-import { useAppSettingsStore } from "./use-app-settings-store";
 import { useGalleryStore } from "./use-gallery-store";
-
-const ACP_RENAME_PROMPT =
-  "Generate a concise, descriptive title for this YouTube thumbnail image. Return ONLY the title text, nothing else. Max 60 characters.";
 
 export type AutoRenameStatus = JobStatus;
 
@@ -27,32 +21,6 @@ interface AutoRenameQueueState extends JobQueueSlice<AutoRenameItem> {
   addToQueue: (items: { thumbnailId: string; name: string }[]) => void;
 }
 
-/** Names one image with the chosen agent, or Gemini without one. */
-async function nameImage(fullImage: string): Promise<string> {
-  const { acpAgents, acpTextGenAgentId } = useAppSettingsStore.getState();
-  const activeAgent = acpTextGenAgentId
-    ? acpAgents.find((a) => a.id === acpTextGenAgentId)
-    : null;
-
-  if (activeAgent) {
-    // Extract base64 data from data URL (strip "data:image/...;base64," prefix)
-    const commaIdx = fullImage.indexOf(",");
-    const base64Data =
-      commaIdx >= 0 ? fullImage.slice(commaIdx + 1) : fullImage;
-    const mimeMatch = fullImage.match(/^data:([^;]+);/);
-    const mimeType = mimeMatch ? mimeMatch[1] : "image/webp";
-    return acpPrompt(activeAgent, ACP_RENAME_PROMPT, base64Data, mimeType);
-  }
-
-  const apiKey = await getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error(
-      "No AI configured: add an agent in Settings → Agents or set a Gemini API key"
-    );
-  }
-  return generateThumbnailName(apiKey, fullImage);
-}
-
 /** Runs one queue item: names the image and saves the name in the gallery. */
 async function runRenameJob(
   item: AutoRenameItem
@@ -63,7 +31,8 @@ async function runRenameJob(
   if (!fullImage) {
     throw new Error("Image not found");
   }
-  const generatedName = await nameImage(fullImage);
+  // Runs on the provider or agent chosen for text in Settings > AI.
+  const generatedName = await generateThumbnailName(fullImage);
   await updateThumbnailName(item.thumbnailId, generatedName);
   return { result: generatedName };
 }

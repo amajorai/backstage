@@ -94,7 +94,7 @@ const camel = (snake: string): string =>
 
 /** Types Tauri fills in itself; the window never sends them (`TauriState` is an alias). */
 const INJECTED =
-  /^(tauri::)?(AppHandle|State<|TauriState<|Window|WebviewWindow|ipc::Request|Request<)/;
+  /^(tauri::)?(AppHandle|State<|TauriState<|Window|Webview|WebviewWindow|ipc::Request|Request<)/;
 
 /** Webview parameters of a command as the window spells them, or null. */
 const commandParams = (command: string): string[] | null => {
@@ -132,8 +132,8 @@ interface Call {
 }
 
 const objectKeys = (literal: string): string[] =>
-  splitTopLevel(literal.trim().slice(1, -1)).map(
-    (entry) => entry.split(":")[0].trim().replace("...", "")
+  splitTopLevel(literal.trim().slice(1, -1)).map((entry) =>
+    entry.split(":")[0].trim().replace("...", "")
   );
 
 const calls: Call[] = windowFiles.flatMap(({ file, source }) =>

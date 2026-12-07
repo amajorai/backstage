@@ -187,6 +187,17 @@ pub fn require_app_page<R: tauri::Runtime>(
     }
 }
 
+/// For a command that belongs to the main window alone (saved keys, AI
+/// provider requests, agent tools), whatever `window_may_call` lists for
+/// another window later. `app_page_only` has checked the page already.
+pub fn require_main_window(label: &str) -> Result<(), String> {
+    if label == MAIN_WINDOW_LABEL {
+        Ok(())
+    } else {
+        Err(REFUSED.to_string())
+    }
+}
+
 /// Wraps the app's command handler: every command, also one added later,
 /// first passes `require_app_page`. Plugin commands do not come through
 /// here; Tauri checks those against the capability files.
@@ -244,6 +255,16 @@ mod capture_tests;
 #[cfg(test)]
 mod app_page_tests {
     use super::{is_allowed_navigation_on, is_app_call_on, is_app_url_on, MAIN_WINDOW_LABEL};
+
+    #[test]
+    fn a_main_window_command_refuses_every_other_window() {
+        use super::{require_main_window, HUD_LABEL, OVERLAY_LABEL, REFUSED};
+
+        assert!(require_main_window(MAIN_WINDOW_LABEL).is_ok());
+        for label in [HUD_LABEL, OVERLAY_LABEL, "Main", "main2", ""] {
+            assert_eq!(require_main_window(label), Err(REFUSED.to_string()), "{label:?}");
+        }
+    }
 
     const HTTP: bool = true; // Windows, Android
     const CUSTOM: bool = false; // macOS, Linux, iOS

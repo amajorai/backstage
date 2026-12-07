@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { buildAgentEnv } from "@/lib/ai-providers/acp-env";
 import type { AcpAgent } from "@/stores/use-app-settings-store";
 
 export async function acpPrompt(
@@ -7,12 +8,9 @@ export async function acpPrompt(
   imageData?: string,
   imageMimeType?: string
 ): Promise<string> {
-  const envVars: Record<string, string> = {};
-  for (const { key, value } of agent.envVars) {
-    if (key.trim()) {
-      envVars[key.trim()] = value;
-    }
-  }
+  // Built per call and handed straight to the spawn: a key from Backstage's
+  // secure storage is never kept in settings or in this module.
+  const envVars = await buildAgentEnv(agent);
 
   return invoke<string>("acp_prompt", {
     agentCommand: agent.command,

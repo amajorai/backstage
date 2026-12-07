@@ -32,7 +32,10 @@ import {
   TagsInputItemDelete,
   TagsInputItemText,
 } from "@/components/ui/tags-input";
-import type { CanvasContext, CarouselGeneratorConfig } from "@/lib/gemini-text";
+import type {
+  CanvasContext,
+  CarouselGeneratorConfig,
+} from "@/lib/ai-providers/carousel";
 import * as sounds from "@/lib/sounds";
 
 const TONE_PRESETS = [

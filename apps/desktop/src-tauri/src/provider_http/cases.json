@@ -1,0 +1,541 @@
+{
+  "schemaVersion": 1,
+  "note": "URLs and what the AI provider transport does with them. Read by the Rust test provider_http/hosts_tests.rs and by the bun test provider-hosts.test.ts, so both allow lists agree. cases: kind is provider, local or custom, or null when the URL is refused; customOrigin is the origin the user allowed for the custom endpoint in these cases. endpoints: a custom endpoint address as typed in Settings and the origin it stands for, or null when it breaks the rules.",
+  "customOrigin": "https://llm.example.com:8443",
+  "cases": [
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "kind": "provider"
+    },
+    {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+      "kind": "provider"
+    },
+    {
+      "url": "https://openrouter.ai/api/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.x.ai/v1/chat/completions",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.mistral.ai/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.deepseek.com/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.together.xyz/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.fireworks.ai/inference/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.cerebras.ai/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.perplexity.ai/chat/completions",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.moonshot.ai/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://integrate.api.nvidia.com/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://my-resource.openai.azure.com/openai/v1/chat/completions",
+      "kind": "provider"
+    },
+    {
+      "url": "https://r.openai.azure.com/openai/deployments/gpt/chat/completions?api-version=2024-10-21",
+      "kind": "provider"
+    },
+    {
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/m/converse",
+      "kind": "provider"
+    },
+    {
+      "url": "https://bedrock-runtime.us-gov-west-1.amazonaws.com/model/m/converse",
+      "kind": "provider"
+    },
+    {
+      "url": "https://bedrock-runtime.ap-southeast-2.amazonaws.com/model/m/converse-stream",
+      "kind": "provider"
+    },
+    {
+      "url": "https://bedrock-runtime.US-EAST-1.amazonaws.com/model/m/converse",
+      "kind": "provider"
+    },
+    {
+      "url": "https://API.OPENAI.COM/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.openai.com:443/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.openai.com/v1/models#fragment",
+      "kind": "provider"
+    },
+    {
+      "url": "https://api.openai.com\\@evil.example/",
+      "kind": "provider"
+    },
+    {
+      "url": " https://api.openai.com/v1/models",
+      "kind": "provider"
+    },
+    {
+      "url": "http://localhost:11434/v1/models",
+      "kind": "local"
+    },
+    {
+      "url": "http://127.0.0.1:11434/v1/chat/completions",
+      "kind": "local"
+    },
+    {
+      "url": "http://localhost:1234/v1/models",
+      "kind": "local"
+    },
+    {
+      "url": "http://127.0.0.1:1234/v1/embeddings",
+      "kind": "local"
+    },
+    {
+      "url": "http://LOCALHOST:11434/api/tags",
+      "kind": "local"
+    },
+    {
+      "url": "http://127.1:11434/v1/models",
+      "kind": "local"
+    },
+    {
+      "url": "https://llm.example.com:8443/v1/chat/completions",
+      "kind": "custom"
+    },
+    {
+      "url": "https://llm.example.com:8443/",
+      "kind": "custom"
+    },
+    {
+      "url": "https://LLM.example.com:8443/v1/models",
+      "kind": "custom"
+    },
+    {
+      "url": "http://api.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://api.openai.com:8443/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://api.openai.com.evil.example/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://evil.example/api.openai.com",
+      "kind": null
+    },
+    {
+      "url": "https://api.openai.com@evil.example/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://api.openai.com:443@evil.example/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://user:pass@api.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://user@api.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://api.openai.com./v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://xapi.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://sub.api.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://api.openai.com%2eevil.example/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://\u0430pi.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://a.b.openai.azure.com/openai",
+      "kind": null
+    },
+    {
+      "url": "https://openai.azure.com/openai",
+      "kind": null
+    },
+    {
+      "url": "https://-bad.openai.azure.com/openai",
+      "kind": null
+    },
+    {
+      "url": "https://bad-.openai.azure.com/openai",
+      "kind": null
+    },
+    {
+      "url": "https://my_resource.openai.azure.com/openai",
+      "kind": null
+    },
+    {
+      "url": "https://evil.example/.openai.azure.com",
+      "kind": null
+    },
+    {
+      "url": "https://my-resource.openai.azure.com.evil.example/openai",
+      "kind": null
+    },
+    {
+      "url": "https://my-resource.openai.azure.com:8443/openai",
+      "kind": null
+    },
+    {
+      "url": "http://my-resource.openai.azure.com/openai",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com.evil.example/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime.evil.example/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime.us-east-1.evil.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock.us-east-1.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime-fips.us-east-1.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "https://s3.us-east-1.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime.us-east-12.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime.us-1.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime.useast-east-1.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "https://bedrock-runtime.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "http://bedrock-runtime.us-east-1.amazonaws.com/",
+      "kind": null
+    },
+    {
+      "url": "http://localhost:11435/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://localhost/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://localhost:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://localhost.evil.example:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://[::1]:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://0.0.0.0:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://192.168.1.10:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://127.0.0.1:8080/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://127.0.0.2:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://127.0.0.1:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://llm.example.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "http://llm.example.com:8443/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://llm.example.com:8444/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://llm.example.com.evil.example:8443/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://sub.llm.example.com:8443/v1/models",
+      "kind": null
+    },
+    {
+      "url": "https://user@llm.example.com:8443/v1/models",
+      "kind": null
+    },
+    {
+      "url": "ftp://api.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "ws://localhost:11434/v1/models",
+      "kind": null
+    },
+    {
+      "url": "file:///C:/Windows/win.ini",
+      "kind": null
+    },
+    {
+      "url": "data:text/plain,hi",
+      "kind": null
+    },
+    {
+      "url": "javascript:alert(1)",
+      "kind": null
+    },
+    {
+      "url": "//api.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "api.openai.com/v1/models",
+      "kind": null
+    },
+    {
+      "url": "not a url",
+      "kind": null
+    },
+    {
+      "url": "",
+      "kind": null
+    }
+  ],
+  "endpoints": [
+    {
+      "baseUrl": "https://llm.example.com/v1",
+      "origin": "https://llm.example.com"
+    },
+    {
+      "baseUrl": "https://llm.example.com:8443/v1/",
+      "origin": "https://llm.example.com:8443"
+    },
+    {
+      "baseUrl": "https://LLM.Example.com:443/v1",
+      "origin": "https://llm.example.com"
+    },
+    {
+      "baseUrl": "  https://llm.example.com/v1  ",
+      "origin": "https://llm.example.com"
+    },
+    {
+      "baseUrl": "https://llm.example.com",
+      "origin": "https://llm.example.com"
+    },
+    {
+      "baseUrl": "https://llm.example.com/v1?",
+      "origin": "https://llm.example.com"
+    },
+    {
+      "baseUrl": "https://llm.example.com/v1#",
+      "origin": "https://llm.example.com"
+    },
+    {
+      "baseUrl": "https://192.168.1.10/v1",
+      "origin": "https://192.168.1.10"
+    },
+    {
+      "baseUrl": "https://b\u00fccher.example/v1",
+      "origin": "https://xn--bcher-kva.example"
+    },
+    {
+      "baseUrl": "https://api.openai.com/v1",
+      "origin": "https://api.openai.com"
+    },
+    {
+      "baseUrl": "http://localhost:8080/v1",
+      "origin": "http://localhost:8080"
+    },
+    {
+      "baseUrl": "http://LOCALHOST:8080/v1",
+      "origin": "http://localhost:8080"
+    },
+    {
+      "baseUrl": "http://localhost/v1",
+      "origin": "http://localhost"
+    },
+    {
+      "baseUrl": "http://127.0.0.1:5000",
+      "origin": "http://127.0.0.1:5000"
+    },
+    {
+      "baseUrl": "http://127.1:5000/v1",
+      "origin": "http://127.0.0.1:5000"
+    },
+    {
+      "baseUrl": "http://[::1]:8080/v1",
+      "origin": "http://[::1]:8080"
+    },
+    {
+      "baseUrl": "http://llm.example.com/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "http://192.168.1.10:8080/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "http://127.0.0.2:8080/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "http://0.0.0.0:8080/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "http://[::2]:8080/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "http://localhost.evil.example/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "http://169.254.169.254/latest/meta-data",
+      "origin": null
+    },
+    {
+      "baseUrl": "https://user:pw@llm.example.com/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "https://user@llm.example.com/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "http://user:pw@localhost:8080/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "https://llm.example.com/v1?key=1",
+      "origin": null
+    },
+    {
+      "baseUrl": "https://llm.example.com/v1#frag",
+      "origin": null
+    },
+    {
+      "baseUrl": "https://llm.example.com:99999/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "ftp://llm.example.com/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "ws://localhost:8080/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "wss://llm.example.com/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "file:///C:/models",
+      "origin": null
+    },
+    {
+      "baseUrl": "javascript:alert(1)",
+      "origin": null
+    },
+    {
+      "baseUrl": "data:text/plain,hi",
+      "origin": null
+    },
+    {
+      "baseUrl": "llm.example.com/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "//llm.example.com/v1",
+      "origin": null
+    },
+    {
+      "baseUrl": "https://",
+      "origin": null
+    },
+    {
+      "baseUrl": "not a url",
+      "origin": null
+    },
+    {
+      "baseUrl": "",
+      "origin": null
+    }
+  ]
+}

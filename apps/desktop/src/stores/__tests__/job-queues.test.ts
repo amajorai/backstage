@@ -27,7 +27,7 @@ afterAll(() => {
 const browser = installFakeBrowser();
 browser.storage.set("previewMigrationV3", "1");
 const fake = await installFakeTauri();
-const gemini = installFakeGemini();
+const gemini = await installFakeGemini();
 const { useAutoRenameQueue } = await import("@/stores/use-auto-rename-queue");
 const { useBackgroundRemovalQueue } = await import(
   "@/stores/use-background-removal-queue"
@@ -35,12 +35,14 @@ const { useBackgroundRemovalQueue } = await import(
 const { useGalleryStore } = await import("@/stores/use-gallery-store");
 const { useTrashStore } = await import("@/stores/use-trash-store");
 const { useAppSettingsStore } = await import("@/stores/use-app-settings-store");
+const { useAiSettingsStore } = await import("@/stores/use-ai-settings-store");
 await Promise.all([
   useGalleryStore.getState().loadFromDb(),
   useTrashStore.getState().loadFromDb(),
 ]);
 await until(
-  () => useGalleryStore.getState().isLoaded && useTrashStore.getState().isLoaded,
+  () =>
+    useGalleryStore.getState().isLoaded && useTrashStore.getState().isLoaded,
   "gallery start up"
 );
 
@@ -61,6 +63,7 @@ const blank = {
   rename: useAutoRenameQueue.getState(),
   removal: useBackgroundRemovalQueue.getState(),
   settings: useAppSettingsStore.getState(),
+  ai: useAiSettingsStore.getState(),
 };
 
 /** What the queues asked of the gallery. */
@@ -74,13 +77,14 @@ beforeEach(() => {
   added = [];
   images = { a: IMAGE, b: IMAGE };
   useGalleryStore.setState({
-    loadFullImageForId: async (id) => images[id] ?? null,
-    updateThumbnailName: async (id, name) => {
+    loadFullImageForId: (id) => Promise.resolve(images[id] ?? null),
+    updateThumbnailName: (id, name) => {
       renamed.push([id, name]);
+      return Promise.resolve();
     },
-    addThumbnail: async (dataUrl, name) => {
+    addThumbnail: (dataUrl, name) => {
       added.push([dataUrl, name]);
-      return "new-id";
+      return Promise.resolve("new-id");
     },
   });
 });
@@ -90,12 +94,20 @@ afterEach(() => {
   useAutoRenameQueue.setState(blank.rename, true);
   useBackgroundRemovalQueue.setState(blank.removal, true);
   useAppSettingsStore.setState(blank.settings, true);
+  // Settings > AI are read once and kept: each test starts unloaded, so its
+  // own keys and its own "Active agent" decide the route.
+  useAiSettingsStore.setState(blank.ai, true);
   fake.reset();
   gemini.reset();
 });
 
-const withGeminiKey = () =>
+const withGeminiKey = () => {
   fake.commands.set("secure_storage_retrieve", () => "gemini-key");
+  fake.commands.set(
+    "secure_storage_exists",
+    (args) => args.key === "gemini_api_key"
+  );
+};
 
 /**
  * Waits until every item is done or failed. Reading a fetch Response takes
@@ -106,10 +118,12 @@ const settled = async <T extends { status: string }>(queue: () => T[]) => {
     queue().length > 0 &&
     queue().every((i) => i.status === "done" || i.status === "error");
   for (let turn = 0; turn < 400 && !isSettled(); turn++) {
-    await Bun.sleep(5);
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  expect(queue().map((i) => i.status)).not.toContain("pending");
-  expect(queue().map((i) => i.status)).not.toContain("processing");
+  if (!isSettled()) {
+    const statuses = queue().map((i) => i.status);
+    throw new Error(`The queue did not settle: ${statuses.join(", ")}`);
+  }
 };
 
 describe("auto rename queue", () => {
@@ -135,9 +149,11 @@ describe("auto rename queue", () => {
       ["done", "Title 2"],
     ]);
     expect(useAutoRenameQueue.getState().isProcessing).toBe(false);
-    const parts = (gemini.requests[0]?.body.contents as {
-      parts: { inlineData?: { data: string; mimeType: string } }[];
-    }[])[0]?.parts;
+    const parts = (
+      gemini.requests[0]?.body.contents as {
+        parts: { inlineData?: { data: string; mimeType: string } }[];
+      }[]
+    )[0]?.parts;
     expect(parts?.[0]?.inlineData).toEqual({
       data: "UElYRUxT",
       mimeType: "image/png",
@@ -177,7 +193,9 @@ describe("auto rename queue", () => {
     await settled(queue);
 
     expect(queue()[0]?.status).toBe("error");
-    expect(queue()[0]?.error).toContain("No AI configured");
+    expect(queue()[0]?.error).toContain(
+      "Add a key for Google Gemini in Settings > AI"
+    );
     expect(renamed).toEqual([]);
   });
 

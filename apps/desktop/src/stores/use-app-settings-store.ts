@@ -1,6 +1,7 @@
 import { load } from "@tauri-apps/plugin-store";
 import { create } from "zustand";
 import { logger } from "@/lib/logger";
+import type { AcpAgent } from "./acp-agent";
 
 const SETTINGS_STORE_NAME = "settings.json";
 const SEASONAL_EFFECTS_ENABLED_FIELD = "seasonal_effects_enabled";
@@ -56,18 +57,7 @@ systemDark.addEventListener("change", () => {
 export type BgRemovalQuality = "fast" | "balanced" | "best";
 export type BgRemovalProvider = "imgly" | "briaai" | "briaai2";
 
-export interface AcpAgentEnvVar {
-  key: string;
-  value: string;
-}
-
-export interface AcpAgent {
-  id: string;
-  name: string;
-  command: string;
-  args: string[];
-  envVars: AcpAgentEnvVar[];
-}
+export type { AcpAgent, AcpAgentEnvVar } from "./acp-agent";
 
 export const BG_REMOVAL_MODEL_MAP: Record<BgRemovalQuality, string> = {
   fast: "isnet_quint8",

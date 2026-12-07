@@ -31,7 +31,10 @@ export function GeminiPromptPanel({
         <div className="flex flex-col gap-2 rounded-md border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm text-yellow-600">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span>Gemini API key required to generate images.</span>
+            <span>
+              Add a key for an image provider in Settings &gt; AI to generate
+              images.
+            </span>
           </div>
           <Button
             className="self-start"

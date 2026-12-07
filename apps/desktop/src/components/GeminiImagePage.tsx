@@ -42,15 +42,10 @@ import {
   CompareSliderHandle,
 } from "@/components/ui/compare-slider";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { estimateRouteCost, useImageRoute } from "@/hooks/use-image-route";
+import { generateFeatureImage } from "@/lib/ai-providers/images";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
-import {
-  base64ToDataUrl,
-  estimateGenerationCost,
-  GEMINI_IMAGE_MODELS,
-  type GeminiImageModel,
-  generateImageWithGemini,
-} from "@/lib/gemini-image";
-import { getGeminiApiKey } from "@/lib/gemini-store";
+import { base64ToDataUrl } from "@/lib/gemini-image";
 import * as sounds from "@/lib/sounds";
 import { thumbnailUrlToDataUrl } from "@/lib/youtube-api";
 import type { Layer } from "@/stores/use-editor-store";
@@ -140,10 +135,15 @@ export function GeminiImagePage({
 }: GeminiImagePageProps) {
   const isEditorMode = editorLayers !== null;
 
-  const [apiKey, setApiKey] = useState<string | null>(null);
-  const [model, setModel] = useState<GeminiImageModel>(
-    GEMINI_IMAGE_MODELS[0].value
-  );
+  // The provider and model chosen for images in Settings > AI.
+  const {
+    imageRoute,
+    routeError,
+    routeChecked,
+    model,
+    setModel,
+    modelChoices,
+  } = useImageRoute();
   const [prompt, setPrompt] = useState("");
   const [generationCount, setGenerationCount] = useState(1);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -226,10 +226,6 @@ export function GeminiImagePage({
     const q = gallerySearchQuery.toLowerCase();
     return filtered.filter((t) => t.name.toLowerCase().includes(q));
   }, [galleryThumbnails, gallerySearchQuery, galleryFolderId]);
-
-  useEffect(() => {
-    getGeminiApiKey().then(setApiKey);
-  }, []);
 
   useEffect(() => {
     if (!remixSourceUrl) return;
@@ -372,8 +368,8 @@ export function GeminiImagePage({
   }, [selectedProjectIds, isEditorMode, loadFullImageForId]);
 
   const handleGenerate = useCallback(async () => {
-    if (!apiKey) {
-      setError("Please configure your Gemini API key first");
+    if (!imageRoute) {
+      setError(routeError ?? "Pick a provider for images in Settings > AI");
       return;
     }
     let inputImages: string[] = [];
@@ -442,12 +438,11 @@ export function GeminiImagePage({
 
     const promises = Array.from({ length: generationCount }, async (_, i) => {
       try {
-        const result = await generateImageWithGemini(
-          apiKey,
-          model,
-          effectivePrompt,
-          inputImages.length > 0 ? inputImages : undefined
-        );
+        const result = await generateFeatureImage({
+          prompt: effectivePrompt,
+          inputImages: inputImages.length > 0 ? inputImages : undefined,
+          model: { providerId: imageRoute.providerId, modelId: model },
+        });
         const newImageUrl = base64ToDataUrl(
           result.imageBase64,
           result.mimeType
@@ -486,7 +481,8 @@ export function GeminiImagePage({
       setError("All generations failed. Please try again.");
     }
   }, [
-    apiKey,
+    imageRoute,
+    routeError,
     model,
     prompt,
     generationCount,
@@ -582,7 +578,7 @@ export function GeminiImagePage({
     }
   }, [generatedImages, onSaveAsImage, onClose]);
 
-  const hasApiKey = apiKey !== null && apiKey.length > 0;
+  const hasApiKey = imageRoute !== null;
   const hasGeneratedImages = generatedImages.length > 0;
   const hasSelection = selectedIndices.size > 0;
   const viewingImage = generatedImages[viewingIndex];
@@ -621,7 +617,8 @@ export function GeminiImagePage({
     selectedProjectIds,
   ]);
 
-  const estimatedCost = estimateGenerationCost(
+  const estimatedCost = estimateRouteCost(
+    imageRoute,
     model,
     generationCount,
     Math.ceil(prompt.length / 4) || 25,
@@ -873,22 +870,22 @@ export function GeminiImagePage({
     </>
   );
 
-  if (fullPage && !hasApiKey) {
+  if (fullPage && routeChecked && !hasApiKey) {
     return (
       <>
-        <div
-          className="bs-stage"
-          data-dialog-container="active"
-        >
+        <div className="bs-stage" data-dialog-container="active">
           <EmptyState
             action={{
               icon: <Settings className="size-4" />,
               label: "Open Settings",
               onClick: onSettings,
             }}
-            description="Add your Gemini API key in Settings to generate images with AI."
+            description={
+              routeError ??
+              "Add a key for an image provider in Settings to generate images with AI."
+            }
             icon={<Sparkles className="size-10" />}
-            title="Gemini API key required"
+            title="AI image provider needed"
           />
         </div>
         <div className="mx-1 mb-1">
@@ -911,17 +908,14 @@ export function GeminiImagePage({
 
   const toolbarItems = (
     <>
-      <Select
-        onValueChange={(v) => setModel(v as GeminiImageModel)}
-        value={model}
-      >
+      <Select onValueChange={(v) => setModel(v ?? "")} value={model}>
         <SelectTrigger className="!h-8 !bg-transparent min-w-0 max-w-48 flex-1 border-0 px-2">
           <SelectValue>
-            {GEMINI_IMAGE_MODELS.find((m) => m.value === model)?.label}
+            {modelChoices.find((m) => m.value === model)?.label ?? model}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {GEMINI_IMAGE_MODELS.map((m) => (
+          {modelChoices.map((m) => (
             <SelectItem key={m.value} value={m.value}>
               {m.label}
             </SelectItem>
@@ -944,9 +938,11 @@ export function GeminiImagePage({
           ))}
         </SelectContent>
       </Select>
-      <span className="shrink-0 text-[10px] text-muted-foreground">
-        ~${estimatedCost.toFixed(3)}
-      </span>
+      {estimatedCost !== null && (
+        <span className="shrink-0 text-[10px] text-muted-foreground">
+          ~${estimatedCost.toFixed(3)}
+        </span>
+      )}
       <div className="flex-1" />
       {hasGeneratedImages && hasSelection && (
         <label className="flex cursor-pointer items-center gap-1.5 text-muted-foreground text-xs hover:text-foreground">
@@ -986,11 +982,7 @@ export function GeminiImagePage({
   return (
     <>
       <div
-        className={
-          fullPage
-            ? "bs-stage"
-            : "flex h-full flex-col bg-background"
-        }
+        className={fullPage ? "bs-stage" : "flex h-full flex-col bg-background"}
         data-dialog-container={fullPage ? "active" : undefined}
       >
         {/* Header — panel mode only (fullPage uses bottom toolbar for back) */}

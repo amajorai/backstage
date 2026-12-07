@@ -102,9 +102,11 @@
         "apps/desktop/src/components/ApiKeyDialog.tsx",
         "apps/desktop/src/components/BottomToolbar.tsx",
         "apps/desktop/src/components/ExplorePage.tsx",
+        "apps/desktop/src/components/editor/CarouselGeneratorDialog.tsx",
         "apps/desktop/src/components/editor/PageCarousel.tsx",
         "apps/desktop/src/components/editor/ToolOptionsBar.tsx",
         "apps/desktop/src/components/gallery/NewProjectDialog.tsx",
+        "apps/desktop/src/components/gemini/GeminiPromptPanel.tsx",
         "apps/desktop/src/components/shared/NameInputDialog.tsx",
         "apps/desktop/src/studio/components/BackgroundSection.tsx",
         "apps/desktop/src/studio/components/CaptionsSection.tsx",
@@ -435,6 +437,16 @@
           "suspicious": {
             "noArrayIndexKey": "off",
             "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/stores/use-app-settings-store.ts"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
           }
         }
       }

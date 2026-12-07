@@ -1,5 +1,12 @@
 ﻿import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/select";
 import { Skeleton } from "@repo/ui/skeleton";
 import { Toaster } from "@repo/ui/sonner";
 import { Switch } from "@repo/ui/switch";
@@ -33,12 +40,17 @@ import {
   useUpdateStore,
 } from "@/hooks/use-app-updater";
 import { useBriaModels } from "@/hooks/use-bria-models";
+import {
+  PROVIDERS as AI_PROVIDERS,
+  getProvider,
+} from "@/lib/ai-providers/catalog";
+import { hasProviderKey, setProviderKey } from "@/lib/ai-providers/keys";
 import { FEEDBACK_URL } from "@/lib/feedback";
-import { getGeminiApiKey, setGeminiApiKey } from "@/lib/gemini-store";
 import { getHfToken, setHfToken } from "@/lib/hf-store";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { getYoutubeApiKey, setYoutubeApiKey } from "@/lib/youtube-store";
+import { useAiSettingsStore } from "@/stores/use-ai-settings-store";
 import {
   type AppTheme,
   type BgRemovalProvider,
@@ -263,23 +275,37 @@ function StartupStep() {
   );
 }
 
-function GeminiKeyStep() {
-  const [geminiKey, setGeminiKeyValue] = useState("");
-  const [hasGeminiKey, setHasGeminiKey] = useState(false);
+/** Providers offered in onboarding: a key is all they need. */
+const ONBOARDING_PROVIDERS = AI_PROVIDERS.filter(
+  (provider) =>
+    provider.authKind === "api-key" &&
+    !provider.endpointField &&
+    provider.capabilities.includes("text")
+);
+
+function AiKeyStep() {
+  const [providerId, setProviderId] = useState("google");
+  const [apiKey, setApiKeyValue] = useState("");
+  const [savedName, setSavedName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const keyAdded = useAiSettingsStore((s) => s.keyAdded);
+  const provider = getProvider(providerId);
 
   useEffect(() => {
-    getGeminiApiKey()
-      .then((k) => setHasGeminiKey(!!k))
+    // An existing Gemini key (from before providers existed) counts as done.
+    hasProviderKey("google")
+      .then((has: boolean) => setSavedName(has ? "Google Gemini" : null))
+      .catch(() => undefined)
       .finally(() => setLoading(false));
   }, []);
 
   const save = useCallback(async () => {
-    if (!geminiKey.trim()) return;
-    await setGeminiApiKey(geminiKey.trim());
-    setHasGeminiKey(true);
-    setGeminiKeyValue("");
-  }, [geminiKey]);
+    if (!apiKey.trim()) return;
+    await setProviderKey(providerId, apiKey.trim());
+    await keyAdded(providerId);
+    setSavedName(getProvider(providerId)?.name ?? providerId);
+    setApiKeyValue("");
+  }, [apiKey, providerId, keyAdded]);
 
   if (loading) {
     return (
@@ -293,7 +319,7 @@ function GeminiKeyStep() {
     );
   }
 
-  if (hasGeminiKey) {
+  if (savedName) {
     return (
       <div
         className="flex w-full flex-col gap-3"
@@ -301,10 +327,10 @@ function GeminiKeyStep() {
       >
         <div className="flex h-14 items-center gap-2 rounded-lg bg-muted/50 px-4 text-green-600 text-sm dark:text-green-400">
           <Check className="size-4" />
-          Gemini API key saved
+          {savedName} key saved
         </div>
         <p className="text-muted-foreground text-xs">
-          Change it anytime in Settings
+          Add more providers or change models anytime in Settings &gt; AI
         </p>
       </div>
     );
@@ -315,22 +341,42 @@ function GeminiKeyStep() {
       className="flex w-full flex-col gap-3"
       style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
     >
+      <Select
+        onValueChange={(value) => {
+          if (typeof value === "string" && value) {
+            setProviderId(value);
+          }
+        }}
+        value={providerId}
+      >
+        <SelectTrigger className="w-full" size="lg">
+          <SelectValue>{provider?.name ?? "Choose a provider"}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {ONBOARDING_PROVIDERS.map((entry) => (
+            <SelectItem key={entry.id} value={entry.id}>
+              {entry.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <div className="flex items-center gap-2">
         <Input
           autoFocus
           className="h-14 flex-1 text-lg"
-          onChange={(e) => setGeminiKeyValue(e.target.value)}
+          onChange={(e) => setApiKeyValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !isComposing(e)) {
               save();
             }
           }}
-          placeholder="Gemini API key"
+          placeholder={`${provider?.name ?? "Provider"} API key`}
           type="password"
-          value={geminiKey}
+          value={apiKey}
         />
-        {geminiKey.trim() && (
+        {apiKey.trim() && (
           <Button
+            aria-label="Save key"
             className="size-14"
             onClick={save}
             size="icon"
@@ -341,18 +387,23 @@ function GeminiKeyStep() {
         )}
       </div>
       <p className="text-muted-foreground text-xs">
-        Free from Google AI Studio.{" "}
-        <button
-          className="inline-flex items-center gap-0.5 text-foreground hover:underline"
-          onClick={() => {
-            sounds.click();
-            openUrl("https://aistudio.google.com/apikey");
-          }}
-          type="button"
-        >
-          Get your key
-          <ExternalLink className="ml-0.5 size-3" />
-        </button>
+        Have a Claude or ChatGPT subscription instead? Add its agent later in
+        Settings &gt; AI.{" "}
+        {provider?.keyUrl && (
+          <button
+            className="inline-flex items-center gap-0.5 text-foreground hover:underline"
+            onClick={() => {
+              sounds.click();
+              if (provider.keyUrl) {
+                openUrl(provider.keyUrl);
+              }
+            }}
+            type="button"
+          >
+            Get a {provider.name} key
+            <ExternalLink className="ml-0.5 size-3" />
+          </button>
+        )}
       </p>
     </div>
   );
@@ -367,12 +418,12 @@ function smartSearchDescription({
   isWorking: boolean;
   downloadPct: number | null;
   ready: boolean | null;
-  provider: "local" | "gemini";
+  provider: "local" | "gemini" | "cloud";
 }): string {
-  if (provider === "gemini") {
+  if (provider !== "local") {
     return ready
-      ? "Search your projects by what they look like, powered by your Gemini API key."
-      : "Search your projects by what they look like. Needs a Gemini API key on this device.";
+      ? "Search your projects by what they look like, powered by the AI provider you chose."
+      : "Search your projects by what they look like. Needs an AI provider key, added in Settings > AI.";
   }
   if (isWorking) {
     return downloadPct === null
@@ -388,7 +439,9 @@ function SmartSearchStep() {
   const { semanticSearchEnabled, setSemanticSearchEnabled } =
     useAppSettingsStore();
   const [ready, setReady] = useState<boolean | null>(null);
-  const [provider, setProvider] = useState<"local" | "gemini">("local");
+  const [provider, setProvider] = useState<"local" | "gemini" | "cloud">(
+    "local"
+  );
   const [isWorking, setIsWorking] = useState(false);
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
 
@@ -958,7 +1011,7 @@ const STEPS = [
     id: "gemini",
     title: "Supercharge with AI",
     subtitle:
-      "Generate images, remove backgrounds, and remix your ideas with Gemini",
+      "Generate images, write carousels, and rename projects with the AI provider you choose",
   },
   {
     id: "smartsearch",
@@ -1317,7 +1370,7 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
 
               {isPreferencesStep && <PreferencesStep />}
               {isStartupStep && <StartupStep />}
-              {isGeminiStep && <GeminiKeyStep />}
+              {isGeminiStep && <AiKeyStep />}
               {isSmartSearchStep && <SmartSearchStep />}
               {isYoutubeStep && <YoutubeKeyStep />}
               {isBgRemovalStep && <BgRemovalStep />}

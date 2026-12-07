@@ -1,18 +1,26 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { installFakeBrowser } from "@/test-support/fake-browser";
 import { installFakeGemini } from "@/test-support/fake-gemini";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 
+// The route for search reads the AI settings, and the settings stores read
+// the browser while they load.
+installFakeBrowser();
 const fake = await installFakeTauri();
-const gemini = installFakeGemini();
+const gemini = await installFakeGemini();
 const { useEmbeddingStore } = await import("@/stores/use-embedding-store");
 const { getActiveEmbeddingModelVersion } = await import(
   "@/lib/embedding-provider"
 );
+const { useAiSettingsStore } = await import("@/stores/use-ai-settings-store");
 
 const blank = useEmbeddingStore.getState();
+const blankAi = useAiSettingsStore.getState();
 const embedding = () => useEmbeddingStore.getState();
-const VECTOR = [0.25, 0.5, 0.75];
+// Search keeps 768 numbers per vector and refuses a provider's answer of
+// another length.
+const VECTOR = Array.from({ length: 768 }, (_, index) => (index % 4) / 4);
 
 /**
  * The engine side of both providers. bun keeps module state across test
@@ -27,6 +35,7 @@ const serveEngine = (options: { ready?: boolean } = {}) => {
   fake.commands.set("local_embeddings_available", () => true);
   fake.commands.set("embedding_model_status", () => ({ installed: ready }));
   fake.commands.set("secure_storage_retrieve", () => (ready ? "key" : null));
+  fake.commands.set("secure_storage_exists", () => ready);
   fake.commands.set("embed_image", () => VECTOR);
   fake.commands.set("embed_text", () => VECTOR);
   gemini.embed = () => VECTOR;
@@ -64,6 +73,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Settings > AI are read once and kept: each test starts unloaded, so its
+  // own key decides whether a provider is ready.
+  useAiSettingsStore.setState(blankAi, true);
   fake.reset();
   gemini.reset();
 });
@@ -120,7 +132,9 @@ describe("checkAndEmbedMissing", () => {
     );
 
     expect(
-      callsOf("store_embedding").map((c) => c.args.projectId).sort()
+      callsOf("store_embedding")
+        .map((c) => c.args.projectId)
+        .sort()
     ).toEqual(["a", "b", "c", "d"]);
     expect(seen.map((p) => p.current)).toEqual([1, 2, 3, 4, 5]);
     expect(seen.at(-1)?.failed).toBe(1);
@@ -225,10 +239,11 @@ describe("scheduleEmbed", () => {
     const embedSingle = embedding().embedSingle;
     const finished = new Promise<string | null>((resolve) => {
       useEmbeddingStore.setState({
-        embedSingle: (id) => embedSingle(id).then((result) => {
-          resolve(result);
-          return result;
-        }),
+        embedSingle: (id) =>
+          embedSingle(id).then((result) => {
+            resolve(result);
+            return result;
+          }),
       });
     });
 

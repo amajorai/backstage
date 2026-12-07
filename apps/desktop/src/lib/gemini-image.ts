@@ -1,4 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
 import { inlineImage } from "@/lib/inline-image";
 
 export type GeminiImageModel =
@@ -61,43 +60,40 @@ export async function generateImageWithGemini(
   inputImages?: string[],
   inputMimeType = "image/png"
 ): Promise<GenerateImageResult> {
-  const ai = new GoogleGenAI({ apiKey });
+  // Through the AI SDK and Backstage's provider transport, like every other
+  // provider call. Used by the Gemini pre-processing of background removal.
+  const [{ createGoogleGenerativeAI }, { generateText }, { providerFetch }] =
+    await Promise.all([
+      import("@ai-sdk/google"),
+      import("ai"),
+      import("@/lib/ai-providers/provider-fetch"),
+    ]);
+  const google = createGoogleGenerativeAI({ apiKey, fetch: providerFetch });
 
-  const contentParts: {
-    inlineData?: { mimeType: string; data: string };
-    text?: string;
-  }[] = [];
-
-  for (const img of inputImages ?? []) {
-    contentParts.push({ inlineData: inlineImage(img, inputMimeType) });
-  }
-
-  contentParts.push({ text: prompt });
-
-  const response = await ai.models.generateContent({
-    model,
-    contents: [{ role: "user", parts: contentParts }],
-    config: {
-      responseModalities: ["TEXT", "IMAGE"],
-    },
+  // A data URL says its own type (a WebP or JPEG must not be sent as PNG).
+  const imageParts = (inputImages ?? []).map((img) => {
+    const { data, mimeType } = inlineImage(img, inputMimeType);
+    return { type: "image" as const, image: data, mediaType: mimeType };
   });
 
-  // Find the image part in the response
-  const parts = response.candidates?.[0]?.content?.parts;
-  if (!parts) {
-    throw new Error("No response parts received from Gemini API");
-  }
+  const result = await generateText({
+    model: google(model),
+    messages: [
+      {
+        role: "user",
+        content: [...imageParts, { type: "text" as const, text: prompt }],
+      },
+    ],
+    providerOptions: { google: { responseModalities: ["TEXT", "IMAGE"] } },
+  });
 
-  for (const part of parts) {
-    if (part.inlineData?.data) {
-      return {
-        imageBase64: part.inlineData.data,
-        mimeType: part.inlineData.mimeType ?? "image/png",
-      };
-    }
+  const file = result.files.find((entry) =>
+    entry.mediaType.startsWith("image/")
+  );
+  if (!file) {
+    throw new Error("No image generated in response");
   }
-
-  throw new Error("No image generated in response");
+  return { imageBase64: file.base64, mimeType: file.mediaType };
 }
 
 export function base64ToDataUrl(base64: string, mimeType: string): string {

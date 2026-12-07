@@ -39,7 +39,6 @@ import { VerticalScrollView } from "@/components/editor/VerticalScrollView";
 import { GalleryPicker } from "@/components/GalleryPicker";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { VerticalResizablePanel } from "@/components/ui/vertical-resizable-panel";
-import { getGeminiApiKey } from "@/lib/gemini-store";
 import {
   type CanvasContext,
   type CarouselGeneratorConfig,
@@ -47,7 +46,9 @@ import {
   generateCarouselKonvaFull,
   generateCarouselKonvaTemplate,
   type KonvaLayerSpec,
-} from "@/lib/gemini-text";
+} from "@/lib/ai-providers/carousel";
+import { textNotReadyReason } from "@/lib/ai-providers/text";
+import { getGeminiApiKey } from "@/lib/gemini-store";
 import {
   getLoadedIconResolver,
   loadIconResolver,
@@ -1589,16 +1590,16 @@ export function ImageEditor({
 
   const handleGenerateCarousel = useCallback(
     async (config: CarouselGeneratorConfig) => {
-      const apiKey = await getGeminiApiKey();
-      if (!apiKey) {
-        sileo.error({ title: "Please set your Gemini API key in Settings" });
+      const notReady = await textNotReadyReason();
+      if (notReady) {
+        sileo.error({ title: notReady });
         return;
       }
 
       setIsProcessing(true);
       setShowCarouselGenerator(false);
       const toastId = sileo.show({
-        title: "Generating carousel with Gemini AI...",
+        title: "Generating carousel with AI...",
         type: "loading",
         duration: null,
       }) as string;
@@ -1609,7 +1610,6 @@ export function ImageEditor({
 
         if (config.mode === "full") {
           slides = await generateCarouselKonvaFull(
-            apiKey,
             config,
             canvasSize.width,
             canvasSize.height
@@ -1617,7 +1617,6 @@ export function ImageEditor({
         } else {
           const context = getCanvasContext();
           slides = await generateCarouselKonvaTemplate(
-            apiKey,
             config,
             context,
             config.count

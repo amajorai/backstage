@@ -9,7 +9,7 @@ import {
 import { inlineImage } from "@/lib/inline-image";
 import { installFakeGemini } from "@/test-support/fake-gemini";
 
-const gemini = installFakeGemini();
+const gemini = await installFakeGemini();
 
 afterEach(() => {
   gemini.reset();
@@ -28,10 +28,9 @@ describe("pricing", () => {
 
   test("cost is per image plus input tokens", () => {
     // 3 images at 0.039, each with 100 prompt tokens and 2 x 560 image tokens.
-    expect(estimateGenerationCost("gemini-2.5-flash-image", 3, 100, 2)).toBeCloseTo(
-      3 * 0.039 + ((1220 * 3) / 1_000_000) * 0.3,
-      10
-    );
+    expect(
+      estimateGenerationCost("gemini-2.5-flash-image", 3, 100, 2)
+    ).toBeCloseTo(3 * 0.039 + ((1220 * 3) / 1_000_000) * 0.3, 10);
     expect(estimateGenerationCost("gemini-3-pro-image-preview", 0)).toBe(0);
   });
 });
@@ -88,7 +87,9 @@ describe("generateImageWithGemini", () => {
   });
 
   test("no input images sends only the prompt", async () => {
-    gemini.generate = () => [{ inlineData: { data: "OUT", mimeType: "image/png" } }];
+    gemini.generate = () => [
+      { inlineData: { data: "OUT", mimeType: "image/png" } },
+    ];
     await generateImageWithGemini("key", "gemini-2.5-flash-image", "A cat");
     expect(sentParts()).toEqual([{ text: "A cat" }]);
   });

@@ -5,7 +5,7 @@ import { installFakeTauri } from "@/test-support/fake-tauri";
 
 installFakeBrowser();
 const fake = await installFakeTauri();
-const gemini = installFakeGemini();
+const gemini = await installFakeGemini();
 const { useAppSettingsStore } = await import("@/stores/use-app-settings-store");
 const { generateColorBackground } = await import("@/lib/color-background");
 
@@ -55,8 +55,11 @@ describe("generateColorBackground", () => {
 
   test("blank extra instructions add nothing", async () => {
     withKey();
-    gemini.generate = () => [{ inlineData: { data: "N", mimeType: "image/png" } }];
-    await generateColorBackground("data:image/png;base64,A", "blue", "   ");
+    // Valid base64: the AI SDK decodes the image it is handed.
+    gemini.generate = () => [
+      { inlineData: { data: "TkVX", mimeType: "image/png" } },
+    ];
+    await generateColorBackground("data:image/png;base64,QUJD", "blue", "   ");
     expect(promptSent()).not.toContain("Additional instructions");
   });
 

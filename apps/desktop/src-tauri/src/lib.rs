@@ -21,7 +21,9 @@ pub mod studio;
 pub mod tools;
 pub mod upscale;
 mod upscaler_integrity;
+mod agent_in_app;
 mod logo_fetch;
+pub mod provider_http;
 #[cfg(debug_assertions)]
 mod webview_args;
 pub mod youtube_oauth;
@@ -108,6 +110,15 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         // The app's windows stay on the app page (`security::navigation_lock`).
         .plugin(security::navigation_lock())
+        // A page that starts to load in a window drops the AI provider
+        // requests of the page before it (`provider_http::table`).
+        .on_page_load(|webview, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                if let Some(requests) = webview.try_state::<provider_http::ProviderHttpState>() {
+                    requests.cancel_all(webview.label());
+                }
+            }
+        })
         // The frozen frame of a screenshot overlay session, served from
         // memory (`studio::capture_protocol`; 404 for anything but the
         // current session's frame). The BMP is built off the main thread.
@@ -163,6 +174,9 @@ pub fn run() {
             // The tool registry that every agent surface calls into.
             app.manage(tools::ToolsState::new());
 
+            // AI provider requests in flight (`provider_http_*`).
+            app.manage(provider_http::ProviderHttpState::new());
+
             // Studio (recording, media tools, export): one state for all
             // `studio_*` commands. Nothing runs until a command asks for it.
             app.manage(studio::StudioState::new());
@@ -187,6 +201,13 @@ pub fn run() {
         .invoke_handler(security::app_page_only(tauri::generate_handler![
             acp::acp_prompt,
             tools::agent_tool_result,
+            agent_in_app::agent_tool_call_in_app,
+            provider_http::provider_http_send,
+            provider_http::provider_http_read,
+            provider_http::provider_http_cancel,
+            provider_http::custom_endpoint::provider_http_custom_endpoint,
+            provider_http::custom_endpoint::provider_http_allow_custom_endpoint,
+            provider_http::custom_endpoint::provider_http_forget_custom_endpoint,
             tools::agent_tools_set_domains,
             tools::agent_tools_list,
             tools::permissions::agent_permission_respond,

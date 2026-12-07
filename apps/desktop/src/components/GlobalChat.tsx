@@ -6,7 +6,7 @@ import {
   SelectValue,
 } from "@repo/ui/select";
 import { Bot, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AgentChat } from "@/components/agent-elements/agent-chat";
 import { acpPrompt } from "@/lib/acp-client";
 import {
@@ -14,11 +14,16 @@ import {
   type SimpleChatMessage,
   toUIMessages,
 } from "@/lib/agent-chat-adapter";
+import { sendToBackstageAgent } from "@/lib/ai-providers/backstage-agent-runtime";
+import { getProvider } from "@/lib/ai-providers/catalog";
+import { useAiSettingsStore } from "@/stores/use-ai-settings-store";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
+
+const BACKSTAGE_AGENT_VALUE = "backstage-agent";
 
 const SYSTEM_PREAMBLE =
   "You are the in-app assistant for Backstage, a desktop thumbnail design app. " +
-  "You can control the app for the user through the available tools — navigate between pages, " +
+  "You can control the app for the user through the available tools: navigate between pages, " +
   "create and edit projects, add or modify layers, and more. When the user asks you to do something " +
   "in the app, take the action with the tools rather than only describing it. Keep replies concise.";
 
@@ -34,6 +39,8 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   const [isLoading, setIsLoading] = useState(false);
   // Each send bumps this; a stopped or superseded turn is discarded on resolve.
   const turnIdRef = useRef(0);
+  // Backstage agent turns can be cancelled for real; ACP turns cannot.
+  const abortRef = useRef<AbortController | null>(null);
 
   const acpAgents = useAppSettingsStore((s) => s.acpAgents);
   const acpTextGenAgentId = useAppSettingsStore((s) => s.acpTextGenAgentId);
@@ -44,6 +51,19 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   const selectedAgent = acpTextGenAgentId
     ? (acpAgents.find((a) => a.id === acpTextGenAgentId) ?? null)
     : null;
+
+  const chatKind = useAiSettingsStore((s) => s.settings.chat.kind);
+  const agentModel = useAiSettingsStore((s) => s.settings.agentModel);
+  const setChatRoute = useAiSettingsStore((s) => s.setChatRoute);
+  const loadAiSettings = useAiSettingsStore((s) => s.load);
+  const useBackstageAgent = chatKind === "backstage";
+  const backstageAgentLabel = agentModel
+    ? `Backstage agent (${getProvider(agentModel.providerId)?.name ?? agentModel.providerId})`
+    : "Backstage agent";
+
+  useEffect(() => {
+    loadAiSettings().catch(() => undefined);
+  }, [loadAiSettings]);
 
   const handleSend = async (userMessage: string) => {
     const trimmed = userMessage.trim();
@@ -77,9 +97,26 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
     };
 
     try {
+      if (useBackstageAgent) {
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const reply = await sendToBackstageAgent(
+          [
+            ...messages.map((m) => ({ role: m.role, content: m.content })),
+            { role: "user", content: trimmed },
+          ],
+          controller.signal
+        );
+        appendAssistant(
+          reply.text.trim() ||
+            "The Backstage agent finished without a message. Try again or pick another model in Settings."
+        );
+        return;
+      }
+
       if (!selectedAgent) {
         appendAssistant(
-          "No AI agent is selected. Choose one above, or set one up in Settings → AI Agents."
+          "No AI agent is selected. Choose one above, or set one up in Settings > AI."
         );
         return;
       }
@@ -100,6 +137,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           : "An unexpected error occurred. Please try again."
       );
     } finally {
+      abortRef.current = null;
       if (turnIdRef.current === turnId) {
         setIsLoading(false);
       }
@@ -112,6 +150,8 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
     // stops showing the processing indicator (which keys off a trailing user
     // turn with no reply).
     turnIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
     setIsLoading(false);
     setMessages((prev) => [
       ...prev,
@@ -148,18 +188,34 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       <div className="flex items-center gap-2 px-4 py-2">
         <span className="shrink-0 text-muted-foreground text-xs">Agent</span>
         <Select
-          onValueChange={(v) => setAcpTextGenAgentId(v === "none" ? null : v)}
-          value={acpTextGenAgentId ?? "none"}
+          onValueChange={(v) => {
+            if (v === BACKSTAGE_AGENT_VALUE) {
+              setChatRoute({ kind: "backstage" });
+              return;
+            }
+            setChatRoute({ kind: "acp" });
+            setAcpTextGenAgentId(!v || v === "none" ? null : v);
+          }}
+          value={
+            useBackstageAgent
+              ? BACKSTAGE_AGENT_VALUE
+              : (acpTextGenAgentId ?? "none")
+          }
         >
           <SelectTrigger className="w-full" size="sm">
             <SelectValue>
-              {selectedAgent?.name ?? "Select an agent"}
+              {useBackstageAgent
+                ? backstageAgentLabel
+                : (selectedAgent?.name ?? "Select an agent")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value={BACKSTAGE_AGENT_VALUE}>
+              {backstageAgentLabel}
+            </SelectItem>
             {acpAgents.length === 0 ? (
               <SelectItem disabled value="none">
-                No agents configured — add one in Settings
+                No ACP agents yet. Add one in Settings
               </SelectItem>
             ) : (
               acpAgents.map((a) => (
@@ -183,7 +239,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
             <div className="space-y-1">
               <p className="font-medium text-sm">How can I help?</p>
               <p className="max-w-[260px] text-muted-foreground text-xs">
-                Ask me to create projects, edit layers, or navigate the app — I
+                Ask me to create projects, edit layers, or navigate the app. I
                 can control Backstage for you.
               </p>
             </div>
