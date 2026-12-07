@@ -9,7 +9,7 @@ import { ChevronDown, Grid2X2, Ruler } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { TitleBar } from "@/components/TitleBar";
 import { isComposing } from "@/lib/shortcut-match";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editor-store-context";
 import { ToolOptionsBar } from "./ToolOptionsBar";
@@ -39,11 +39,14 @@ export function EditorHeader({
   const measureRef = useRef<HTMLSpanElement>(null);
   const { showRulers, showGrid, toggleRulers, toggleGrid } = useEditorStore();
 
+  // Without field-sizing the input takes the hidden span's width. It runs
+  // after every render: the span's text follows editValue, and the input is
+  // on screen only while the name is edited.
   useLayoutEffect(() => {
     if (!FITS_CONTENT && nameInputRef.current && measureRef.current) {
       nameInputRef.current.style.width = `${measureRef.current.scrollWidth}px`;
     }
-  }, [editValue, isEditingName]);
+  });
 
   return (
     <TitleBar
@@ -86,15 +89,17 @@ export function EditorHeader({
               value={editValue}
             />
           ) : (
-            <span
-              className="cursor-text truncate font-medium text-muted-foreground text-sm hover:text-foreground"
+            <button
+              className="min-w-0 cursor-text truncate text-left font-medium text-muted-foreground text-sm hover:text-foreground"
               onClick={() => {
                 setEditValue(projectName);
                 setIsEditingName(true);
               }}
+              title="Rename"
+              type="button"
             >
               {projectName}
-            </span>
+            </button>
           )}
 
           <DropdownMenu>
@@ -109,7 +114,7 @@ export function EditorHeader({
             <DropdownMenuContent align="start" className="w-44">
               <DropdownMenuItem
                 onClick={() => {
-                  sounds.click();
+                  playClick();
                   toggleRulers();
                 }}
               >
@@ -124,7 +129,7 @@ export function EditorHeader({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {
-                  sounds.click();
+                  playClick();
                   toggleGrid();
                 }}
               >
@@ -146,7 +151,7 @@ export function EditorHeader({
               "h-8 px-2 text-muted-foreground hover:text-foreground"
             )}
             onClick={() => {
-              sounds.click();
+              playClick();
               onOpenSettings();
             }}
             type="button"
