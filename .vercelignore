@@ -5,4 +5,4 @@ node_modules
 *.log
 .turbo
 **/.turbo
-apps/desktop
+apps/desktop/src-tauri/target
