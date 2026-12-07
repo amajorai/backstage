@@ -31,3 +31,15 @@ export async function verifiedCustomerEmail(
   }
   return session.user.email.trim().toLowerCase();
 }
+
+/**
+ * IDs of Backstage's own license key benefits (POLAR_LICENSE_BENEFIT_IDS).
+ * The Polar organization sells other products too, so a route may only read
+ * or change a license key that belongs to one of these.
+ */
+export function backstageBenefitIds(): string[] {
+  return (env.POLAR_LICENSE_BENEFIT_IDS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+}

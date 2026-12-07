@@ -11,10 +11,14 @@ export const X_HANDLE = "@amajor_ai";
 export const PRICE = 29;
 export const LIST_PRICE = 59;
 
-/** Where "Buy" goes. Without the env var it is the Polar sandbox checkout. */
+/**
+ * Where "Buy" goes: the "Website" checkout link of the Backstage Lifetime
+ * product in the A Major Polar organization, with the launch discount applied.
+ * NEXT_PUBLIC_POLAR_CHECKOUT_URL replaces it, for example with a sandbox link.
+ */
 export const CHECKOUT_URL =
   process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL ??
-  "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_aGUui9yb3Gb4ebQMX2FFj13h4kBHGKrVW29fM0Nqp2m/redirect";
+  "https://buy.polar.sh/polar_cl_YAyF5Kznh3ZvXnjPNxRXDzL6iTBSxOCShxR4j47bTGp";
 
 export const SEO_TITLE =
   "Backstage: the open-source Canva alternative, with screen recording and video";

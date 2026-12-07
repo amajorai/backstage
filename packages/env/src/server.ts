@@ -6,8 +6,16 @@ export const env = createEnv({
     DATABASE_URL: z.string().min(1),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
-    POLAR_ACCESS_TOKEN: z.string().min(1),
-    POLAR_SUCCESS_URL: z.url(),
+    // Sign-in works without it; the billing routes then answer 503.
+    POLAR_ACCESS_TOKEN: z.string().min(1).optional(),
+    // Polar's production API unless this says sandbox.
+    POLAR_ENV: z.enum(["production", "sandbox"]).optional(),
+    // Comma-separated IDs of Backstage's license key benefits. The Polar
+    // organization sells other products too, so only these count as owning Backstage.
+    POLAR_LICENSE_BENEFIT_IDS: z.string().min(1).optional(),
+    // Cloudflare Turnstile secret for the human check on sign-up and sign-in.
+    // Required when NODE_ENV is production (packages/auth refuses to start without it).
+    TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
     CORS_ORIGIN: z.url(),
     NODE_ENV: z
       .enum(["development", "production", "test"])

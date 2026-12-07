@@ -7,7 +7,18 @@ import SignUpForm from "@/components/sign-up-form";
 
 export default function LoginPage() {
   const [showSignIn, setShowSignIn] = useState(false);
+  // The account server sends a signed-out visitor here from the link in the
+  // verification mail (packages/auth/src/verification-session.ts).
+  const [confirmingEmail, setConfirmingEmail] = useState(false);
   const switched = useRef(false);
+
+  useEffect(() => {
+    const verify = new URLSearchParams(window.location.search).get("verify");
+    if (verify === "sign-in") {
+      setConfirmingEmail(true);
+      setShowSignIn(true);
+    }
+  }, []);
 
   useEffect(() => {
     // The tab names the form on screen, as a new page would.
@@ -25,7 +36,10 @@ export default function LoginPage() {
   };
 
   return showSignIn ? (
-    <SignInForm onSwitchToSignUp={() => show(false)} />
+    <SignInForm
+      confirmingEmail={confirmingEmail}
+      onSwitchToSignUp={() => show(false)}
+    />
   ) : (
     <SignUpForm onSwitchToSignIn={() => show(true)} />
   );
