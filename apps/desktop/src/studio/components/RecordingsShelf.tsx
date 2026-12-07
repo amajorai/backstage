@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { sileo } from "sileo";
+import { CollapsibleSection } from "@/components/collapsible-section";
 import { messageOf } from "@/lib/error-message";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
@@ -98,7 +99,7 @@ const RecordingCard = ({ item, onRename, onDelete }: RecordingCardProps) => {
                   <Clapperboard aria-hidden="true" className="size-6" />
                 </span>
               )}
-              <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 font-medium text-[10px] text-white uppercase tracking-wide">
+              <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 font-medium text-[11px] text-white">
                 <Clapperboard aria-hidden="true" className="size-3" />
                 {item.kind === "imported" ? "Video" : "Recording"}
               </span>
@@ -209,57 +210,55 @@ export const RecordingsShelf = ({
   };
 
   return (
-    <section
-      aria-label="Recordings"
-      className={cn("flex flex-col gap-2 px-5 pt-3 pb-1", className)}
-    >
-      <header className="flex items-center gap-2">
-        <h2 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-          Recordings
-        </h2>
-        <span className="rounded bg-muted px-1 py-0.5 text-muted-foreground text-xs tabular-nums">
-          {visible.length}
-        </span>
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            onClick={() => {
-              sounds.click();
-              importVideoFromDisk().catch(() => undefined);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <FileVideo />
-            Import
-          </Button>
-          <Button
-            className="text-red-600 dark:text-red-400"
-            onClick={() => {
-              sounds.click();
-              openRecorder();
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <Plus />
-            Record
-          </Button>
-          <CaptureToolbarButton />
-        </div>
-      </header>
-      <ul className="scrollbar-none -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-        {visible.map((item) => (
-          <RecordingCard
-            item={item}
-            key={item.id}
-            onDelete={setDeleting}
-            onRename={(target) => {
-              setNewName(target.name);
-              setRenaming(target);
-            }}
-          />
-        ))}
-      </ul>
+    <>
+      <CollapsibleSection
+        actions={
+          <>
+            <Button
+              onClick={() => {
+                sounds.click();
+                importVideoFromDisk().catch(() => undefined);
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              <FileVideo />
+              Import
+            </Button>
+            <Button
+              className="text-red-600 dark:text-red-400"
+              onClick={() => {
+                sounds.click();
+                openRecorder();
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              <Plus />
+              Record
+            </Button>
+            <CaptureToolbarButton />
+          </>
+        }
+        className={cn("px-5 pt-3 pb-1", className)}
+        count={visible.length}
+        id="home-recordings"
+        title="Recordings"
+      >
+        <ul className="scrollbar-none -mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-2">
+          {visible.map((item) => (
+            <RecordingCard
+              item={item}
+              key={item.id}
+              onDelete={setDeleting}
+              onRename={(target) => {
+                setNewName(target.name);
+                setRenaming(target);
+              }}
+            />
+          ))}
+        </ul>
+      </CollapsibleSection>
 
       <Dialog
         onOpenChange={(open) => {
@@ -336,6 +335,6 @@ export const RecordingsShelf = ({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </>
   );
 };

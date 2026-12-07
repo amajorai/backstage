@@ -203,7 +203,7 @@ function NumberField({
 
 function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <span className="mb-2 block font-medium text-muted-foreground text-xs uppercase">
+    <span className="mb-2 block font-medium text-muted-foreground text-xs">
       {children}
     </span>
   );

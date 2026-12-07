@@ -66,7 +66,7 @@ export function AdjustmentProperties({
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <span className="font-medium text-muted-foreground text-xs uppercase">
+        <span className="font-medium text-muted-foreground text-xs">
           Adjustments
         </span>
         <div className="flex items-center gap-1">
