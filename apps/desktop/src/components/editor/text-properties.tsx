@@ -23,14 +23,12 @@ import {
   hasTextStyle,
   toggleTextStyle,
 } from "@/components/editor/text-properties/font-style";
-import * as sounds from "@/lib/sounds";
+import { click as clickSound } from "@/lib/sounds";
 import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
 interface TextPropertiesProps {
   layer: TextLayer;
-  fontFamilies: string[];
   onUpdate: (updates: Partial<Layer>) => void;
-  onRefreshFonts: () => void;
   /** Several text layers selected: per-layer content is not shown. */
   multi?: boolean;
 }
@@ -57,9 +55,7 @@ const CASES = [
 
 export function TextProperties({
   layer,
-  fontFamilies,
   onUpdate,
-  onRefreshFonts,
   multi = false,
 }: TextPropertiesProps) {
   const currentTransform = layer.textTransform ?? "none";
@@ -79,9 +75,7 @@ export function TextProperties({
       )}
 
       <FontFamilyField
-        fontFamilies={fontFamilies}
         onChange={(fontFamily) => onUpdate({ fontFamily })}
-        onRefreshFonts={onRefreshFonts}
         value={layer.fontFamily}
       />
 
@@ -182,7 +176,7 @@ export function TextProperties({
           <button
             className="text-muted-foreground text-xs hover:text-foreground"
             onClick={() => {
-              sounds.click();
+              clickSound();
               onUpdate({
                 backgroundColor: layer.backgroundColor ? "" : "#ffffff",
               });

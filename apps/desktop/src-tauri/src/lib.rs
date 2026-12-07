@@ -18,6 +18,7 @@ mod storage_key;
 mod data_migration;
 pub mod security;
 pub mod studio;
+mod system_fonts;
 pub mod tools;
 pub mod upscale;
 mod upscaler_integrity;
@@ -262,6 +263,8 @@ pub fn run() {
             import_backup,
             backup_manifest,
             migrate_app_data,
+            system_fonts::list_system_fonts,
+            system_fonts::refresh_system_fonts,
             upscale::upscaler_status,
             upscale::download_upscaler,
             upscale::upscale_image,

@@ -93,6 +93,16 @@ keyring = { version = "3", features = ["windows-native"] }
 # Studio: system audio through WASAPI loopback (an input stream on the default
 # output device). Windows only, so Linux needs no ALSA headers.
 cpal = "=0.18.2"
+# The editor's font picker lists the installed font families from Rust
+# (`system_fonts`), so the webview never shows its font permission prompt.
+# DirectWrite's system font collection, the one WebView2 resolves names in.
+# Already in Cargo.lock as 0.61.3 (tauri, wry); only these API features.
+windows = { version = "0.61", features = ["Win32_Graphics_DirectWrite"] }
+
+# The font picker on macOS and Linux (`system_fonts`): reads the family names
+# in the system font folders. MIT; no network, no build script.
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+fontdb = "0.24"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
