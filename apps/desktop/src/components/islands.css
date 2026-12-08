@@ -112,8 +112,10 @@
   .bs-island {
     border-radius: var(--bs-island-radius);
     background-color: var(--bs-glass);
-    -webkit-backdrop-filter: blur(var(--bs-glass-blur)) saturate(var(--bs-glass-saturate));
-    backdrop-filter: blur(var(--bs-glass-blur)) saturate(var(--bs-glass-saturate));
+    -webkit-backdrop-filter: blur(var(--bs-glass-blur))
+      saturate(var(--bs-glass-saturate));
+    backdrop-filter: blur(var(--bs-glass-blur))
+      saturate(var(--bs-glass-saturate));
     box-shadow:
       inset 0 1px 0 var(--bs-glass-light),
       inset 0 0 0 1px var(--bs-glass-edge),

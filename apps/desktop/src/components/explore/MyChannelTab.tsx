@@ -156,7 +156,7 @@ export function MyChannelTab({
 
   return (
     <>
-      <ScrollFadeEffect className="h-full p-4 pt-2">
+      <ScrollFadeEffect className="bs-under-header h-full p-4 pt-2">
         {channelName && (
           <p className="mb-3 text-muted-foreground text-sm">
             {channelName} · {videos.length} video{videos.length !== 1 && "s"}

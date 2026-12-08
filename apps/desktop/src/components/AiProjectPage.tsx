@@ -200,9 +200,9 @@ export function AiProjectPage({
   const isEmpty = !openGraph || openGraph.nodes.length === 0;
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="bs-header-pad flex h-full flex-col">
       {/* Header */}
-      <div className="flex h-11 shrink-0 items-center gap-2 border-border border-b px-3">
+      <div className="flex h-11 shrink-0 items-center gap-2 px-3">
         <button
           className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
           onClick={() => {

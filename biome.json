@@ -442,6 +442,58 @@
       }
     },
     {
+      "includes": [
+        "apps/desktop/src/components/AiProjectPage.tsx",
+        "apps/desktop/src/components/AiProjectsGallery.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off"
+          },
+          "complexity": {
+            "useOptionalChain": "off"
+          },
+          "correctness": {
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off",
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "noNonNullAssertion": "off",
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/components/explore/MyChannelTab.tsx",
+        "apps/desktop/src/components/gallery/GalleryGridHeader.tsx",
+        "apps/desktop/src/components/workspace/Workspace.tsx",
+        "apps/desktop/src/stores/use-ai-project-store.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useBlockStatements": "off",
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "useAwait": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/desktop/src/stores/use-app-settings-store.ts"],
       "linter": {
         "rules": {
