@@ -1,18 +1,24 @@
 /**
- * The free-version watermark: a small "Made with Backstage" badge in the
- * bottom-right corner of every exported file. Everything in the app is free;
- * a license only removes this badge.
+ * The free-version watermark: a small badge with the Backstage logo and
+ * "Made with Backstage" in the bottom-right corner of every exported file.
+ * Everything in the app is free; a license only removes this badge.
  *
  * One layout feeds every exporter: raster images, PDF pages, animated
  * GIF and MP4 frames, video editor frames (canvas) and SVG (markup).
  */
 
+import {
+  type MarkCut,
+  markCutFor,
+  markSvgTransform,
+  traceMark,
+} from "@/lib/watermark-mark";
+
 export const WATERMARK_TEXT = "Made with Backstage";
 
-/** Brand red of the record light in the Backstage mark. */
-const DOT_COLOR = "#e5484d";
 const PILL_COLOR = "rgba(17, 17, 17, 0.62)";
-const TEXT_COLOR = "rgba(255, 255, 255, 0.95)";
+/** The logo and the words share one colour, like the logo everywhere else. */
+const INK_COLOR = "rgba(255, 255, 255, 0.95)";
 const FONT_FAMILY =
   'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const FONT_WEIGHT = 600;
@@ -21,6 +27,8 @@ const FONT_WEIGHT = 600;
 const FONT_SHARE = 0.026;
 const MIN_FONT_PX = 9;
 const MAX_FONT_PX = 72;
+/** Height of the logo as a share of the font size, a little above the caps. */
+const MARK_SHARE = 1.2;
 /** Rough width of one character as a share of the font size (SVG has no measure). */
 const CHAR_WIDTH_SHARE = 0.56;
 
@@ -33,10 +41,12 @@ export interface WatermarkLayout {
   width: number;
   height: number;
   radius: number;
-  /** Centre and radius of the red dot. */
-  dotX: number;
-  dotY: number;
-  dotRadius: number;
+  /** The Backstage logo: its cut, the top-left of its ink and its size. */
+  mark: MarkCut;
+  markX: number;
+  markY: number;
+  markWidth: number;
+  markHeight: number;
   /** Left edge and vertical middle of the text. */
   textX: number;
   textY: number;
@@ -68,10 +78,12 @@ export const watermarkLayout = (
     measureText?.(font) ?? WATERMARK_TEXT.length * fontSize * CHAR_WIDTH_SHARE;
   const padX = Math.round(fontSize * 0.75);
   const padY = Math.round(fontSize * 0.45);
-  const dotRadius = fontSize * 0.3;
+  const markHeight = fontSize * MARK_SHARE;
+  const mark = markCutFor(markHeight);
+  const markWidth = (markHeight * mark.width) / mark.height;
   const gap = Math.round(fontSize * 0.45);
   const margin = Math.round(fontSize * 0.9);
-  const pillWidth = Math.ceil(padX * 2 + dotRadius * 2 + gap + textWidth);
+  const pillWidth = Math.ceil(padX * 2 + markWidth + gap + textWidth);
   const pillHeight = Math.ceil(fontSize + padY * 2);
   const x = Math.max(0, width - margin - pillWidth);
   const y = Math.max(0, height - margin - pillHeight);
@@ -83,10 +95,12 @@ export const watermarkLayout = (
     width: pillWidth,
     height: pillHeight,
     radius: pillHeight / 2,
-    dotX: x + padX + dotRadius,
-    dotY: y + pillHeight / 2,
-    dotRadius,
-    textX: x + padX + dotRadius * 2 + gap,
+    mark,
+    markX: x + padX,
+    markY: y + (pillHeight - markHeight) / 2,
+    markWidth,
+    markHeight,
+    textX: x + padX + markWidth + gap,
     textY: y + pillHeight / 2,
   };
 };
@@ -129,22 +143,13 @@ export const drawWatermark = (ctx: Context2D): void => {
   roundedRectPath(ctx, layout);
   ctx.fillStyle = PILL_COLOR;
   ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(
-    layout.dotX,
-    layout.dotY,
-    layout.dotRadius,
-    layout.dotRadius,
-    0,
-    0,
-    Math.PI * 2
-  );
-  ctx.fillStyle = DOT_COLOR;
+  traceMark(ctx, layout.mark, layout.markX, layout.markY, layout.markHeight);
+  ctx.fillStyle = INK_COLOR;
   ctx.fill();
   ctx.font = layout.font;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = TEXT_COLOR;
+  ctx.fillStyle = INK_COLOR;
   ctx.fillText(WATERMARK_TEXT, layout.textX, layout.textY);
   ctx.restore();
 };
@@ -167,8 +172,8 @@ export const watermarkSvgMarkup = (width: number, height: number): string => {
   return [
     '<g data-backstage-watermark="true">',
     `<rect x="${round2(l.x)}" y="${round2(l.y)}" width="${round2(l.width)}" height="${round2(l.height)}" rx="${round2(l.radius)}" fill="${PILL_COLOR}"/>`,
-    `<circle cx="${round2(l.dotX)}" cy="${round2(l.dotY)}" r="${round2(l.dotRadius)}" fill="${DOT_COLOR}"/>`,
-    `<text x="${round2(l.textX)}" y="${round2(l.textY)}" dominant-baseline="central" font-family='${FONT_FAMILY}' font-size="${l.fontSize}" font-weight="${FONT_WEIGHT}" fill="${TEXT_COLOR}">${WATERMARK_TEXT}</text>`,
+    `<path d="${l.mark.d}" transform="${markSvgTransform(l.mark, l.markX, l.markY, l.markHeight)}" fill="${INK_COLOR}"/>`,
+    `<text x="${round2(l.textX)}" y="${round2(l.textY)}" dominant-baseline="central" font-family='${FONT_FAMILY}' font-size="${l.fontSize}" font-weight="${FONT_WEIGHT}" fill="${INK_COLOR}">${WATERMARK_TEXT}</text>`,
     "</g>",
   ].join("");
 };

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
 import { renderPageForExport } from "@/lib/export-render";
 import {
@@ -7,7 +8,9 @@ import {
   watermarkFontSize,
   watermarkLayout,
   watermarkSvg,
+  watermarkSvgMarkup,
 } from "@/lib/watermark";
+import { MARK_FULL, MARK_SMALL, markSegments } from "@/lib/watermark-mark";
 import type { ShapeLayer } from "@/stores/use-editor-store";
 import { FakeCanvas } from "./fake-canvas";
 
@@ -87,6 +90,76 @@ describe("watermark layout", () => {
     expect(text.state.alpha).toBe(1);
     // The caller's transform is back after drawing
     expect(canvas.ctx.getTransform().a).toBe(0.25);
+  });
+});
+
+describe("watermark logo", () => {
+  test("the badge uses the same two cuts as the app's logo", () => {
+    const source = readFileSync(
+      new URL("../../components/backstage-mark.tsx", import.meta.url),
+      "utf8"
+    );
+    expect(source).toContain(`"${MARK_FULL.d}"`);
+    expect(source).toContain(`"${MARK_SMALL.d}"`);
+  });
+
+  test("the path becomes the curtain and the round dot", () => {
+    const segments = markSegments(MARK_FULL.d);
+    expect(segments.filter((s) => s.kind === "close")).toHaveLength(2);
+    const arcs = segments.filter((s) => s.kind === "arc");
+    // Curtain: two top corners, two fillets, the bite, one foot corner. Dot: two halves.
+    expect(arcs).toHaveLength(8);
+    for (const half of arcs.slice(-2)) {
+      expect(half.cx).toBeCloseTo(299, 6);
+      expect(half.cy).toBeCloseTo(316, 6);
+      expect(half.r).toBe(112);
+    }
+    // Every arc starts where the pen is, so no stray line joins the pieces
+    const top = arcs[0];
+    expect(top.cx + top.r * Math.cos(top.start)).toBeCloseTo(101, 6);
+    expect(top.cy + top.r * Math.sin(top.start)).toBeCloseTo(146, 6);
+    expect(() => markSegments("M0 0C1 1 2 2 3 3")).toThrow();
+  });
+
+  test("the logo is drawn in the pill, left of the words, in their colour", () => {
+    for (const [w, h] of [
+      [1920, 1080],
+      [640, 360],
+    ]) {
+      const canvas = new FakeCanvas(w, h);
+      drawWatermark(canvas.ctx as unknown as CanvasRenderingContext2D);
+      const l = watermarkLayout(w, h, (font) => {
+        canvas.ctx.font = font;
+        return canvas.ctx.measureText(WATERMARK_TEXT).width;
+      });
+      // 1920 x 1080 gets the full cut, 640 x 360 the small one
+      expect(l.mark).toBe(h === 1080 ? MARK_FULL : MARK_SMALL);
+      expect(l.markX).toBeGreaterThan(l.x);
+      expect(l.markY).toBeGreaterThan(l.y);
+      expect(l.markY + l.markHeight).toBeLessThan(l.y + l.height);
+      expect(l.markX + l.markWidth).toBeLessThan(l.textX);
+      const [text] = canvas.ctx.ops("fillText");
+      const fills = canvas.ctx.ops("fill");
+      // The pill, then the logo
+      expect(fills).toHaveLength(2);
+      expect(fills[1].state.fillStyle).toBe(text.state.fillStyle);
+      const arcs = canvas.ctx.ops("ellipse");
+      expect(arcs).toHaveLength(8);
+      for (const arc of arcs) {
+        const [cx, cy, r] = arc.args as number[];
+        expect(arc.state.transform).toEqual([1, 0, 0, 1, 0, 0]);
+        expect(r).toBeGreaterThan(0);
+        expect(cy).toBeGreaterThan(l.y);
+        expect(cy).toBeLessThan(l.y + l.height);
+        expect(cx).toBeLessThan(l.textX);
+      }
+    }
+  });
+
+  test("the SVG badge carries the logo as a path", () => {
+    const markup = watermarkSvgMarkup(1200, 630);
+    expect(markup).toContain(`<path d="${MARK_SMALL.d}" transform="translate(`);
+    expect(markup).not.toContain("<circle");
   });
 });
 
