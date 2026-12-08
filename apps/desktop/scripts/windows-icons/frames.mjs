@@ -14,10 +14,12 @@ export const FRAMES = {
   24: { x0: 4, x1: 10, y0: 3, y1: 20, cx: 14, cy: 15, d: 10, g: 1, rt: 3, rb: 2 },
   30: { x0: 6, x1: 13, y0: 5, y1: 25, cx: 17.5, cy: 18.5, d: 13, g: 2, rt: 3.5, rb: 2.5 },
   32: { x0: 6, x1: 14, y0: 5, y1: 27, cx: 19, cy: 20, d: 14, g: 2, rt: 4, rb: 3 },
+  // 36 is the taskbar at 150 percent: the small cut, one step up from 32.
+  36: { x0: 7, x1: 16, y0: 6, y1: 30, cx: 21.5, cy: 22.5, d: 15, g: 2, rt: 4.5, rb: 3, smooth: true },
   // 40, 44 and 48 follow the full cut, like the large sizes; 32 and under the small cut.
-  40: { x0: 10, x1: 18, y0: 8, y1: 31, cx: 22.5, cy: 23.5, d: 15, g: 1.8, rt: 4, rb: 3 },
-  44: { x0: 11, x1: 20, y0: 9, y1: 35, cx: 25.5, cy: 26.5, d: 17, g: 1.8, rt: 4.5, rb: 3.5 },
-  48: { x0: 11, x1: 21, y0: 10, y1: 38, cx: 27, cy: 29, d: 18, g: 2, rt: 5, rb: 4 },
+  40: { x0: 10, x1: 18, y0: 8, y1: 31, cx: 22.5, cy: 23.5, d: 15, g: 2, rt: 4, rb: 3, smooth: true },
+  44: { x0: 11, x1: 20, y0: 9, y1: 35, cx: 25.5, cy: 26.5, d: 17, g: 2, rt: 4.5, rb: 3.5, smooth: true },
+  48: { x0: 11, x1: 21, y0: 10, y1: 38, cx: 27, cy: 29, d: 18, g: 2.2, rt: 5, rb: 4, smooth: true },
 };
 export const FRAME_SIZES = Object.keys(FRAMES).map(Number);
 
@@ -67,8 +69,10 @@ export function markAlpha(n) {
   const stem = cover(n, (x, y) => inStem(p, x, y) && (tiny || (x - p.cx) ** 2 + (y - p.cy) ** 2 > R * R));
   // Any pixel the dot visibly touches keeps its 8 neighbours free of stem,
   // so there is always a whole clear pixel between the two pieces.
+  // 36 px and up have room for a round bite: the stem is cut by a circle one
+  // gap wider than the dot, so the gap follows the dot instead of stepping.
   const touch = tiny ? 0.02 : 0.12;
-  for (let y = 0; y < n; y++) {
+  for (let y = 0; p.smooth ? false : y < n; y++) {
     for (let x = 0; x < n; x++) {
       if (dot[y * n + x] < touch) continue;
       for (let dy = -1; dy <= 1; dy++) {
