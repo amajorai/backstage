@@ -1,0 +1,11 @@
+{
+  "name": "backstage-windows-icons",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build-icons.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.5"
+  }
+}
