@@ -12,16 +12,16 @@ import {
 } from "@/components/gallery/GalleryContextMenuContent";
 import { GalleryEmptyState } from "@/components/gallery/GalleryEmptyState";
 import { GalleryFolderBar } from "@/components/gallery/GalleryFolderBar";
+import {
+  type GalleryGridContext,
+  galleryGridComponents,
+} from "@/components/gallery/GalleryGridHeader";
 import { ThumbnailDialogs } from "@/components/gallery/ThumbnailDialogs";
 import { useBackgroundActions } from "@/components/gallery/use-background-actions";
 import { useFilteredThumbnails } from "@/components/gallery/use-filtered-thumbnails";
 import { useFolderActions } from "@/components/gallery/use-folder-actions";
 import { useGalleryFileDrop } from "@/components/gallery/use-gallery-file-drop";
 import { useThumbnailDialog } from "@/components/gallery/use-thumbnail-dialog";
-import {
-  gridComponents,
-  gridComponentsWithFolderBar,
-} from "@/components/gallery/VirtuosoGridComponents";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { SelectionBoxOverlay } from "@/components/shared/SelectionBoxOverlay";
 import { ThumbnailGridItem } from "@/components/ThumbnailGridItem";
@@ -170,6 +170,11 @@ export function Gallery({
   }
 
   const hasFolders = folders.length > 0;
+  const gridContext: GalleryGridContext = {
+    hasFolders,
+    hasRecordings,
+    query: searchQuery,
+  };
 
   return (
     <div
@@ -196,13 +201,19 @@ export function Gallery({
         />
       )}
 
-      <RecordingsShelf
-        className={hasFolders ? "mt-12" : undefined}
-        query={searchQuery}
-      />
+      {/* With projects the recordings row is the top of the grid's scroll
+          area. Without any there is no grid, so it stands here. */}
+      {projects.length === 0 && (
+        <div className="bs-header-pad shrink-0">
+          <RecordingsShelf
+            className={hasFolders ? "mt-12" : undefined}
+            query={searchQuery}
+          />
+        </div>
+      )}
 
       <div className="relative flex-1 select-none overflow-hidden">
-        <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 h-4 bg-gradient-to-b from-(--bs-floor) to-transparent" />
+        <div className="bs-pane-top-fade pointer-events-none absolute top-0 right-0 left-0 z-10 h-4 bg-gradient-to-b from-(--bs-floor) to-transparent" />
         <div className="pointer-events-none absolute right-0 bottom-0 left-0 z-10 h-24 bg-gradient-to-t from-(--bs-floor) to-transparent" />
         <ContextMenu>
           <ContextMenuTrigger className="h-full">
@@ -240,11 +251,8 @@ export function Gallery({
                   />
                 ) : (
                   <VirtuosoGrid
-                    components={
-                      hasFolders && !hasRecordings
-                        ? gridComponentsWithFolderBar
-                        : gridComponents
-                    }
+                    components={galleryGridComponents}
+                    context={gridContext}
                     itemContent={itemContent}
                     listClassName={GRID_COLUMNS[viewMode]}
                     overscan={600}

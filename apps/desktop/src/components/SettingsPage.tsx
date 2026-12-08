@@ -150,7 +150,7 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {/* Content card */}
       <div className="bs-stage" data-dialog-container="active">
-        <div className="min-h-0 flex-1 overflow-auto px-6 pt-10 pb-6">
+        <div className="bs-under-header min-h-0 flex-1 overflow-auto px-6 pt-10 pb-6">
           <div className="mx-auto max-w-2xl">
             {activeTab === "general" && <GeneralSettings />}
             {activeTab === "ai" && <AiSettings />}

@@ -1,4 +1,4 @@
-// The area under the tab strip. Every tab that is on screen gets a pane; a
+// The area the tabs show, under the floating header. Every tab that is on screen gets a pane; a
 // split shows several at once. Panes are siblings placed by CSS only, so
 // starting, changing or ending a split never remounts what is inside them.
 
@@ -48,12 +48,30 @@ const LayoutContext = createContext<WorkspaceLayout>({
 export const useWorkspaceLayout = (): WorkspaceLayout =>
   useContext(LayoutContext);
 
+/**
+ * Pages whose content scrolls under the floating header. Each keeps the room
+ * for the header inside its own scroll area (see islands.css).
+ */
+export const UNDER_HEADER_PAGES: ReadonlySet<string> = new Set([
+  "settings",
+  "trash",
+  "archive",
+  "ai-projects",
+  "explore",
+  "my-channel",
+]);
+
 const isAtTop = (rect: PaneRect): boolean =>
   rect.top.frac === 0 && rect.top.px === 0;
 
 interface WorkspacePaneProps {
   /** The tab this pane shows. Null or an off-screen tab keeps it hidden. */
   tabId: string | null | undefined;
+  /**
+   * The page scrolls under the floating header and keeps the room for it
+   * inside its own scroll area. Without it the pane starts below the header.
+   */
+  underHeader?: boolean;
   children: ReactNode;
 }
 
@@ -62,7 +80,11 @@ interface WorkspacePaneProps {
  * `display: none`, so a tab keeps its scroll position, undo history and
  * playhead while another tab is in front.
  */
-export function WorkspacePane({ tabId, children }: WorkspacePaneProps) {
+export function WorkspacePane({
+  tabId,
+  underHeader = false,
+  children,
+}: WorkspacePaneProps) {
   const { rects, activeTabId, split } = useWorkspaceLayout();
   const rect = tabId ? rects.get(tabId) : undefined;
   const focused = Boolean(tabId) && tabId === activeTabId;
@@ -82,6 +104,8 @@ export function WorkspacePane({ tabId, children }: WorkspacePaneProps) {
       }`}
       data-pane-focused={focused ? "true" : undefined}
       data-pane-tab={tabId ?? undefined}
+      data-pane-top={rect && isAtTop(rect) ? "true" : undefined}
+      data-under-header={underHeader ? "true" : undefined}
       // A press anywhere in a pane gives it the focus, before the press
       // reaches what is inside.
       onPointerDownCapture={() => {

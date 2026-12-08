@@ -40,12 +40,14 @@ export function GridFooter() {
 }
 
 export function GridHeader() {
-  return <div className="col-span-full h-4" />;
-}
-
-/** Taller header used when the folder bar is visible — matches h-10 bar height. */
-export function GridHeaderWithFolderBar() {
-  return <div className="col-span-full h-14" />;
+  // The spacer is the room for the floating header; it is only as tall as the
+  // header in a pane that scrolls under it (see islands.css).
+  return (
+    <>
+      <div className="bs-header-spacer" />
+      <div className="col-span-full h-4" />
+    </>
+  );
 }
 
 export const gridComponents = {
@@ -53,11 +55,4 @@ export const gridComponents = {
   Item: GridItem,
   Footer: GridFooter,
   Header: GridHeader,
-};
-
-export const gridComponentsWithFolderBar = {
-  List: GridList,
-  Item: GridItem,
-  Footer: GridFooter,
-  Header: GridHeaderWithFolderBar,
 };

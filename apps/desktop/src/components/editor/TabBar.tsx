@@ -841,7 +841,7 @@ export function TabBar({
   return (
     <>
       <div
-        className={`relative flex h-12 shrink-0 items-center gap-2 ${isMac ? "pr-2 pl-[96px]" : "pr-[148px] pl-3"}`}
+        className={`absolute inset-x-0 top-0 z-[55] flex h-12 items-center gap-2 ${isMac ? "pr-2 pl-[96px]" : "pr-[139px] pl-3"}`}
         onMouseDown={handleBarMouseDown}
         ref={barRef}
       >
