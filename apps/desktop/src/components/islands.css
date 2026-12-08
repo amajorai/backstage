@@ -19,6 +19,7 @@
   /* Pressed or chosen control inside an island. */
   --bs-glass-active: oklch(0.2 0 0 / 0.07);
   --bs-glass-blur: 20px;
+  --bs-glass-saturate: 1.6;
   --bs-island-radius: 0.95rem;
   /* Dialogs (Credenza): a larger, denser island over a frosted scrim. */
   --bs-sheet: oklch(0.995 0 0 / 0.88);
@@ -34,7 +35,11 @@
 
 .dark {
   --bs-floor: oklch(0.13 0 0);
-  --bs-glass: oklch(0.25 0 0 / 0.62);
+  /* Dense enough that a label stays readable over a bright thumbnail
+     scrolling under it; a lower saturate keeps the page's colour from
+     tinting the pill. */
+  --bs-glass: oklch(0.22 0 0 / 0.8);
+  --bs-glass-saturate: 1.15;
   --bs-glass-solid: oklch(0.205 0 0);
   --bs-glass-light: oklch(1 0 0 / 0.1);
   --bs-glass-edge: oklch(1 0 0 / 0.045);
@@ -107,8 +112,10 @@
   .bs-island {
     border-radius: var(--bs-island-radius);
     background-color: var(--bs-glass);
-    -webkit-backdrop-filter: blur(var(--bs-glass-blur)) saturate(1.6);
-    backdrop-filter: blur(var(--bs-glass-blur)) saturate(1.6);
+    -webkit-backdrop-filter: blur(var(--bs-glass-blur))
+      saturate(var(--bs-glass-saturate));
+    backdrop-filter: blur(var(--bs-glass-blur))
+      saturate(var(--bs-glass-saturate));
     box-shadow:
       inset 0 1px 0 var(--bs-glass-light),
       inset 0 0 0 1px var(--bs-glass-edge),
@@ -199,4 +206,162 @@
   height: 0.375rem;
   margin-block: 0;
   background-color: transparent;
+}
+
+/* ---------- The header floats over the page ---------- */
+
+:root {
+  /* The row of islands along the top of the window (h-12). */
+  --bs-header-height: calc(var(--spacing) * 12);
+}
+
+/* Behind the header islands the page fades into the floor and blurs, more
+   the higher it gets, so what scrolls under them never fights the tabs. No
+   edge: both the colour and the blur run out to nothing at the bottom. */
+.bs-header-veil {
+  position: absolute;
+  inset: 0 0 auto;
+  /* Over the page and its docks, under dialogs, menus and the header. */
+  z-index: 30;
+  height: calc(var(--bs-header-height) + 1.6rem);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--bs-floor) 0%,
+    color-mix(in oklch, var(--bs-floor) 94%, transparent) 22%,
+    color-mix(in oklch, var(--bs-floor) 78%, transparent) 48%,
+    color-mix(in oklch, var(--bs-floor) 42%, transparent) 72%,
+    transparent 100%
+  );
+}
+
+.bs-header-veil::before,
+.bs-header-veil::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+/* Two blurs, a strong one near the top and a light one that reaches lower,
+   give a blur that grows instead of one that starts at a line. */
+.bs-header-veil::before {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+}
+
+.bs-header-veil::after {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 30%, transparent 72%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .bs-header-veil::before,
+  .bs-header-veil::after {
+    display: none;
+  }
+}
+
+:root[data-glass="solid"] .bs-header-veil::before,
+:root[data-glass="solid"] .bs-header-veil::after {
+  display: none;
+}
+
+/* A pane along the top of the window starts below the header, unless its
+   page scrolls under it. Those pages put the room back inside the scroll
+   area, so their content starts fully in view and then slides under. */
+.bs-pane[data-pane-top]:not([data-under-header]) {
+  padding-top: var(--bs-header-height);
+}
+
+/* Room at the start of a scroll area (a grid header, or the first block). */
+.bs-header-spacer {
+  height: 0;
+  flex-shrink: 0;
+}
+
+.bs-pane[data-pane-top][data-under-header] .bs-header-spacer {
+  height: var(--bs-header-height);
+}
+
+/* The same room as a first child, for a scroll area with plain content. */
+.bs-pane[data-pane-top][data-under-header] .bs-under-header::before {
+  display: block;
+  height: var(--bs-header-height);
+  content: "";
+}
+
+/* A block that does not scroll and sits at the top of such a pane. */
+.bs-pane[data-pane-top][data-under-header] .bs-header-pad {
+  padding-top: var(--bs-header-height);
+}
+
+/* A floating bar of the page itself moves down below the header. */
+.bs-pane[data-pane-top][data-under-header] .bs-header-offset {
+  translate: 0 var(--bs-header-height);
+}
+
+/* The page's own small top fade is not needed under the header's veil. */
+.bs-pane[data-pane-top][data-under-header] .bs-pane-top-fade {
+  display: none;
+}
+
+/* ---------- Window buttons (Windows and Linux) ---------- */
+
+/* The window buttons are their own island in the corner. The element comes
+   from the title bar plugin, which sets its place inline, hence !important. */
+[data-tauri-decorum-tb] {
+  top: calc((var(--bs-header-height) - 2rem) / 2) !important;
+  right: 0.69rem !important;
+  left: auto !important;
+  z-index: 1002 !important;
+  width: auto !important;
+  height: 2rem !important;
+  align-items: stretch !important;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--bs-glass) !important;
+  -webkit-backdrop-filter: blur(var(--bs-glass-blur)) saturate(1.6);
+  backdrop-filter: blur(var(--bs-glass-blur)) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 var(--bs-glass-light),
+    inset 0 0 0 1px var(--bs-glass-edge),
+    var(--bs-glass-shadow);
+}
+
+/* The plugin's own drag strip covered the whole top of the window. The tab
+   bar drags the window itself, so the island holds only its buttons. */
+[data-tauri-decorum-tb] > [data-tauri-drag-region] {
+  display: none;
+}
+
+[data-tauri-decorum-tb] .decorum-tb-btn {
+  width: 2.5rem;
+  height: 100%;
+  color: var(--foreground);
+  transition: background-color 120ms ease-out;
+}
+
+[data-tauri-decorum-tb] .decorum-tb-btn:hover {
+  background-color: var(--bs-glass-active);
+}
+
+[data-tauri-decorum-tb] #decorum-tb-close:hover {
+  background-color: #c42b1c !important;
+  color: #fff;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-tauri-decorum-tb] {
+    background-color: var(--bs-glass-solid) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+:root[data-glass="solid"] [data-tauri-decorum-tb] {
+  background-color: var(--bs-glass-solid) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

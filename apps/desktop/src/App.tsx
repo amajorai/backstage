@@ -25,7 +25,11 @@ import {
   ImageTabPane,
 } from "@/components/workspace/ImageTabPane";
 import { PageFallback } from "@/components/workspace/PageFallback";
-import { Workspace, WorkspacePane } from "@/components/workspace/Workspace";
+import {
+  UNDER_HEADER_PAGES,
+  Workspace,
+  WorkspacePane,
+} from "@/components/workspace/Workspace";
 import { useAcpToolRunner } from "@/hooks/use-acp-tool-runner";
 import { useAppUpdater } from "@/hooks/use-app-updater";
 import { useMountedImageTabs } from "@/hooks/use-mounted-image-tabs";
@@ -556,7 +560,9 @@ export default function App() {
         open={chatOpen}
         style={{ "--sidebar-width": "29rem" } as CSSProperties}
       >
-        <div className="flex h-screen min-w-0 flex-1 flex-col bg-(--bs-floor)">
+        <div className="relative flex h-screen min-w-0 flex-1 flex-col bg-(--bs-floor)">
+          {/* The header floats: pages scroll under it and fade out there. */}
+          <div aria-hidden="true" className="bs-header-veil" />
           {/* The assistant launcher lives in the title bar (experimental
             features only). It used to be a floating button that sat on top of
             thumbnails and the editor's properties panel. */}
@@ -576,7 +582,7 @@ export default function App() {
             tab on screen; a split shows several side by side. */}
           <Workspace>
             {/* Gallery — always mounted so scroll/state survives navigation */}
-            <WorkspacePane tabId={galleryTab?.id}>
+            <WorkspacePane tabId={galleryTab?.id} underHeader>
               <div
                 className={contentClass}
                 data-dialog-container={showGallery ? "active" : undefined}
@@ -657,7 +663,11 @@ export default function App() {
               tab.kind === "page" &&
               tab.page !== "gallery" &&
               shownTabIds.includes(tab.id) ? (
-                <WorkspacePane key={tab.id} tabId={tab.id}>
+                <WorkspacePane
+                  key={tab.id}
+                  tabId={tab.id}
+                  underHeader={UNDER_HEADER_PAGES.has(tab.page)}
+                >
                   <Suspense fallback={<PageFallback />}>
                     {renderPage(tab.page)}
                   </Suspense>

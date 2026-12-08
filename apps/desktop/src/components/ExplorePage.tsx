@@ -202,31 +202,33 @@ export function ExplorePage({
     <>
       <PageLayout toolbar={toolbar}>
         <div className="relative flex flex-1 flex-col overflow-hidden">
-          <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 py-3">
-            {CATEGORIES.map((cat) => (
-              <FilterChip
-                active={feed.category === cat.id && !feed.query}
-                key={String(cat.id)}
-                onClick={() => {
-                  setSearchInput("");
-                  feed.selectCategory(cat.id);
-                }}
-              >
-                {cat.label}
-              </FilterChip>
-            ))}
-          </div>
-          {showSaved && (
-            <CollectionTabRow
-              onSelect={setCollectionId}
-              selectedCollectionId={collectionId}
-            />
-          )}
+          {/* The filters are the top of the scroll area, so the whole page
+              slides under the floating header. */}
           <ScrollFadeEffect
-            className="flex-1 p-4"
+            className="bs-under-header flex-1 p-4"
             onScroll={feed.loadMoreIfNearBottom}
             ref={scrollRef}
           >
+            <div className="scrollbar-none -mx-4 -mt-4 flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 py-3">
+              {CATEGORIES.map((cat) => (
+                <FilterChip
+                  active={feed.category === cat.id && !feed.query}
+                  key={String(cat.id)}
+                  onClick={() => {
+                    setSearchInput("");
+                    feed.selectCategory(cat.id);
+                  }}
+                >
+                  {cat.label}
+                </FilterChip>
+              ))}
+            </div>
+            {showSaved && (
+              <CollectionTabRow
+                onSelect={setCollectionId}
+                selectedCollectionId={collectionId}
+              />
+            )}
             {renderFeed()}
           </ScrollFadeEffect>
         </div>
