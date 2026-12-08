@@ -61,6 +61,45 @@ const setAgentPolicy = (wanted: unknown): void => {
   }
 };
 
+// `studio_capture_settings_get` and `_set`: the capture shortcuts and
+// screenshot options. The demo keeps them for the visit, with the same
+// defaults as the desktop app, and every shortcut reads as free.
+const CAPTURE_DEFAULTS = {
+  shortcutsEnabled: true,
+  shortcuts: {
+    screenshotArea: "Alt+Shift+S",
+    screenshotDisplay: "Alt+Shift+F",
+    toggleToolbar: "Alt+Shift+T",
+    record: "Alt+Shift+R",
+  },
+  hideFromCapture: true,
+  copyToClipboard: true,
+  showPreview: true,
+  saveFolder: null as string | null,
+};
+let captureSettings = structuredClone(CAPTURE_DEFAULTS);
+
+const captureReport = () => ({
+  settings: structuredClone(captureSettings),
+  defaults: structuredClone(CAPTURE_DEFAULTS),
+  availability: Object.fromEntries(
+    Object.entries(captureSettings.shortcuts).map(([key, label]) => [
+      key,
+      { label, available: label !== "", error: null },
+    ])
+  ),
+  defaultFolder: "C:\\Users\\you\\Pictures\\Backstage",
+});
+
+const setCaptureSettings = (wanted: unknown): void => {
+  if (wanted && typeof wanted === "object") {
+    captureSettings = {
+      ...captureSettings,
+      ...(wanted as Partial<typeof CAPTURE_DEFAULTS>),
+    };
+  }
+};
+
 const displays = [
   {
     id: "display-1",
@@ -189,6 +228,11 @@ export const appCommand = async (
       };
     case "studio_list_displays":
       return displays;
+    case "studio_capture_settings_set":
+      setCaptureSettings(record.settings);
+      return captureReport();
+    case "studio_capture_settings_get":
+      return captureReport();
     case "studio_recording_status":
       return { phase: "idle", elapsedMs: 0, droppedFrames: 0 };
     case "studio_audio_peaks": {
