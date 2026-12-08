@@ -5,7 +5,7 @@ import { Spinner } from "@repo/ui/spinner";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect } from "react";
-import * as sounds from "@/lib/sounds";
+import { delete_ as playDelete, download as playDownload } from "@/lib/sounds";
 import { PARAKEET_SIZE_LABEL } from "@/studio/ai/engines/parakeet";
 import {
   isDownloadable,
@@ -87,7 +87,7 @@ const ModelRow = ({ model, status, sizeLabel }: ModelRowProps) => {
           {status.state === "ready" ? (
             <Button
               onClick={() => {
-                sounds.delete_();
+                playDelete();
                 manager.remove(id).catch(() => undefined);
               }}
               size="sm"
@@ -102,7 +102,7 @@ const ModelRow = ({ model, status, sizeLabel }: ModelRowProps) => {
                 status.state === "downloading" || status.state === "unknown"
               }
               onClick={() => {
-                sounds.download();
+                playDownload();
                 manager.download(id).catch(() => undefined);
               }}
               size="sm"

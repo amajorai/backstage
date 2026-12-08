@@ -92,7 +92,7 @@ import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import type { PageId, TabEntry } from "@/stores/use-tabs-store";
 import { isTabDirty, useTabsStore } from "@/stores/use-tabs-store";
 import { CaptureToolbarMenuItem } from "@/studio/capture-bridge/CaptureToolbarEntry";
-import { RecordButton } from "@/studio/components/RecordButton";
+import { RecordButton } from "@/studio/components/record-button";
 import {
   isMacPlatform,
   recorderHotkeyLabels,
@@ -822,8 +822,6 @@ export function TabBar({
     const key = splitKey(item.split.id);
     const onScreen = item.tabs.some((t) => shownIds.includes(t.id));
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: only stops the title bar's window drag; the tabs inside are the controls.
-      // biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above.
       <div
         className="bs-split-bracket bs-tab-unit flex h-8 min-w-0 flex-[0_1_auto] items-center gap-0.5 rounded-[9px] p-0.5"
         data-on-screen={onScreen ? "true" : undefined}

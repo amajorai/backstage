@@ -24,14 +24,14 @@ import {
 
 type AppSettingsState = ReturnType<typeof useAppSettingsStore.getState>;
 
-type SettingToggle = {
+interface SettingToggle {
   value: string;
   label: string;
   icon: ReactNode;
   keywords: string[];
   read: (s: AppSettingsState) => boolean;
   write: (s: AppSettingsState) => (enabled: boolean) => Promise<void>;
-};
+}
 
 const SETTING_TOGGLES: SettingToggle[] = [
   {

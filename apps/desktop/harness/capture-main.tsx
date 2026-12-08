@@ -121,7 +121,7 @@ const start = async (): Promise<void> => {
 
   if (view === "settings") {
     const { CaptureSettings } = await import(
-      "../src/components/settings/CaptureSettings"
+      "../src/components/settings/capture-settings"
     );
     const element = document.getElementById("root");
     if (element) {
