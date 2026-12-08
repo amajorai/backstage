@@ -274,7 +274,12 @@ function ExploreSettings() {
           <p className="font-medium text-muted-foreground text-xs">
             YouTube Account
           </p>
-          <Badge variant="destructive">Experimental</Badge>
+          <Badge
+            className="font-normal text-muted-foreground"
+            variant="outline"
+          >
+            Experimental
+          </Badge>
         </div>
         <div>
           <SettingRow
@@ -696,7 +701,9 @@ function EmbeddingSettings() {
         <p className="font-medium text-muted-foreground text-xs">
           Semantic Search
         </p>
-        <Badge variant="destructive">Experimental</Badge>
+        <Badge className="font-normal text-muted-foreground" variant="outline">
+          Experimental
+        </Badge>
       </div>
       <div className="space-y-2">
         <SettingRow description={description} title="Image Embeddings">
@@ -2824,7 +2831,9 @@ function AgentSettings() {
     <div className="space-y-4">
       <div className="mb-3 flex items-center justify-between pr-2 pl-2">
         <p className="font-medium text-muted-foreground text-xs">Agents</p>
-        <Badge variant="destructive">Experimental</Badge>
+        <Badge className="font-normal text-muted-foreground" variant="outline">
+          Experimental
+        </Badge>
       </div>
 
       <Dialog

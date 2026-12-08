@@ -237,6 +237,8 @@ export function SettingsDialog() {
                 // The room for the scrollbar is always there, so a short tab
                 // and a long one keep their rows on the same line.
                 className="min-h-0 flex-1 overflow-y-auto pt-1 pr-1.5 pb-5 pl-4 [scrollbar-gutter:stable]"
+                // A new panel per tab, so each section opens at its top.
+                key={shown}
                 value={shown}
               >
                 <Suspense fallback={<PageFallback bare />}>
