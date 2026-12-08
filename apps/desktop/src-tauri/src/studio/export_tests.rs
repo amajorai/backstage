@@ -243,7 +243,7 @@ fn the_graph_holds_only_numbers_and_fixed_words() {
 fn video_input_args_describe_the_incoming_stream() {
     assert_eq!(
         video_input_args(ExportVideoInput::H264, 60),
-        vec!["-fflags", "+genpts", "-f", "h264", "-framerate", "60"]
+        vec!["-fflags", "+genpts", "-r", "60", "-f", "h264", "-framerate", "60"]
     );
     assert_eq!(
         video_input_args(ExportVideoInput::Mjpeg, 30),
