@@ -12,6 +12,8 @@ export interface AiProjectPreview {
   image: string | null;
   /** How many generations (versions and branches) the session holds. */
   generations: number;
+  /** The newest prompt written in the session, or null when there is none. */
+  prompt: string | null;
 }
 
 /**
@@ -34,6 +36,31 @@ export const pickPreviewNode = (
   );
 };
 
+/** The newest prompt the session holds, typed or suggested, trimmed. */
+export const latestPrompt = (graph: AiProjectGraph): string | null => {
+  let newest: AiGenerationNode | null = null;
+  for (const node of graph.nodes) {
+    const text = (node.prompt || node.autoPrompt).trim();
+    if (text && (!newest || node.timestamp > newest.timestamp)) {
+      newest = node;
+    }
+  }
+  return newest ? (newest.prompt || newest.autoPrompt).trim() : null;
+};
+
+/**
+ * Where a session's cover starts along the accent gradient, from 0 to 100,
+ * read from its id. The same session always opens on the same colours, and
+ * sessions side by side open on different ones.
+ */
+export const coverPosition = (projectId: string): number => {
+  let hash = 0;
+  for (const char of projectId) {
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 1_000_003;
+  }
+  return Math.round(((hash % 1000) / 1000) * 1000) / 10;
+};
+
 // A session's preview only changes when the session does, so one read per
 // (session, last change) is enough for as long as the app runs.
 const cache = new Map<string, AiProjectPreview>();
@@ -42,7 +69,11 @@ const readPreview = async (projectId: string): Promise<AiProjectPreview> => {
   const graph = await loadProjectGraph(projectId);
   const node = pickPreviewNode(graph);
   const images = node ? await loadNodeImages(projectId, node.id, 1) : [];
-  return { image: images[0] ?? null, generations: graph.nodes.length };
+  return {
+    image: images[0] ?? null,
+    generations: graph.nodes.length,
+    prompt: latestPrompt(graph),
+  };
 };
 
 /** The preview of one session. Null while it is being read from disk. */
@@ -63,7 +94,9 @@ export function useAiProjectPreview(
     }
     let cancelled = false;
     readPreview(projectId)
-      .catch((): AiProjectPreview => ({ image: null, generations: 0 }))
+      .catch(
+        (): AiProjectPreview => ({ image: null, generations: 0, prompt: null })
+      )
       .then((next) => {
         cache.set(key, next);
         if (!cancelled) {
