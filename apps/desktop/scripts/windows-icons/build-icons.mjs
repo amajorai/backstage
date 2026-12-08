@@ -1,7 +1,8 @@
 // Rewrites the desktop app's Windows icon and the PNGs next to it.
 //   cd apps/desktop/scripts/windows-icons && bun install && bun build-icons.mjs
-// The sizes in frames.mjs (16 to 48 px) are hand-tuned on the pixel grid;
-// every other size is drawn from the 512 art in art.mjs.
+// The sizes in frames.mjs are fitted to the pixel grid (16 to 48 px drawn by
+// hand, 60 to 128 px the full cut moved onto whole pixels); every other size
+// is drawn from the 512 art in art.mjs.
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
