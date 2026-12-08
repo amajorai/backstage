@@ -40,24 +40,18 @@ export function useDialogContainer<T>(container?: T) {
 }
 
 /**
- * For a dialog of the whole window, such as Settings: it and every dialog
- * opened from inside it mount on the document body, over the panes, instead
- * of inside the pane on screen. Pass it to `DialogContainerContext.Provider`.
+ * A container marked `data-dialog-container="window"` hosts the dialogs of
+ * the whole window, such as Settings: they sit fixed in the middle of the
+ * window, like dialogs on the document body, not inside a pane.
  */
-export const WINDOW_DIALOG_CONTAINER: RefObject<HTMLElement | null> = {
-  get current() {
-    return typeof document === "undefined" ? null : document.body;
-  },
-  set current(_container) {
-    // Always the document body.
-  },
-};
+const isWindowContainer = (container: HTMLElement) =>
+  container === document.body || container.dataset.dialogContainer === "window";
 
 /** True when dialogs mount inside a pane, so they sit absolute, not fixed. */
 export function useHasDialogContainer() {
   const containerRef = useContext(DialogContainerContext);
   const container = containerRef?.current ?? getActiveDialogContainer();
-  return Boolean(container) && container !== document.body;
+  return container ? !isWindowContainer(container) : false;
 }
 
 /**

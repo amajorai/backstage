@@ -10,10 +10,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@repo/ui/dialog";
-import {
-  DialogContainerContext,
-  WINDOW_DIALOG_CONTAINER,
-} from "@repo/ui/dialog-container";
+import { DialogContainerContext } from "@repo/ui/dialog-container";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -30,7 +27,14 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { PageFallback } from "@/components/workspace/PageFallback";
 import { FEEDBACK_URL } from "@/lib/feedback";
 import {
@@ -84,6 +88,8 @@ const TAB_GROUPS: { id: string; tabs: SettingsTabId[] }[] = [
   { id: "data", tabs: ["storage", "privacy", "updates"] },
 ];
 
+const TOASTS = "[data-sileo-viewport]";
+
 const TAB_CLASS =
   "h-8 flex-none justify-start gap-2.5 rounded-lg px-2.5 py-0 font-normal text-muted-foreground text-sm hover:bg-[var(--bs-option)] hover:text-foreground data-active:bg-[var(--bs-glass-active)] data-active:font-medium data-active:text-foreground dark:data-active:border-transparent dark:data-active:bg-[var(--bs-glass-active)] @max-[34rem]/settings:justify-center @max-[34rem]/settings:px-0";
 
@@ -98,6 +104,12 @@ export function SettingsDialog() {
   // A backup being written or read must finish before Settings can close
   // or change tab.
   const [busy, setBusy] = useState(false);
+  // Settings, and every dialog opened from inside it, mount here and not in
+  // the pane on screen. The place is in the app, before the toasts, so a
+  // toast (a saved key, the "delete everything?" question) shows over the
+  // backdrop and can be answered.
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const container = useMemo(() => ({ current: host }), [host]);
 
   useEffect(() => {
     if (open) {
@@ -109,10 +121,16 @@ export function SettingsDialog() {
   const shown = shownSettingsTab(tab, experimentalFeaturesEnabled);
 
   return (
-    <DialogContainerContext.Provider value={WINDOW_DIALOG_CONTAINER}>
+    <DialogContainerContext.Provider value={container}>
+      <div data-dialog-container="window" ref={setHost} />
       <Dialog
-        onOpenChange={(next) => {
+        onOpenChange={(next, details) => {
           if (next || busy) {
+            return;
+          }
+          // A click on a toast is not a click outside Settings.
+          const target = details?.event?.target;
+          if (target instanceof Element && target.closest(TOASTS)) {
             return;
           }
           dialogClose();
