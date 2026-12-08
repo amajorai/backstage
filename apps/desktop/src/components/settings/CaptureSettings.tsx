@@ -51,7 +51,7 @@ const Row = ({
   children: ReactNode;
   below?: ReactNode;
 }) => (
-  <div className="rounded-lg bg-muted/50 px-4 py-3">
+  <div className="rounded-xl bg-[var(--bs-glass-solid)] px-4 py-2.5">
     <div className="flex items-center justify-between">
       <div className="flex-1 pr-4">
         <p className="font-medium text-sm">{title}</p>

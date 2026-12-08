@@ -147,7 +147,7 @@ export function AgentPolicySettings() {
       </h3>
       {CALLERS.map((caller) => (
         <section
-          className="space-y-2 rounded-lg bg-muted/50 px-4 py-3"
+          className="space-y-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3"
           key={caller.key}
         >
           <header>

@@ -76,7 +76,7 @@ function SnippetCard({ snippet, copiedKey, onCopy }: SnippetCardProps) {
   const plainKey = `${snippet.id}:plain`;
   const tokenKey = `${snippet.id}:token`;
   return (
-    <article className="space-y-2 rounded-lg bg-muted/50 px-4 py-3">
+    <article className="space-y-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-medium text-sm">{snippet.title}</h4>
         <Badge
@@ -85,7 +85,7 @@ function SnippetCard({ snippet, copiedKey, onCopy }: SnippetCardProps) {
           {PROOF_LABELS[snippet.proof]}
         </Badge>
       </header>
-      <pre className="overflow-x-auto rounded-md bg-background/60 px-3 py-2 font-sans text-xs">
+      <pre className="overflow-x-auto rounded-lg bg-[var(--bs-floor)] px-3 py-2 font-sans text-xs">
         {snippet.code}
       </pre>
       <p className="text-muted-foreground text-xs leading-snug">
@@ -277,7 +277,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
   return (
     <section className="space-y-4">
       <div className="space-y-2">
-        <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
+        <div className="flex items-center justify-between rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
           <div className="flex-1 pr-4">
             <p className="flex items-center gap-2 font-medium text-sm">
               MCP bridge
@@ -324,7 +324,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
+        <div className="flex items-center justify-between rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
           <div className="min-w-0 flex-1 pr-4">
             <p className="font-medium text-sm">Access token</p>
             <p className="mt-0.5 truncate text-muted-foreground text-xs">

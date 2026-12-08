@@ -210,7 +210,13 @@ export const appCommand = async (
       return { downloaded: false };
     case "mcp_bridge_status":
     case "mcp_bridge_set_enabled":
-      return { enabled: false, running: false, port: 37_842, error: null };
+      // The demo has no bridge to start, so it reads as stopped.
+      return {
+        state: "stopped",
+        port: 37_842,
+        error: null,
+        tokenPersisted: true,
+      };
     case "studio_ffmpeg_status":
       return {
         state: "ready",
