@@ -85,7 +85,7 @@ export function DownloadHero({
         <h1 className="bh-display dh-title">Download Backstage.</h1>
         <p className="bh-lead dh-lead">
           {version
-            ? `Backstage ${version} is free to try and open source, for Mac, Windows and Linux.`
+            ? `Backstage ${version} is free and open source, for Mac, Windows and Linux. A license only removes the watermark on export.`
             : "We couldn't reach GitHub for the latest build just now. Every link below leads to the releases page instead."}
         </p>
         <MainButton

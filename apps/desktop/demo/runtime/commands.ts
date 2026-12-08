@@ -9,7 +9,9 @@ type Row = Record<string, unknown>;
 /** Thrown for work only the desktop app can do; the app shows the message. */
 export class DesktopOnlyError extends Error {
   constructor(what: string) {
-    super(`${what} needs the desktop app. This is the browser demo.`);
+    super(
+      `${what} needs the desktop app, which is a free download. This is the browser demo.`
+    );
     this.name = "DesktopOnlyError";
   }
 }

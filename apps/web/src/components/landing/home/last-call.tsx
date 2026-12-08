@@ -30,7 +30,7 @@ export function LastCall({ onDownload }: { onDownload: () => void }) {
           Make the next one <em>backstage.</em>
         </h2>
         <p className="bh-lead">
-          Free to try, $29 to keep. Mac, Windows and Linux.
+          Free to use, $29 to take the watermark off. Mac, Windows and Linux.
         </p>
         <CtaRow onDownload={onDownload} />
       </div>

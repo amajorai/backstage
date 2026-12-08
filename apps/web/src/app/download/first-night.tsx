@@ -13,8 +13,8 @@ const STEPS = [
     body: "Record a take, edit it, design the thumbnail, or hand the job to an agent.",
   },
   {
-    title: "Keep it for good",
-    body: `Look around for as long as you like. A license is $${PRICE} once, and it is yours to keep.`,
+    title: "Take the watermark off",
+    body: `Use it free on your own projects for as long as you like. A license is $${PRICE} once and only removes the watermark on export.`,
   },
 ] as const;
 

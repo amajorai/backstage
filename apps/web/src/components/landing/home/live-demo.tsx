@@ -3,9 +3,11 @@
 // The hero's window, and the real app behind it. The drawn editor plays until
 // a visitor asks to try it; then the desktop app itself, built for the browser
 // (apps/desktop/demo, served at /demo), opens in its place with example
-// projects. Nothing a visitor does there leaves their browser.
+// projects. Nothing a visitor does there leaves their browser. While it runs,
+// the bar says the real app is a free download: every feature works, and a
+// license only takes the badge off exports (src/lib/watermark-entitlement.ts).
 
-import { ExternalLink, Play, X } from "lucide-react";
+import { ArrowDownToLine, ExternalLink, Play, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { click as playClick } from "@/lib/sounds";
 import { EditorWindow } from "./editor";
@@ -126,22 +128,50 @@ export function LiveDemo({ onDownload }: { onDownload: () => void }) {
         {running ? (
           <>
             <p className="bh-live-note">
-              {state === "failed"
-                ? "The demo did not open here."
-                : "The real app with example projects. Nothing you do here leaves your browser."}
+              {state === "failed" ? (
+                "The demo did not open here. The app is a free download."
+              ) : (
+                <>
+                  <span className="bh-live-note-lead">
+                    Like it? Download Backstage free for your own projects.
+                  </span>{" "}
+                  <span className="bh-live-note-more">
+                    A license only removes the watermark on export.
+                  </span>
+                </>
+              )}
             </p>
             <a
               className="bh-live-chip"
+              data-look="ink"
+              href="/download"
+              onClick={playClick}
+            >
+              <ArrowDownToLine aria-hidden="true" size={15} strokeWidth={2.2} />
+              Download free
+            </a>
+            <a
+              aria-label="Open the demo in a new tab"
+              className="bh-live-chip"
+              data-fold
               href={demoUrl(theme)}
               rel="noopener"
               target="_blank"
+              title="Open the demo in a new tab"
             >
               <ExternalLink aria-hidden="true" size={15} strokeWidth={2.2} />
-              Open in a new tab
+              <span>Open in a new tab</span>
             </a>
-            <button className="bh-live-chip" onClick={close} type="button">
+            <button
+              aria-label="Close the demo"
+              className="bh-live-chip"
+              data-fold
+              onClick={close}
+              title="Close the demo"
+              type="button"
+            >
               <X aria-hidden="true" size={15} strokeWidth={2.4} />
-              Close the demo
+              <span>Close the demo</span>
             </button>
           </>
         ) : (

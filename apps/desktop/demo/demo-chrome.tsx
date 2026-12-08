@@ -80,11 +80,12 @@ function ExportNote() {
         finalFocus={() => !handingOff.current}
       >
         <DialogHeader>
-          <DialogTitle>Exporting is in the desktop app</DialogTitle>
+          <DialogTitle>Download Backstage free</DialogTitle>
           <DialogDescription>
-            This is a live demo in your browser, so nothing here is saved to
-            your computer. Download Backstage to export your work, record your
-            screen and keep your projects.
+            This demo runs in your browser, so nothing here is saved to your
+            computer. The app is free to download, with every feature, so you
+            can try it on your own projects. A license only removes the
+            watermark on export.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

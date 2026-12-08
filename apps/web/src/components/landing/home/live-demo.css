@@ -64,6 +64,26 @@
   white-space: nowrap;
 }
 
+/* While the demo runs: the free download in one line, the license in a
+   quieter one under it. */
+.bh-live-note-lead,
+.bh-live-note-more {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bh-live-note-lead {
+  line-height: 1.25;
+}
+
+.bh-live-note-more {
+  font-size: 0.86rem;
+  font-weight: 550;
+  line-height: 1.25;
+  opacity: 0.72;
+}
+
 .bh-live-chip {
   height: 36px;
   padding: 0 14px 0 12px;
@@ -76,6 +96,45 @@
 
 .bh-live-chip:hover {
   background: rgb(28 26 26 / 0.2);
+}
+
+/* The way to the real app: the one dark chip in the bar. */
+.bh-live-chip[data-look="ink"] {
+  background: var(--c-ink);
+  color: var(--cream);
+}
+
+.bh-live-chip[data-look="ink"]:hover {
+  background: color-mix(in oklab, var(--c-ink) 86%, var(--c-red));
+}
+
+/* When the bar runs short, the demo's own chips keep only their icons so the
+   download line keeps its room; their names stay as labels and tooltips. */
+@media (max-width: 1599px) {
+  .bh-live-chip[data-fold] {
+    width: 36px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .bh-live-chip[data-fold] span {
+    display: none;
+  }
+}
+
+/* A short bar keeps the download line only, its words allowed two lines. */
+@media (max-width: 1099px) {
+  .bh-live-note-more {
+    display: none;
+  }
+
+  .bh-live-note-lead {
+    display: -webkit-box;
+    font-size: 0.85rem;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 
 .bh-live-try:focus-visible,

@@ -16,7 +16,7 @@ const DESKTOP_ONLY_MODULES =
   /^(onnxruntime-web|parakeet\.js|@desert-ant-labs\/(core|uhm))(\/|$)/;
 const DESKTOP_ONLY_ID = "\0demo-desktop-only";
 const DESKTOP_ONLY_MESSAGE =
-  "Transcripts, silences and filler words run on your computer, so they need the desktop app. This is the browser demo.";
+  "Transcripts, silences and filler words run on your computer, so they need the desktop app, which is a free download. This is the browser demo.";
 // The model workers download their models before they reach the engines
 // above (the speech model is up to 1.2 GB), so in the demo they answer at
 // once instead.
