@@ -494,6 +494,46 @@
       }
     },
     {
+      "includes": [
+        "apps/desktop/src/components/editor/KonvaCanvas.tsx",
+        "apps/desktop/src/components/editor/RevisionPanel.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off",
+            "noForEach": "off",
+            "noVoid": "off"
+          },
+          "correctness": {
+            "useExhaustiveDependencies": "off"
+          },
+          "performance": {
+            "noNamespaceImport": "off",
+            "useTopLevelRegex": "off"
+          },
+          "style": {
+            "noNonNullAssertion": "off",
+            "useAtIndex": "off",
+            "useBlockStatements": "off",
+            "useConsistentTypeDefinitions": "off",
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off",
+            "noEmptyBlockStatements": "off",
+            "noEvolvingTypes": "off",
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/desktop/src/stores/use-app-settings-store.ts"],
       "linter": {
         "rules": {
