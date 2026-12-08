@@ -1,10 +1,10 @@
-// Hand-tuned small frames of the Backstage icon (8 Dec 2026).
+// Hand-tuned frames of the Backstage icon (8 Dec 2026).
 // At 48 px and under the 512 drawing is not scaled down. Each size gets its
 // own geometry on whole pixels: straight stem edges on the pixel grid, a dot
 // whose edges land on whole pixels, and a gap between stem and dot that is
 // at least one fully clear pixel wide everywhere.
 import sharp from "sharp";
-import { INK, PAPER, TILE_PATH } from "./art.mjs";
+import { FULL, INK, PAPER, pieces, TILE_PATH, tileScale } from "./art.mjs";
 
 // Per size, in pixels of that size. x0..x1 stem, y0..y1 stem height,
 // (cx, cy) dot centre, d dot diameter, g gap, rt top round, rb foot round.
@@ -21,7 +21,40 @@ export const FRAMES = {
   44: { x0: 11, x1: 20, y0: 9, y1: 35, cx: 25.5, cy: 26.5, d: 17, g: 2, rt: 4.5, rb: 3.5, smooth: true },
   48: { x0: 11, x1: 21, y0: 10, y1: 38, cx: 27, cy: 29, d: 18, g: 2.2, rt: 5, rb: 4, smooth: true },
 };
-export const FRAME_SIZES = Object.keys(FRAMES).map(Number);
+
+// 60 to 128 px keep the full cut from art.mjs, fillets and all, moved by less
+// than half a pixel: the straight stem edges and the four extremes of the dot
+// sit on whole pixels, so neither has a grey flank. In pixels of that size:
+// x0..x1 stem, y0..y1 stem height, (cx, cy) dot centre, d dot diameter.
+export const LARGE = {
+  60: { x0: 14, x1: 27, y0: 13, y1: 47, cx: 34.5, cy: 35.5, d: 23 },
+  64: { x0: 15, x1: 29, y0: 14, y1: 50, cx: 37, cy: 38, d: 24 },
+  72: { x0: 17, x1: 32, y0: 15, y1: 56, cx: 41.5, cy: 43.5, d: 27 },
+  80: { x0: 19, x1: 36, y0: 17, y1: 63, cx: 46, cy: 48, d: 30 },
+  96: { x0: 23, x1: 43, y0: 20, y1: 75, cx: 55, cy: 58, d: 36 },
+  128: { x0: 31, x1: 57, y0: 27, y1: 100, cx: 73, cy: 77, d: 48 },
+};
+export const FRAME_SIZES = [...Object.keys(FRAMES), ...Object.keys(LARGE)].map(Number);
+
+/** One large size as SVG: the tile from the 512 art, the mark in that size's own pixels. */
+function largeSvg(n) {
+  const s = LARGE[n];
+  const u = (tileScale(n) * n) / 512; // one unit of the 512 art, in pixels of this size
+  const p = {
+    ...s,
+    rd: s.d / 2,
+    rt: (s.x1 - s.x0) / 2,
+    gap: FULL.gap * u,
+    rb: FULL.rb * u,
+    f1: FULL.f1 * u,
+    f2: FULL.f2 * u,
+  };
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 512 512">` +
+    `<path fill="${INK}" d="${TILE_PATH}"/>` +
+    `<path fill="${PAPER}" transform="scale(${512 / n})" d="${pieces(p).d}"/></svg>`
+  );
+}
 
 const SS = 16; // samples per pixel side
 
@@ -93,6 +126,7 @@ const hex = (h) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
 
 /** RGBA pixels of the tiled icon at one hand-tuned size. */
 export async function frameRGBA(n) {
+  if (LARGE[n]) return sharp(Buffer.from(largeSvg(n))).ensureAlpha().raw().toBuffer();
   const tileSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 512 512"><path fill="#fff" d="${TILE_PATH}"/></svg>`;
   const tileA = await sharp(Buffer.from(tileSvg)).ensureAlpha().raw().toBuffer();
   const m = markAlpha(n);
@@ -109,6 +143,7 @@ export async function frameRGBA(n) {
 
 /** PNG of one hand-tuned size. */
 export async function framePNG(n) {
+  if (LARGE[n]) return sharp(Buffer.from(largeSvg(n))).png({ compressionLevel: 9 }).toBuffer();
   return sharp(await frameRGBA(n), { raw: { width: n, height: n, channels: 4 } })
     .png({ compressionLevel: 9 })
     .toBuffer();
