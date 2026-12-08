@@ -7,7 +7,11 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { formatDistanceToNow } from "date-fns";
 import { GitBranch, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/gallery/EmptyState";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { useAiProjectPreview } from "@/hooks/use-ai-project-preview";
+import type { AiProjectRecord } from "@/lib/ai-project-storage";
 import * as sounds from "@/lib/sounds";
 import { useAiProjectStore } from "@/stores/use-ai-project-store";
 
@@ -15,110 +19,219 @@ interface AiProjectsGalleryProps {
   onOpenProject: (id: string) => void;
 }
 
+/**
+ * A session with nothing generated yet: one frame that splits into two, the
+ * way a session branches, and what to do next. Drawn, not a stand-in image.
+ */
+function EmptySessionArt() {
+  return (
+    <div className="flex size-full flex-col items-center justify-center gap-2.5 bg-(--bs-option) text-muted-foreground">
+      <svg
+        aria-hidden="true"
+        className="h-12 w-auto"
+        fill="none"
+        viewBox="0 0 120 64"
+      >
+        <path
+          d="M40 32h14c6 0 6-17 12-17h8M54 32c6 0 6 17 12 17h8"
+          opacity="0.45"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeWidth="2.5"
+        />
+        <rect
+          fill="currentColor"
+          height="24"
+          opacity="0.5"
+          rx="6"
+          width="36"
+          x="4"
+          y="20"
+        />
+        <rect
+          fill="currentColor"
+          height="20"
+          opacity="0.3"
+          rx="5"
+          width="30"
+          x="76"
+          y="5"
+        />
+        <rect
+          fill="currentColor"
+          height="20"
+          opacity="0.3"
+          rx="5"
+          width="30"
+          x="76"
+          y="39"
+        />
+      </svg>
+      <span className="font-medium text-xs">No images yet</span>
+    </div>
+  );
+}
+
+function SessionCard({
+  project,
+  onOpen,
+  onDelete,
+}: {
+  project: AiProjectRecord;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const preview = useAiProjectPreview(project.id, project.updatedAt);
+  const generations = preview?.generations ?? 0;
+
+  return (
+    <div className="bs-session-card group relative">
+      <button
+        className="flex w-full cursor-pointer flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-colors hover:bg-(--bs-option) focus-visible:ring-2 focus-visible:ring-ring/50"
+        onClick={() => {
+          sounds.click();
+          onOpen();
+        }}
+        type="button"
+      >
+        <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-(--bs-option)">
+          {preview?.image ? (
+            <img
+              alt=""
+              className="bs-session-thumb size-full object-cover"
+              draggable={false}
+              src={preview.image}
+            />
+          ) : null}
+          {preview && !preview.image ? <EmptySessionArt /> : null}
+          {generations > 1 && (
+            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 font-medium text-[11px] text-white tabular-nums">
+              <GitBranch aria-hidden="true" className="size-3" />
+              {generations}
+            </span>
+          )}
+        </span>
+        <span className="block min-w-0 px-1 pb-0.5">
+          <span className="block truncate font-medium text-sm">
+            {project.name}
+          </span>
+          <span className="mt-0.5 block text-muted-foreground text-xs">
+            {formatDistanceToNow(project.updatedAt, { addSuffix: true })}
+          </span>
+        </span>
+      </button>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`More for ${project.name}`}
+          className={`${buttonVariants({ variant: "secondary", size: "icon-sm" })} absolute top-3.5 right-3.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100`}
+        >
+          <MoreHorizontal className="size-3.5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            className="text-destructive focus:text-destructive"
+            onClick={() => {
+              sounds.click();
+              onDelete();
+            }}
+          >
+            <Trash2 className="mr-2 size-3.5" />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
   const { projects, isLoaded, load, createProject, removeProject } =
     useAiProjectStore();
+  const [deleteTarget, setDeleteTarget] = useState<AiProjectRecord | null>(
+    null
+  );
 
   useEffect(() => {
-    if (!isLoaded) load();
+    if (!isLoaded) {
+      load();
+    }
   }, [isLoaded, load]);
 
   const handleNew = async () => {
-    sounds.click();
     const id = await createProject();
     onOpenProject(id);
   };
 
-  const handleDelete = async (id: string) => {
-    sounds.click();
-    await removeProject(id);
-  };
+  if (!isLoaded) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="bs-delayed-spinner size-5 rounded-full border-2 border-muted-foreground/40 border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (projects.length === 0) {
+    return (
+      <EmptyState
+        action={{
+          icon: <Plus className="size-4" />,
+          label: "New session",
+          onClick: handleNew,
+        }}
+        description="Generate an image, then branch it into versions and keep the ones you like."
+        icon={<GitBranch className="size-10" />}
+        title="No AI sessions yet"
+      />
+    );
+  }
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-border border-b px-4">
-        <div className="flex items-center gap-2">
-          <GitBranch className="size-4 text-muted-foreground" />
-          <span className="font-medium text-sm">AI Sessions</span>
-        </div>
-        <Button onClick={handleNew} size="sm" variant="default">
+    <div className="bs-under-header h-full overflow-y-auto px-5 pb-6">
+      <div className="flex items-center justify-between gap-3 pt-6 pb-3">
+        <h1 className="flex items-baseline gap-2 font-semibold text-lg">
+          AI sessions
+          <span className="font-normal text-muted-foreground text-sm tabular-nums">
+            {projects.length}
+          </span>
+        </h1>
+        <Button
+          onClick={() => {
+            sounds.click();
+            handleNew();
+          }}
+          size="sm"
+        >
           <Plus className="mr-1.5 size-3.5" />
-          New Session
+          New session
         </Button>
       </div>
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {isLoaded ? (
-          projects.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-4 py-16 text-muted-foreground">
-              <GitBranch className="size-12 opacity-20" />
-              <div className="text-center">
-                <p className="font-medium text-sm">No AI sessions yet</p>
-                <p className="mt-1 text-xs">
-                  Create a new session to start generating and branching images.
-                </p>
-              </div>
-              <Button onClick={handleNew} size="sm" variant="outline">
-                <Plus className="mr-1.5 size-3.5" />
-                Create first session
-              </Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {projects.map((project) => (
-                <div
-                  className="group relative cursor-pointer rounded-xl border-2 border-border bg-background p-3 transition-all hover:border-primary/40 hover:shadow-md"
-                  key={project.id}
-                  onClick={() => {
-                    sounds.click();
-                    onOpenProject(project.id);
-                  }}
-                >
-                  {/* Placeholder preview */}
-                  <div className="mb-2 flex aspect-video items-center justify-center rounded-lg bg-muted">
-                    <GitBranch className="size-8 text-muted-foreground/30" />
-                  </div>
-
-                  <p className="truncate font-medium text-sm">{project.name}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {formatDistanceToNow(project.updatedAt, {
-                      addSuffix: true,
-                    })}
-                  </p>
-
-                  {/* Actions */}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      className={`${buttonVariants({ variant: "ghost", size: "icon-sm" })} absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <MoreHorizontal className="size-3.5" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDelete(project.id);
-                        }}
-                      >
-                        <Trash2 className="mr-2 size-3.5" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              ))}
-            </div>
-          )
-        ) : (
-          <div className="flex h-32 items-center justify-center">
-            <div className="size-5 animate-spin rounded-full border-2 border-foreground border-t-transparent" />
-          </div>
-        )}
+      <div className="-mx-2 grid grid-cols-2 gap-x-1 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {projects.map((project) => (
+          <SessionCard
+            key={project.id}
+            onDelete={() => setDeleteTarget(project)}
+            onOpen={() => onOpenProject(project.id)}
+            project={project}
+          />
+        ))}
       </div>
+
+      <ConfirmDialog
+        confirmLabel="Delete"
+        description="The session and every image generated in it are deleted. This cannot be undone."
+        onConfirm={() => {
+          if (deleteTarget) {
+            removeProject(deleteTarget.id);
+          }
+          setDeleteTarget(null);
+        }}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        open={deleteTarget !== null}
+        title={`Delete "${deleteTarget?.name ?? ""}"?`}
+        tone="destructive-soft"
+      />
     </div>
   );
 }

@@ -141,7 +141,10 @@ export const useAiProjectStore = create<AiProjectStore>((set, get) => ({
     if (!(openProjectId && openGraph)) return;
     const updatedGraph: AiProjectGraph = { ...openGraph, activeNodeId: nodeId };
     await saveProjectGraph(openProjectId, updatedGraph);
-    set({ openGraph: updatedGraph });
+    // The session's card shows the open generation, so the list needs the
+    // new change time too.
+    const projects = await listAiProjects();
+    set({ openGraph: updatedGraph, projects });
   },
 
   loadNodeImages: async (nodeId) => {
