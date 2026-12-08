@@ -97,7 +97,13 @@ cpal = "=0.18.2"
 # (`system_fonts`), so the webview never shows its font permission prompt.
 # DirectWrite's system font collection, the one WebView2 resolves names in.
 # Already in Cargo.lock as 0.61.3 (tauri, wry); only these API features.
-windows = { version = "0.61", features = ["Win32_Graphics_DirectWrite"] }
+# Also the window icons at the display scale's sizes (`window_icon`).
+windows = { version = "0.61", features = [
+  "Win32_Graphics_DirectWrite",
+  "Win32_System_LibraryLoader",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 # The font picker on macOS and Linux (`system_fonts`): reads the family names
 # in the system font folders. MIT; no network, no build script.

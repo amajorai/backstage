@@ -27,6 +27,8 @@ mod logo_fetch;
 pub mod provider_http;
 #[cfg(debug_assertions)]
 mod webview_args;
+#[cfg(target_os = "windows")]
+mod window_icon;
 pub mod youtube_oauth;
 
 #[tauri::command]
@@ -135,6 +137,10 @@ pub fn run() {
             {
                 let main_window = app.get_webview_window("main").unwrap();
                 main_window.create_overlay_titlebar().unwrap();
+                // Taskbar, Alt-Tab and title bar icons at the exact sizes of
+                // the display scale, from the exe's icon (`window_icon`).
+                #[cfg(target_os = "windows")]
+                window_icon::apply(main_window.hwnd());
             }
 
             // Initialize Secure Storage
@@ -324,6 +330,14 @@ pub fn run() {
             studio::capture_settings::studio_capture_settings_set,
         ]))
         .on_window_event(|window, event| {
+            // The main window moved to a display with another scale: reload
+            // its icons at that scale's sizes.
+            #[cfg(target_os = "windows")]
+            if let tauri::WindowEvent::ScaleFactorChanged { .. } = event {
+                if window.label() == "main" {
+                    window_icon::apply(window.hwnd());
+                }
+            }
             // The main window is gone (closed, or its webview crashed and
             // the window was torn down): a recording or an export must not
             // go on without it.
