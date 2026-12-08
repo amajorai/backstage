@@ -18,7 +18,7 @@ import {
   type PolicyMode,
   setToolPolicy,
 } from "@/lib/agent-permissions";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 
 const CALLERS: { key: PolicyCallerKey; label: string; help: string }[] = [
   {
@@ -55,7 +55,7 @@ function PolicySelect({
   return (
     <Select
       onValueChange={(next) => {
-        sounds.click();
+        playClick();
         onChange(caller, policyClass, next as PolicyMode);
       }}
       value={value}

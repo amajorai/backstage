@@ -1,6 +1,6 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import type { CSSProperties } from "react";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import {
   ariaKeyShortcuts,
@@ -40,7 +40,7 @@ export const RecordButton = ({ className }: RecordButtonProps) => {
           )}
           disabled={live}
           onClick={() => {
-            sounds.click();
+            playClick();
             openRecorder();
           }}
           onMouseDown={(event) => event.stopPropagation()}

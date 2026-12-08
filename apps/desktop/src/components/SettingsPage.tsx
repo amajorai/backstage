@@ -51,11 +51,11 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { sileo } from "sileo";
 import { agentBrand, BrandLogo } from "@/components/brand-logo";
-import { AgentPolicySettings } from "@/components/settings/AgentPolicySettings";
+import { AgentPolicySettings } from "@/components/settings/agent-policy-settings";
 import { AiProvidersSettings } from "@/components/settings/ai-providers-settings";
-import { CaptureSettings } from "@/components/settings/CaptureSettings";
-import { LocalAiSettings } from "@/components/settings/LocalAiSettings";
-import { McpBridgeSettings } from "@/components/settings/McpBridgeSettings";
+import { CaptureSettings } from "@/components/settings/capture-settings";
+import { LocalAiSettings } from "@/components/settings/local-ai-settings";
+import { McpBridgeSettings } from "@/components/settings/mcp-bridge-settings";
 import {
   getSeasonDisplayEmoji,
   SEASONS,

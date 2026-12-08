@@ -29,7 +29,11 @@ import {
   PROOF_LABELS,
   type SnippetId,
 } from "@/lib/mcp-bridge-snippets";
-import * as sounds from "@/lib/sounds";
+import {
+  click as playClick,
+  dialogClose as playDialogClose,
+  dialogOpen as playDialogOpen,
+} from "@/lib/sounds";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
 const MASKED_TOKEN = "•".repeat(32);
@@ -94,7 +98,7 @@ function SnippetCard({ snippet, copiedKey, onCopy }: SnippetCardProps) {
       <div className="flex items-center gap-2">
         <Button
           onClick={() => {
-            sounds.click();
+            playClick();
             onCopy(snippet.id, false);
           }}
           size="xs"
@@ -109,7 +113,7 @@ function SnippetCard({ snippet, copiedKey, onCopy }: SnippetCardProps) {
         </Button>
         <Button
           onClick={() => {
-            sounds.click();
+            playClick();
             onCopy(snippet.id, true);
           }}
           size="xs"
@@ -306,7 +310,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
             <Button
               disabled={!portChanged && status?.state === "running"}
               onClick={() => {
-                sounds.click();
+                playClick();
                 handleApplyPort();
               }}
               size="sm"
@@ -335,7 +339,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
             <Button
               aria-label={revealedToken ? "Hide token" : "Show token"}
               onClick={() => {
-                sounds.click();
+                playClick();
                 handleToggleReveal();
               }}
               size="icon-sm"
@@ -350,7 +354,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
             <Button
               aria-label="Copy token"
               onClick={() => {
-                sounds.click();
+                playClick();
                 handleCopyToken();
               }}
               size="icon-sm"
@@ -364,7 +368,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
             </Button>
             <Button
               onClick={() => {
-                sounds.click();
+                playClick();
                 setRotateOpen(true);
               }}
               size="sm"
@@ -403,7 +407,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
 
       <Dialog
         onOpenChange={(open) => {
-          open ? sounds.dialogOpen() : sounds.dialogClose();
+          open ? playDialogOpen() : playDialogClose();
           setRotateOpen(open);
         }}
         open={rotateOpen}
@@ -420,7 +424,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
           <DialogFooter>
             <Button
               onClick={() => {
-                sounds.click();
+                playClick();
                 setRotateOpen(false);
               }}
               size="sm"
@@ -431,7 +435,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
             <Button
               disabled={isRotating}
               onClick={() => {
-                sounds.click();
+                playClick();
                 handleRotate();
               }}
               size="sm"

@@ -13,7 +13,7 @@ import { AgentPermissionPrompt } from "@/components/AgentPermissionPrompt";
 import { AutoRenameQueue } from "@/components/AutoRenameQueue";
 import { BackgroundRemovalQueue } from "@/components/BackgroundRemovalQueue";
 import { BottomToolbar } from "@/components/BottomToolbar";
-import { CommandPalette } from "@/components/CommandPalette";
+import { CommandPalette } from "@/components/command-palette";
 import { TabBar } from "@/components/editor/TabBar";
 import { Gallery } from "@/components/Gallery";
 import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";

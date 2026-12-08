@@ -17,7 +17,7 @@ import {
 import { ProjectsGroup } from "@/components/command-palette/projects-group";
 import { SystemGroup } from "@/components/command-palette/system-group";
 import { YoutubeGroup } from "@/components/command-palette/youtube-group";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { getYoutubeApiKey } from "@/lib/youtube-store";
 import {
   type AppTheme,
@@ -43,7 +43,7 @@ export function CommandPalette({
   useEffect(() => {
     getYoutubeApiKey()
       .then(setYoutubeApiKey)
-      .catch(() => {});
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -57,7 +57,9 @@ export function CommandPalette({
     return () => window.removeEventListener("keydown", handler, true);
   }, [open, onOpenChange]);
 
-  if (!open) return null;
+  if (!open) {
+    return null;
+  }
   return (
     <PaletteDialog
       actions={actions}
@@ -80,7 +82,7 @@ function PaletteDialog({
   const [search, setSearch] = useState("");
 
   const run: RunCommand = (fn) => {
-    sounds.click();
+    playClick();
     onClose();
     fn();
   };
@@ -93,13 +95,21 @@ function PaletteDialog({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[15vh]">
-      <div className="absolute inset-0 bg-black/50" onMouseDown={onClose} />
+      <button
+        aria-label="Close command palette"
+        className="absolute inset-0 cursor-default bg-black/50"
+        onMouseDown={onClose}
+        tabIndex={-1}
+        type="button"
+      />
       <div className="relative z-10 w-full max-w-[580px] overflow-hidden rounded-xl border border-border bg-popover shadow-2xl">
         <Command
           className="flex flex-col"
           filter={filterCommand}
           onKeyDown={(e) => {
-            if (e.key === "Escape") onClose();
+            if (e.key === "Escape") {
+              onClose();
+            }
           }}
         >
           <div className="flex items-center gap-3 border-border border-b px-4">
