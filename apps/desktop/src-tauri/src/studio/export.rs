@@ -878,9 +878,16 @@ fn push_all(args: &mut Vec<String>, items: &[&str]) {
 fn video_input_args(input: ExportVideoInput, fps: u32) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
     match input {
-        // A bare H.264 stream carries no times. The frame rate gives every
-        // frame its time, and `genpts` fills in the presentation times.
-        ExportVideoInput::H264 => push_all(&mut args, &["-fflags", "+genpts", "-f", "h264", "-framerate"]),
+        // A bare H.264 stream carries no times. `-framerate` tells the reader
+        // the rate, but with `-c:v copy` ffmpeg stops advancing the times
+        // after the frames it probed, and every later frame lands on one
+        // instant (150 frames in 1.67 s instead of 5 s). `-r` in front of
+        // the input stamps each frame by its count, so frame n is at n / fps.
+        ExportVideoInput::H264 => {
+            push_all(&mut args, &["-fflags", "+genpts", "-r"]);
+            args.push(fps.to_string());
+            push_all(&mut args, &["-f", "h264", "-framerate"]);
+        }
         ExportVideoInput::Mjpeg => push_all(&mut args, &["-f", "image2pipe", "-c:v", "mjpeg", "-framerate"]),
     }
     args.push(fps.to_string());
