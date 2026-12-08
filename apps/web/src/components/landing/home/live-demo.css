@@ -13,6 +13,9 @@
   gap: 10px;
   padding: 0 clamp(14px, 4.4vw, 64px);
   color: var(--c-ink);
+  /* The set stops growing on wide screens, so the bar's own width, not the
+     window's, decides how much its line and chips can show. */
+  container: bh-live-bar / inline-size;
 }
 
 /* Clip peeks over the top right corner of the set (see hero.css), so the
@@ -109,8 +112,9 @@
 }
 
 /* When the bar runs short, the demo's own chips keep only their icons so the
-   download line keeps its room; their names stay as labels and tooltips. */
-@media (max-width: 1599px) {
+   download line keeps its room; their names stay as labels and tooltips.
+   The line and all three named chips need about 910px. */
+@container bh-live-bar (max-width: 939px) {
   .bh-live-chip[data-fold] {
     width: 36px;
     justify-content: center;
@@ -122,8 +126,9 @@
   }
 }
 
-/* A short bar keeps the download line only, its words allowed two lines. */
-@media (max-width: 1099px) {
+/* A short bar keeps the download line only, its words allowed two lines.
+   With the chips folded, the line needs about 650px. */
+@container bh-live-bar (max-width: 679px) {
   .bh-live-note-more {
     display: none;
   }
