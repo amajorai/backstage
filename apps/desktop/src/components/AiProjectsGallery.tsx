@@ -7,10 +7,13 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { formatDistanceToNow } from "date-fns";
 import { GitBranch, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { useAiProjectPreview } from "@/hooks/use-ai-project-preview";
+import {
+  coverPosition,
+  useAiProjectPreview,
+} from "@/hooks/use-ai-project-preview";
 import type { AiProjectRecord } from "@/lib/ai-project-storage";
 import * as sounds from "@/lib/sounds";
 import { useAiProjectStore } from "@/stores/use-ai-project-store";
@@ -20,55 +23,51 @@ interface AiProjectsGalleryProps {
 }
 
 /**
- * A session with nothing generated yet: one frame that splits into two, the
- * way a session branches, and what to do next. Drawn, not a stand-in image.
+ * The cover of a session that has no saved image yet. It opens on its own
+ * stretch of the 2026 accent gradient, read from the session id, which drifts
+ * slowly, and shows the newest prompt written in it. A session without any
+ * prompt shows how it will branch and what to do next.
  */
-function EmptySessionArt() {
+function SessionCover({
+  projectId,
+  prompt,
+}: {
+  projectId: string;
+  prompt: string | null;
+}) {
   return (
-    <div className="flex size-full flex-col items-center justify-center gap-2.5 bg-(--bs-option) text-muted-foreground">
+    <span
+      className="bs-session-cover flex size-full flex-col justify-between p-3"
+      style={
+        { "--bs-cover-x": `${coverPosition(projectId)}%` } as CSSProperties
+      }
+    >
       <svg
         aria-hidden="true"
-        className="h-12 w-auto"
+        className="h-8 w-auto self-start opacity-75"
         fill="none"
         viewBox="0 0 120 64"
       >
         <path
           d="M40 32h14c6 0 6-17 12-17h8M54 32c6 0 6 17 12 17h8"
-          opacity="0.45"
           stroke="currentColor"
           strokeLinecap="round"
-          strokeWidth="2.5"
+          strokeWidth="5"
         />
-        <rect
-          fill="currentColor"
-          height="24"
-          opacity="0.5"
-          rx="6"
-          width="36"
-          x="4"
-          y="20"
-        />
-        <rect
-          fill="currentColor"
-          height="20"
-          opacity="0.3"
-          rx="5"
-          width="30"
-          x="76"
-          y="5"
-        />
-        <rect
-          fill="currentColor"
-          height="20"
-          opacity="0.3"
-          rx="5"
-          width="30"
-          x="76"
-          y="39"
-        />
+        <rect fill="currentColor" height="24" rx="6" width="36" x="4" y="20" />
+        <rect fill="currentColor" height="20" rx="5" width="30" x="76" y="5" />
+        <rect fill="currentColor" height="20" rx="5" width="30" x="76" y="39" />
       </svg>
-      <span className="font-medium text-xs">No images yet</span>
-    </div>
+      {prompt ? (
+        <span className="line-clamp-3 font-semibold text-sm leading-snug">
+          &ldquo;{prompt}&rdquo;
+        </span>
+      ) : (
+        <span className="font-semibold text-sm leading-snug">
+          Open it and write the first prompt
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -103,7 +102,9 @@ function SessionCard({
               src={preview.image}
             />
           ) : null}
-          {preview && !preview.image ? <EmptySessionArt /> : null}
+          {preview && !preview.image ? (
+            <SessionCover projectId={project.id} prompt={preview.prompt} />
+          ) : null}
           {generations > 1 && (
             <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 font-medium text-[11px] text-white tabular-nums">
               <GitBranch aria-hidden="true" className="size-3" />
