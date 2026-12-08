@@ -68,7 +68,7 @@ describe("settings tabs", () => {
     expect(isExperimentalSettingsTab("ai")).toBe(false);
   });
 
-  test("a tab that is not on offer falls back to the first one", () => {
+  test("a tab that is not on offer falls back to General", () => {
     expect(shownSettingsTab("agent-policy", true)).toBe("agent-policy");
     expect(shownSettingsTab("agent-policy", false)).toBe(DEFAULT_SETTINGS_TAB);
     expect(shownSettingsTab("privacy", false)).toBe("privacy");

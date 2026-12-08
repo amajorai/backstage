@@ -3,10 +3,10 @@
 // is unit-tested (`__tests__/settings-tabs.test.ts`).
 
 export const SETTINGS_TAB_IDS = [
-  "general",
-  "capture",
   "discovery",
+  "general",
   "ai",
+  "capture",
   "local-ai",
   "mcp-bridge",
   "agent-policy",
@@ -77,8 +77,8 @@ export const visibleSettingsTabs = (
   );
 
 /**
- * The tab to show for a wanted one: itself while it is on offer, else the
- * first tab. A remembered experimental tab falls back once the features are
+ * The tab to show for a wanted one: itself while it is on offer, else
+ * General. A remembered experimental tab falls back once the features are
  * switched off.
  */
 export const shownSettingsTab = (

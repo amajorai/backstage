@@ -83,8 +83,11 @@ const TAB_ICONS: Record<SettingsTabId, ReactNode> = {
 
 /** The list is three groups, told apart by a little space. */
 const TAB_GROUPS: { id: string; tabs: SettingsTabId[] }[] = [
-  { id: "app", tabs: ["general", "capture", "discovery"] },
-  { id: "ai", tabs: ["ai", "local-ai", "mcp-bridge", "agent-policy"] },
+  { id: "app", tabs: ["discovery", "general"] },
+  {
+    id: "ai",
+    tabs: ["ai", "capture", "local-ai", "mcp-bridge", "agent-policy"],
+  },
   { id: "data", tabs: ["storage", "privacy", "updates"] },
 ];
 
