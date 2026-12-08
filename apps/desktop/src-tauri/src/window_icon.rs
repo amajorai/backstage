@@ -5,8 +5,13 @@
 //! the title bar stretch one fixed size. The exe already embeds the whole
 //! `icon.ico` as resource 32512 (`tauri-build`), with every size from 16 to
 //! 256 px. This loads the small and the big icon at the exact pixel sizes
-//! Windows asks for at the window's current DPI and sets both, again whenever
-//! the window moves to a display with another scale.
+//! Windows draws them at for the window's current DPI and sets both, again
+//! whenever the window moves to a display with another scale.
+//!
+//! The big icon is sized for the taskbar, which draws it at 24 px per 100
+//! percent of scale (24, 30, 36 px at 100, 125, 150 percent), not at the
+//! 32 px `SM_CXICON` reports. Handing it 32 px made Windows shrink it, so the
+//! hand-fitted 24, 30 and 36 px frames of `icon.ico` were never shown.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -16,9 +21,12 @@ use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::WindowsAndMessaging::{
-    LoadImageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_DEFAULTCOLOR, SM_CXICON,
-    SM_CXSMICON, WM_SETICON,
+    LoadImageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_DEFAULTCOLOR, SM_CXSMICON,
+    WM_SETICON,
 };
+
+/// The taskbar's icon size at 100 percent scale (96 dpi), in pixels.
+const TASKBAR_ICON_AT_96_DPI: u32 = 24;
 
 /// The icon group `tauri-build` embeds `icons/icon.ico` under.
 const APP_ICON_RESOURCE: u16 = 32512;
@@ -54,15 +62,17 @@ fn icon_at(size: i32) -> Option<isize> {
     Some(raw)
 }
 
+/// The big icon's size in pixels at `dpi`: the taskbar's 24 px scaled and
+/// rounded to the nearest pixel (24 at 96 dpi, 30 at 120, 36 at 144).
+fn taskbar_icon_size(dpi: u32) -> i32 {
+    ((TASKBAR_ICON_AT_96_DPI * dpi + 48) / 96) as i32
+}
+
 /// The small and big icon sizes, in pixels, for a display at `dpi`.
 fn icon_sizes(dpi: u32) -> (i32, i32) {
     // SAFETY: reads system metrics only.
-    unsafe {
-        (
-            GetSystemMetricsForDpi(SM_CXSMICON, dpi),
-            GetSystemMetricsForDpi(SM_CXICON, dpi),
-        )
-    }
+    let small = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, dpi) };
+    (small, taskbar_icon_size(dpi))
 }
 
 /// Sets the small and big icon of the window from the exe's icon, at the
@@ -96,15 +106,23 @@ pub fn apply(hwnd: tauri::Result<HWND>) {
 
 #[cfg(test)]
 mod tests {
-    use super::icon_sizes;
+    use super::{icon_sizes, taskbar_icon_size};
 
     #[test]
     fn icon_sizes_follow_the_display_scale() {
-        // 96 dpi is 100 percent; small icons are 16 px and big ones 32 px there,
-        // and both grow with the scale.
-        let (small_100, big_100) = icon_sizes(96);
-        assert_eq!((small_100, big_100), (16, 32));
-        let (small_150, big_150) = icon_sizes(144);
-        assert_eq!((small_150, big_150), (24, 48));
+        // 96 dpi is 100 percent: small icons are 16 px, and the big icon is the
+        // taskbar's 24 px. Both grow with the scale.
+        assert_eq!(icon_sizes(96), (16, 24));
+        assert_eq!(icon_sizes(144), (24, 36));
+    }
+
+    #[test]
+    fn the_big_icon_is_the_taskbar_size_at_every_scale() {
+        // 100, 125, 150, 175 and 200 percent.
+        let sizes: Vec<i32> = [96, 120, 144, 168, 192]
+            .into_iter()
+            .map(taskbar_icon_size)
+            .collect();
+        assert_eq!(sizes, vec![24, 30, 36, 42, 48]);
     }
 }
