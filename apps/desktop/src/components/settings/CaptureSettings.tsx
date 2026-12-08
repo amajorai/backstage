@@ -1,4 +1,4 @@
-// Settings > General > Capture: the system-wide capture shortcuts and the
+// Settings > Capture: the system-wide capture shortcuts and the
 // screenshot options. Everything is saved in Rust (`studio_capture_settings_set`),
 // which registers the shortcuts again and reports any that failed.
 
@@ -114,7 +114,6 @@ export function CaptureSettings() {
 
   return (
     <div className="space-y-4">
-      <p className="pl-2 font-medium text-muted-foreground text-xs">Capture</p>
       {error ? (
         <p className="px-2 text-destructive text-sm" role="alert">
           {error}

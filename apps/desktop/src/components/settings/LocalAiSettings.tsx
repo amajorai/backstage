@@ -125,7 +125,7 @@ const ModelRow = ({ model, status, sizeLabel }: ModelRowProps) => {
 };
 
 /**
- * Settings > AI > Local AI: the models that run on this PC for the video
+ * Settings > Local AI: the models that run on this PC for the video
  * editor, their state, and the credits their licenses ask for.
  */
 export const LocalAiSettings = () => {
@@ -142,7 +142,6 @@ export const LocalAiSettings = () => {
   return (
     <Frame>
       <FrameHeader className="px-4 py-3">
-        <p className="font-medium text-sm">Local AI</p>
         <p className="flex items-start gap-1.5 text-muted-foreground text-xs">
           <ShieldCheck aria-hidden="true" className="mt-px size-3.5 shrink-0" />
           <span>
@@ -156,7 +155,7 @@ export const LocalAiSettings = () => {
         </p>
       </FrameHeader>
       <FramePanel className="px-4 py-3">
-        <ul className="flex flex-col divide-y divide-border">
+        <ul className="flex flex-col">
           {LOCAL_MODEL_ORDER.map((id) => (
             <ModelRow
               key={id}

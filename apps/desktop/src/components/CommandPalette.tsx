@@ -132,7 +132,7 @@ function PaletteDialog({
               heading="Theme"
             />
             <PaletteSeparator />
-            <SystemGroup actions={actions} run={run} />
+            <SystemGroup run={run} />
             <ProjectsGroup run={run} search={search} />
             {youtubeApiKey && (
               <YoutubeGroup apiKey={youtubeApiKey} run={run} search={search} />

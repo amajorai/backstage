@@ -18,6 +18,49 @@ export class DesktopOnlyError extends Error {
 
 const secrets = new Map<string, string>();
 
+// `agent_policy_get` and `agent_policy_set`: what agents may do without
+// asking. The demo keeps the choice for the visit, with the same defaults and
+// the same rule as the desktop app: a capture is never allowed unasked.
+type PolicyMode = "allow" | "ask" | "deny";
+const POLICY_CLASSES = ["read", "write", "destructive", "capture"] as const;
+const POLICY_CALLERS = ["external", "inApp"] as const;
+const POLICY_MODES: readonly string[] = ["allow", "ask", "deny"];
+const agentPolicy: Record<
+  (typeof POLICY_CALLERS)[number],
+  Record<(typeof POLICY_CLASSES)[number], PolicyMode>
+> = {
+  external: {
+    read: "allow",
+    write: "allow",
+    destructive: "ask",
+    capture: "ask",
+  },
+  inApp: {
+    read: "allow",
+    write: "allow",
+    destructive: "allow",
+    capture: "ask",
+  },
+};
+
+const setAgentPolicy = (wanted: unknown): void => {
+  if (!wanted || typeof wanted !== "object") {
+    return;
+  }
+  const patch = wanted as Record<string, Record<string, unknown> | undefined>;
+  for (const caller of POLICY_CALLERS) {
+    for (const policyClass of POLICY_CLASSES) {
+      const mode = patch[caller]?.[policyClass];
+      if (typeof mode === "string" && POLICY_MODES.includes(mode)) {
+        agentPolicy[caller][policyClass] =
+          policyClass === "capture" && mode === "allow"
+            ? "ask"
+            : (mode as PolicyMode);
+      }
+    }
+  }
+};
+
 const displays = [
   {
     id: "display-1",
@@ -115,6 +158,11 @@ export const appCommand = async (
     case "agent_permission_pending":
     case "studio_list_windows":
       return [];
+    case "agent_policy_set":
+      setAgentPolicy(record.policy);
+      return { schemaVersion: 1, ...structuredClone(agentPolicy) };
+    case "agent_policy_get":
+      return { schemaVersion: 1, ...structuredClone(agentPolicy) };
     case "get_embedding_stats":
       return { embedded: 0, failed: 0 };
     case "embedding_model_status":

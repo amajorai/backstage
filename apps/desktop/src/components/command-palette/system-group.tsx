@@ -13,7 +13,8 @@ import type { ReactNode } from "react";
 import { sileo } from "sileo";
 import { checkForUpdate, useUpdateStore } from "@/hooks/use-app-updater";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
-import type { PaletteActions, RunCommand } from "./palette-commands";
+import { openSettings } from "@/stores/use-settings-dialog-store";
+import type { RunCommand } from "./palette-commands";
 import {
   PaletteGroup,
   PaletteItem,
@@ -113,13 +114,7 @@ function SettingToggleItem({
 }
 
 /** Updates, setting switches, onboarding reset and backup shortcuts. */
-export function SystemGroup({
-  actions,
-  run,
-}: {
-  actions: PaletteActions;
-  run: RunCommand;
-}) {
+export function SystemGroup({ run }: { run: RunCommand }) {
   const checking = useUpdateStore((s) => s.checking);
   const setOnboardingCompleted = useAppSettingsStore(
     (s) => s.setOnboardingCompleted
@@ -168,7 +163,7 @@ export function SystemGroup({
           command={{
             ...link,
             suffix: <RowHint>Settings → Storage</RowHint>,
-            onSelect: () => run(() => actions.onPageChange("settings")),
+            onSelect: () => run(() => openSettings("storage")),
           }}
           key={link.value}
         />

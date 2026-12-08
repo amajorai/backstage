@@ -143,7 +143,9 @@ const restoreOne = (
     case "project":
       return restoreProject(descriptor.thumbnailId, context);
     case "page":
-      return isNonEmptyString(descriptor.page)
+      // Settings was a page tab up to 2.0.5 and is a dialog now: a tab
+      // written back then is not restored.
+      return isNonEmptyString(descriptor.page) && descriptor.page !== "settings"
         ? makePageTab(context.createId(), descriptor.page as PageId)
         : null;
     case "video":

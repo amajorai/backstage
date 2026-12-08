@@ -17,6 +17,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { TabBar } from "@/components/editor/TabBar";
 import { Gallery } from "@/components/Gallery";
 import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";
+import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { NewFolderDialog } from "@/components/shared/NewFolderDialog";
 import { Toaster } from "@/components/ui/sonner";
 import { VersionGateModal } from "@/components/VersionGateModal";
@@ -32,6 +33,7 @@ import {
 } from "@/components/workspace/Workspace";
 import { useAcpToolRunner } from "@/hooks/use-acp-tool-runner";
 import { useAppUpdater } from "@/hooks/use-app-updater";
+import { useDialogWindowDrag } from "@/hooks/use-dialog-window-drag";
 import { useMountedImageTabs } from "@/hooks/use-mounted-image-tabs";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
 import { useWindowBounds } from "@/hooks/use-window-bounds";
@@ -51,6 +53,7 @@ import {
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useNavigationStore } from "@/stores/use-navigation-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
+import { openSettings } from "@/stores/use-settings-dialog-store";
 import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
 import { toggleCaptureToolbar } from "@/studio/capture-bridge/capture-actions";
 import { StudioHost } from "@/studio/StudioHost";
@@ -99,9 +102,6 @@ const OnboardingPage = lazy(() =>
     default: m.OnboardingPage,
   }))
 );
-const SettingsPage = lazy(() =>
-  import("@/components/SettingsPage").then((m) => ({ default: m.SettingsPage }))
-);
 const TrashPage = lazy(() =>
   import("@/components/TrashPage").then((m) => ({ default: m.TrashPage }))
 );
@@ -137,6 +137,11 @@ function UpdateChecker() {
 
 function WindowBoundsManager() {
   useWindowBounds();
+  return null;
+}
+
+function DialogWindowDrag() {
+  useDialogWindowDrag();
   return null;
 }
 
@@ -296,6 +301,9 @@ export default function App() {
       setRemixTitle(null);
       setAiGenerateSource("gallery");
       openPageTab("ai-generate");
+    } else if (pendingPage === "settings") {
+      // Settings is a dialog, not a page: an agent's "go to settings" opens it.
+      openSettings();
     } else {
       openPageTab(pendingPage);
     }
@@ -418,6 +426,8 @@ export default function App() {
   const goToPage = (p: Page) => {
     if (p === "ai-generate") {
       handleOpenAiGenerateFromGallery();
+    } else if (p === "settings") {
+      openSettings();
     } else {
       openPageTab(p);
     }
@@ -487,7 +497,7 @@ export default function App() {
   };
 
   // What a page tab shows. Home is not here: the gallery has its own pane
-  // that never unmounts.
+  // that never unmounts. Settings is not here either: it is a dialog.
   const renderPage = (p: Page): ReactNode => {
     switch (p) {
       case "ai-generate":
@@ -500,7 +510,7 @@ export default function App() {
             onClose={handleCloseAiGenerate}
             onSaveAsImage={handleSaveAiImage}
             onSaveAsLayer={undefined}
-            onSettings={() => openPageTab("settings")}
+            onSettings={() => openSettings("ai")}
             remixSourceUrl={remixSourceUrl ?? undefined}
             remixTitle={remixTitle ?? undefined}
           />
@@ -514,7 +524,7 @@ export default function App() {
             {openAiProjectId ? (
               <AiProjectPage
                 onClose={() => setOpenAiProjectId(null)}
-                onSettings={() => openPageTab("settings")}
+                onSettings={() => openSettings("ai")}
                 projectId={openAiProjectId}
               />
             ) : (
@@ -529,7 +539,7 @@ export default function App() {
           <ExplorePage
             onClose={() => openPageTab("gallery")}
             onRemix={handleRemix}
-            onSettings={() => openPageTab("settings")}
+            onSettings={() => openSettings("discovery")}
           />
         );
       case "my-channel":
@@ -537,15 +547,13 @@ export default function App() {
           <MyChannelPage
             onClose={() => openPageTab("gallery")}
             onRemix={handleRemix}
-            onSettings={() => openPageTab("settings")}
+            onSettings={() => openSettings("discovery")}
           />
         );
       case "trash":
         return <TrashPage onClose={() => openPageTab("gallery")} />;
       case "archive":
         return <ArchivePage onClose={() => openPageTab("gallery")} />;
-      case "settings":
-        return <SettingsPage onClose={() => openPageTab("gallery")} />;
       default:
         return null;
     }
@@ -604,7 +612,7 @@ export default function App() {
                     onExportSelected={handleExportSelected}
                     onNewFolderClick={() => setNewFolderOpen(true)}
                     onNewProjectClick={() => setNewProjectOpen(true)}
-                    onSettingsClick={() => openPageTab("settings")}
+                    onSettingsClick={() => openSettings()}
                     onTrashClick={() => openPageTab("trash")}
                     onViewModeChange={setViewMode}
                     viewMode={viewMode}
@@ -614,7 +622,7 @@ export default function App() {
             </WorkspacePane>
 
             {/* Image editors: one per image tab, each stays mounted while
-              its tab is open; right panel for settings / AI */}
+              its tab is open; right panel for AI generate */}
             {imageTabs.map((tab) => {
               const thumbnail = thumbnails.find(
                 (t) => t.id === tab.thumbnailId
@@ -626,7 +634,6 @@ export default function App() {
                   onAiGenerate={handleOpenAiGenerate}
                   onClose={() => openPageTab("gallery")}
                   onExport={requestExportThumbnail}
-                  onRightPanelChange={setEditorRightPanel}
                   rightPanel={
                     editorRightPanel?.tabId === tab.id
                       ? editorRightPanel.kind
@@ -724,6 +731,7 @@ export default function App() {
             open={newFolderOpen}
             title="New Folder"
           />
+          <SettingsDialog />
           <CommandPalette
             onAddVideo={() => setShowExtractor(true)}
             onAiGenerate={handleOpenAiGenerateFromGallery}
@@ -744,6 +752,7 @@ export default function App() {
           <UpdateChecker />
           <VersionGateModal />
           <WindowBoundsManager />
+          <DialogWindowDrag />
           <AgentPermissionPrompt />
           <StudioHost />
         </div>

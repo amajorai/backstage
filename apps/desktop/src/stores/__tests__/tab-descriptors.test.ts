@@ -80,12 +80,28 @@ describe("describeTab and restoreTabs", () => {
         { kind: "project", thumbnailId: "" },
         { kind: "video", projectId: "x" },
         { kind: "video", projectId: "trashed", projectDir: "C:\\rec\\t" },
-        { kind: "page", page: "settings" },
+        { kind: "page", page: "trash" },
       ],
       context({ hasRecording: (id) => id !== "trashed" })
     );
     expect(restored.map(describeTab)).toEqual([
-      { kind: "page", page: "settings" },
+      { kind: "page", page: "trash" },
+    ]);
+  });
+
+  test("a Settings tab written by an older version is not restored", () => {
+    // Settings was a page tab up to 2.0.5; it is a dialog now.
+    const restored = restoreTabs(
+      [
+        { kind: "page", page: "gallery" },
+        { kind: "page", page: "settings" },
+        { kind: "page", page: "explore" },
+      ],
+      context()
+    );
+    expect(restored.map(describeTab)).toEqual([
+      { kind: "page", page: "gallery" },
+      { kind: "page", page: "explore" },
     ]);
   });
 

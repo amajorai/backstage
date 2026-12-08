@@ -17,7 +17,6 @@ import {
   SelectValue,
 } from "@repo/ui/select";
 import { Switch } from "@repo/ui/switch";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -37,12 +36,10 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
 import JSZip from "jszip";
 import {
-  ArrowLeft,
   Check,
   Download,
   ExternalLink,
   Loader2,
-  MessageSquareText,
   Monitor,
   Moon,
   Pencil,
@@ -54,6 +51,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { sileo } from "sileo";
 import { agentBrand, BrandLogo } from "@/components/brand-logo";
+import { AgentPolicySettings } from "@/components/settings/AgentPolicySettings";
 import { AiProvidersSettings } from "@/components/settings/ai-providers-settings";
 import { CaptureSettings } from "@/components/settings/CaptureSettings";
 import { LocalAiSettings } from "@/components/settings/LocalAiSettings";
@@ -90,7 +88,6 @@ import {
   getActiveEmbeddingModelVersion,
   getEmbeddingProviderStatus,
 } from "@/lib/embedding-provider";
-import { FEEDBACK_URL } from "@/lib/feedback";
 import { getHfToken, removeHfToken, setHfToken } from "@/lib/hf-store";
 import { POLAR_CONFIG } from "@/lib/polar-config";
 import {
@@ -101,6 +98,7 @@ import {
   getFailureReasons,
   resetFailedEmbeddings,
 } from "@/lib/semantic-search";
+import type { SettingsTabId } from "@/lib/settings-tabs";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { getOAuthCredentials } from "@/lib/youtube-oauth";
@@ -121,123 +119,45 @@ import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
 
-interface SettingsPageProps {
-  onClose: () => void;
+interface SettingsSectionProps {
+  tab: SettingsTabId;
+  /** True while a backup is written or read: Settings must stay open. */
+  onBusyChange: (busy: boolean) => void;
 }
 
-type SettingsTab =
-  | "general"
-  | "ai"
-  | "explore"
-  | "storage"
-  | "updates"
-  | "privacy";
-
-const TABS: { value: SettingsTab; label: string }[] = [
-  { value: "general", label: "General" },
-  { value: "ai", label: "AI" },
-  { value: "explore", label: "Discovery" },
-  { value: "storage", label: "Storage" },
-  { value: "updates", label: "Updates" },
-  { value: "privacy", label: "Privacy" },
-];
-
-export function SettingsPage({ onClose }: SettingsPageProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>("general");
-  const [isTransferring, setIsTransferring] = useState(false);
-
-  return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Content card */}
-      <div className="bs-stage" data-dialog-container="active">
-        <div className="bs-under-header min-h-0 flex-1 overflow-auto px-6 pt-10 pb-6">
-          <div className="mx-auto max-w-2xl">
-            {activeTab === "general" && <GeneralSettings />}
-            {activeTab === "ai" && <AiSettings />}
-            {activeTab === "explore" && <ExploreSettings />}
-            {activeTab === "storage" && (
-              <StorageSettings onTransferChange={setIsTransferring} />
-            )}
-            {activeTab === "updates" && <UpdateSettings />}
-            {activeTab === "privacy" && <PrivacySettings />}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom bar: three islands on the floor, like the gallery's. Sized by
-          its own width, not the window's: in a split pane the tabs tighten,
-          Feedback drops its label, and the tabs scroll last. */}
-      <div className="@container/settingsbar grid shrink-0 grid-cols-[minmax(2.75rem,1fr)_minmax(0,auto)_minmax(2.75rem,1fr)] items-center gap-2 px-3 pt-2 pb-3">
-        <div className="bs-island bs-island-pill flex size-11 items-center justify-center justify-self-start">
-          <Button
-            aria-label="Close settings"
-            className="rounded-full"
-            disabled={isTransferring}
-            onClick={() => {
-              sounds.click();
-              onClose();
-            }}
-            size="icon-sm"
-            title="Close settings"
-            type="button"
-            variant="ghost"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-        </div>
-        {/* Centered tabs */}
-        <div className="bs-island bs-island-pill flex h-11 min-w-0 items-center gap-0.5 justify-self-center overflow-x-auto px-1.5 [scrollbar-width:none]">
-          {TABS.map((tab) => (
-            <button
-              className={`h-8 shrink-0 rounded-full @max-[46rem]/settingsbar:px-2.5 px-3.5 text-sm transition-colors ${
-                activeTab === tab.value
-                  ? "bg-[var(--bs-glass-active)] font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              } disabled:pointer-events-none disabled:opacity-40`}
-              disabled={isTransferring}
-              key={tab.value}
-              onClick={() => {
-                sounds.click();
-                setActiveTab(tab.value);
-              }}
-              type="button"
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <div className="bs-island bs-island-pill flex h-11 items-center justify-self-end px-1.5">
-          {/* Feedback sits in the bar with a label: a floating bubble covered
-              the settings list and used the same icon as the Assistant. */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="Feedback"
-                className="shrink-0 gap-1.5 rounded-full text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  sounds.click();
-                  // The feedback board opens in the system browser: no
-                  // remote script runs inside the app window.
-                  openUrl(FEEDBACK_URL);
-                }}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                <MessageSquareText className="size-4" />
-                <span className="@max-[46rem]/settingsbar:hidden">
-                  Feedback
-                </span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              Report a bug or suggest a feature
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </div>
-    </div>
-  );
+/**
+ * What one tab of the Settings dialog shows. The dialog itself, with its tab
+ * list, is `settings/settings-dialog.tsx`.
+ */
+export function SettingsSection({ tab, onBusyChange }: SettingsSectionProps) {
+  switch (tab) {
+    case "general":
+      return <GeneralSettings />;
+    case "capture":
+      return <CaptureSettings />;
+    case "discovery":
+      return <ExploreSettings />;
+    case "ai":
+      return (
+        <AiSettingsGate>
+          <AiSettings />
+        </AiSettingsGate>
+      );
+    case "local-ai":
+      return <LocalAiSettings />;
+    case "mcp-bridge":
+      return <McpBridgeSettings />;
+    case "agent-policy":
+      return <AgentPolicySettings />;
+    case "storage":
+      return <StorageSettings onTransferChange={onBusyChange} />;
+    case "privacy":
+      return <PrivacySettings />;
+    case "updates":
+      return <UpdateSettings />;
+    default:
+      return null;
+  }
 }
 
 interface SettingRowProps {
@@ -250,17 +170,23 @@ interface SettingRowProps {
 
 function SettingRow({ title, description, children, icon }: SettingRowProps) {
   return (
-    <div className="flex items-center justify-between rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
-      {icon ? <div className="mr-3 shrink-0">{icon}</div> : null}
-      <div className="flex-1 pr-4">
-        <p className="font-medium text-sm">{title}</p>
-        {description && (
-          <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-            {description}
-          </p>
-        )}
+    // Label and control share a line while they fit; a wide control (two
+    // inputs and a button) moves under the text instead of squeezing it.
+    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-2.5">
+      <div className="flex min-w-[min(14rem,100%)] flex-1 items-center">
+        {icon ? <div className="mr-3 shrink-0">{icon}</div> : null}
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-sm">{title}</p>
+          {description && (
+            <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
+              {description}
+            </p>
+          )}
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
+      <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+        {children}
+      </div>
     </div>
   );
 }
@@ -343,7 +269,6 @@ function ExploreSettings() {
 
   return (
     <div className="space-y-6">
-      <h2 className="pl-2 font-semibold text-lg">Discovery</h2>
       <div className="space-y-4">
         <div className="mb-3 flex items-center justify-between pr-2 pl-2">
           <p className="font-medium text-muted-foreground text-xs">
@@ -602,10 +527,8 @@ function SoundsSettings() {
 function GeneralSettings() {
   return (
     <div className="space-y-6">
-      <h2 className="pl-2 font-semibold text-lg">General</h2>
       <AppearanceSettings />
       <SoundsSettings />
-      <CaptureSettings />
       <OnboardingSettings />
       <BillingSettings />
       <ExperimentalSettings />
@@ -839,7 +762,7 @@ function EmbeddingSettings() {
                 index
               </p>
               {failureReasons && failureReasons.length > 0 && (
-                <p className="break-all font-mono text-muted-foreground text-xs">
+                <p className="break-all text-muted-foreground text-xs">
                   {failureReasons[0].reason}
                 </p>
               )}
@@ -897,14 +820,13 @@ function EmbeddingSettings() {
   );
 }
 
-function AiSettings() {
-  const experimentalFeaturesEnabled = useAppSettingsStore(
-    (s) => s.experimentalFeaturesEnabled
-  );
+/**
+ * The AI tabs read the providers and keys; this loads them first and shows
+ * the tab once they are there.
+ */
+function AiSettingsGate({ children }: { children: React.ReactNode }) {
   const loadAiSettings = useAiSettingsStore((s) => s.load);
   const aiSettingsLoaded = useAiSettingsStore((s) => s.loaded);
-  // Gemini pre-processing for background removal runs on the Gemini key.
-  const hasGeminiKey = useAiSettingsStore((s) => s.keyed.google === true);
 
   useEffect(() => {
     loadAiSettings()
@@ -912,7 +834,9 @@ function AiSettings() {
         if (!useAiSettingsStore.getState().keyed.google) {
           const { bgRemovalGeminiEnabled, setBgRemovalGeminiEnabled } =
             useAppSettingsStore.getState();
-          if (bgRemovalGeminiEnabled) setBgRemovalGeminiEnabled(false);
+          if (bgRemovalGeminiEnabled) {
+            setBgRemovalGeminiEnabled(false);
+          }
         }
       })
       .catch(() => undefined);
@@ -925,16 +849,22 @@ function AiSettings() {
       </div>
     );
   }
+  return children;
+}
+
+function AiSettings() {
+  const experimentalFeaturesEnabled = useAppSettingsStore(
+    (s) => s.experimentalFeaturesEnabled
+  );
+  // Gemini pre-processing for background removal runs on the Gemini key.
+  const hasGeminiKey = useAiSettingsStore((s) => s.keyed.google === true);
 
   return (
     <div className="space-y-6">
-      <h2 className="pl-2 font-semibold text-lg">AI</h2>
       <AiProvidersSettings />
-      <LocalAiSettings />
       {experimentalFeaturesEnabled && <EmbeddingSettings />}
       <ProcessingSettings hasGeminiKey={hasGeminiKey} />
       {experimentalFeaturesEnabled && <AgentSettings />}
-      {experimentalFeaturesEnabled && <McpBridgeSettings />}
     </div>
   );
 }
@@ -1649,7 +1579,7 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
                       />
                     ))}
                   </div>
-                  <span className="font-mono text-muted-foreground text-xs">
+                  <span className="text-muted-foreground text-xs tabular-nums">
                     {bgRemovalGeminiColor}
                   </span>
                   <ColorPicker
@@ -2095,8 +2025,6 @@ function StorageSettings({
 
   return (
     <div className="space-y-6">
-      <h2 className="pl-2 font-semibold text-lg">Storage</h2>
-
       <div className="space-y-4">
         <p className="pl-2 font-medium text-muted-foreground text-xs">
           Backup &amp; Restore
@@ -2220,7 +2148,7 @@ function StorageSettings({
           Danger Zone
         </p>
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <div className="flex items-center justify-between rounded-xl bg-destructive/10 px-4 py-2.5">
             <div className="flex-1 pr-4">
               <p className="font-medium text-sm">Purge Revision History</p>
               <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
@@ -2242,7 +2170,7 @@ function StorageSettings({
               </Button>
             </div>
           </div>
-          <div className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <div className="flex items-center justify-between rounded-xl bg-destructive/10 px-4 py-2.5">
             <div className="flex-1 pr-4">
               <p className="font-medium text-sm">Delete Workspace</p>
               <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
@@ -2362,8 +2290,6 @@ function PrivacySettings() {
 
   return (
     <div className="space-y-6">
-      <h2 className="pl-2 font-semibold text-lg">Privacy</h2>
-
       <div className="space-y-4">
         <p className="pl-2 font-medium text-muted-foreground text-xs">Search</p>
         <div>
@@ -2563,8 +2489,6 @@ function UpdateSettings() {
 
   return (
     <div className="space-y-6">
-      <h2 className="pl-2 font-semibold text-lg">Updates</h2>
-
       <div className="space-y-4">
         <p className="pl-2 font-medium text-muted-foreground text-xs">
           Version
@@ -2987,7 +2911,7 @@ function AgentSettings() {
                 </p>
               </div>
               <textarea
-                className="w-full resize-none rounded-3xl border border-transparent bg-input/50 px-3 py-3 font-mono text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+                className="w-full resize-none rounded-3xl border border-transparent bg-input/50 px-3 py-3 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                 onChange={(e) => setFormEnvVars(e.target.value)}
                 placeholder={
                   "Other environment variables, one per line\nNAME=value"

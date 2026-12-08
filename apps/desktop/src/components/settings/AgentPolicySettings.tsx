@@ -60,7 +60,7 @@ function PolicySelect({
       }}
       value={value}
     >
-      <SelectTrigger className="w-28" size="sm">
+      <SelectTrigger className="w-28 shrink-0" size="sm">
         <SelectValue>{POLICY_MODE_LABELS[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
@@ -77,16 +77,26 @@ function PolicySelect({
 /** What agents may do without asking: one choice per caller and kind of tool. */
 export function AgentPolicySettings() {
   const [policy, setPolicy] = useState<AgentToolPolicy | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let disposed = false;
     getToolPolicy()
       .then((loaded) => {
-        if (!disposed) {
+        if (disposed) {
+          return;
+        }
+        if (loaded) {
           setPolicy(loaded);
+        } else {
+          setLoadError("Backstage gave no answer.");
         }
       })
-      .catch(() => undefined);
+      .catch((error) => {
+        if (!disposed) {
+          setLoadError(error instanceof Error ? error.message : String(error));
+        }
+      });
     return () => {
       disposed = true;
     };
@@ -114,8 +124,20 @@ export function AgentPolicySettings() {
     []
   );
 
+  if (loadError) {
+    return (
+      <p className="px-2 text-destructive text-sm" role="alert">
+        The permissions could not be read. {loadError}
+      </p>
+    );
+  }
+
   if (!policy) {
-    return null;
+    return (
+      <div className="py-8 text-center text-muted-foreground text-sm">
+        Loading…
+      </div>
+    );
   }
 
   return (

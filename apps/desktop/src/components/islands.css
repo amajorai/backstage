@@ -97,8 +97,31 @@
   backdrop-filter: none;
 }
 
+/* With a title, a body and buttons, only the body of a dialog scrolls when
+   the window is short. Not in a layer: it has to win over the dialog's own
+   grid. */
+[data-slot="dialog-content"]:has(> [data-slot="credenza-body"]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+[data-slot="dialog-content"] > [data-slot="credenza-body"] {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /* In the components layer, so a utility class on an element still wins. */
 @layer components {
+  /* A dialog is never taller than the window less the header row on both
+     sides: it stays clear of the window buttons, which float above the
+     backdrop, and what does not fit scrolls inside it. */
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    max-height: calc(100% - 2 * var(--bs-header-height));
+    overflow-y: auto;
+  }
+
   /* The page area, where the centre card used to be. No fill and no frame. */
   .bs-stage {
     position: relative;
@@ -206,6 +229,45 @@
   height: 0.375rem;
   margin-block: 0;
   background-color: transparent;
+}
+
+/* ---------- Settings dialog ---------- */
+
+/* A list of tabs on the sheet and the chosen section in a well beside it.
+   It is never taller than the window less the header on both sides, so it
+   stays clear of the window buttons, which float above the backdrop. */
+[data-slot="dialog-content"].bs-settings {
+  display: flex;
+  width: min(860px, calc(100vw - 1.5rem));
+  max-width: none;
+  height: min(600px, calc(100vh - 2 * var(--bs-header-height) - 0.5rem));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+/* A dialog opened from Settings (a confirm, a key form) has no backdrop of
+   its own, so Settings dims itself behind it. */
+[data-slot="dialog-content"].bs-settings::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--bs-scrim);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease;
+}
+
+[data-slot="dialog-content"].bs-settings[data-nested-dialog-open]::after {
+  opacity: 1;
+}
+
+/* The well is the app floor, so the rows in it look as they do on a page. */
+.bs-settings-pane {
+  margin: 0.5rem 0.5rem 0.5rem 0;
+  border-radius: calc(var(--bs-sheet-radius) - 0.5rem);
+  background-color: var(--bs-floor);
 }
 
 /* ---------- The header floats over the page ---------- */

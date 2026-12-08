@@ -6,6 +6,7 @@ import { EditorStoreProvider } from "@/stores/editor-store-context";
 import { peekEditorStore } from "@/stores/editor-store-registry";
 import type { Layer } from "@/stores/use-editor-store";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
+import { openSettings } from "@/stores/use-settings-dialog-store";
 import type { ProjectTabEntry } from "@/stores/use-tabs-store";
 
 const GeminiImagePage = lazy(() =>
@@ -16,13 +17,10 @@ const GeminiImagePage = lazy(() =>
 const ImageEditor = lazy(() =>
   import("@/components/ImageEditor").then((m) => ({ default: m.ImageEditor }))
 );
-const SettingsPage = lazy(() =>
-  import("@/components/SettingsPage").then((m) => ({ default: m.SettingsPage }))
-);
 
-/** The right panel of an image tab: settings or AI generate. */
+/** The right panel of an image tab: AI generate. */
 export interface EditorRightPanel {
-  kind: "settings" | "ai-generate";
+  kind: "ai-generate";
   /** The image tab that opened it; it shows in that tab's pane only. */
   tabId: string;
 }
@@ -47,7 +45,6 @@ interface ImageTabPaneProps {
   onAiGenerate: (tabId: string) => void;
   onClose: () => void;
   onExport: (thumbnail: ThumbnailItem, tabId: string) => void;
-  onRightPanelChange: (panel: EditorRightPanel | null) => void;
 }
 
 /** A generated image goes in as a new layer of the tab whose panel made it. */
@@ -63,7 +60,7 @@ const addGeneratedLayer = (tabId: string, dataUrl: string) => {
 
 /**
  * One image tab's pane: its own editor (with its own store, given to the
- * whole tree by the provider) and, when this tab opened one, the right panel.
+ * whole tree by the provider) and, when this tab opened it, the AI panel.
  * Two image tabs in a split are two of these side by side.
  */
 export function ImageTabPane({
@@ -75,12 +72,7 @@ export function ImageTabPane({
   onAiGenerate,
   onClose,
   onExport,
-  onRightPanelChange,
 }: ImageTabPaneProps) {
-  const toggleSettings = () =>
-    onRightPanelChange(
-      rightPanel === "settings" ? null : { kind: "settings", tabId: tab.id }
-    );
   return (
     <WorkspacePane tabId={tab.id}>
       <EditorStoreProvider tabId={tab.id}>
@@ -94,7 +86,7 @@ export function ImageTabPane({
                 onAiGenerate={() => onAiGenerate(tab.id)}
                 onClose={onClose}
                 onExport={() => onExport(thumbnail, tab.id)}
-                onOpenSettings={toggleSettings}
+                onOpenSettings={() => openSettings()}
                 snapshot={tab.snapshot}
                 tabId={tab.id}
                 thumbnail={thumbnail}
@@ -111,25 +103,19 @@ export function ImageTabPane({
               side="right"
             >
               <Suspense fallback={<PageFallback bare />}>
-                {rightPanel === "settings" ? (
-                  <SettingsPage onClose={() => onRightPanelChange(null)} />
-                ) : (
-                  <div className="flex h-full flex-col overflow-hidden">
-                    <GeminiImagePage
-                      canvasHeight={ai.canvasHeight}
-                      canvasWidth={ai.canvasWidth}
-                      editorLayers={ai.editorLayers}
-                      onClose={ai.onClose}
-                      onSaveAsImage={ai.onSaveAsImage}
-                      onSaveAsLayer={(dataUrl) =>
-                        addGeneratedLayer(tab.id, dataUrl)
-                      }
-                      onSettings={() =>
-                        onRightPanelChange({ kind: "settings", tabId: tab.id })
-                      }
-                    />
-                  </div>
-                )}
+                <div className="flex h-full flex-col overflow-hidden">
+                  <GeminiImagePage
+                    canvasHeight={ai.canvasHeight}
+                    canvasWidth={ai.canvasWidth}
+                    editorLayers={ai.editorLayers}
+                    onClose={ai.onClose}
+                    onSaveAsImage={ai.onSaveAsImage}
+                    onSaveAsLayer={(dataUrl) =>
+                      addGeneratedLayer(tab.id, dataUrl)
+                    }
+                    onSettings={() => openSettings("ai")}
+                  />
+                </div>
               </Suspense>
             </ResizablePanel>
           )}

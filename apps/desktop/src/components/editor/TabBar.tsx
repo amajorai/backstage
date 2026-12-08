@@ -133,6 +133,7 @@ const ADDABLE_PAGES: PageId[] = [
   "explore",
   "archive",
   "trash",
+  // Not a tab: it opens the Settings dialog.
   "settings",
 ];
 

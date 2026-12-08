@@ -41,6 +41,7 @@ import {
 } from "@/stores/tab-splits";
 import type { EditorSnapshot } from "@/stores/use-editor-store";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
+import { openSettings } from "@/stores/use-settings-dialog-store";
 
 const TABS_STORE_NAME = "settings.json";
 const PERSISTED_TABS_KEY = "persisted_open_tabs";
@@ -289,6 +290,13 @@ export const useTabsStore = create<TabsState>()((set, get) => {
 
     openPageTab: (page: PageId) => {
       const { tabs } = get();
+
+      // Settings is a dialog over the window, never a tab: whatever asks
+      // for the old page gets the dialog, and the tab on screen stays.
+      if (page === "settings") {
+        openSettings();
+        return get().activeTabId ?? "";
+      }
 
       // Focus an existing page tab rather than opening a duplicate.
       const existing = tabs.find((t) => t.kind === "page" && t.page === page);

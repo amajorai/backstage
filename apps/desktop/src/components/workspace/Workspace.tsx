@@ -53,7 +53,6 @@ export const useWorkspaceLayout = (): WorkspaceLayout =>
  * for the header inside its own scroll area (see islands.css).
  */
 export const UNDER_HEADER_PAGES: ReadonlySet<string> = new Set([
-  "settings",
   "trash",
   "archive",
   "ai-projects",

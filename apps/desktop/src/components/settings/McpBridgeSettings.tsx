@@ -11,7 +11,6 @@ import { Input } from "@repo/ui/input";
 import { Check, Copy, Eye, EyeOff, KeyRound, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
-import { AgentPolicySettings } from "@/components/settings/AgentPolicySettings";
 import {
   type BridgeStatus,
   describeBridgeStatus,
@@ -86,7 +85,7 @@ function SnippetCard({ snippet, copiedKey, onCopy }: SnippetCardProps) {
           {PROOF_LABELS[snippet.proof]}
         </Badge>
       </header>
-      <pre className="overflow-x-auto rounded-md bg-background/60 px-3 py-2 font-mono text-xs">
+      <pre className="overflow-x-auto rounded-md bg-background/60 px-3 py-2 font-sans text-xs">
         {snippet.code}
       </pre>
       <p className="text-muted-foreground text-xs leading-snug">
@@ -277,13 +276,6 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
 
   return (
     <section className="space-y-4">
-      <div className="mb-3 flex items-center justify-between pr-2 pl-2">
-        <h3 className="font-medium text-muted-foreground text-xs">
-          Agent bridge (MCP)
-        </h3>
-        <Badge variant="destructive">Experimental</Badge>
-      </div>
-
       <div className="space-y-2">
         <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
           <div className="flex-1 pr-4">
@@ -335,7 +327,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
         <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
           <div className="min-w-0 flex-1 pr-4">
             <p className="font-medium text-sm">Access token</p>
-            <p className="mt-0.5 truncate font-mono text-muted-foreground text-xs">
+            <p className="mt-0.5 truncate text-muted-foreground text-xs">
               {revealedToken ?? MASKED_TOKEN}
             </p>
           </div>
@@ -394,8 +386,6 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
           </p>
         )}
       </div>
-
-      <AgentPolicySettings />
 
       <div className="space-y-2">
         <h3 className="pl-2 font-medium text-muted-foreground text-xs">
