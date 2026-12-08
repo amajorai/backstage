@@ -8,3 +8,11 @@
 !ifndef MUI_UNICON
   !define MUI_UNICON "${__FILEDIR__}\..\icons\icon.ico"
 !endif
+
+; Windows keeps icons in its shell icon cache by file path, so after an
+; upgrade Explorer can go on drawing the old uninstall.exe icon at 36 and
+; 48 px. SHChangeNotify(SHCNE_ASSOCCHANGED) tells the shell to refresh its
+; icons, the same call installers make after they change file icons.
+!macro NSIS_HOOK_POSTINSTALL
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x0000, p 0, p 0)'
+!macroend
