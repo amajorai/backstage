@@ -13,11 +13,18 @@ use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::OnceLock;
+use std::time::Duration;
+use tauri::Manager;
 
 /// Test hook for update rehearsals: one endpoint URL instead of the default.
 pub const ENDPOINT_ENV: &str = "BACKSTAGE_UPDATE_ENDPOINT";
-/// The only place the override may point to: our own GitHub releases.
-const ENDPOINT_PREFIX: &str = "https://github.com/amajorai/backstage/releases/";
+/// The only place the override may point to: the update list of one stable
+/// release of ours, `<prefix><major>.<minor>.<patch>/latest.json`. Not a
+/// beta, not the "latest" alias, not any other file.
+const ENDPOINT_PREFIX: &str = "https://github.com/amajorai/backstage/releases/download/v";
+const ENDPOINT_FILE: &str = "/latest.json";
+/// How long a close of the main window may stay held (see `guard_close`).
+const CLOSE_FALLBACK: Duration = Duration::from_secs(30);
 
 /// How this copy of Backstage was installed, as far as an update cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,9 +167,39 @@ pub fn install_kind() -> InstallKind {
 
 /// Whether `value` may replace the updater endpoints.
 pub fn allowed_endpoint(value: &str) -> bool {
-    value.starts_with(ENDPOINT_PREFIX)
-        && !value.contains(char::is_whitespace)
-        && tauri::Url::parse(value).is_ok_and(|url| url.as_str().starts_with(ENDPOINT_PREFIX))
+    let version = value
+        .strip_prefix(ENDPOINT_PREFIX)
+        .and_then(|rest| rest.strip_suffix(ENDPOINT_FILE));
+    let Some(version) = version else {
+        return false;
+    };
+    let parts: Vec<&str> = version.split('.').collect();
+    let stable = parts.len() == 3
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()));
+    // The parsed URL must be the same text: no normalising trick may change
+    // where it points.
+    stable && tauri::Url::parse(value).is_ok_and(|url| url.as_str() == value)
+}
+
+/// The update flow holds a close of the main window while it installs on
+/// the way out (the JS `onCloseRequested` listener, there only while an
+/// update waits). If the webview hangs, that close would never end, so the
+/// window is destroyed from here after `CLOSE_FALLBACK`. A close that is
+/// not held has ended long before and this finds no window.
+pub fn guard_close<R: tauri::Runtime>(window: &tauri::Window<R>) {
+    if window.label() != "main" {
+        return;
+    }
+    let app = window.app_handle().clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(CLOSE_FALLBACK);
+        if let Some(main) = app.get_webview_window("main") {
+            eprintln!("[updater] the main window did not close in time; closing it");
+            let _ = main.destroy();
+        }
+    });
 }
 
 /// Writes the install mode and, when given, the one endpoint into the
@@ -194,7 +231,9 @@ pub fn configure<R: tauri::Runtime>(context: &mut tauri::Context<R>) {
             Some(value)
         }
         Ok(_) => {
-            eprintln!("[updater] {ENDPOINT_ENV} ignored: only {ENDPOINT_PREFIX} URLs are allowed");
+            eprintln!(
+                "[updater] {ENDPOINT_ENV} ignored: only {ENDPOINT_PREFIX}<x.y.z>{ENDPOINT_FILE} is allowed"
+            );
             None
         }
         Err(_) => None,
@@ -309,11 +348,21 @@ mod tests {
 
     #[test]
     fn endpoint_override_accepts_only_our_releases() {
-        assert!(allowed_endpoint(
-            "https://github.com/amajorai/backstage/releases/download/v2.0.9/latest.json"
-        ));
+        for good in [
+            "https://github.com/amajorai/backstage/releases/download/v2.0.9/latest.json",
+            "https://github.com/amajorai/backstage/releases/download/v10.20.30/latest.json",
+        ] {
+            assert!(allowed_endpoint(good), "{good}");
+        }
         for bad in [
             "",
+            "https://github.com/amajorai/backstage/releases/latest/download/latest.json",
+            "https://github.com/amajorai/backstage/releases/download/v2.1.0-beta.1/latest.json",
+            "https://github.com/amajorai/backstage/releases/download/v2.0/latest.json",
+            "https://github.com/amajorai/backstage/releases/download/v2.0.9/other.json",
+            "https://github.com/amajorai/backstage/releases/download/v2.0.9/latest.json?x=1",
+            "https://github.com/amajorai/backstage/releases/download/v2..9/latest.json",
+            "https://github.com/amajorai/backstage/releases/download/v2.0.9/../v1.0.0/latest.json",
             "http://github.com/amajorai/backstage/releases/latest.json",
             "https://github.com/amajorai/backstage/issues/1",
             "https://github.com/amajorai/backstage-fork/releases/x.json",

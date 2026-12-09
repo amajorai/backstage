@@ -82,6 +82,7 @@ export const installUpdaterTest = async (): Promise<void> => {
   mock.module("@/lib/updates/unsaved-work", () => ({
     hasUnsavedWork: () => app.unsaved,
     recordingInProgress: () => false,
+    busyWith: () => null,
     saveAllUnsaved: () => {
       if (app.saveOk) {
         app.unsaved = false;

@@ -1,10 +1,12 @@
 // Unsaved work before an update restarts the app. "Unsaved" is the same
 // check as the dot on a tab (`isTabDirty` compares the live history index with
-// the saved one), plus a recording that is still running. Saving goes
-// through each image editor's own save (`handleSave`), registered here while
-// the editor is mounted, so a restart saves exactly like Ctrl+S does.
+// the saved one), plus a recording or another job (`running-jobs`) that is
+// still running. Saving goes through each image editor's own save
+// (`handleSave`), registered here once the editor has loaded its project, so
+// a restart saves exactly like Ctrl+S does.
 
 import { useEffect } from "react";
+import { runningJob } from "@/lib/updates/running-jobs";
 import { useLiveHistoryIndexes } from "@/stores/editor-store-registry";
 import {
   isTabDirty,
@@ -33,10 +35,18 @@ export const registerProjectSaver = (
 
 /**
  * Registers an image editor's own save (true when saved) while it is
- * mounted, so a restart to update saves the tab exactly like Ctrl+S.
+ * mounted, so a restart to update saves the tab exactly like Ctrl+S. Pass
+ * null while the editor still loads: its save would write what it holds
+ * before the project arrived.
  */
-export const useProjectSaver = (tabId: string, save: ProjectSaver): void => {
-  useEffect(() => registerProjectSaver(tabId, save), [tabId, save]);
+export const useProjectSaver = (
+  tabId: string,
+  save: ProjectSaver | null
+): void => {
+  useEffect(
+    () => (save ? registerProjectSaver(tabId, save) : undefined),
+    [tabId, save]
+  );
 };
 
 /** Image tabs with changes that are not saved, as the tab strip marks them. */
@@ -61,9 +71,17 @@ const ACTIVE_RECORDING = new Set([
 export const recordingInProgress = (): boolean =>
   ACTIVE_RECORDING.has(recorderStore.getState().phase);
 
+/**
+ * What must finish before a restart, as the user would name it: a
+ * recording or another running job (an export, an AI generation). Saving
+ * cannot help with these; the user waits for them.
+ */
+export const busyWith = (): string | null =>
+  recordingInProgress() ? "A recording" : runningJob();
+
 /** Anything a restart or quit could lose. */
 export const hasUnsavedWork = (): boolean =>
-  recordingInProgress() || dirtyProjectTabs().length > 0;
+  busyWith() !== null || dirtyProjectTabs().length > 0;
 
 const SAVER_WAIT_MS = 10_000;
 const SAVER_POLL_MS = 100;
@@ -89,15 +107,7 @@ const saverFor = async (tabId: string): Promise<ProjectSaver | null> => {
   return null;
 };
 
-/**
- * Saves every dirty image tab, one after the other. True only when all of
- * them are saved afterwards; a running recording is never saved for the
- * user, so it always means false.
- */
-export const saveAllUnsaved = async (): Promise<boolean> => {
-  if (recordingInProgress()) {
-    return false;
-  }
+const saveEach = async (): Promise<boolean> => {
   for (const tab of dirtyProjectTabs()) {
     const save = await saverFor(tab.id);
     if (!(save && (await save().catch(() => false)))) {
@@ -105,4 +115,23 @@ export const saveAllUnsaved = async (): Promise<boolean> => {
     }
   }
   return dirtyProjectTabs().length === 0;
+};
+
+/**
+ * Saves every dirty image tab, one after the other. True only when all of
+ * them are saved afterwards; a recording or a running job is never ended
+ * for the user, so it always means false. When it stops early, the tab the
+ * user was on comes back to the front.
+ */
+export const saveAllUnsaved = async (): Promise<boolean> => {
+  if (busyWith() !== null) {
+    return false;
+  }
+  const tabs = useTabsStore.getState();
+  const original = tabs.activeTabId;
+  const saved = await saveEach();
+  if (!saved && original && useTabsStore.getState().activeTabId !== original) {
+    tabs.setActiveTab(original);
+  }
+  return saved;
 };

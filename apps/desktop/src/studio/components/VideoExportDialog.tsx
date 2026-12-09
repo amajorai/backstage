@@ -16,6 +16,7 @@ import { ExportWatermarkNote } from "@/components/export-watermark-note";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 import { cn } from "@/lib/utils";
 import { useWatermarkRequired } from "@/lib/watermark-entitlement";
 import { useLicenseStore } from "@/stores/use-license-store";
@@ -125,6 +126,7 @@ export const VideoExportDialog = ({
   );
 
   const running = phase.kind === "running";
+  useRunningJob(running, "A video export");
 
   const start = async (): Promise<void> => {
     const closeSaveDialog = claimSaveDialog();

@@ -98,6 +98,7 @@ import {
 import type { SettingsTabId } from "@/lib/settings-tabs";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 import { getOAuthCredentials } from "@/lib/youtube-oauth";
 import {
   getYoutubeApiKey,
@@ -1625,6 +1626,11 @@ function StorageSettings({
   const [regenerating, setRegenerating] = useState(false);
   const [regenerateProgress, setRegenerateProgress] = useState("");
   const [isWiping, setIsWiping] = useState(false);
+  useRunningJob(exporting, "A backup export");
+  useRunningJob(importing, "A backup import");
+  useRunningJob(regenerating, "A preview rebuild");
+  useRunningJob(isPurging, "A storage cleanup");
+  useRunningJob(isWiping, "Deleting all data");
 
   useEffect(() => {
     onTransferChange(exporting || importing);

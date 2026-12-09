@@ -60,6 +60,7 @@ import {
   saveRecovery,
 } from "@/lib/revision-storage";
 import * as sounds from "@/lib/sounds";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 import { useProjectSaver } from "@/lib/updates/unsaved-work";
 import {
   useEditorStore,
@@ -246,7 +247,7 @@ export function ImageEditor({
   const loadFullImageForId = useGalleryStore((s) => s.loadFullImageForId);
   const loadLayerDataForId = useGalleryStore((s) => s.loadLayerDataForId);
 
-  const [, setIsLoadingEditor] = useState(true);
+  const [isLoadingEditor, setIsLoadingEditor] = useState(true);
 
   // Dismiss any active loading toasts when this editor unmounts entirely
   useEffect(() => {
@@ -1199,50 +1200,62 @@ export function ImageEditor({
     [activeLayerId, layers, addImageLayer, editorStore]
   );
 
-  const handleSave = useCallback(async (): Promise<boolean> => {
-    if (!exportRef.current || isSaving) {
-      return false;
-    }
-    setIsSaving(true);
-    try {
-      const previewDataUrl = exportRef.current();
-      const pages = editorStore.getState().pages;
-      const savedId = await saveProject(
-        projectId,
-        projectName,
-        previewDataUrl,
-        layers as unknown as GalleryLayer[],
-        canvasSize.width,
-        canvasSize.height,
-        { pages }
-      );
-      sileo.success({ title: "Project saved" });
-      const newHistoryIndex = editorStore.getState().historyIndex;
-      setSavedHistoryIndex(newHistoryIndex);
-      useTabsStore.getState().markTabSaved(tabId, newHistoryIndex);
-      await createRevision(savedId, pages);
-      if (savedId) await deleteRecovery(savedId);
-      return true;
-    } catch (error) {
-      console.error("Save failed:", error);
-      sileo.error({ title: "Failed to save" });
-      return false;
-    } finally {
-      setIsSaving(false);
-    }
-  }, [
-    saveProject,
-    projectId,
-    projectName,
-    layers,
-    canvasSize,
-    isSaving,
-    createRevision,
-    editorStore,
-    tabId,
-  ]);
+  // `notifyFailure` off for the save before an update restart: the update
+  // flow says "Not restarted" itself, one message instead of two.
+  const saveNow = useCallback(
+    async (notifyFailure: boolean): Promise<boolean> => {
+      if (!exportRef.current || isSaving) {
+        return false;
+      }
+      setIsSaving(true);
+      try {
+        const previewDataUrl = exportRef.current();
+        const pages = editorStore.getState().pages;
+        const savedId = await saveProject(
+          projectId,
+          projectName,
+          previewDataUrl,
+          layers as unknown as GalleryLayer[],
+          canvasSize.width,
+          canvasSize.height,
+          { pages }
+        );
+        sileo.success({ title: "Project saved" });
+        const newHistoryIndex = editorStore.getState().historyIndex;
+        setSavedHistoryIndex(newHistoryIndex);
+        useTabsStore.getState().markTabSaved(tabId, newHistoryIndex);
+        await createRevision(savedId, pages);
+        if (savedId) await deleteRecovery(savedId);
+        return true;
+      } catch (error) {
+        console.error("Save failed:", error);
+        if (notifyFailure) {
+          sileo.error({ title: "Failed to save" });
+        }
+        return false;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [
+      saveProject,
+      projectId,
+      projectName,
+      layers,
+      canvasSize,
+      isSaving,
+      createRevision,
+      editorStore,
+      tabId,
+    ]
+  );
 
-  useProjectSaver(tabId, handleSave);
+  const handleSave = useCallback(() => saveNow(true), [saveNow]);
+  const saveForUpdate = useCallback(() => saveNow(false), [saveNow]);
+  // Only once the project is loaded: before that this editor holds an
+  // empty canvas, and saving it would write that over the project.
+  useProjectSaver(tabId, isLoadingEditor ? null : saveForUpdate);
+  useRunningJob(isProcessing, "An AI edit");
 
   const handleSaveAsNew = useCallback(async () => {
     if (!exportRef.current) {

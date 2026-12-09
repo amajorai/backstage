@@ -338,6 +338,11 @@ pub fn run() {
             studio::capture_settings::studio_capture_settings_set,
         ]))
         .on_window_event(|window, event| {
+            // A close of the main window that the update flow holds must
+            // still end, also when the webview hangs.
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                update_install::guard_close(window);
+            }
             // The main window moved to a display with another scale: reload
             // its icons at that scale's sizes.
             #[cfg(target_os = "windows")]

@@ -37,6 +37,7 @@ import type {
   CarouselGeneratorConfig,
 } from "@/lib/ai-providers/carousel";
 import * as sounds from "@/lib/sounds";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 
 const TONE_PRESETS = [
   "Professional",
@@ -88,6 +89,7 @@ export function CarouselGeneratorDialog({
   const [contentStyles, setContentStyles] = useState<string[]>([]);
   const [customInstructions, setCustomInstructions] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  useRunningJob(isGenerating, "A carousel generation");
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const availableTonePresets = TONE_PRESETS.filter((t) => !tones.includes(t));

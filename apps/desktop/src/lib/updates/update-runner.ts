@@ -22,6 +22,12 @@ import { useUpdateStore } from "@/lib/updates/update-store";
 export const PROMPT_MS = 20_000;
 /** At most this long for the steps before an install on quit. */
 export const QUIT_PREPARE_MS = 3000;
+/**
+ * At most this long for the saves before a restart the user asked for. A
+ * stuck save then fails the install, which brings back the Restart button,
+ * instead of leaving "Restarting" on screen for good.
+ */
+export const RESTART_PREPARE_MS = 30_000;
 
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let promptTimer: ReturnType<typeof setTimeout> | null = null;
@@ -111,10 +117,13 @@ const install = async (version: string, reason: InstallReason) => {
     if (!update) {
       throw new Error("No downloaded update");
     }
-    const prepare = prepareInstall(version, reason);
     // On quit nothing may hold the app open: slow or failing preparation
-    // means no install, the app just closes.
-    await (reason === "quit" ? withTimeout(prepare, QUIT_PREPARE_MS) : prepare);
+    // means no install, the app just closes. On a restart it means the
+    // install fails and can be tried again.
+    await withTimeout(
+      prepareInstall(version, reason),
+      reason === "quit" ? QUIT_PREPARE_MS : RESTART_PREPARE_MS
+    );
     // Windows: the process exits in here and the installer takes over.
     await update.install();
     dispatch({ type: "installDone" });
