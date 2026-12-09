@@ -77,7 +77,8 @@
         "apps/desktop/src/studio/components/TimeRuler.tsx",
         "apps/desktop/src/studio/components/Timeline.tsx",
         "apps/desktop/src/studio/components/VideoEditorWorkspace.tsx",
-        "apps/desktop/src/studio/components/VideoTabs.tsx"
+        "apps/desktop/src/studio/components/VideoTabs.tsx",
+        "apps/desktop/src/studio/components/VideoExportDialog.tsx"
       ],
       "linter": {
         "rules": {
@@ -88,7 +89,10 @@
       }
     },
     {
-      "includes": ["apps/desktop/src/components/toolbar/selection-toolbar.tsx"],
+      "includes": [
+        "apps/desktop/src/components/toolbar/selection-toolbar.tsx",
+        "apps/desktop/src/studio/components/VideoExportDialog.tsx"
+      ],
       "linter": {
         "rules": {
           "performance": {

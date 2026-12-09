@@ -136,7 +136,6 @@ export function ExportDialog({
       : null;
   const layerScope = effectiveLayerScope(chosenLayerScope, layerPage);
   // Layer picks are places in one page's list: a new page starts over
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on page change
   useEffect(() => {
     setLayerScope("composite");
   }, [layerPage]);
