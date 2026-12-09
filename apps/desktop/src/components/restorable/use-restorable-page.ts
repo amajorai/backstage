@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
 import { toggleId } from "@/lib/id-set";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 
 /**
  * Page state shared by the Archive and Trash pages: selection mode and the
@@ -13,6 +14,7 @@ export function useRestorablePage(viewModeKey: string) {
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = usePersistedViewMode(viewModeKey, "4");
   const [isProcessing, setIsProcessing] = useState(false);
+  useRunningJob(isProcessing, "A restore or delete");
 
   const toggleSelected = useCallback(
     (id: string) => setSelectedIds((prev) => toggleId(prev, id)),

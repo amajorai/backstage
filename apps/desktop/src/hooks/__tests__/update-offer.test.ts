@@ -54,7 +54,9 @@ describe("betaOffer", () => {
   test("no release, or one not newer than what runs, offers nothing", () => {
     expect(betaOffer(null, "1.5.0", null)).toBeNull();
     expect(betaOffer(release("v1.5.0-beta.3"), "1.5.0", null)).toBeNull();
-    expect(betaOffer(release("v1.6.0-beta.1"), "1.6.0-beta.1", null)).toBeNull();
+    expect(
+      betaOffer(release("v1.6.0-beta.1"), "1.6.0-beta.1", null)
+    ).toBeNull();
   });
 
   test("a later beta of the running beta is offered", () => {
@@ -71,9 +73,9 @@ describe("betaOffer", () => {
   });
 
   test("a beta newer than the stable update found is offered as well", () => {
-    expect(
-      betaOffer(release("v1.7.0-beta.1"), "1.5.0", "1.6.0")?.version
-    ).toBe("1.7.0-beta.1");
+    expect(betaOffer(release("v1.7.0-beta.1"), "1.5.0", "1.6.0")?.version).toBe(
+      "1.7.0-beta.1"
+    );
   });
 });
 

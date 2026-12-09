@@ -24,7 +24,6 @@ import {
   MessageCircle,
   Monitor,
   Moon,
-  RefreshCw,
   Sun,
   WifiOff,
 } from "lucide-react";
@@ -34,11 +33,7 @@ import { AiMockup } from "@/components/onboarding/AiMockup";
 import { EditorMockup } from "@/components/onboarding/EditorMockup";
 import { ExploreMockup } from "@/components/onboarding/ExploreMockup";
 import { GalleryMockup } from "@/components/onboarding/GalleryMockup";
-import {
-  checkForUpdate,
-  downloadAndInstall,
-  useUpdateStore,
-} from "@/hooks/use-app-updater";
+import { UpdateStep } from "@/components/onboarding/update-step";
 import { useBriaModels } from "@/hooks/use-bria-models";
 import {
   PROVIDERS as AI_PROVIDERS,
@@ -59,95 +54,6 @@ import {
 
 interface OnboardingPageProps {
   onComplete: () => void;
-}
-
-function UpdateStep() {
-  const { checking, downloading, progress, available } = useUpdateStore();
-  const { autoCheckForUpdates, setAutoCheckForUpdates } = useAppSettingsStore();
-  const [didCheck, setDidCheck] = useState(false);
-
-  useEffect(() => {
-    if (didCheck) return;
-    setDidCheck(true);
-    checkForUpdate();
-  }, [didCheck]);
-
-  return (
-    <div className="flex w-full max-w-md flex-col gap-8">
-      <div
-        className="flex w-full items-start"
-        style={{ animation: "fade-slide-up 0.38s ease-out 0ms both" }}
-      >
-        {checking ? (
-          <Loader2 className="size-10 animate-spin text-foreground" />
-        ) : (
-          <RefreshCw className="size-10 text-foreground" />
-        )}
-      </div>
-
-      <div
-        className="flex w-full flex-col"
-        style={{ animation: "fade-slide-up 0.38s ease-out 80ms both" }}
-      >
-        <h1 className="font-medium text-xl">
-          {checking
-            ? "Checking for updates"
-            : available
-              ? "Update available"
-              : "You're on the latest version"}
-        </h1>
-        <p className="font-medium text-muted-foreground text-xl">
-          {checking
-            ? "Just a moment..."
-            : available
-              ? `Version ${available.version} is ready`
-              : "Backstage is fully up to date"}
-        </p>
-      </div>
-
-      {available && (
-        <Button
-          className="h-14 w-full"
-          disabled={downloading}
-          onClick={() => {
-            sounds.download();
-            downloadAndInstall(available);
-          }}
-          size="lg"
-          style={{ animation: "fade-slide-up 0.38s ease-out 160ms both" }}
-          variant="contrast"
-        >
-          {downloading ? (
-            <>
-              <Loader2 className="mr-2 size-4 animate-spin" />
-              {progress > 0 ? `Downloading ${progress}%` : "Downloading..."}
-            </>
-          ) : (
-            <>
-              <Download className="mr-2 size-4" />
-              Update Now
-            </>
-          )}
-        </Button>
-      )}
-
-      <div
-        className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3"
-        style={{ animation: "fade-slide-up 0.38s ease-out 240ms both" }}
-      >
-        <div className="flex-1 pr-4">
-          <p className="font-medium text-sm">Check for updates automatically</p>
-          <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-            Backstage checks for updates when you launch the app
-          </p>
-        </div>
-        <Switch
-          checked={autoCheckForUpdates}
-          onCheckedChange={setAutoCheckForUpdates}
-        />
-      </div>
-    </div>
-  );
 }
 
 function PreferencesStep() {

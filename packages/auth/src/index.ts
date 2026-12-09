@@ -1,6 +1,5 @@
 import { client } from "@backstage/db";
 import { env } from "@backstage/env/server";
-import { expo } from "@better-auth/expo";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { captcha } from "better-auth/plugins";
@@ -29,7 +28,8 @@ const verifiedBySameAccount = requireOwnSession(
 // email instead.
 export const auth = betterAuth({
   database: mongodbAdapter(client),
-  trustedOrigins: [env.CORS_ORIGIN, "mybettertapp://", "exp://"],
+  // Only the website signs in here. There is no phone app, so no app schemes.
+  trustedOrigins: [env.CORS_ORIGIN],
   emailAndPassword: {
     enabled: true,
   },
@@ -48,7 +48,6 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    expo(),
     ...(turnstileSecret
       ? [
           captcha({

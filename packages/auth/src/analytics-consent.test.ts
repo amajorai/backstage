@@ -17,7 +17,6 @@ mock.module("@backstage/env/server", () => ({
     CORS_ORIGIN: "https://frontend.example",
   },
 }));
-mock.module("@better-auth/expo", () => ({ expo: () => ({ id: "expo" }) }));
 mock.module("better-auth", () => ({
   betterAuth: (options: Record<string, unknown>) => {
     configuration = options;
@@ -38,4 +37,10 @@ test("configured analytics cannot collect server auth events without account con
     (configuration.emailVerification as Record<string, unknown>)
       .onEmailVerification
   ).toBeFunction();
+});
+test("only the website is trusted and no phone app plugin is loaded", async () => {
+  await import("./index");
+  expect(configuration.trustedOrigins).toEqual(["https://frontend.example"]);
+  const plugins = configuration.plugins as { id: string }[];
+  expect(plugins.map((plugin) => plugin.id)).not.toContain("expo");
 });

@@ -22,6 +22,7 @@ mod system_fonts;
 pub mod tools;
 pub mod upscale;
 mod upscaler_integrity;
+mod update_install;
 mod agent_in_app;
 mod logo_fetch;
 pub mod provider_http;
@@ -82,7 +83,12 @@ async fn import_backup(app: tauri::AppHandle, zip_path: String) -> Result<(), St
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+    // Before anything else: the quiet installer's relaunch after the user
+    // quit must not open a window, and the updater's install mode and
+    // endpoint depend on how this copy was installed.
+    update_install::exit_if_user_quit(&context);
+    update_install::configure(&mut context);
     // WebDriver (E2E) and webview debugging pass switches in an environment
     // variable that WebView2 skips for apps with switches of their own. Debug
     // builds only (E2E builds with --debug): a released build never takes
@@ -100,7 +106,7 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(update_install::updater_plugin())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -269,6 +275,8 @@ pub fn run() {
             import_backup,
             backup_manifest,
             migrate_app_data,
+            update_install::update_install_info,
+            update_install::quit_marker::mark_update_quit,
             system_fonts::list_system_fonts,
             system_fonts::refresh_system_fonts,
             upscale::upscaler_status,
@@ -330,6 +338,11 @@ pub fn run() {
             studio::capture_settings::studio_capture_settings_set,
         ]))
         .on_window_event(|window, event| {
+            // A close of the main window that the update flow holds must
+            // still end, also when the webview hangs.
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                update_install::guard_close(window);
+            }
             // The main window moved to a display with another scale: reload
             // its icons at that scale's sizes.
             #[cfg(target_os = "windows")]

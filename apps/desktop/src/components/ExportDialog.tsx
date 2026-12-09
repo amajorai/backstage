@@ -52,6 +52,7 @@ import {
 import { canvasToBytes, renderPageForExport } from "@/lib/export-render";
 import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
 import * as sounds from "@/lib/sounds";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 import { cn } from "@/lib/utils";
 import { exportCanvasFramesToMp4 } from "@/lib/video-encoder";
 import { watermarkCanvas } from "@/lib/watermark";
@@ -99,6 +100,7 @@ export function ExportDialog({
     UPSCALE_MODELS[0].value
   );
   const [isExporting, setIsExporting] = useState(false);
+  useRunningJob(isExporting, "An export");
   const [hasAnimatedLayers, setHasAnimatedLayers] = useState(false);
 
   // Load full image from file storage
@@ -134,7 +136,6 @@ export function ExportDialog({
       : null;
   const layerScope = effectiveLayerScope(chosenLayerScope, layerPage);
   // Layer picks are places in one page's list: a new page starts over
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on page change
   useEffect(() => {
     setLayerScope("composite");
   }, [layerPage]);

@@ -47,6 +47,7 @@ import { generateFeatureImage } from "@/lib/ai-providers/images";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
 import { base64ToDataUrl } from "@/lib/gemini-image";
 import * as sounds from "@/lib/sounds";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 import { thumbnailUrlToDataUrl } from "@/lib/youtube-api";
 import type { Layer } from "@/stores/use-editor-store";
 import { useFolderStore } from "@/stores/use-folder-store";
@@ -147,6 +148,7 @@ export function GeminiImagePage({
   const [prompt, setPrompt] = useState("");
   const [generationCount, setGenerationCount] = useState(1);
   const [isGenerating, setIsGenerating] = useState(false);
+  useRunningJob(isGenerating, "An image generation");
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(
     new Set()

@@ -22,3 +22,8 @@ export const registerOpenEditor = (
 export const openEditorFor = (
   projectId: string
 ): VideoEditorStore | undefined => openEditors.get(projectId);
+
+/** Every open video editor (an update install saves each one first). */
+export const allOpenEditors = (): VideoEditorStore[] => [
+  ...openEditors.values(),
+];
