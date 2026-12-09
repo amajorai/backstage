@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { Moon, Star, Sun } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import "./chrome.css";
@@ -130,7 +130,9 @@ export function Nav({
         <span className="bh-nav-spacer" />
         <LightsButton lights={lights} />
         <a
-          aria-label="Backstage on GitHub"
+          aria-label={
+            stars ? `Backstage on GitHub, ${stars} stars` : "Backstage on GitHub"
+          }
           className="bh-nav-icon bh-nav-stars"
           href={GITHUB_URL}
           onClick={playClick}
@@ -138,7 +140,12 @@ export function Nav({
           target="_blank"
         >
           <GitHubIcon size={16} />
-          {stars ? <span>{stars}</span> : null}
+          {stars ? (
+            <span className="bh-nav-star-count">
+              <Star aria-hidden="true" className="bh-nav-star" size={13} />
+              {stars}
+            </span>
+          ) : null}
         </a>
         <CtaButton cta={cta} />
       </div>

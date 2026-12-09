@@ -96,6 +96,17 @@
   color: var(--fg);
   background: var(--bg-2);
 }
+.bh-nav-star-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.bh-nav-star {
+  transition: color 0.2s ease;
+}
+.bh-nav-stars:hover .bh-nav-star {
+  color: #f5b301;
+}
 .bh-nav-cta {
   margin-left: 8px;
 }
