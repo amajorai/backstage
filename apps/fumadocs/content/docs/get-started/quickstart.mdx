@@ -6,6 +6,41 @@ icon: Rocket
 
 This page takes you from opening Backstage to a finished video file on your disk. It takes a few minutes. You do not need a license for any of it. Without one, the exported file has a small **Made with Backstage** badge in the corner.
 
+## From take to file
+
+Every video goes through the same three stages: record, edit and export.
+
+```mermaid
+flowchart LR
+  subgraph rec ["Record"]
+    direction TB
+    R1["Record button or<br/>Ctrl/Cmd + Shift + R"] --> R2["Pick Screen, Window or Region,<br/>camera, microphone, frame rate"]
+    R2 --> R3["Countdown, then the recording bar:<br/>pause, restart or discard"]
+    R3 --> R4["Stop: Saving, then<br/>Recording saved"]
+  end
+  subgraph edt ["Edit"]
+    direction TB
+    E1["The video editor opens<br/>in a new tab"] --> E2["Split, trim, speed and zooms<br/>on the timeline"]
+    E2 --> E3["Transcript, captions, silences,<br/>background, frame, cursor, camera"]
+    E3 --> E4["Saved by itself.<br/>The recorded files never change"]
+  end
+  subgraph exp ["Export"]
+    direction TB
+    X1["Export: format, quality,<br/>resolution, frame rate"] --> X2["Choose a folder<br/>and file name"]
+    X2 --> X3["Preparing, Rendering frame,<br/>Finishing the file"]
+    X3 --> X4["Export finished:<br/>Show in folder"]
+  end
+  rec --> edt
+  IMP["Import a video file"] --> edt
+  edt --> exp
+  classDef red fill:#ff8a7a,stroke:#ff8a7a,color:#1c1a1a
+  classDef yellow fill:#ffd66b,stroke:#ffd66b,color:#1c1a1a
+  classDef green fill:#6fd9a5,stroke:#6fd9a5,color:#1c1a1a
+  class R1,R4 red
+  class E1,E4 yellow
+  class X1,X4 green
+```
+
 ## Make your first video
 
 <Steps>

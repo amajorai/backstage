@@ -1,0 +1,220 @@
+/*
+ * The website's header on the docs, written from
+ * apps/web/src/components/landing/site/chrome.css: a 68px bar of ink on the
+ * page over a progressive blur, pill links that fill on hover, round icon
+ * buttons and the ink Download pill. The docs grid starts below it through
+ * Fumadocs' banner offset.
+ */
+:root {
+  --fd-banner-height: 68px;
+  --bs-fg-2: rgb(21 20 20 / 0.68);
+  --bs-bg-2: #f4f2ee;
+}
+
+.dark {
+  --bs-fg-2: rgb(244 243 240 / 0.7);
+  --bs-bg-2: #19191b;
+}
+
+.bs-head {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  color: var(--color-fd-foreground);
+}
+
+.bs-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100px;
+  pointer-events: none;
+  background: linear-gradient(to top, transparent, var(--color-fd-background));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent);
+  mask-image: linear-gradient(to bottom, black 50%, transparent);
+}
+
+.bs-head-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 68px;
+  width: min(var(--fd-layout-width, 97rem), 100%);
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+.bs-head-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 22px;
+  font-family: var(--font-display);
+  font-weight: 680;
+  font-size: 1.18rem;
+  letter-spacing: -0.035em;
+  text-decoration: none;
+}
+
+.bs-head-mark {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  /* Sit the foot of the b on the name's baseline, as on the website. */
+  translate: 0 -6px;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bs-head-brand:hover .bs-head-mark {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+/* "Docs" beside the name, only while the section links are hidden. */
+.bs-head-docs {
+  display: none;
+  margin-left: -14px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bs-bg-2);
+  color: var(--bs-fg-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bs-head-links {
+  display: flex;
+  gap: 2px;
+}
+
+.bs-head-links a {
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 550;
+  text-decoration: none;
+  color: var(--bs-fg-2);
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.bs-head-links a:hover,
+.bs-head-links a[data-active="true"] {
+  color: var(--color-fd-foreground);
+  background: var(--bs-bg-2);
+}
+
+.bs-head-spacer {
+  flex: 1;
+}
+
+.bs-head .bs-head-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  justify-content: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bs-fg-2);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.bs-head .bs-head-icon:hover {
+  color: var(--color-fd-foreground);
+  background: var(--bs-bg-2);
+}
+
+.bs-head .bs-head-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.bs-head-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin-left: 8px;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  background: var(--color-fd-foreground);
+  color: var(--color-fd-background);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease;
+}
+
+.bs-head-cta:hover {
+  background: color-mix(
+    in oklab,
+    var(--color-fd-foreground) 84%,
+    var(--color-fd-background)
+  );
+  transform: translateY(-1px);
+}
+
+.bs-head-phone {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .bs-head-links {
+    display: none;
+  }
+  .bs-head-docs {
+    display: inline-flex;
+  }
+}
+
+/* Below Fumadocs' md breakpoint the sidebar becomes a drawer: its button
+   and the search button join the bar. */
+@media (max-width: 767px) {
+  .bs-head-bar {
+    padding-inline: 16px 10px;
+    gap: 2px;
+  }
+  .bs-head-phone {
+    display: inline-flex;
+  }
+  .bs-head-cta {
+    margin-left: 4px;
+  }
+}
+
+@media (max-width: 440px) {
+  .bs-head-stars,
+  .bs-head-cta {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bs-head-mark,
+  .bs-head-cta {
+    transition: none;
+  }
+  .bs-head-brand:hover .bs-head-mark,
+  .bs-head-cta:hover {
+    transform: none;
+  }
+}
