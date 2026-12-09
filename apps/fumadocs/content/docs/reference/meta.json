@@ -1,15 +1,14 @@
 {
-  "title": "Reference",
+  "title": "Help",
   "pages": [
+    "troubleshooting",
+    "troubleshooting-projects",
+    "faq",
     "keyboard-shortcuts",
     "design-shortcuts",
     "settings",
     "ai-settings",
     "data-and-privacy",
-    "network",
-    "troubleshooting",
-    "troubleshooting-projects",
-    "faq",
-    "build-from-source"
+    "network"
   ]
 }

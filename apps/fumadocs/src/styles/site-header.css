@@ -1,14 +1,41 @@
 /*
- * The website's header on the docs, written from
- * apps/web/src/components/landing/site/chrome.css: a 68px bar of ink on the
- * page over a progressive blur, pill links that fill on hover, round icon
- * buttons and the ink Download pill. The docs grid starts below it through
- * Fumadocs' banner offset.
+ * The website's header on the docs, as a floating bar like the Ryu docs: a
+ * rounded, frosted pill inset 12px from the window edges, over a short fade
+ * so text scrolling under it stays quiet. Inside it are the website's mark,
+ * section links, search, the light switch, GitHub and the ink Download pill.
+ * The docs grid starts below it through Fumadocs' banner offset.
  */
 :root {
-  --fd-banner-height: 68px;
+  --bs-head-inset: 12px;
+  --bs-head-height: 56px;
+  --fd-banner-height: calc(var(--bs-head-height) + var(--bs-head-inset) * 2);
   --bs-fg-2: rgb(21 20 20 / 0.68);
-  --bs-bg-2: #f4f2ee;
+  --bs-bg-2: #ebe7e0;
+  --bs-head-fill: rgb(244 242 238 / 0.86);
+  --bs-head-shadow:
+    0 1px 2px rgb(21 20 20 / 0.05), 0 12px 32px -14px rgb(21 20 20 / 0.22);
+}
+
+/* The sidebar sits on the page, with no panel fill and no dividing line, so
+   the floating bar is the only shape at the top. */
+#nd-sidebar {
+  background: transparent;
+  border-inline-end-width: 0;
+}
+
+/* No dividing lines: the phone's "On this page" strip and the row of page
+   actions under the title separate by space alone. */
+header.border-b.backdrop-blur-sm,
+#nd-page .border-b.pb-6 {
+  border-bottom-width: 0;
+}
+
+/* Search lives in the bar on wide screens; the sidebar keeps only its
+   collapse button there. */
+@media (min-width: 768px) {
+  #nd-sidebar [data-search-full] {
+    display: none;
+  }
 }
 
 /* The bar is fixed, so the page column starts below it and anchors land
@@ -23,14 +50,19 @@ html {
 
 .dark {
   --bs-fg-2: rgb(244 243 240 / 0.7);
-  --bs-bg-2: #19191b;
+  --bs-bg-2: #29292c;
+  --bs-head-fill: rgb(25 25 27 / 0.86);
+  --bs-head-shadow:
+    0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -14px rgb(0 0 0 / 0.7);
 }
 
 .bs-head {
   position: fixed;
   inset: 0 0 auto;
   z-index: 40;
+  padding: var(--bs-head-inset);
   color: var(--color-fd-foreground);
+  pointer-events: none;
 }
 
 .bs-head::before {
@@ -38,23 +70,59 @@ html {
   position: absolute;
   inset: 0 0 auto;
   z-index: -1;
-  height: 100px;
+  height: calc(var(--fd-banner-height) + 8px);
   pointer-events: none;
   background: linear-gradient(to top, transparent, var(--color-fd-background));
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent);
-  mask-image: linear-gradient(to bottom, black 50%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent);
+  mask-image: linear-gradient(to bottom, black 40%, transparent);
 }
 
 .bs-head-bar {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 68px;
-  width: min(var(--fd-layout-width, 97rem), 100%);
+  height: var(--bs-head-height);
+  width: min(
+    calc(var(--fd-layout-width, 97rem) - var(--bs-head-inset) * 2),
+    100%
+  );
   margin-inline: auto;
-  padding-inline: 24px;
+  padding-inline: 18px 8px;
+  border-radius: 999px;
+  background: var(--bs-head-fill);
+  box-shadow: var(--bs-head-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  pointer-events: auto;
+}
+
+/* The search pill in the bar, sized like the website's. */
+.bs-head .bs-head-search {
+  width: 200px;
+  height: 36px;
+  margin-right: 4px;
+  padding-inline: 12px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-fd-background);
+  color: var(--bs-fg-2);
+}
+
+.bs-head .bs-head-search:hover {
+  color: var(--color-fd-foreground);
+  background: var(--color-fd-background);
+}
+
+@media (max-width: 1100px) {
+  .bs-head .bs-head-search {
+    width: 150px;
+  }
+}
+
+@media (max-width: 767px) {
+  .bs-head .bs-head-wide {
+    display: none;
+  }
 }
 
 .bs-head-brand {
@@ -154,6 +222,27 @@ html {
   height: 17px;
 }
 
+/* GitHub: the mark, a star and the real count, like the Alchemy header. */
+.bs-head-star-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bs-head .bs-head-icon .bs-head-star {
+  width: 13px;
+  height: 13px;
+  transition:
+    color 0.2s ease,
+    fill 0.2s ease;
+}
+
+.bs-head-stars:hover .bs-head-star {
+  color: #f5b301;
+  fill: #f5b301;
+}
+
 .bs-head-cta {
   display: inline-flex;
   align-items: center;
@@ -200,7 +289,7 @@ html {
    and the search button join the bar. */
 @media (max-width: 767px) {
   .bs-head-bar {
-    padding-inline: 16px 10px;
+    padding-inline: 14px 6px;
     gap: 2px;
   }
   .bs-head-phone {
@@ -211,10 +300,31 @@ html {
   }
 }
 
-/* Phones: like the landing, keep the theme switch and Download, drop GitHub. */
+/* Phones: like the landing, keep the theme switch and Download, drop GitHub.
+   The bar sits closer to the edges and the name gives up its gap so the
+   menu button always fits. */
 @media (max-width: 440px) {
+  :root {
+    --bs-head-inset: 8px;
+    --bs-head-height: 52px;
+  }
+  .bs-head-brand {
+    margin-right: 0;
+  }
+  .bs-head-cta {
+    margin-left: 2px;
+    padding: 0 0.8rem;
+  }
   .bs-head .bs-head-stars,
   .bs-head .bs-head-docs {
+    display: none;
+  }
+}
+
+/* The smallest phones (320px) keep search, Download and the menu; the
+   light switch follows the system setting there. */
+@media (max-width: 370px) {
+  .bs-head .bs-head-lights {
     display: none;
   }
 }
