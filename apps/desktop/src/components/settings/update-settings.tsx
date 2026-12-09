@@ -197,17 +197,10 @@ export function UpdateSettings() {
                 </span>
               )}
               {ready ? (
-                <Button
-                  onClick={() => {
-                    click();
-                    restartToUpdate();
-                  }}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <RotateCw className="mr-2 size-4" />
-                  Restart to update
-                </Button>
+                // The restart button is on the update card right below.
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary text-xs">
+                  v{ready} ready
+                </span>
               ) : (
                 <Button
                   disabled={checking || downloading}

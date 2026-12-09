@@ -87,4 +87,15 @@ const installFailed = (restart: () => void) => {
   });
 };
 
-export const notify = { ready, answer, saveFailed, installFailed };
+/** The prompt goes once the user acted on the update. */
+const dismissReady = () => {
+  sileo.dismiss(READY_TOAST_ID);
+};
+
+export const notify = {
+  ready,
+  dismissReady,
+  answer,
+  saveFailed,
+  installFailed,
+};

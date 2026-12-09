@@ -134,6 +134,7 @@ const clearPromptTimer = () => {
 /** Restart to update, from the prompt, Settings or the command palette. */
 export const restartToUpdate = (): void => {
   clearPromptTimer();
+  notify.dismissReady();
   dispatch({ type: "userRestart" });
 };
 
