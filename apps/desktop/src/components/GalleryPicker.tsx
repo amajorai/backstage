@@ -1,7 +1,14 @@
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { FolderOpen, Image, Loader2, Search } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import { ModalBackdrop } from "@/components/shared/ModalBackdrop";
 import { withClickSound } from "@/lib/click-sound";
 import * as sounds from "@/lib/sounds";
@@ -76,6 +83,27 @@ function PickerThumbnail({
     }
   }, [id, name, loadFullImageForId, onSelect]);
 
+  let body: ReactNode;
+  if (isSelecting) {
+    body = (
+      <div className="flex h-full w-full items-center justify-center bg-muted">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  } else if (isLoading) {
+    body = <SkeletonBox height="100%" radius={0} width="100%" />;
+  } else if (previewUrl) {
+    body = (
+      <img alt={name} className="h-full w-full object-cover" src={previewUrl} />
+    );
+  } else {
+    body = (
+      <div className="flex h-full w-full items-center justify-center bg-muted">
+        <Image className="size-6 text-muted-foreground" />
+      </div>
+    );
+  }
+
   return (
     <Button
       className="relative aspect-video h-auto overflow-hidden rounded-lg p-0"
@@ -83,21 +111,7 @@ function PickerThumbnail({
       onClick={handleClick}
       variant="ghost"
     >
-      {isLoading || isSelecting ? (
-        <div className="flex h-full w-full items-center justify-center bg-muted">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : previewUrl ? (
-        <img
-          alt={name}
-          className="h-full w-full object-cover"
-          src={previewUrl}
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center bg-muted">
-          <Image className="size-6 text-muted-foreground" />
-        </div>
-      )}
+      {body}
     </Button>
   );
 }

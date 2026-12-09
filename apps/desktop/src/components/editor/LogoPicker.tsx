@@ -18,11 +18,13 @@ import {
   useState,
 } from "react";
 import { VirtuosoGrid } from "react-virtuoso";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   addRecentLogo,
   getRecentLogos,
   type RecentLogo,
 } from "@/lib/recently-used";
+import { SAMPLE_LOGOS } from "@/lib/skeleton-samples";
 import {
   dialogClose as playDialogClose,
   dialogOpen as playDialogOpen,
@@ -147,6 +149,8 @@ function flattenRecentLogos(logos: RecentLogo[]): DisplayLogo[] {
     )
   );
 }
+
+const SAMPLE_DISPLAY_LOGOS = flattenLogos(SAMPLE_LOGOS);
 
 function loadImageDimensions(
   src: string
@@ -334,10 +338,18 @@ export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
 
   const logoListContent = (() => {
     if (loading || searching) {
+      // The real grid is virtualised; the skeleton draws a plain grid of
+      // the same tiles, clipped to the list's height.
       return (
-        <div className="flex h-full items-center justify-center">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </div>
+        <Skeleton
+          className="h-full overflow-hidden"
+          label="Loading logos"
+          loading
+        >
+          <LogoGridList>
+            {SAMPLE_DISPLAY_LOGOS.map(renderLogoButton)}
+          </LogoGridList>
+        </Skeleton>
       );
     }
 

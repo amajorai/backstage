@@ -101,6 +101,9 @@ export function SettingsTab() {
                 aria-checked={on}
                 aria-labelledby={`${setting.id}-label`}
                 className="ac-switch-toggle"
+                // While the account loads, Skullet draws the switch as one
+                // block instead of letting its green fill show round the bone.
+                skullet-block=""
                 onClick={() => change(setting, !on)}
                 role="switch"
                 type="button"

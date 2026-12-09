@@ -67,6 +67,18 @@
       background-color 0.5s ease,
       color 0.5s ease;
   }
+  /* Skullet loading skeletons: a soft fill that pulses, one step darker
+     than the floor it sits on, in both themes. */
+  .bh {
+    --skullet-base: var(--bg-3);
+    --skullet-highlight: light-dark(
+      rgb(255 255 255 / 0.5),
+      rgb(255 255 255 / 0.06)
+    );
+    --skullet-animation: pulse;
+    --skullet-speed: slow;
+    --skullet-radius: 6px;
+  }
   .bh[data-theme="light"] {
     color-scheme: light;
   }

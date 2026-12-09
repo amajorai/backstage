@@ -10,7 +10,7 @@ import {
   success as playSuccess,
 } from "@/lib/sounds";
 import { type Placement, Scene } from "./landing/site/cast";
-import Loader from "./loader";
+import { Skeleton } from "./skeleton";
 import { CAPTCHA_HEADER, Turnstile, type TurnstileHandle } from "./turnstile";
 
 /** One input of an auth form: its value key, label, input type and rule. */
@@ -138,10 +138,10 @@ export function AuthForm<Name extends string>({
         </div>
 
         <div className="ac-counter">
-          {isPending ? (
-            <Loader />
-          ) : (
-            <>
+          {/* While the session loads, the form is drawn as a skeleton of
+              itself; the human check only mounts once it is real. */}
+          <Skeleton label="Loading the sign in form" loading={isPending}>
+            <div className="ac-counter-body">
               <form
                 className="ac-form"
                 noValidate
@@ -180,14 +180,16 @@ export function AuthForm<Name extends string>({
                   );
                 })}
 
-                <Turnstile
-                  onError={() => setHumanCheck("failed")}
-                  onToken={(token) => {
-                    captchaToken.current = token;
-                    setHumanCheck(token ? "ready" : "waiting");
-                  }}
-                  ref={captcha}
-                />
+                {!isPending && (
+                  <Turnstile
+                    onError={() => setHumanCheck("failed")}
+                    onToken={(token) => {
+                      captchaToken.current = token;
+                      setHumanCheck(token ? "ready" : "waiting");
+                    }}
+                    ref={captcha}
+                  />
+                )}
                 {humanCheck === "failed" && (
                   <p className="ac-captcha-note" role="alert">
                     The check that you are human could not load. Turn off
@@ -223,8 +225,8 @@ export function AuthForm<Name extends string>({
               >
                 {switchLabel}
               </button>
-            </>
-          )}
+            </div>
+          </Skeleton>
         </div>
       </div>
     </section>

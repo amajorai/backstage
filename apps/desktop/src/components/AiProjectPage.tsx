@@ -16,6 +16,7 @@ import "@xyflow/react/dist/style.css";
 import { ArrowLeft, Check, GitBranch, Pencil, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GeminiImagePage } from "@/components/GeminiImagePage";
+import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import type { AiGenerationNode } from "@/lib/ai-project-storage";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
@@ -53,9 +54,12 @@ function GenerationNode({ data }: { data: GenerationNodeData }) {
         ))}
         {images.length === 0 &&
           Array.from({ length: Math.min(node.imageCount, 4) }).map((_, i) => (
-            <div
-              className="aspect-video w-full animate-pulse rounded-md bg-muted"
+            <SkeletonBox
+              className="aspect-video"
+              height="auto"
               key={i}
+              radius="0.375rem"
+              width="100%"
             />
           ))}
       </div>

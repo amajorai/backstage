@@ -35,6 +35,7 @@ import { ImageLightbox } from "@/components/agent-elements/image-lightbox";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { GeminiPromptPanel } from "@/components/gemini/GeminiPromptPanel";
 import { GeneratedImageGrid } from "@/components/gemini/GeneratedImageGrid";
+import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import {
   CompareSlider,
   CompareSliderAfter,
@@ -727,9 +728,12 @@ export function GeminiImagePage({
       <Label className="text-xs">Remix Source</Label>
       <div className="relative overflow-hidden rounded-md border border-border bg-muted">
         {isLoadingRemix ? (
-          <div className="flex h-20 items-center justify-center">
-            <Loader2 className="size-4 animate-spin text-muted-foreground" />
-          </div>
+          <SkeletonBox
+            className="aspect-video"
+            height="auto"
+            radius={0}
+            width="100%"
+          />
         ) : remixDataUrl ? (
           <img
             alt="Remix source"
@@ -1289,6 +1293,7 @@ function ProjectThumbnailCheckbox({
   loadPreview: (id: string) => Promise<string | null>;
 }) {
   const [preview, setPreview] = useState<string | null>(previewUrl ?? null);
+  const [isPreviewLoaded, setIsPreviewLoaded] = useState(false);
 
   useEffect(() => {
     if (preview) return;
@@ -1296,6 +1301,7 @@ function ProjectThumbnailCheckbox({
     loadPreview(id).then((url) => {
       if (!cancelled) {
         setPreview(url);
+        setIsPreviewLoaded(true);
       }
     });
     return () => {
@@ -1322,15 +1328,11 @@ function ProjectThumbnailCheckbox({
           draggable={false}
           src={preview}
         />
+      ) : isLoading || !isPreviewLoaded ? (
+        <SkeletonBox height="100%" radius={0} width="100%" />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-muted">
-          {isLoading ? (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" />
-          ) : (
-            <span className="text-[10px] text-muted-foreground">
-              No preview
-            </span>
-          )}
+          <span className="text-[10px] text-muted-foreground">No preview</span>
         </div>
       )}
       {isSelected && (

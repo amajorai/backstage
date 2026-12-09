@@ -7,7 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/select";
-import { Skeleton } from "@repo/ui/skeleton";
 import { Toaster } from "@repo/ui/sonner";
 import { Switch } from "@repo/ui/switch";
 import { listen } from "@tauri-apps/api/event";
@@ -34,6 +33,7 @@ import { EditorMockup } from "@/components/onboarding/EditorMockup";
 import { ExploreMockup } from "@/components/onboarding/ExploreMockup";
 import { GalleryMockup } from "@/components/onboarding/GalleryMockup";
 import { UpdateStep } from "@/components/onboarding/update-step";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import { useBriaModels } from "@/hooks/use-bria-models";
 import {
   PROVIDERS as AI_PROVIDERS,
@@ -213,40 +213,8 @@ function AiKeyStep() {
     setApiKeyValue("");
   }, [apiKey, providerId, keyAdded]);
 
-  if (loading) {
-    return (
-      <div
-        className="flex w-full flex-col gap-3"
-        style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
-      >
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    );
-  }
-
-  if (savedName) {
-    return (
-      <div
-        className="flex w-full flex-col gap-3"
-        style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
-      >
-        <div className="flex h-14 items-center gap-2 rounded-lg bg-muted/50 px-4 text-green-600 text-sm dark:text-green-400">
-          <Check className="size-4" />
-          {savedName} key saved
-        </div>
-        <p className="text-muted-foreground text-xs">
-          Add more providers or change models anytime in Settings &gt; AI
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="flex w-full flex-col gap-3"
-      style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
-    >
+  const form = (
+    <div className="flex w-full flex-col gap-3">
       <Select
         onValueChange={(value) => {
           if (typeof value === "string" && value) {
@@ -311,6 +279,35 @@ function AiKeyStep() {
           </button>
         )}
       </p>
+    </div>
+  );
+
+  return (
+    <div
+      className="w-full"
+      style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
+    >
+      <Skeleton
+        data={loading ? null : { savedName }}
+        label="Loading AI key"
+        sample={{ savedName: "Sample provider" }}
+      >
+        {(key) =>
+          key.savedName ? (
+            <div className="flex w-full flex-col gap-3">
+              <div className="flex h-14 items-center gap-2 rounded-lg bg-muted/50 px-4 text-green-600 text-sm dark:text-green-400">
+                <Check className="size-4" />
+                {key.savedName} key saved
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Add more providers or change models anytime in Settings &gt; AI
+              </p>
+            </div>
+          ) : (
+            form
+          )
+        }
+      </Skeleton>
     </div>
   );
 }
@@ -458,40 +455,8 @@ function YoutubeKeyStep() {
     setYoutubeKeyValue("");
   }, [youtubeKey]);
 
-  if (loading) {
-    return (
-      <div
-        className="flex w-full flex-col gap-3"
-        style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
-      >
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    );
-  }
-
-  if (hasYoutubeKey) {
-    return (
-      <div
-        className="flex w-full flex-col gap-3"
-        style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
-      >
-        <div className="flex h-14 items-center gap-2 rounded-lg bg-muted/50 px-4 text-green-600 text-sm dark:text-green-400">
-          <Check className="size-4" />
-          YouTube API key saved
-        </div>
-        <p className="text-muted-foreground text-xs">
-          Change it anytime in Settings
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="flex w-full flex-col gap-3"
-      style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
-    >
+  const form = (
+    <div className="flex w-full flex-col gap-3">
       <div className="flex items-center gap-2">
         <Input
           autoFocus
@@ -533,6 +498,35 @@ function YoutubeKeyStep() {
           <ExternalLink className="ml-0.5 size-3" />
         </button>
       </p>
+    </div>
+  );
+
+  return (
+    <div
+      className="w-full"
+      style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
+    >
+      <Skeleton
+        data={loading ? null : hasYoutubeKey}
+        label="Loading YouTube key"
+        sample={true}
+      >
+        {(saved) =>
+          saved ? (
+            <div className="flex w-full flex-col gap-3">
+              <div className="flex h-14 items-center gap-2 rounded-lg bg-muted/50 px-4 text-green-600 text-sm dark:text-green-400">
+                <Check className="size-4" />
+                YouTube API key saved
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Change it anytime in Settings
+              </p>
+            </div>
+          ) : (
+            form
+          )
+        }
+      </Skeleton>
     </div>
   );
 }

@@ -2,7 +2,6 @@
 // takes the place of the editor it was opened from until it is closed.
 
 import { Button } from "@repo/ui/button";
-import { Spinner } from "@repo/ui/spinner";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -11,6 +10,7 @@ import {
   startCollabDemo,
 } from "@/collab/demo/demo-session";
 import { click as playClick } from "@/lib/sounds";
+import { VideoEditorSkeleton } from "@/studio/components/VideoEditor";
 import { VideoEditorWorkspace } from "@/studio/components/VideoEditorWorkspace";
 import {
   VideoEditorProvider,
@@ -91,8 +91,13 @@ export const CollabDemo = ({ source, onClose, onExport }: CollabDemoProps) => {
           ))}
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner className="size-6" />
+        <div className="grid min-h-0 flex-1 grid-cols-2 divide-x divide-border">
+          <div className="min-h-0 min-w-0">
+            <VideoEditorSkeleton />
+          </div>
+          <div className="min-h-0 min-w-0">
+            <VideoEditorSkeleton />
+          </div>
         </div>
       )}
     </div>

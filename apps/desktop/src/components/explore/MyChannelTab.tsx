@@ -1,4 +1,4 @@
-import { BarChart2, Loader2, Tv2, Upload, Wand2, X } from "lucide-react";
+import { BarChart2, Tv2, Upload, Wand2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
 import {
@@ -7,6 +7,8 @@ import {
   VideoCardFrame,
 } from "@/components/explore/VideoCardFrame";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
+import { Skeleton } from "@/components/shared/loading-skeleton";
+import { SAMPLE_MY_CHANNEL_VIDEOS } from "@/lib/skeleton-samples";
 import { useYtMyChannelStore } from "@/stores/use-yt-my-channel-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
 import { ThumbnailUploadModal } from "./ThumbnailUploadModal";
@@ -119,15 +121,7 @@ export function MyChannelTab({
     );
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (error) {
+  if (!isLoading && error) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4">
         <div className="text-muted-foreground opacity-40">
@@ -141,7 +135,7 @@ export function MyChannelTab({
     );
   }
 
-  if (videos.length === 0) {
+  if (!isLoading && videos.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
         <p className="font-medium text-muted-foreground">
@@ -157,30 +151,51 @@ export function MyChannelTab({
   return (
     <>
       <ScrollFadeEffect className="bs-under-header h-full p-4 pt-2">
-        {channelName && (
-          <p className="mb-3 text-muted-foreground text-sm">
-            {channelName} · {videos.length} video{videos.length !== 1 && "s"}
-          </p>
-        )}
-        <div className="grid grid-cols-3 gap-4">
-          {videos.map((video) => (
-            <MyChannelVideoCard
-              key={video.id}
-              onAnalytics={() => onSelectVideo(video.id)}
-              onRemix={() => onRemix(video.thumbnailUrl, video.title)}
-              onUpload={() => handleUploadClick(video.id, video.title)}
-              video={video}
-            />
-          ))}
-        </div>
+        <Skeleton
+          data={isLoading ? null : videos}
+          label="Loading your videos"
+          sample={SAMPLE_MY_CHANNEL_VIDEOS}
+        >
+          {(items) => (
+            <>
+              {channelName && (
+                <p className="mb-3 text-muted-foreground text-sm">
+                  {channelName} · {items.length} video
+                  {items.length !== 1 && "s"}
+                </p>
+              )}
+              <div className="grid grid-cols-3 gap-4">
+                {items.map((video) => (
+                  <MyChannelVideoCard
+                    key={video.id}
+                    onAnalytics={() => onSelectVideo(video.id)}
+                    onRemix={() => onRemix(video.thumbnailUrl, video.title)}
+                    onUpload={() => handleUploadClick(video.id, video.title)}
+                    video={video}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </Skeleton>
 
-        {isLoadingMore && (
-          <div className="flex justify-center py-6">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          </div>
+        {!isLoading && isLoadingMore && (
+          <Skeleton className="mt-4" label="Loading more videos" loading>
+            <div className="grid grid-cols-3 gap-4">
+              {SAMPLE_MY_CHANNEL_VIDEOS.slice(0, 3).map((video) => (
+                <MyChannelVideoCard
+                  key={video.id}
+                  onAnalytics={() => undefined}
+                  onRemix={() => undefined}
+                  onUpload={() => undefined}
+                  video={video}
+                />
+              ))}
+            </div>
+          </Skeleton>
         )}
 
-        {nextPageToken && !isLoadingMore && (
+        {!isLoading && nextPageToken && !isLoadingMore && (
           <div className="h-4" ref={sentinelRef} />
         )}
       </ScrollFadeEffect>

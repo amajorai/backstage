@@ -10,20 +10,26 @@ export function formatStars(n: number): string {
   return String(n);
 }
 
-/** The repo's star count, or null while loading or when GitHub is unreachable. */
-export function useGitHubStars(): string | null {
-  const [stars, setStars] = useState<string | null>(null);
+/**
+ * The repo's star count: undefined while loading, null when GitHub is
+ * unreachable (the count is then left out).
+ */
+export function useGitHubStars(): string | null | undefined {
+  const [stars, setStars] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     fetch("https://api.github.com/repos/amajorai/backstage")
       .then((r) => r.json())
       .then((d) => {
-        if (typeof d.stargazers_count === "number") {
-          setStars(formatStars(d.stargazers_count));
-        }
+        setStars(
+          typeof d.stargazers_count === "number"
+            ? formatStars(d.stargazers_count)
+            : null
+        );
       })
       .catch(() => {
         // The star count is decoration. Leave it out when GitHub is unreachable.
+        setStars(null);
       });
   }, []);
 

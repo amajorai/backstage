@@ -25,6 +25,7 @@ import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
 import { ThumbnailActionButtons } from "@/components/gallery/ThumbnailActionButtons";
 import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
+import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import { setDragPreview } from "@/lib/drag-preview";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -233,7 +234,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
           {isLoadingPreview ? (
             // A calm placeholder instead of a spinner per tile: a freshly
             // scrolled grid used to be a wall of spinners.
-            <div className="h-full w-full animate-pulse bg-muted" />
+            <SkeletonBox height="100%" radius={0} width="100%" />
           ) : previewUrl ? (
             <img
               alt={thumbnail.name}

@@ -9,7 +9,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import { getDb } from "@/lib/db";
+import {
+  SAMPLE_DAILY_METRICS,
+  SAMPLE_THUMBNAIL_UPLOADS,
+  SAMPLE_VIDEO_ANALYTICS,
+} from "@/lib/skeleton-samples";
 import { cn } from "@/lib/utils";
 import type { DailyMetrics, VideoAnalytics } from "@/lib/youtube-analytics-api";
 import {
@@ -31,6 +37,18 @@ interface VideoAnalyticsPanelProps {
   videoId: string | null;
   onClose: () => void;
 }
+
+interface AnalyticsViewData {
+  analytics: VideoAnalytics;
+  dailyMetrics: DailyMetrics[];
+  thumbnailHistory: ThumbnailHistoryEntry[];
+}
+
+const SAMPLE_ANALYTICS_VIEW: AnalyticsViewData = {
+  analytics: SAMPLE_VIDEO_ANALYTICS,
+  dailyMetrics: SAMPLE_DAILY_METRICS,
+  thumbnailHistory: SAMPLE_THUMBNAIL_UPLOADS,
+};
 
 type DateRange = "7d" | "28d" | "90d";
 
@@ -168,196 +186,199 @@ export function VideoAnalyticsPanel({
             ))}
           </div>
 
-          {isLoading && (
-            <div className="flex flex-1 items-center justify-center py-16 text-muted-foreground text-sm">
-              Loading analytics...
-            </div>
-          )}
-
-          {error && !isLoading && (
+          {error && !isLoading ? (
             <div className="rounded-lg bg-destructive/10 px-4 py-3 text-destructive text-sm">
               {error}
             </div>
-          )}
-
-          {!(isLoading || error) && analytics && (
-            <>
-              {/* Stats grid */}
-              <div className="grid grid-cols-2 gap-3">
-                <StatCard
-                  label="Views"
-                  value={analytics.views.toLocaleString()}
-                />
-                <StatCard
-                  label="Impressions"
-                  value={analytics.impressions.toLocaleString()}
-                />
-                <StatCard
-                  label="CTR"
-                  value={`${(analytics.impressionsCtr * 100).toFixed(1)}%`}
-                />
-                <StatCard
-                  label="Avg View Duration"
-                  value={formatDuration(analytics.averageViewDuration)}
-                />
-              </div>
-
-              {/* Chart */}
-              {dailyMetrics.length > 0 && (
-                <div className="rounded-xl border border-border bg-muted/30 p-4">
-                  <ResponsiveContainer height={160} width="100%">
-                    <AreaChart
-                      data={dailyMetrics}
-                      margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient
-                          id="colorViews"
-                          x1="0"
-                          x2="0"
-                          y1="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor="hsl(var(--primary))"
-                            stopOpacity={0.3}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor="hsl(var(--primary))"
-                            stopOpacity={0}
-                          />
-                        </linearGradient>
-                        <linearGradient
-                          id="colorImpressions"
-                          x1="0"
-                          x2="0"
-                          y1="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor="hsl(var(--muted-foreground))"
-                            stopOpacity={0.2}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor="hsl(var(--muted-foreground))"
-                            stopOpacity={0}
-                          />
-                        </linearGradient>
-                      </defs>
-                      <XAxis
-                        axisLine={false}
-                        dataKey="day"
-                        interval="preserveStartEnd"
-                        tick={{
-                          fontSize: 10,
-                          fill: "hsl(var(--muted-foreground))",
-                        }}
-                        tickFormatter={(v: string) => {
-                          const d = new Date(v);
-                          return format(d, "MMM d");
-                        }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        axisLine={false}
-                        tick={{
-                          fontSize: 10,
-                          fill: "hsl(var(--muted-foreground))",
-                        }}
-                        tickFormatter={(v: number) =>
-                          v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)
-                        }
-                        tickLine={false}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          background: "hsl(var(--popover))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                          fontSize: "12px",
-                          color: "hsl(var(--foreground))",
-                        }}
-                        labelFormatter={(label: string) => {
-                          const d = new Date(label);
-                          return format(d, "MMM d, yyyy");
-                        }}
-                      />
-                      <Area
-                        dataKey="impressions"
-                        fill="url(#colorImpressions)"
-                        name="Impressions"
-                        stroke="hsl(var(--muted-foreground))"
-                        strokeOpacity={0.5}
-                        strokeWidth={1.5}
-                        type="monotone"
-                      />
-                      <Area
-                        dataKey="views"
-                        fill="url(#colorViews)"
-                        name="Views"
-                        stroke="hsl(var(--primary))"
-                        strokeWidth={2}
-                        type="monotone"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-
-              {/* Thumbnail History */}
-              <div className="flex flex-col gap-3">
-                <h3 className="font-medium text-foreground text-sm">
-                  Thumbnail History
-                </h3>
-                {thumbnailHistory.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    No thumbnail uploads tracked yet
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {thumbnailHistory.map((entry) => (
-                      <div
-                        className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-3"
-                        key={entry.id}
-                      >
-                        {entry.thumbnailUrl ? (
-                          <img
-                            alt="Thumbnail"
-                            className="h-14 w-24 shrink-0 rounded-md object-cover"
-                            src={entry.thumbnailUrl}
-                          />
-                        ) : (
-                          <div className="h-14 w-24 shrink-0 rounded-md bg-muted" />
-                        )}
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <span className="text-muted-foreground text-xs">
-                            {format(new Date(entry.uploadedAt), "MMM d, yyyy")}
-                          </span>
-                          {entry.projectId && (
-                            <span className="text-primary text-xs">
-                              Uploaded from project
-                            </span>
-                          )}
-                          {entry.note && (
-                            <span className="line-clamp-2 text-foreground text-xs">
-                              {entry.note}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
+          ) : (
+            <Skeleton
+              data={
+                isLoading || !analytics
+                  ? null
+                  : { analytics, dailyMetrics, thumbnailHistory }
+              }
+              label="Loading analytics"
+              sample={SAMPLE_ANALYTICS_VIEW}
+            >
+              {(view) => <AnalyticsView {...view} />}
+            </Skeleton>
           )}
         </div>
       </div>
     </>
+  );
+}
+
+function AnalyticsView({
+  analytics,
+  dailyMetrics,
+  thumbnailHistory,
+}: AnalyticsViewData) {
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard label="Views" value={analytics.views.toLocaleString()} />
+        <StatCard
+          label="Impressions"
+          value={analytics.impressions.toLocaleString()}
+        />
+        <StatCard
+          label="CTR"
+          value={`${(analytics.impressionsCtr * 100).toFixed(1)}%`}
+        />
+        <StatCard
+          label="Avg View Duration"
+          value={formatDuration(analytics.averageViewDuration)}
+        />
+      </div>
+
+      {/* Chart */}
+      {dailyMetrics.length > 0 && (
+        <div className="rounded-xl border border-border bg-muted/30 p-4">
+          <ResponsiveContainer height={160} width="100%">
+            <AreaChart
+              data={dailyMetrics}
+              margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id="colorViews" x1="0" x2="0" y1="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor="hsl(var(--primary))"
+                    stopOpacity={0.3}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor="hsl(var(--primary))"
+                    stopOpacity={0}
+                  />
+                </linearGradient>
+                <linearGradient
+                  id="colorImpressions"
+                  x1="0"
+                  x2="0"
+                  y1="0"
+                  y2="1"
+                >
+                  <stop
+                    offset="5%"
+                    stopColor="hsl(var(--muted-foreground))"
+                    stopOpacity={0.2}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor="hsl(var(--muted-foreground))"
+                    stopOpacity={0}
+                  />
+                </linearGradient>
+              </defs>
+              <XAxis
+                axisLine={false}
+                dataKey="day"
+                interval="preserveStartEnd"
+                tick={{
+                  fontSize: 10,
+                  fill: "hsl(var(--muted-foreground))",
+                }}
+                tickFormatter={(v: string) => {
+                  const d = new Date(v);
+                  return format(d, "MMM d");
+                }}
+                tickLine={false}
+              />
+              <YAxis
+                axisLine={false}
+                tick={{
+                  fontSize: 10,
+                  fill: "hsl(var(--muted-foreground))",
+                }}
+                tickFormatter={(v: number) =>
+                  v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)
+                }
+                tickLine={false}
+              />
+              <Tooltip
+                contentStyle={{
+                  background: "hsl(var(--popover))",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  color: "hsl(var(--foreground))",
+                }}
+                labelFormatter={(label: string) => {
+                  const d = new Date(label);
+                  return format(d, "MMM d, yyyy");
+                }}
+              />
+              <Area
+                dataKey="impressions"
+                fill="url(#colorImpressions)"
+                name="Impressions"
+                stroke="hsl(var(--muted-foreground))"
+                strokeOpacity={0.5}
+                strokeWidth={1.5}
+                type="monotone"
+              />
+              <Area
+                dataKey="views"
+                fill="url(#colorViews)"
+                name="Views"
+                stroke="hsl(var(--primary))"
+                strokeWidth={2}
+                type="monotone"
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {/* Thumbnail History */}
+      <div className="flex flex-col gap-3">
+        <h3 className="font-medium text-foreground text-sm">
+          Thumbnail History
+        </h3>
+        {thumbnailHistory.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            No thumbnail uploads tracked yet
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {thumbnailHistory.map((entry) => (
+              <div
+                className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-3"
+                key={entry.id}
+              >
+                {entry.thumbnailUrl ? (
+                  <img
+                    alt="Thumbnail"
+                    className="h-14 w-24 shrink-0 rounded-md object-cover"
+                    src={entry.thumbnailUrl}
+                  />
+                ) : (
+                  <div className="h-14 w-24 shrink-0 rounded-md bg-muted" />
+                )}
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="text-muted-foreground text-xs">
+                    {format(new Date(entry.uploadedAt), "MMM d, yyyy")}
+                  </span>
+                  {entry.projectId && (
+                    <span className="text-primary text-xs">
+                      Uploaded from project
+                    </span>
+                  )}
+                  {entry.note && (
+                    <span className="line-clamp-2 text-foreground text-xs">
+                      {entry.note}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
