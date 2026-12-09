@@ -20,6 +20,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Tauri skips the Finder script that lays out the DMG window (background,
+  # icon positions) when CI=true. This turns it back on for the macOS builds.
+  TAURI_BUNDLER_DMG_IGNORE_CI: "true"
 
 jobs:
   targets:
@@ -121,3 +124,22 @@ jobs:
             ${{ matrix.bundleDir }}/deb/*.deb
             ${{ matrix.bundleDir }}/rpm/*.rpm
             ${{ matrix.bundleDir }}/appimage/*.AppImage
+
+      # Fails when the DMG has no window layout; the screenshots (light and
+      # dark mode) are kept as an artifact.
+      - name: Check the DMG window
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          BUNDLE_DIR: ${{ matrix.bundleDir }}
+          OUT: ${{ runner.temp }}/dmg-window
+        run: bash .github/scripts/dmg-window-shots.sh "$BUNDLE_DIR"/dmg/*.dmg "$OUT"
+
+      - name: Upload the DMG window screenshots
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmg-window-${{ matrix.id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/dmg-window
