@@ -128,7 +128,9 @@ export function SiteHeader() {
         <LightsButton />
         <a
           aria-label={
-            stars ? `Backstage on GitHub, ${stars} stars` : "Backstage on GitHub"
+            stars
+              ? `Backstage on GitHub, ${stars} stars`
+              : "Backstage on GitHub"
           }
           className="bs-head-icon bs-head-stars"
           href={githubRepoUrl}
@@ -147,7 +149,10 @@ export function SiteHeader() {
           Download
         </a>
         <span className="bs-head-phone">
-          <SidebarTrigger aria-label="Open the docs menu" className="bs-head-icon">
+          <SidebarTrigger
+            aria-label="Open the docs menu"
+            className="bs-head-icon"
+          >
             <PanelLeft aria-hidden="true" size={18} />
           </SidebarTrigger>
         </span>

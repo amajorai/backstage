@@ -1,11 +1,11 @@
-export type AnatomyPoint = {
+export interface AnatomyPoint {
   /** Left edge to the pin, in percent of the shot's width. */
   x: number;
   /** Top edge to the pin, in percent of the shot's height. */
   y: number;
   label: string;
   text?: string;
-};
+}
 
 /**
  * A labelled screenshot of the real app: numbered pins on the shot, and a

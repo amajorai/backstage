@@ -131,7 +131,9 @@ export function Nav({
         <LightsButton lights={lights} />
         <a
           aria-label={
-            stars ? `Backstage on GitHub, ${stars} stars` : "Backstage on GitHub"
+            stars
+              ? `Backstage on GitHub, ${stars} stars`
+              : "Backstage on GitHub"
           }
           className="bh-nav-icon bh-nav-stars"
           href={GITHUB_URL}
