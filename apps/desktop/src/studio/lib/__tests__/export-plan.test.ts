@@ -2,14 +2,15 @@ import { describe, expect, test } from "bun:test";
 import {
   buildAudioEditList,
   type ExportSettings,
-  frameTimeAt,
   h264CodecCandidates,
   planExport,
 } from "@/studio/lib/export-plan";
 import {
   createDefaultEdit,
+  PRIMARY_MICROPHONE_MEDIA_ID,
   type RecordingProject,
   type StudioProject,
+  type VideoEdit,
 } from "@/studio/types";
 
 const project = (
@@ -88,10 +89,6 @@ describe("export plan", () => {
     const plan = planExport(project({ edit }), settings({ fps: 30 }));
     expect(plan.durationMs).toBe(4000);
     expect(plan.totalFrames).toBe(120);
-    expect(frameTimeAt(edit.clips, 30, 0)?.sourceMs).toBe(0);
-    // Frame 90 is at 3 s of output: 1 s into clip b at double speed.
-    expect(frameTimeAt(edit.clips, 30, 90)?.sourceMs).toBeCloseTo(8000, 6);
-    expect(frameTimeAt([], 30, 0)).toBeNull();
   });
 });
 
@@ -178,5 +175,102 @@ describe("audio edit list", () => {
     const list = buildAudioEditList(blank, resolve);
     expect(list).toHaveLength(1);
     expect(list[0].path).toBe("/proj/mic.m4a");
+  });
+});
+
+describe("audio edit list of the timeline", () => {
+  /** The microphone placed on an audio track, the clips' own sound detached. */
+  const detached = (
+    item: Partial<{ start: number; sourceStart: number; sourceEnd: number }>,
+    extra: { fadeInMs?: number; muted?: boolean } = {}
+  ): VideoEdit => {
+    const edit = createDefaultEdit(10_000);
+    edit.clips = edit.clips.map((clip) => ({ ...clip, audioDetached: true }));
+    edit.tracks = [
+      {
+        id: "sound",
+        kind: "audio",
+        muted: extra.muted,
+        items: [
+          {
+            type: "media",
+            id: "voice",
+            mediaId: PRIMARY_MICROPHONE_MEDIA_ID,
+            start: item.start ?? 0,
+            sourceStart: item.sourceStart ?? 0,
+            sourceEnd: item.sourceEnd ?? 1000,
+            speed: 1,
+            fadeInMs: extra.fadeInMs,
+          },
+        ],
+      },
+    ];
+    return edit;
+  };
+
+  test("a transition plays both clips on over the cut, fading across it", () => {
+    const edit = createDefaultEdit(10_000);
+    edit.clips = [
+      { id: "a", sourceStart: 0, sourceEnd: 2000, speed: 1 },
+      {
+        id: "b",
+        sourceStart: 4000,
+        sourceEnd: 6000,
+        speed: 1,
+        transitionIn: { type: "crossfade", durationMs: 400 },
+      },
+    ];
+    const list = buildAudioEditList(project({ edit }), resolve);
+    // Clip a plays 200 ms past its end and fades out over the whole window.
+    expect(list[0]).toEqual({
+      path: "/proj/mic.m4a",
+      mediaStartMs: 0,
+      mediaEndMs: 1700,
+      outputStartMs: 500,
+      speed: 1,
+      gain: 1,
+      fadeOutMs: 400,
+    });
+    // Clip b starts 200 ms early, at output 1800, and fades in.
+    expect(list[1]).toEqual({
+      path: "/proj/mic.m4a",
+      mediaStartMs: 3300,
+      mediaEndMs: 5500,
+      outputStartMs: 1800,
+      speed: 1,
+      gain: 1,
+      fadeInMs: 400,
+    });
+  });
+
+  test("detached sound plays where its item sits, and the clip is silent", () => {
+    const edit = detached({ start: 3000, sourceStart: 1000, sourceEnd: 3000 });
+    const list = buildAudioEditList(project({ edit }), resolve);
+    expect(list).toEqual([
+      {
+        path: "/proj/mic.m4a",
+        mediaStartMs: 500,
+        mediaEndMs: 2500,
+        outputStartMs: 3000,
+        speed: 1,
+        gain: 1,
+      },
+    ]);
+  });
+
+  test("a muted track gives no pieces", () => {
+    const edit = detached({ start: 3000 }, { muted: true });
+    expect(buildAudioEditList(project({ edit }), resolve)).toEqual([]);
+  });
+
+  test("a fade loses the part the file does not cover", () => {
+    // The microphone starts 500 ms in: the 800 ms fade keeps its last 300 ms.
+    const edit = detached({ sourceEnd: 2000 }, { fadeInMs: 800 });
+    const [piece] = buildAudioEditList(project({ edit }), resolve);
+    expect(piece).toMatchObject({
+      mediaStartMs: 0,
+      outputStartMs: 500,
+      fadeInMs: 300,
+    });
   });
 });

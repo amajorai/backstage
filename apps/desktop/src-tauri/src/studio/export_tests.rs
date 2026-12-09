@@ -43,6 +43,8 @@ fn piece(input: usize, start_s: f64, end_s: f64, delay_samples: u64, speed: f64,
         delay_samples,
         speed,
         gain,
+        fade_in_s: 0.0,
+        fade_out_s: 0.0,
     }
 }
 
@@ -111,6 +113,9 @@ fn export_options_deserialize_from_the_webview_shape() {
     assert_eq!(options.video_input, ExportVideoInput::Mjpeg);
     assert_eq!(options.audio.len(), 1);
     assert_eq!(options.audio[0].media_end_ms, 1000.0);
+    // Fades may be left out: none.
+    assert_eq!(options.audio[0].fade_in_ms, 0.0);
+    assert_eq!(options.audio[0].fade_out_ms, 0.0);
 
     // `audio` may be left out.
     let bare = serde_json::json!({
@@ -207,6 +212,31 @@ fn pieces_of_one_file_split_it_once_and_are_mixed_without_normalizing() {
     assert!(!first.contains("atempo"));
     assert!(!first.contains("volume"));
     assert!(!first.contains("adelay"));
+}
+
+#[test]
+fn fades_follow_the_speed_and_sit_before_the_volume_and_the_delay() {
+    // 2 s of media at 2x is 1 s of output: the fade out starts at 0.75 s.
+    let mut faded = piece(0, 1.0, 3.0, 4800, 2.0, 0.5);
+    faded.fade_in_s = 0.2;
+    faded.fade_out_s = 0.25;
+    let graph = build_audio_graph(&[faded], 1, 2.0);
+    assert!(
+        graph.contains(
+            ",atempo=2.000000,afade=t=in:st=0:d=0.200000,\
+             afade=t=out:st=0.750000:d=0.250000,volume=0.5000,adelay=4800S:all=1[a0];"
+        ),
+        "{graph}"
+    );
+    // A fade longer than the piece is cut to it.
+    let mut long = piece(0, 0.0, 0.5, 0, 1.0, 1.0);
+    long.fade_in_s = 2.0;
+    long.fade_out_s = 2.0;
+    let graph = build_audio_graph(&[long], 1, 1.0);
+    assert!(
+        graph.contains("afade=t=in:st=0:d=0.500000,afade=t=out:st=0.000000:d=0.500000[a0];"),
+        "{graph}"
+    );
 }
 
 #[test]

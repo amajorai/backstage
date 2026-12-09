@@ -1,15 +1,16 @@
-// Pure planning for an export: output size, bitrate, codec candidates, frame
-// times and the audio edit list. No DOM, no Tauri: unit-tested.
+// Pure planning for an export: output size, bitrate, codec candidates and
+// the audio edit list. No DOM, no Tauri: unit-tested.
 
 import { resolveOutputSize } from "@/studio/lib/compositor";
+import { timelineDuration } from "@/studio/lib/editing/frame";
+import { primaryAudioMediaIds, resolveMedia } from "@/studio/lib/editing/media";
+import { soundSegments } from "@/studio/lib/editing/sound";
 import { clamp } from "@/studio/lib/math";
 import type { AudioEditSegment, ExportFormat } from "@/studio/lib/native";
-import {
-  clipOutputDuration,
-  outputDuration,
-  outputToSource,
-} from "@/studio/lib/timeline";
-import type { Clip, RecordingProject, StudioProject } from "@/studio/types";
+import type { RecordingProject, StudioProject } from "@/studio/types";
+
+/** Highest gain the mixer takes for one piece (volume 2 at level 2). */
+const MAX_MIX_GAIN = 4;
 
 export type ExportHeight = 720 | 1080 | 1440 | 2160;
 export type ExportFps = 30 | 60;
@@ -62,7 +63,7 @@ export const planExport = (
     display.height,
     targetHeight
   );
-  const durationMs = outputDuration(project.edit.clips);
+  const durationMs = timelineDuration(project.edit);
   const megabits =
     BASE_MBPS[targetHeight] *
     (fps > 30 ? FPS_60_FACTOR : 1) *
@@ -105,110 +106,52 @@ export const h264CodecCandidates = (
     )?.[2] ?? "34";
   return [`avc1.6400${level}`, `avc1.4d00${level}`, `avc1.4200${level}`];
 };
-
-export interface FrameTime {
-  index: number;
-  outputMs: number;
-  sourceMs: number;
-  clip: Clip;
-}
-
-/** Source time of an output frame, or null when the project has no clips. */
-export const frameTimeAt = (
-  clips: readonly Clip[],
-  fps: number,
-  index: number
-): FrameTime | null => {
-  const outputMs = (index * 1000) / fps;
-  const position = outputToSource(clips, outputMs);
-  if (!position) {
-    return null;
-  }
-  return { index, outputMs, sourceMs: position.sourceMs, clip: position.clip };
-};
-
-interface AudioTrackRef {
-  path: string;
-  offsetMs: number;
-  durationMs: number;
-  gain: number;
-}
-
-const audioTracksOf = (
-  project: StudioProject,
-  resolvePath: (fileName: string) => string
-): AudioTrackRef[] => {
-  const { sources, edit } = project;
-  const tracks: AudioTrackRef[] = [];
-  if (sources.microphone) {
-    tracks.push({
-      path: resolvePath(sources.microphone.path),
-      offsetMs: sources.microphone.offsetMs,
-      durationMs: sources.microphone.durationMs,
-      gain: edit.audio.microphoneGain,
-    });
-  }
-  if (sources.systemAudio) {
-    tracks.push({
-      path: resolvePath(sources.systemAudio.path),
-      offsetMs: sources.systemAudio.offsetMs,
-      durationMs: sources.systemAudio.durationMs,
-      gain: edit.audio.systemGain,
-    });
-  }
-  // An imported video carries its own sound in the display track.
-  const { display } = sources;
-  if (display?.hasAudio) {
-    tracks.push({
-      path: resolvePath(display.path),
-      offsetMs: display.offsetMs,
-      durationMs: display.durationMs,
-      gain: edit.audio.systemGain,
-    });
-  }
-  return tracks;
-};
-
 /**
- * The audio that ffmpeg has to cut, speed up and mix: one piece per clip and
- * audio track, placed where the clip sits in the exported video. A track that
- * starts late or ends early inside a clip gives a shorter piece that starts
- * later in the output. Silent (gain 0) and muted audio gives no pieces.
+ * The audio that ffmpeg has to cut, speed up, fade and mix: one piece per
+ * sound segment of the timeline (`soundSegments`: main-track clips with
+ * their transitions, detached audio and audio items), placed where it plays
+ * in the exported video. A file that starts late or ends early gives a
+ * shorter piece that starts later; the fades lose what was cut off. Muted
+ * and silent sound gives no pieces.
  */
 export const buildAudioEditList = (
   project: StudioProject,
   resolvePath: (fileName: string) => string
 ): AudioEditSegment[] => {
-  if (project.edit.audio.muted) {
-    return [];
-  }
-  const segments: AudioEditSegment[] = [];
-  const tracks = audioTracksOf(project, resolvePath).filter(
-    (track) => track.gain > 0
-  );
-  let clipOutputStart = 0;
-  for (const clip of project.edit.clips) {
-    for (const track of tracks) {
-      // The part of this clip (in source time) that the track covers.
-      const sourceFrom = Math.max(clip.sourceStart, track.offsetMs);
-      const sourceTo = Math.min(
-        clip.sourceEnd,
-        track.offsetMs + track.durationMs
-      );
-      if (sourceTo - sourceFrom < 1) {
-        continue;
-      }
-      segments.push({
-        path: track.path,
-        mediaStartMs: sourceFrom - track.offsetMs,
-        mediaEndMs: sourceTo - track.offsetMs,
-        outputStartMs:
-          clipOutputStart + (sourceFrom - clip.sourceStart) / clip.speed,
-        speed: clip.speed,
-        gain: clamp(track.gain, 0, 4),
-      });
+  const { edit } = project;
+  const sounds = soundSegments(edit, {
+    primaryDurationMs: Math.max(0, project.sources.display?.durationMs ?? 0),
+    primaryAudioMediaIds: primaryAudioMediaIds(project),
+  });
+  const pieces: AudioEditSegment[] = [];
+  for (const sound of sounds) {
+    const file = resolveMedia(project, edit, sound.mediaId);
+    if (!file) {
+      continue;
     }
-    clipOutputStart += clipOutputDuration(clip);
+    // The part of the sound (in source time) that the file covers.
+    const sourceFrom = Math.max(sound.sourceStartMs, file.offsetMs);
+    const sourceTo = Math.min(
+      sound.sourceEndMs,
+      file.offsetMs + file.durationMs
+    );
+    if (sourceTo - sourceFrom < 1) {
+      continue;
+    }
+    const cutStart = (sourceFrom - sound.sourceStartMs) / sound.speed;
+    const cutEnd = (sound.sourceEndMs - sourceTo) / sound.speed;
+    const fadeInMs = Math.max(0, sound.fadeInMs - cutStart);
+    const fadeOutMs = Math.max(0, sound.fadeOutMs - cutEnd);
+    pieces.push({
+      path: resolvePath(file.path),
+      mediaStartMs: sourceFrom - file.offsetMs,
+      mediaEndMs: sourceTo - file.offsetMs,
+      outputStartMs: sound.outputStartMs + cutStart,
+      speed: sound.speed,
+      gain: clamp(sound.gain, 0, MAX_MIX_GAIN),
+      ...(fadeInMs > 0 ? { fadeInMs } : {}),
+      ...(fadeOutMs > 0 ? { fadeOutMs } : {}),
+    });
   }
-  return segments;
+  return pieces;
 };

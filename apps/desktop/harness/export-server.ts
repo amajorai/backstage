@@ -16,6 +16,8 @@ interface AudioSegment {
   outputStartMs: number;
   speed: number;
   gain: number;
+  fadeInMs?: number;
+  fadeOutMs?: number;
 }
 
 interface ExportOptions {
@@ -64,6 +66,23 @@ const atempoChain = (speed: number): string[] => {
   return parts;
 };
 
+/** `afade` filters of a piece, on the output clock (after `atempo`), like Rust. */
+const fadeFilters = (segment: AudioSegment): string[] => {
+  const length =
+    (segment.mediaEndMs - segment.mediaStartMs) / segment.speed / 1000;
+  const filters: string[] = [];
+  const fadeIn = Math.min((segment.fadeInMs ?? 0) / 1000, length);
+  if (fadeIn > 0) {
+    filters.push(`afade=t=in:st=0:d=${fadeIn.toFixed(6)}`);
+  }
+  const fadeOut = Math.min((segment.fadeOutMs ?? 0) / 1000, length);
+  if (fadeOut > 0) {
+    const start = Math.max(0, length - fadeOut);
+    filters.push(`afade=t=out:st=${start.toFixed(6)}:d=${fadeOut.toFixed(6)}`);
+  }
+  return filters;
+};
+
 const buildArgs = (
   options: ExportOptions,
   publicDir: string,
@@ -84,6 +103,7 @@ const buildArgs = (
       `atrim=start=${segment.mediaStartMs / 1000}:end=${segment.mediaEndMs / 1000}`,
       "asetpts=PTS-STARTPTS",
       ...atempoChain(segment.speed),
+      ...fadeFilters(segment),
       `volume=${segment.gain}`,
       `adelay=${Math.round(segment.outputStartMs)}:all=1`,
     ];
@@ -135,6 +155,92 @@ export const harnessExportServer = (): Plugin => {
     response.end(JSON.stringify(body));
   };
 
+  /** Spawns ffmpeg for one export and keeps its job until finish or cancel. */
+  const startJob = (
+    options: ExportOptions
+  ): { jobId: string; args: string[] } => {
+    mkdirSync(outDir, { recursive: true });
+    const output = path.join(outDir, path.basename(options.outputPath));
+    const args = buildArgs(options, publicDir, output);
+    const child = spawn(ffmpeg, args);
+    const job: Job = {
+      process: child,
+      output,
+      stderr: "",
+      bytes: 0,
+      writes: 0,
+      exit: new Promise((resolve) => {
+        child.on("close", (code) => resolve(code ?? -1));
+        // ffmpeg missing or not startable: without this listener the
+        // error is unhandled and takes the dev server down.
+        child.on("error", (error) => {
+          job.stderr = `${job.stderr}${String(error)}`.slice(-4000);
+          resolve(-1);
+        });
+      }),
+    };
+    child.stderr.on("data", (chunk: Buffer) => {
+      job.stderr = (job.stderr + chunk.toString("utf8")).slice(-4000);
+    });
+    child.stdin.on("error", () => undefined);
+    const id = `job-${nextJob}`;
+    nextJob += 1;
+    jobs.set(id, job);
+    return { jobId: id, args };
+  };
+
+  /** Pipes one chunk of encoded frames into ffmpeg, waiting out backpressure. */
+  const writeJob = async (job: Job, bytes: Buffer): Promise<void> => {
+    job.bytes += bytes.length;
+    job.writes += 1;
+    if (!job.process.stdin.write(bytes)) {
+      await new Promise((resolve) => job.process.stdin.once("drain", resolve));
+    }
+  };
+
+  /** Closes ffmpeg's input (or kills it) and reports how the export ended. */
+  const endJob = async (job: Job, cancel: boolean) => {
+    if (cancel) {
+      job.process.kill();
+    } else {
+      job.process.stdin.end();
+    }
+    const code = await job.exit;
+    return {
+      code,
+      output: job.output,
+      bytes: job.bytes,
+      writes: job.writes,
+      stderr: job.stderr.slice(-1500),
+    };
+  };
+
+  /** Answers one harness export call with a status and a JSON body. */
+  const handle = async (
+    call: string,
+    jobId: string,
+    request: IncomingMessage
+  ): Promise<[number, unknown]> => {
+    if (call === "/start") {
+      const body = (await readBody(request)).toString("utf8");
+      return [200, startJob(JSON.parse(body) as ExportOptions)];
+    }
+    const job = jobs.get(jobId);
+    if (!job) {
+      return [404, { error: `No export job ${jobId}` }];
+    }
+    if (call === "/write") {
+      await writeJob(job, await readBody(request));
+      return [200, { ok: true }];
+    }
+    if (call === "/finish" || call === "/cancel") {
+      const result = await endJob(job, call === "/cancel");
+      jobs.delete(jobId);
+      return [result.code === 0 ? 200 : 500, result];
+    }
+    return [404, { error: "Unknown export call" }];
+  };
+
   return {
     name: "harness-export-server",
     configureServer(server) {
@@ -142,74 +248,8 @@ export const harnessExportServer = (): Plugin => {
         const url = new URL(request.url ?? "/", "http://harness");
         const jobId = url.searchParams.get("job") ?? "";
         try {
-          if (url.pathname === "/start") {
-            const body = await readBody(request);
-            const options = JSON.parse(body.toString("utf8")) as ExportOptions;
-            mkdirSync(outDir, { recursive: true });
-            const output = path.join(outDir, path.basename(options.outputPath));
-            const args = buildArgs(options, publicDir, output);
-            const child = spawn(ffmpeg, args);
-            const job: Job = {
-              process: child,
-              output,
-              stderr: "",
-              bytes: 0,
-              writes: 0,
-              exit: new Promise((resolve) => {
-                child.on("close", (code) => resolve(code ?? -1));
-                // ffmpeg missing or not startable: without this listener the
-                // error is unhandled and takes the dev server down.
-                child.on("error", (error) => {
-                  job.stderr = `${job.stderr}${String(error)}`.slice(-4000);
-                  resolve(-1);
-                });
-              }),
-            };
-            child.stderr.on("data", (chunk: Buffer) => {
-              job.stderr = (job.stderr + chunk.toString("utf8")).slice(-4000);
-            });
-            child.stdin.on("error", () => undefined);
-            const id = `job-${nextJob}`;
-            nextJob += 1;
-            jobs.set(id, job);
-            send(response, 200, { jobId: id, args });
-            return;
-          }
-          const job = jobs.get(jobId);
-          if (!job) {
-            send(response, 404, { error: `No export job ${jobId}` });
-            return;
-          }
-          if (url.pathname === "/write") {
-            const bytes = await readBody(request);
-            job.bytes += bytes.length;
-            job.writes += 1;
-            if (!job.process.stdin.write(bytes)) {
-              await new Promise((resolve) =>
-                job.process.stdin.once("drain", resolve)
-              );
-            }
-            send(response, 200, { ok: true });
-            return;
-          }
-          if (url.pathname === "/finish" || url.pathname === "/cancel") {
-            if (url.pathname === "/cancel") {
-              job.process.kill();
-            } else {
-              job.process.stdin.end();
-            }
-            const code = await job.exit;
-            jobs.delete(jobId);
-            send(response, code === 0 ? 200 : 500, {
-              code,
-              output: job.output,
-              bytes: job.bytes,
-              writes: job.writes,
-              stderr: job.stderr.slice(-1500),
-            });
-            return;
-          }
-          send(response, 404, { error: "Unknown export call" });
+          const [status, body] = await handle(url.pathname, jobId, request);
+          send(response, status, body);
         } catch (error) {
           send(response, 500, { error: String(error) });
         }

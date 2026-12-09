@@ -6,21 +6,25 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
 import { drawWatermark } from "@/lib/watermark";
 import { cueAt, projectCaptionCues } from "@/studio/ai/captions";
-import {
-  drawFrame,
-  type FrameSources,
-  frameStateAt,
-  layoutFrame,
-} from "@/studio/lib/compositor";
+import { type FrameSources, layoutFrame } from "@/studio/lib/compositor";
 import { createCursorSampler } from "@/studio/lib/cursor";
+import { resolveMedia } from "@/studio/lib/editing/media";
+import {
+  PictureReaders,
+  type PictureSource,
+} from "@/studio/lib/export-pictures";
 import {
   buildAudioEditList,
   type ExportPlan,
   type ExportSettings,
-  frameTimeAt,
   planExport,
 } from "@/studio/lib/export-plan";
 import { type FrameSink, openFrameSink } from "@/studio/lib/export-sink";
+import {
+  drawPlannedFrame,
+  planFrame,
+  plannedPictures,
+} from "@/studio/lib/frame-plan";
 import { openFrameReader } from "@/studio/lib/frame-reader";
 import type { FrameReader } from "@/studio/lib/frame-reader/types";
 import { loadImage } from "@/studio/lib/media-element";
@@ -54,7 +58,8 @@ export class ExportCancelledError extends Error {
 }
 
 interface LoadedMedia {
-  display: FrameReader;
+  /** Decoded pictures of the clips on screen, by media file and lane. */
+  pictures: PictureReaders;
   camera: FrameReader | null;
   background: HTMLImageElement | null;
 }
@@ -76,11 +81,45 @@ const loadMedia = async (
   const urlOf = async (path: string): Promise<string> =>
     convertFileSrc(isAbsolutePath(path) ? path : await join(projectDir, path));
 
-  const display = await openFrameReader(
-    await urlOf(sources.display.path),
-    sources.display,
-    signal
-  );
+  // A reader of a clip's media opens when the first frame needs it; a
+  // transition opens a second one of the same file.
+  const pictureSource = (mediaId: string): PictureSource | null => {
+    const file = resolveMedia(project, edit, mediaId);
+    if (!file || file.kind === "audio") {
+      return null;
+    }
+    const info = {
+      offsetMs: file.offsetMs,
+      width: file.width,
+      height: file.height,
+    };
+    if (file.kind === "image") {
+      return {
+        file: info,
+        open: async () => {
+          const image = await loadImage(
+            await urlOf(file.path),
+            "Loading an image"
+          );
+          const frame = {
+            image,
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+          };
+          return {
+            kind: "seek",
+            frameAt: () => Promise.resolve(frame),
+            close: () => undefined,
+          };
+        },
+      };
+    }
+    return {
+      file: info,
+      open: async () => openFrameReader(await urlOf(file.path), file, signal),
+    };
+  };
+  const pictures = new PictureReaders(pictureSource);
   let camera: FrameReader | null = null;
   let background: HTMLImageElement | null = null;
   try {
@@ -98,24 +137,31 @@ const loadMedia = async (
       );
     }
   } catch (error) {
-    display.close();
     camera?.close();
     throw error;
   }
-  return { display, camera, background };
+  return { pictures, camera, background };
 };
 
-/** Reads the display, camera and background pictures of one output frame. */
-const readFrameSources = async (
+type BaseSources = Omit<
+  FrameSources,
+  "display" | "displayWidth" | "displayHeight"
+>;
+
+/**
+ * Reads the camera and background of one output frame. `recordingMs` is
+ * the recording time on screen, null when no recording shows.
+ */
+const readBaseSources = async (
   media: LoadedMedia,
   sources: RecordingProject["sources"],
-  sourceMs: number
-): Promise<FrameSources> => {
-  const display = await media.display.frameAt(
-    sourceMs - sources.display.offsetMs
-  );
+  recordingMs: number | null
+): Promise<BaseSources> => {
   // Like the preview: the camera is drawn only while it has a picture.
-  const cameraMs = sources.camera ? sourceMs - sources.camera.offsetMs : -1;
+  const cameraMs =
+    sources.camera && recordingMs !== null
+      ? recordingMs - sources.camera.offsetMs
+      : -1;
   const camera =
     media.camera &&
     sources.camera &&
@@ -124,9 +170,6 @@ const readFrameSources = async (
       ? await media.camera.frameAt(cameraMs)
       : null;
   return {
-    display: display.image,
-    displayWidth: display.width || sources.display.width,
-    displayHeight: display.height || sources.display.height,
     camera: camera?.image ?? null,
     cameraWidth: camera?.width,
     cameraHeight: camera?.height,
@@ -226,19 +269,21 @@ export const exportProject = async (
     sink.attach(jobId);
     stopCancelOnAbort = cancelJobOnAbort(signal, jobId);
 
+    const bounds = { primaryDurationMs: sources.display.durationMs };
     for (let index = 0; index < plan.totalFrames; index++) {
       throwIfCancelled();
-      const time = frameTimeAt(edit.clips, plan.fps, index);
-      if (!time) {
-        break;
-      }
-      drawFrame(
+      const outputMs = (index * 1000) / plan.fps;
+      // The same plan the preview paints: clips, transitions, zoom, cursor.
+      const frame = planFrame(edit, bounds, sampler, outputMs);
+      const decoded = await media.pictures.read(plannedPictures(frame));
+      drawPlannedFrame(
         context,
         layout,
         edit,
-        await readFrameSources(media, sources, time.sourceMs),
-        frameStateAt(edit, sampler, time.sourceMs),
-        cueAt(captions, time.outputMs)?.text ?? null
+        frame,
+        await readBaseSources(media, sources, frame.recordingMs),
+        (picture) => decoded.get(picture.key) ?? null,
+        cueAt(captions, outputMs)?.text ?? null
       );
       if (request.watermark) {
         drawWatermark(context);
@@ -271,7 +316,7 @@ export const exportProject = async (
   } finally {
     stopCancelOnAbort();
     sink?.close();
-    media.display.close();
+    media.pictures.close();
     media.camera?.close();
   }
 };
