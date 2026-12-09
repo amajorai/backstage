@@ -7,7 +7,8 @@
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
     "beforeDevCommand": "bunx vite",
-    "beforeBuildCommand": "bun run build"
+    "beforeBuildCommand": "bun run build",
+    "beforeBundleCommand": "bun scripts/dmg-background.mjs"
   },
   "app": {
     "macOSPrivateApi": true,
@@ -52,7 +53,22 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "entitlements": "Entitlements.plist"
+      "entitlements": "Entitlements.plist",
+      "dmg": {
+        "background": "macos/dmg-background.tiff",
+        "windowSize": {
+          "width": 660,
+          "height": 428
+        },
+        "appPosition": {
+          "x": 170,
+          "y": 196
+        },
+        "applicationFolderPosition": {
+          "x": 490,
+          "y": 196
+        }
+      }
     },
     "windows": {
       "nsis": {
