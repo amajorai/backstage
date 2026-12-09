@@ -107,9 +107,10 @@ describe("captions after edits", () => {
     const cues = buildCaptionCues(words, clips, { maxWordsPerLine: 8 });
     expect(cues.map((cue) => cue.text)).toEqual(["keep keep2 fast"]);
     // "keep" 0..300, "keep2" source 800..1100 -> output 350..500,
-    // "fast" source 1200..1500 -> output 550..700.
+    // "fast" source 1200..1500 -> output 550..700. The hold stops where
+    // the video ends: 350 + 1200 / 2 = 950.
     expect(cues[0].start).toBe(0);
-    expect(cues[0].end).toBe(700 + CAPTION_HOLD_MS);
+    expect(cues[0].end).toBe(Math.min(700 + CAPTION_HOLD_MS, 950));
   });
 
   test("a cut that joins two distant moments is not a pause", () => {

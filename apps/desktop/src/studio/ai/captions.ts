@@ -9,6 +9,7 @@ import { transcriptFor } from "@/studio/ai/transcript";
 import { correctedWords } from "@/studio/ai/word-edits";
 import { footageIndex, wordOutputSpans } from "@/studio/ai/word-timing";
 import { clamp } from "@/studio/lib/math";
+import { outputDuration } from "@/studio/lib/timeline";
 import {
   type CaptionSettings,
   type Clip,
@@ -28,7 +29,10 @@ export interface CaptionCue {
 
 /** A pause at least this long between words starts a new line (ms). */
 export const CAPTION_PAUSE_MS = 700;
-/** A line stays up this long after its last word when nothing follows (ms). */
+/**
+ * A line stays up this long after its last word when nothing follows, or
+ * until the next line or the end of the video when that comes first (ms).
+ */
 export const CAPTION_HOLD_MS = 400;
 /** No line is shown for less than this (ms). */
 export const MIN_CAPTION_MS = 500;
@@ -90,9 +94,11 @@ export const buildCaptionCues = (
     start: group[0].start,
     end: (group.at(-1) as TimedWord).end,
   }));
+  // The last line holds until the video ends, not past it.
+  const videoEnd = outputDuration(clips);
   for (const [index, cue] of cues.entries()) {
     const next = cues[index + 1];
-    const limit = next ? next.start : Number.POSITIVE_INFINITY;
+    const limit = next ? next.start : videoEnd;
     const wanted = Math.max(
       cue.end + CAPTION_HOLD_MS,
       cue.start + MIN_CAPTION_MS

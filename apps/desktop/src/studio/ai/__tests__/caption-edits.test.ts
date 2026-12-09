@@ -48,6 +48,15 @@ describe("captions after timeline edits", () => {
     expect(cues).toHaveLength(1);
     expect(cues[0].start).toBe(100);
   });
+
+  test("the last line ends with the video, not after it", () => {
+    // "end" finishes 100 ms before the cut, the hold would run 300 ms past.
+    const cues = buildCaptionCues(run(0, "the", "end"), [clip("a", 0, 800)], {
+      maxWordsPerLine: 8,
+    });
+    expect(cues).toHaveLength(1);
+    expect(cues[0].end).toBe(800);
+  });
 });
 
 describe("corrected words in captions", () => {
