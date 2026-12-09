@@ -1,0 +1,187 @@
+/*
+ * Motion for the desktop app. The tokens and curves are the landing's
+ * (apps/web/src/components/landing/site/motion.css, from transitions.dev), so
+ * the app and the site move the same way. Only the tokens the app uses are
+ * copied, and none that Tailwind already reads (such as --ease-out).
+ *
+ * House rules: quick and quiet, text never blurs, nothing bounces. Every
+ * recipe keeps its prefers-reduced-motion guard: movement goes, a fade may
+ * stay.
+ */
+
+:root {
+  /* Durations */
+  --duration-stagger: 40ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  /* Easings */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Distances */
+  --distance-micro: 4px;
+  --distance-small: 6px;
+  --distance-base: 8px;
+  /* Scales */
+  --scale-large: 0.96;
+  --scale-small: 0.98;
+
+  /* Page enter: a tab's page when it comes on screen. As quick as the panes
+     glide in a split (tabs.css). */
+  --page-in-dur: 220ms;
+  --page-in-distance: var(--distance-small);
+  /* Modal */
+  --modal-open-dur: var(--duration-fast);
+  --modal-close-dur: var(--duration-quick);
+  --modal-scale: var(--scale-large);
+  --modal-ease: var(--ease-smooth-out);
+  /* Cards: hover lift and the first appear */
+  --card-lift: 2px;
+  --card-in-dur: var(--duration-medium);
+  --card-in-distance: var(--distance-base);
+  /* The last card that waits its turn; later ones come in with it. */
+  --card-in-max-steps: 11;
+  /* Header islands */
+  --island-in-dur: var(--duration-medium);
+  --island-in-distance: var(--distance-micro);
+}
+
+/* ---------- Page enter ---------- */
+
+/* A hidden pane is display: none, so the animation plays each time its tab
+   comes on screen, and not while a split only moves it. */
+.bs-pane {
+  animation: bs-page-in var(--page-in-dur) var(--ease-smooth-out);
+}
+
+@keyframes bs-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--page-in-distance));
+  }
+}
+
+/* ---------- Dialogs ---------- */
+
+/* The shared dialog already scales and fades in through tw-animate-css, at
+   100ms with a plain ease. Here it only gets the landing's modal timing, so
+   nothing animates twice. Not in a layer, so it wins over the utilities. */
+[data-slot="dialog-content"][data-open],
+[data-slot="alert-dialog-content"][data-open] {
+  --tw-duration: var(--modal-open-dur);
+  --tw-ease: var(--modal-ease);
+  --tw-enter-scale: var(--modal-scale);
+}
+
+[data-slot="dialog-content"][data-closed],
+[data-slot="alert-dialog-content"][data-closed] {
+  --tw-duration: var(--modal-close-dur);
+  --tw-ease: var(--modal-ease);
+  --tw-exit-scale: var(--modal-scale);
+}
+
+[data-slot="dialog-overlay"][data-open],
+[data-slot="alert-dialog-overlay"][data-open] {
+  --tw-duration: var(--modal-open-dur);
+  --tw-ease: var(--modal-ease);
+}
+
+[data-slot="dialog-overlay"][data-closed],
+[data-slot="alert-dialog-overlay"][data-closed] {
+  --tw-duration: var(--modal-close-dur);
+  --tw-ease: var(--modal-ease);
+}
+
+/* ---------- Cards ---------- */
+
+/* Hover lifts a card a little. It moves with `translate`, so it never fights
+   an animation on `transform` (the appear below, the selection wiggle). A
+   gallery card used to grow on hover; it lifts like the others now. */
+.bs-card-lift,
+.bs-gallery-grid [data-thumbnail-id] {
+  transition-property: translate, scale;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-smooth-out);
+}
+
+.bs-card-lift:hover,
+.bs-gallery-grid [data-thumbnail-id]:hover {
+  scale: none;
+  translate: 0 calc(var(--card-lift) * -1);
+}
+
+/* On first load the cards come in one after another. The list sets
+   data-cards-intro for a moment (see use-cards-intro.ts) and each card its
+   place in --bs-card-i, so cards that mount later, on scroll, just appear. */
+[data-cards-intro] .bs-card-in {
+  animation: bs-card-in var(--card-in-dur) var(--ease-smooth-out) backwards;
+  animation-delay: calc(
+    min(var(--bs-card-i, 0), var(--card-in-max-steps)) *
+    var(--duration-stagger)
+  );
+}
+
+@keyframes bs-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--card-in-distance));
+  }
+}
+
+/* ---------- Header islands ---------- */
+
+/* The islands of the header and the window buttons settle in when the
+   window opens. */
+.bs-tab-bar > .bs-island,
+[data-tauri-decorum-tb] {
+  animation: bs-island-in var(--island-in-dur) var(--ease-smooth-out) backwards;
+}
+
+.bs-tab-bar > .bs-island ~ .bs-island,
+[data-tauri-decorum-tb] {
+  animation-delay: var(--duration-stagger);
+}
+
+@keyframes bs-island-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--island-in-distance) * -1));
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+
+/* Nothing moves; pages, cards and islands only fade. */
+@media (prefers-reduced-motion: reduce) {
+  .bs-pane,
+  [data-cards-intro] .bs-card-in,
+  .bs-tab-bar > .bs-island,
+  [data-tauri-decorum-tb] {
+    animation-name: bs-motion-fade-in;
+  }
+
+  [data-cards-intro] .bs-card-in {
+    animation-delay: 0ms;
+  }
+
+  [data-slot="dialog-content"]:is([data-open], [data-closed]),
+  [data-slot="alert-dialog-content"]:is([data-open], [data-closed]) {
+    --tw-enter-scale: 1;
+    --tw-exit-scale: 1;
+  }
+
+  .bs-card-lift,
+  .bs-gallery-grid [data-thumbnail-id] {
+    transition: none;
+  }
+
+  .bs-card-lift:hover,
+  .bs-gallery-grid [data-thumbnail-id]:hover {
+    translate: none;
+  }
+}
+
+@keyframes bs-motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}

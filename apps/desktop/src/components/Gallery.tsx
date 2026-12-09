@@ -25,6 +25,7 @@ import { useThumbnailDialog } from "@/components/gallery/use-thumbnail-dialog";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { SelectionBoxOverlay } from "@/components/shared/SelectionBoxOverlay";
 import { ThumbnailGridItem } from "@/components/ThumbnailGridItem";
+import { useCardsIntro } from "@/hooks/use-cards-intro";
 import { useDragSelection } from "@/hooks/use-drag-selection";
 import { GRID_COLUMNS } from "@/lib/grid-columns";
 import { useAutoRenameQueue } from "@/stores/use-auto-rename-queue";
@@ -92,6 +93,8 @@ export function Gallery({
 
   const { thumbnails, folderCounts, projects } = useFilteredThumbnails();
   const folderActions = useFolderActions(thumbnails);
+  // The cards come in one after another the first time there are any.
+  const cardsIntro = useCardsIntro(isLoaded && projects.length > 0);
 
   const create: GalleryCreateActions = {
     onNewProject: onNewProjectClick,
@@ -240,7 +243,10 @@ export function Gallery({
             >
               <SelectionBoxOverlay box={selectionBox} />
 
-              <div className="mt-0 h-full">
+              <div
+                className="bs-gallery-grid mt-0 h-full"
+                data-cards-intro={cardsIntro ? "true" : undefined}
+              >
                 {projects.length === 0 ? (
                   <GalleryEmptyState
                     create={create}
