@@ -92,6 +92,7 @@
     "react-virtuoso": "^4.18.0",
     "recharts": "2.15.4",
     "sileo": "^0.1.5",
+    "skullet": "0.0.3",
     "sonner": "^2.0.7",
     "streamdown": "^2.5.0",
     "tailwind-merge": "^3.6.0",

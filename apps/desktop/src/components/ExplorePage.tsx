@@ -1,13 +1,5 @@
 import { Button } from "@repo/ui/button";
-import {
-  Bot,
-  Heart,
-  Loader2,
-  RotateCcw,
-  Search,
-  Settings,
-  X,
-} from "lucide-react";
+import { Bot, Heart, RotateCcw, Search, Settings, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { CollectionTabRow } from "@/components/explore/CollectionTabRow";
 import { ExploreVideoCard } from "@/components/explore/ExploreVideoCard";
@@ -21,10 +13,12 @@ import { EmptyState } from "@/components/gallery/EmptyState";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { HistorySearchField } from "@/components/shared/HistorySearchField";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import { PageLayout } from "@/components/shared/PageLayout";
 import { PageNav } from "@/components/shared/PageNav";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
 import { GRID_COLUMNS } from "@/lib/grid-columns";
+import { SAMPLE_VIDEOS } from "@/lib/skeleton-samples";
 import * as sounds from "@/lib/sounds";
 import type { YoutubeVideo } from "@/lib/youtube-api";
 import {
@@ -98,14 +92,7 @@ export function ExplorePage({
         grid(visibleFavourites, () => true)
       );
     }
-    if (feed.isLoading) {
-      return (
-        <div className="flex h-48 items-center justify-center">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </div>
-      );
-    }
-    if (feed.error) {
+    if (!feed.isLoading && feed.error) {
       return (
         <EmptyState
           action={{
@@ -121,25 +108,35 @@ export function ExplorePage({
         />
       );
     }
-    if (feed.videos.length === 0) {
-      return (
-        <EmptyState
-          className="h-48"
-          description="Try a different search term"
-          icon={<Search className="size-10" />}
-          title="No results"
-        />
-      );
-    }
     return (
-      <>
-        {grid(feed.videos, (id) => favouriteIds.has(id))}
-        {feed.isLoadingMore && (
-          <div className="flex justify-center py-6">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          </div>
-        )}
-      </>
+      <Skeleton
+        data={feed.isLoading ? null : feed.videos}
+        label="Loading videos"
+        sample={SAMPLE_VIDEOS}
+      >
+        {(videos) =>
+          videos.length === 0 ? (
+            <EmptyState
+              className="h-48"
+              description="Try a different search term"
+              icon={<Search className="size-10" />}
+              title="No results"
+            />
+          ) : (
+            <>
+              {grid(videos, (id) => favouriteIds.has(id))}
+              {feed.isLoadingMore && (
+                <Skeleton className="mt-4" label="Loading more videos" loading>
+                  {grid(
+                    SAMPLE_VIDEOS.slice(0, Number(viewMode) || 1),
+                    () => false
+                  )}
+                </Skeleton>
+              )}
+            </>
+          )
+        }
+      </Skeleton>
     );
   };
 

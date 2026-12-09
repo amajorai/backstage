@@ -1,5 +1,5 @@
-import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import type { Size } from "@/lib/export-options";
 import {
   CHECKERBOARD_STYLE,
@@ -111,7 +111,7 @@ export function ExportPreview({
       style={transparent && transparentUrl ? CHECKERBOARD_STYLE : undefined}
     >
       {loading || drawing ? (
-        <Loader2 className="size-8 animate-spin text-muted-foreground" />
+        <SkeletonBox height="100%" radius={0} width="100%" />
       ) : src ? (
         <img alt={alt} className="h-full w-full object-contain" src={src} />
       ) : (

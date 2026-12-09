@@ -58,6 +58,7 @@ import { LocalAiSettings } from "@/components/settings/local-ai-settings";
 import { McpBridgeSettings } from "@/components/settings/mcp-bridge-settings";
 import { SettingRow } from "@/components/settings/setting-row";
 import { UpdateSettings } from "@/components/settings/update-settings";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   getSeasonDisplayEmoji,
   SEASONS,
@@ -97,6 +98,7 @@ import {
 } from "@/lib/semantic-search";
 import type { SettingsTabId } from "@/lib/settings-tabs";
 import { isComposing } from "@/lib/shortcut-match";
+import { sampleList } from "@/lib/skeleton-samples";
 import * as sounds from "@/lib/sounds";
 import { useRunningJob } from "@/lib/updates/running-jobs";
 import { getOAuthCredentials } from "@/lib/youtube-oauth";
@@ -228,13 +230,7 @@ function ExploreSettings() {
     }
   }, []);
 
-  if (isLoading) {
-    return (
-      <div className="py-8 text-center text-muted-foreground">Loading…</div>
-    );
-  }
-
-  return (
+  const content = (
     <div className="space-y-6">
       <div className="space-y-4">
         <div className="mb-3 flex items-center justify-between pr-2 pl-2">
@@ -412,6 +408,12 @@ function ExploreSettings() {
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <Skeleton label="Loading YouTube settings" loading={isLoading}>
+      {content}
+    </Skeleton>
   );
 }
 
@@ -816,14 +818,33 @@ function AiSettingsGate({ children }: { children: React.ReactNode }) {
       .catch(() => undefined);
   }, [loadAiSettings]);
 
-  if (!aiSettingsLoaded) {
-    return (
-      <div className="py-8 text-center text-muted-foreground text-sm">
-        Loading…
+  return (
+    <Skeleton label="Loading AI settings" loading={!aiSettingsLoaded}>
+      {aiSettingsLoaded ? children : <AiSettingsSample />}
+    </Skeleton>
+  );
+}
+
+/** Rows in the AI tab's layout, measured into its skeleton while it loads. */
+function AiSettingsSample() {
+  return (
+    <div className="space-y-4">
+      <p className="pl-2 font-medium text-muted-foreground text-xs">
+        Section name
+      </p>
+      <div className="space-y-2">
+        {sampleList(4, (i) => (
+          <SettingRow
+            description="A line that says what this setting does."
+            key={i}
+            title="Setting name"
+          >
+            <div className="h-8 w-24 rounded-md" skullet-block="" />
+          </SettingRow>
+        ))}
       </div>
-    );
-  }
-  return children;
+    </div>
+  );
 }
 
 function AiSettings() {

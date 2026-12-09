@@ -1,7 +1,9 @@
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
-import { AppWindow, Check, Loader2, RefreshCw, Search } from "lucide-react";
+import { AppWindow, Check, RefreshCw, Search } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { Skeleton } from "@/components/shared/loading-skeleton";
+import { SAMPLE_WINDOWS } from "@/lib/skeleton-samples";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { CaptureWindow } from "@/studio/lib/native";
@@ -35,6 +37,10 @@ export const WindowList = ({
     [windows, query]
   );
 
+  // Until the first list comes in, sample rows are measured into a skeleton.
+  const waiting = loading && windows.length === 0;
+  const shown = waiting ? SAMPLE_WINDOWS : visible;
+
   let body: ReactNode;
   if (error) {
     body = (
@@ -45,14 +51,7 @@ export const WindowList = ({
         {error}
       </p>
     );
-  } else if (loading && windows.length === 0) {
-    body = (
-      <div className="flex items-center justify-center py-10 text-muted-foreground">
-        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-        <span className="sr-only">Loading windows</span>
-      </div>
-    );
-  } else if (visible.length === 0) {
+  } else if (!waiting && visible.length === 0) {
     body = (
       <p className="px-3 py-10 text-center text-muted-foreground text-xs">
         {windows.length === 0 ? "No windows to record." : "No window matches."}
@@ -60,56 +59,60 @@ export const WindowList = ({
     );
   } else {
     body = (
-      <ul className="flex flex-col gap-0.5 p-1">
-        {visible.map((item) => {
-          const selected = item.id === selectedId;
-          return (
-            <li key={item.id}>
-              <button
-                aria-pressed={selected}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors disabled:opacity-50",
-                  selected ? "bg-primary/12 text-foreground" : "hover:bg-muted"
-                )}
-                disabled={disabled}
-                onClick={() => {
-                  if (!selected) {
-                    sounds.click();
-                    onSelect(item.id);
-                  }
-                }}
-                type="button"
-              >
-                <span
+      <Skeleton label="Loading windows" loading={waiting}>
+        <ul className="flex flex-col gap-0.5 p-1">
+          {shown.map((item) => {
+            const selected = item.id === selectedId;
+            return (
+              <li key={item.id}>
+                <button
+                  aria-pressed={selected}
                   className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-xl",
+                    "flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors disabled:opacity-50",
                     selected
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-primary/12 text-foreground"
+                      : "hover:bg-muted"
                   )}
+                  disabled={disabled}
+                  onClick={() => {
+                    if (!selected) {
+                      sounds.click();
+                      onSelect(item.id);
+                    }
+                  }}
+                  type="button"
                 >
-                  {selected ? (
-                    <Check aria-hidden="true" className="size-4" />
-                  ) : (
-                    <AppWindow aria-hidden="true" className="size-4" />
-                  )}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium text-sm">
-                    {item.title || item.appName}
+                  <span
+                    className={cn(
+                      "flex size-8 shrink-0 items-center justify-center rounded-xl",
+                      selected
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {selected ? (
+                      <Check aria-hidden="true" className="size-4" />
+                    ) : (
+                      <AppWindow aria-hidden="true" className="size-4" />
+                    )}
                   </span>
-                  <span className="truncate text-muted-foreground text-xs">
-                    {item.appName}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-medium text-sm">
+                      {item.title || item.appName}
+                    </span>
+                    <span className="truncate text-muted-foreground text-xs">
+                      {item.appName}
+                    </span>
                   </span>
-                </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-                  {item.width} x {item.height}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                    {item.width} x {item.height}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Skeleton>
     );
   }
 

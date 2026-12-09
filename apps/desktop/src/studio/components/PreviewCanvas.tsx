@@ -1,6 +1,6 @@
-import { Spinner } from "@repo/ui/spinner";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import { AI_TEXT_CLASS } from "@/studio/ai/ai-text-class";
 import { projectCaptionCues } from "@/studio/ai/captions";
 import { VideoPlayer } from "@/studio/lib/player";
@@ -143,7 +143,7 @@ export const PreviewCanvas = () => {
             Space does the same from the keyboard. */}
         <button
           aria-label="Play or pause the preview"
-          className="block cursor-pointer rounded-sm shadow-lg"
+          className="relative block cursor-pointer rounded-sm shadow-lg"
           onClick={() => store.getState().togglePlaying()}
           tabIndex={-1}
           type="button"
@@ -154,13 +154,18 @@ export const PreviewCanvas = () => {
             ref={canvasRef}
             role="img"
           />
+          {/* The canvas is sized before the first frame: a block over it
+              until the player is ready. */}
+          {!(ready || error) && (
+            <SkeletonBox
+              className="pointer-events-none absolute inset-0"
+              height="100%"
+              radius="var(--radius-sm)"
+              width="100%"
+            />
+          )}
         </button>
       </div>
-      {!(ready || error) && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <Spinner className="size-6 text-muted-foreground" />
-        </div>
-      )}
       {error && (
         <div
           className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/80 p-6 text-center"

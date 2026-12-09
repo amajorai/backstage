@@ -73,6 +73,10 @@
   justify-content: center;
   padding: clamp(28px, 4vw, 56px);
 }
+.ac-counter-body {
+  display: flex;
+  flex-direction: column;
+}
 .ac-form {
   display: grid;
   gap: 18px;

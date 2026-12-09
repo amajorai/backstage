@@ -4,6 +4,7 @@ import { Moon, Star, Sun } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import "./chrome.css";
+import { Skeleton } from "@/components/skeleton";
 import { click as playClick } from "@/lib/sounds";
 import { GITHUB_URL } from "../content";
 import { BackstageMark, GitHubIcon } from "./icons";
@@ -114,7 +115,8 @@ export function Nav({
 }: {
   cta: NavCta;
   lights: HouseLights;
-  stars: string | null;
+  /** undefined while loading, null when it could not be read. */
+  stars: string | null | undefined;
 }) {
   return (
     <header className="bh-nav">
@@ -142,12 +144,16 @@ export function Nav({
           target="_blank"
         >
           <GitHubIcon size={16} />
-          {stars ? (
-            <span className="bh-nav-star-count">
-              <Star aria-hidden="true" className="bh-nav-star" size={13} />
-              {stars}
-            </span>
-          ) : null}
+          {stars === null ? null : (
+            <Skeleton data={stars} label="Loading star count" sample="1.2k">
+              {(count) => (
+                <span className="bh-nav-star-count">
+                  <Star aria-hidden="true" className="bh-nav-star" size={13} />
+                  {count}
+                </span>
+              )}
+            </Skeleton>
+          )}
         </a>
         <CtaButton cta={cta} />
       </div>

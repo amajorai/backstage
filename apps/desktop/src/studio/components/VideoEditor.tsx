@@ -1,8 +1,11 @@
 import { Button } from "@repo/ui/button";
-import { Spinner } from "@repo/ui/spinner";
 import { FileX, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import { logger } from "@/lib/logger";
+import { sampleList } from "@/lib/skeleton-samples";
+import { cn } from "@/lib/utils";
+import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { useEditorShortcuts } from "@/studio/components/use-editor-shortcuts";
 import { VideoEditorWorkspace } from "@/studio/components/VideoEditorWorkspace";
 import {
@@ -215,12 +218,7 @@ export const VideoEditor = ({
   }, [onScreen, store]);
 
   if (state.status === "loading") {
-    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-muted-foreground text-sm">
-        <Spinner className="size-6" />
-        Opening recording
-      </div>
-    );
+    return <VideoEditorSkeleton />;
   }
 
   if (state.status === "failed") {
@@ -259,3 +257,48 @@ export const VideoEditor = ({
     </VideoEditorProvider>
   );
 };
+
+/**
+ * The editor's islands (header, preview, timeline, inspector) as a skeleton
+ * while a project opens. Skullet's own wrappers get the full height too, so
+ * the layout fills the tab as the workspace does.
+ */
+export const VideoEditorSkeleton = () => (
+  <Skeleton
+    className="h-full w-full [&>[skullet-pane]>[skullet-loading]>[skullet-ghost]]:h-full [&>[skullet-pane]>[skullet-loading]]:h-full [&>[skullet-pane]]:h-full"
+    label="Opening recording"
+    loading
+  >
+    <div
+      className={cn(
+        "flex h-full w-full flex-col gap-2 overflow-hidden px-3 pb-3",
+        STUDIO_ACCENT
+      )}
+    >
+      <div className="mt-1 flex h-10 shrink-0 items-center justify-between gap-2">
+        <span className="font-medium text-sm">Sample recording name</span>
+        <div className="h-8 w-24 rounded-full" skullet-block="" />
+      </div>
+      <div className="flex min-h-0 flex-1 gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="bs-island bs-island-panel min-h-0 flex-1 overflow-hidden p-6">
+            <div className="h-full w-full rounded-sm" skullet-block="" />
+          </div>
+          <div className="bs-island bs-island-panel shrink-0 overflow-hidden p-3">
+            <div className="h-40 w-full rounded-md" skullet-block="" />
+          </div>
+        </div>
+        <div className="bs-island bs-island-panel flex w-80 shrink-0 flex-col gap-4 p-4">
+          {sampleList(4, (i) => (
+            <div className="flex flex-col gap-1" key={i}>
+              <span className="font-medium text-sm">Setting name</span>
+              <span className="text-muted-foreground text-xs">
+                A line that says what this setting does
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </Skeleton>
+);

@@ -1,5 +1,6 @@
-import { AppWindow, Loader2, Monitor, SquareDashed } from "lucide-react";
+import { AppWindow, Monitor, SquareDashed } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
@@ -133,13 +134,13 @@ export const SourcePicker = ({
     );
   } else if (displays.length === 0) {
     panel = (
-      <div
-        className="flex items-center justify-center rounded-3xl bg-muted/40 text-muted-foreground"
-        style={{ height: PANEL_HEIGHT }}
-      >
-        <Loader2 aria-hidden="true" className="size-5 animate-spin" />
-        <span className="sr-only">Loading displays</span>
-      </div>
+      <Skeleton label="Loading displays" loading>
+        <div
+          className="rounded-3xl"
+          skullet-block=""
+          style={{ height: PANEL_HEIGHT }}
+        />
+      </Skeleton>
     );
   } else if (mode === "window") {
     panel = (

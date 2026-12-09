@@ -1,11 +1,12 @@
 import { Button } from "@repo/ui/button";
-import { Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
 import type {
   RestorableItem,
   RestorableMode,
 } from "@/components/restorable/restorable-mode";
+import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 
@@ -62,9 +63,7 @@ export function RestorableItemCard<T extends RestorableItem>({
     >
       <div className="relative aspect-video w-full bg-muted">
         {preview === undefined && (
-          <div className="flex h-full items-center justify-center">
-            <Loader2 className="size-6 animate-spin text-muted-foreground/50" />
-          </div>
+          <SkeletonBox height="100%" radius={0} width="100%" />
         )}
         {preview && (
           <img
@@ -120,6 +119,19 @@ export function RestorableItemCard<T extends RestorableItem>({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The card's layout with neutral text, measured into the page's loading skeleton. */
+export function RestorableItemCardSample() {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="aspect-video w-full bg-muted" skullet-block="" />
+      <div className="p-2">
+        <p className="truncate font-medium text-sm">Sample item name</p>
+        <p className="mt-0.5 text-muted-foreground text-xs">Sample subtitle</p>
+      </div>
     </div>
   );
 }

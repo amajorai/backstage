@@ -1,9 +1,12 @@
-import { Loader2, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { VirtuosoGrid } from "react-virtuoso";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { gridComponents } from "@/components/gallery/VirtuosoGridComponents";
-import { RestorableItemCard } from "@/components/restorable/RestorableItemCard";
+import {
+  RestorableItemCard,
+  RestorableItemCardSample,
+} from "@/components/restorable/RestorableItemCard";
 import { RestorableToolbar } from "@/components/restorable/RestorableToolbar";
 import type {
   RestorableItem,
@@ -11,12 +14,18 @@ import type {
   ToolbarAction,
 } from "@/components/restorable/restorable-mode";
 import type { RestorablePageState } from "@/components/restorable/use-restorable-page";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import { PageLayout } from "@/components/shared/PageLayout";
 import { SelectionBoxOverlay } from "@/components/shared/SelectionBoxOverlay";
 import { useDragSelection } from "@/hooks/use-drag-selection";
 import { useShortcuts } from "@/hooks/use-shortcuts";
 import { GRID_COLUMNS } from "@/lib/grid-columns";
 import type { Shortcut } from "@/lib/shortcut-match";
+import { sampleList } from "@/lib/skeleton-samples";
+import { cn } from "@/lib/utils";
+
+/** Enough sample cards to fill the page in the widest grid. */
+const SAMPLE_CARD_COUNT = 20;
 
 interface RestorablePageProps<T extends RestorableItem> {
   mode: RestorableMode<T>;
@@ -84,9 +93,23 @@ export function RestorablePage<T extends RestorableItem>({
   const Icon = mode.icon;
   let body: ReactNode;
   if (!isLoaded) {
+    // The grid's own spacing (see VirtuosoGridComponents), clipped to the page.
     body = (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-muted-foreground" />
+      <div className="absolute inset-0 overflow-hidden">
+        <Skeleton label="Loading items" loading>
+          <div className="bs-header-spacer" skullet-ignore="" />
+          <div className="h-4" skullet-ignore="" />
+          <div
+            className={cn(
+              "grid gap-4 px-4 pt-4 pb-4",
+              GRID_COLUMNS[page.viewMode]
+            )}
+          >
+            {sampleList(SAMPLE_CARD_COUNT, (i) => (
+              <RestorableItemCardSample key={i} />
+            ))}
+          </div>
+        </Skeleton>
       </div>
     );
   } else if (items.length === 0) {
