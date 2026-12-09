@@ -6,6 +6,7 @@ import { ClipSection } from "@/studio/components/ClipSection";
 import { CursorSection } from "@/studio/components/CursorSection";
 import { FillerWordsSection } from "@/studio/components/FillerWordsSection";
 import { FrameSection } from "@/studio/components/FrameSection";
+import { PresetsSection } from "@/studio/components/presets-section";
 import { SilencesSection } from "@/studio/components/SilencesSection";
 import { TranscriptSection } from "@/studio/components/TranscriptSection";
 import { ZoomSection } from "@/studio/components/ZoomSection";
@@ -22,6 +23,7 @@ export const Inspector = () => (
     <FillerWordsSection />
     <CaptionsSection />
     <ZoomSection />
+    <PresetsSection />
     <BackgroundSection />
     <FrameSection />
     <CursorSection />
