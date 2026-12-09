@@ -23,6 +23,7 @@ import {
   hasTextStyle,
   toggleTextStyle,
 } from "@/components/editor/text-properties/font-style";
+import { TextStylePresets } from "@/components/editor/text-properties/text-style-presets";
 import { click as clickSound } from "@/lib/sounds";
 import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
@@ -73,6 +74,8 @@ export function TextProperties({
           />
         </Field>
       )}
+
+      <TextStylePresets layer={layer} onUpdate={onUpdate} />
 
       <FontFamilyField
         onChange={(fontFamily) => onUpdate({ fontFamily })}
