@@ -132,15 +132,21 @@ function MermaidContent({ chart }: { chart: string }) {
   );
 
   return (
-    <div
-      className="bs-diagram not-prose"
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: mermaid renders the SVG with securityLevel "strict" (sanitized)
-      dangerouslySetInnerHTML={{ __html: svg }}
-      ref={(container) => {
-        if (container) {
-          bindFunctions?.(container);
-        }
-      }}
-    />
+    <figure className="bs-diagram-figure not-prose">
+      <div
+        className="bs-diagram"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: mermaid renders the SVG with securityLevel "strict" (sanitized)
+        dangerouslySetInnerHTML={{ __html: svg }}
+        ref={(container) => {
+          if (container) {
+            bindFunctions?.(container);
+          }
+        }}
+      />
+      {/* Shown on a phone only, where the diagram scrolls sideways. */}
+      <figcaption className="bs-diagram-hint">
+        Swipe sideways to see the whole diagram.
+      </figcaption>
+    </figure>
   );
 }

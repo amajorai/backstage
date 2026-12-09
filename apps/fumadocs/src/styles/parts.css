@@ -28,8 +28,11 @@
 
 /* Diagrams: a soft fill, no border, and a sideways scroll on a phone so a
    wide flow keeps readable type instead of shrinking. */
-.bs-diagram {
+.bs-diagram-figure {
   margin: 1.75rem 0;
+}
+
+.bs-diagram {
   padding: 1.25rem 1rem;
   border-radius: 18px;
   background: var(--color-fd-muted);
@@ -42,10 +45,28 @@
   height: auto;
 }
 
+.bs-diagram-hint {
+  display: none;
+  margin-top: 0.5rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
 @media (max-width: 640px) {
   .bs-diagram svg {
     min-width: 600px;
   }
+
+  .bs-diagram-hint {
+    display: block;
+  }
+}
+
+/* Browsers draw <kbd> in a code font by default, so the search box's
+   Ctrl K hint and any other key hint use the site's own face. */
+kbd {
+  font-family: var(--font-sans);
 }
 
 /* Anatomy: a real screenshot with numbered pins, and the key below. */
