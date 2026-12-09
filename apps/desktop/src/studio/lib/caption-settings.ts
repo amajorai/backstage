@@ -3,6 +3,7 @@
 // merge (`collab/normalize.ts`), so a shared session and solo editing always
 // agree on what a valid setting is.
 
+import { sanitizeWordFixes } from "@/studio/ai/word-edits";
 import { clamp } from "@/studio/lib/math";
 import {
   type CaptionPosition,
@@ -25,16 +26,19 @@ const finiteOr = (value: unknown, fallback: number): number =>
 
 /**
  * Caption settings inside their limits: size and words per line clamped
- * (words rounded to a whole number), and a missing or damaged field set to
- * its default. Keys this version does not know are kept. Idempotent.
+ * (words rounded to a whole number), a missing or damaged field set to its
+ * default, and word fixes reduced to the valid ones (absent when none).
+ * Keys this version does not know are kept. Idempotent.
  */
 export const sanitizeCaptionSettings = (
   value: Partial<CaptionSettings> | undefined
 ): CaptionSettings => {
   const defaults = DEFAULT_CAPTION_SETTINGS;
-  const settings = value ?? {};
+  const { wordFixes: rawFixes, ...settings } = value ?? {};
+  const wordFixes = sanitizeWordFixes(rawFixes);
   return {
     ...settings,
+    ...(wordFixes ? { wordFixes } : {}),
     enabled:
       typeof settings.enabled === "boolean"
         ? settings.enabled
