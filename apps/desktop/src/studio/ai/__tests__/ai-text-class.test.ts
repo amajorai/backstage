@@ -110,7 +110,7 @@ describe("where model text is rendered", () => {
       RENDERS_A_WORD.test(source)
     );
     expect(rendering.map(({ name }) => name)).toContain(
-      "TranscriptSection.tsx"
+      "transcript-word-list.tsx"
     );
     for (const { name, source } of rendering) {
       expect({ name, usesClass: source.includes("AI_TEXT_CLASS") }).toEqual({

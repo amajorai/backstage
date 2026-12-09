@@ -5,7 +5,6 @@ import {
   cancelAiJob,
   cutFillers,
   cutSilences,
-  cutWords,
   findFillers,
   findSilences,
   speechTranscript,
@@ -22,6 +21,7 @@ import {
   LicenseCheckError,
   type TranscriptionResult,
 } from "@/studio/ai/engines/types";
+import { cutWords } from "@/studio/ai/word-actions";
 import { outputDuration } from "@/studio/lib/timeline";
 import { createVideoEditorStore } from "@/studio/stores/video-editor-store";
 import {

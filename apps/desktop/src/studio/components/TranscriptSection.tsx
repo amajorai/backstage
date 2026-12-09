@@ -1,51 +1,39 @@
 import { Button } from "@repo/ui/button";
-import { Captions, Scissors } from "lucide-react";
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useEffect,
-  useMemo,
-  useRef,
-} from "react";
+import { Captions } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as sounds from "@/lib/sounds";
-import { cn } from "@/lib/utils";
-import { cutWords, transcribe } from "@/studio/ai/actions";
+import { transcribe } from "@/studio/ai/actions";
 import { useAiEditor, useAiEditorStore } from "@/studio/ai/ai-editor-store";
-import { AI_TEXT_CLASS } from "@/studio/ai/ai-text-class";
 import { speechTrackOf } from "@/studio/ai/audio-source";
 import { liveAiContext } from "@/studio/ai/engines/live";
 import { LOCAL_MODELS } from "@/studio/ai/model-catalog";
 import { useModelManager } from "@/studio/ai/model-manager";
-import {
-  isWordKept,
-  transcriptFor,
-  wordIndexAtOutput,
-  wordSeekTime,
-  wordsInRanges,
-} from "@/studio/ai/transcript";
+import { transcriptFor, wordsInRanges } from "@/studio/ai/transcript";
+import { selectionBounds } from "@/studio/ai/transcript-view";
+import { correctedWords } from "@/studio/ai/word-edits";
+import { keptWordFlags } from "@/studio/ai/word-timing";
 import { AiJobStatus } from "@/studio/components/AiJobStatus";
 import { InspectorSection } from "@/studio/components/InspectorSection";
+import { TranscriptEditBar } from "@/studio/components/transcript-edit-bar";
+import { TranscriptWordList } from "@/studio/components/transcript-word-list";
+import { useCurrentWord } from "@/studio/components/use-current-word";
+import { useTranscriptCommands } from "@/studio/components/use-transcript-commands";
+import { useTranscriptInput } from "@/studio/components/use-transcript-input";
+import { isRecordingFootage } from "@/studio/lib/editing/media";
 import {
   useVideoEditor,
   useVideoEditorStore,
 } from "@/studio/stores/video-editor-store";
+import type { TranscriptWord } from "@/studio/types";
 
-const CURRENT_ATTRIBUTE = "data-current";
-
-const selectionBounds = (
-  selection: { anchor: number; focus: number } | null
-): [number, number] | null =>
-  selection
-    ? [
-        Math.min(selection.anchor, selection.focus),
-        Math.max(selection.anchor, selection.focus),
-      ]
-    : null;
+const NO_WORDS: readonly TranscriptWord[] = [];
 
 /**
- * The transcript of the speech track: "Transcribe" runs Parakeet on this PC. The
- * word under the playhead lights up, a click seeks, Shift+click selects a
- * range and Delete cuts the selected words from the video (one undo step).
+ * The transcript of the speech track: "Transcribe" runs Parakeet on this PC.
+ * The video is edited through the text: select words (click, drag,
+ * Shift+click, keys) and cut them, keep only them, or bring cut words back;
+ * correct a word and the captions say it. The word under the playhead
+ * lights up and a click seeks to it.
  */
 export const TranscriptSection = () => {
   const store = useVideoEditorStore();
@@ -56,16 +44,22 @@ export const TranscriptSection = () => {
   const track = useMemo(() => speechTrackOf(sources), [sources]);
   const transcripts = useVideoEditor((state) => state.project.transcripts);
   const clips = useVideoEditor((state) => state.edit.clips);
+  const fixes = useVideoEditor((state) => state.edit.captions.wordFixes);
   const selection = useAiEditor((state) => state.wordSelection);
   const fillers = useAiEditor((state) => state.fillers);
   const busy = useAiEditor((state) => state.job !== null);
   const modelStatus = useModelManager((state) => state.status.parakeet);
   const listRef = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState<number | null>(null);
 
   const transcript = transcriptFor(transcripts, track?.kind ?? null);
   const words = transcript?.words ?? null;
+  const shown = useMemo(
+    () => (words ? correctedWords(words, fixes) : NO_WORDS),
+    [words, fixes]
+  );
   const kept = useMemo(
-    () => (words ? words.map((word) => isWordKept(word, clips)) : []),
+    () => (words ? keptWordFlags(words, clips) : []),
     [words, clips]
   );
   const fillerWords = useMemo(
@@ -73,7 +67,41 @@ export const TranscriptSection = () => {
       words && fillers ? wordsInRanges(words, fillers) : new Set<number>(),
     [words, fillers]
   );
+  const soundDetached = useMemo(
+    () => clips.some((clip) => isRecordingFootage(clip) && clip.audioDetached),
+    [clips]
+  );
   const bounds = selectionBounds(selection);
+  const commands = useTranscriptCommands(store, ai, words, kept);
+
+  const startEdit = useCallback(
+    (index: number) => {
+      if (words && index >= 0 && index < words.length) {
+        ai.setState({ wordSelection: { anchor: index, focus: index } });
+        setEditing(index);
+      }
+    },
+    [ai, words]
+  );
+  const stopEdit = useCallback(() => {
+    setEditing(null);
+    listRef.current?.focus({ preventScroll: true });
+  }, []);
+  const commitEdit = useCallback(
+    (index: number, text: string) => {
+      commands.correct(index, text);
+      stopEdit();
+    },
+    [commands, stopEdit]
+  );
+  const input = useTranscriptInput(
+    listRef,
+    ai,
+    words?.length ?? 0,
+    commands,
+    startEdit
+  );
+  useCurrentWord(listRef, store, words);
 
   // Whether the model is already on this PC decides the download note.
   useEffect(() => {
@@ -83,46 +111,11 @@ export const TranscriptSection = () => {
       .catch(() => undefined);
   }, []);
 
-  // The word under the playhead, written to the DOM directly: the playhead
-  // moves every frame and the list can hold thousands of words.
+  // A new transcript has other words: an open correction no longer applies.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the words change.
   useEffect(() => {
-    if (!words) {
-      return;
-    }
-    let current = -1;
-    const mark = (outputMs: number, follow: boolean) => {
-      const list = listRef.current;
-      const index = wordIndexAtOutput(
-        words,
-        store.getState().edit.clips,
-        outputMs
-      );
-      if (!list || index === current) {
-        return;
-      }
-      list
-        .querySelector(`[${CURRENT_ATTRIBUTE}]`)
-        ?.removeAttribute(CURRENT_ATTRIBUTE);
-      current = index;
-      if (index < 0) {
-        return;
-      }
-      const element = list.querySelector(`[data-index="${index}"]`);
-      element?.setAttribute(CURRENT_ATTRIBUTE, "");
-      if (follow && element instanceof HTMLElement) {
-        element.scrollIntoView({ block: "nearest" });
-      }
-    };
-    mark(store.getState().playheadMs, false);
-    return store.subscribe((state, previous) => {
-      if (
-        state.playheadMs !== previous.playheadMs ||
-        state.edit !== previous.edit
-      ) {
-        mark(state.playheadMs, state.playing);
-      }
-    });
-  }, [store, words]);
+    setEditing(null);
+  }, [words]);
 
   if (!track) {
     return (
@@ -145,115 +138,43 @@ export const TranscriptSection = () => {
       .catch(() => undefined);
   };
 
-  const onWordClick = (event: MouseEvent<HTMLDivElement>) => {
-    const target = event.target;
-    if (!(words && target instanceof HTMLElement)) {
-      return;
-    }
-    const index = Number(target.dataset.index);
-    if (!Number.isInteger(index) || index < 0 || index >= words.length) {
-      return;
-    }
-    const state = ai.getState();
-    if (event.shiftKey && state.wordSelection) {
-      ai.setState({
-        wordSelection: { anchor: state.wordSelection.anchor, focus: index },
-      });
-      return;
-    }
-    ai.setState({ wordSelection: { anchor: index, focus: index } });
-    const seek = wordSeekTime(words[index], store.getState().edit.clips);
-    if (seek !== null) {
-      store.getState().setPlaying(false);
-      store.getState().setPlayhead(seek);
-    }
-  };
-
-  const cutSelection = () => {
-    if (!bounds) {
-      return;
-    }
-    const result = cutWords(store, bounds[0], bounds[1]);
-    ai.setState({ wordSelection: null });
-    if (result.count > 0) {
-      sounds.delete_();
-    }
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if ((event.key === "Delete" || event.key === "Backspace") && bounds) {
-      // Ours, not the editor's "delete the selected clip".
-      event.preventDefault();
-      event.stopPropagation();
-      cutSelection();
-    } else if (event.key === "Escape" && selection) {
-      event.preventDefault();
-      ai.setState({ wordSelection: null });
-    }
-  };
-
   const needsDownload =
     modelStatus.state === "not-downloaded" || modelStatus.state === "unknown";
+  const cutCount = kept.filter((value) => !value).length;
 
   return (
     <InspectorSection title="Transcript">
       <AiJobStatus kind="transcribe" />
       {words && words.length > 0 ? (
         <>
-          <div
-            aria-label="Transcript words. Click a word to jump to it, Shift+click to select, Delete to cut."
-            aria-multiselectable="true"
-            className={cn(
-              AI_TEXT_CLASS,
-              "max-h-72 overflow-y-auto rounded-xl bg-muted/50 p-3 text-[13px] leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            )}
-            onClick={onWordClick}
-            onKeyDown={onKeyDown}
-            ref={listRef}
-            role="listbox"
-            tabIndex={0}
-          >
-            {words.map((word, index) => {
-              const selected =
-                bounds !== null && index >= bounds[0] && index <= bounds[1];
-              return (
-                <span
-                  aria-selected={selected}
-                  className={cn(
-                    AI_TEXT_CLASS,
-                    "cursor-pointer rounded px-0.5 transition-colors hover:bg-foreground/10 data-[current]:bg-primary data-[current]:text-primary-foreground",
-                    !kept[index] && "text-muted-foreground/60 line-through",
-                    fillerWords.has(index) &&
-                      "bg-amber-400/30 underline decoration-amber-500",
-                    selected && "bg-primary/30"
-                  )}
-                  data-index={index}
-                  key={`${word.start}-${index}`}
-                  role="option"
-                  tabIndex={-1}
-                >
-                  {word.text}{" "}
-                </span>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              className="flex-1"
-              disabled={!bounds || busy}
-              onClick={cutSelection}
-              size="sm"
-              variant="secondary"
-            >
-              <Scissors />
-              {bounds
-                ? `Cut ${bounds[1] - bounds[0] + 1} ${bounds[1] === bounds[0] ? "word" : "words"}`
-                : "Cut selected words"}
-            </Button>
-          </div>
+          <TranscriptWordList
+            bounds={bounds}
+            editing={editing}
+            fillers={fillerWords}
+            heard={words}
+            input={input}
+            kept={kept}
+            listRef={listRef}
+            onCancelEdit={stopEdit}
+            onCommitEdit={commitEdit}
+            shown={shown}
+          />
+          <TranscriptEditBar
+            bounds={bounds}
+            busy={busy}
+            commands={commands}
+            kept={kept}
+            onEdit={startEdit}
+          />
           <p className="text-muted-foreground text-xs">
-            {`${words.length} words by ${transcript?.model.name ?? "the model"}. Struck through words are cut from the video.`}
+            {`${words.length} words by ${transcript?.model.name ?? "the model"}, ${cutCount} cut. Struck through words are cut from the video: select them and Restore (or Delete) to bring them back. Double-click a word to correct it.`}
           </p>
+          {soundDetached ? (
+            <p className="text-muted-foreground text-xs">
+              The sound of some clips is on an audio track. Cuts made here
+              change the picture only; cut the audio track to match.
+            </p>
+          ) : null}
         </>
       ) : null}
       {words && words.length === 0 ? (
