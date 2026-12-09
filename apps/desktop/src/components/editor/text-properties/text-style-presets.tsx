@@ -44,7 +44,11 @@ const TextStyleSwatch = ({ style }: { style: TextLayerStyle }) => {
     );
   }
   const plate = style.backgroundColor || null;
-  const backdropDark = plate ? !isLight(plate) : isLight(style.fill);
+  const outlined = Boolean(style.stroke) && style.strokeWidth > 0;
+  // The backdrop contrasts with the outermost colour: the plate, else the
+  // outline, else the fill.
+  const outer = outlined ? style.stroke : style.fill;
+  const backdropDark = plate ? !isLight(plate) : isLight(outer);
   return (
     <span
       className={`flex h-[34px] w-[52px] items-center justify-center overflow-hidden rounded-[3px] border border-foreground/10 ${
@@ -60,10 +64,11 @@ const TextStyleSwatch = ({ style }: { style: TextLayerStyle }) => {
           fontStyle: style.fontStyle.includes("italic") ? "italic" : "normal",
           textDecoration: style.textDecoration || undefined,
           color: style.fill,
-          WebkitTextStroke:
-            style.stroke && style.strokeWidth > 0
-              ? `${Math.min(2, style.strokeWidth * scale)}px ${style.stroke}`
-              : undefined,
+          // Drawn under the fill, so a thin "Ag" stays readable at this size.
+          WebkitTextStroke: outlined
+            ? `${Math.min(3, Math.max(1, style.strokeWidth * scale * 2))}px ${style.stroke}`
+            : undefined,
+          paintOrder: outlined ? "stroke fill" : undefined,
           textShadow: shadows.length > 0 ? shadows.join(", ") : undefined,
           letterSpacing: style.letterSpacing * scale,
           background: plate ?? undefined,
