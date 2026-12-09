@@ -10,6 +10,25 @@
   letter-spacing: -0.025em;
 }
 
+/* Cards and the page actions under the title stand out by their fill, with
+   no outline, like the website's cards. */
+#nd-page [data-card] {
+  border-width: 0;
+}
+
+#nd-page .border-b.pb-6 button {
+  border-width: 0;
+  background: var(--color-fd-secondary);
+}
+
+#nd-page .border-b.pb-6 button:hover {
+  background: color-mix(
+    in oklab,
+    var(--color-fd-secondary) 92%,
+    var(--color-fd-foreground)
+  );
+}
+
 /* Keys written as <kbd> look like small neutral keycaps (Fumadocs draws
    them with a ring in the primary colour, which reads as an error here). */
 .prose kbd {

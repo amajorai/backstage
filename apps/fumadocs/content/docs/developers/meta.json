@@ -1,0 +1,14 @@
+{
+  "title": "For developers",
+  "defaultOpen": false,
+  "pages": [
+    "license",
+    "build-from-source",
+    "bridge-settings",
+    "mcp-tools",
+    "mcp-tools-projects",
+    "mcp-tools-layers",
+    "mcp-tools-video",
+    "mcp-protocol"
+  ]
+}

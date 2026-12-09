@@ -1,16 +1,4 @@
 {
   "title": "Agents",
-  "pages": [
-    "overview",
-    "assistant",
-    "mcp-bridge",
-    "bridge-settings",
-    "permissions",
-    "local-ai",
-    "mcp-tools",
-    "mcp-tools-projects",
-    "mcp-tools-layers",
-    "mcp-tools-video",
-    "mcp-protocol"
-  ]
+  "pages": ["overview", "assistant", "local-ai", "permissions", "mcp-bridge"]
 }

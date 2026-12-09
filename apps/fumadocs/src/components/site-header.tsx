@@ -2,7 +2,7 @@
 
 import { useDocsLayout } from "fumadocs-ui/layouts/docs";
 import { useTheme } from "fumadocs-ui/provider/base";
-import { Moon, PanelLeft, Sun } from "lucide-react";
+import { Moon, PanelLeft, Star, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { BackstageMark } from "@/components/backstage-mark";
@@ -76,7 +76,7 @@ function LightsButton() {
   return (
     <button
       aria-label={dark ? "Switch to light" : "Switch to dark"}
-      className="bs-head-icon"
+      className="bs-head-icon bs-head-lights"
       onClick={() => setTheme(dark ? "light" : "dark")}
       type="button"
     >
@@ -89,6 +89,7 @@ export function SiteHeader() {
   const { slots } = useDocsLayout();
   const stars = useGitHubStars();
   const SearchSm = slots.searchTrigger ? slots.searchTrigger.sm : null;
+  const SearchFull = slots.searchTrigger ? slots.searchTrigger.full : null;
   const SidebarTrigger = slots.sidebar.trigger;
 
   return (
@@ -114,6 +115,11 @@ export function SiteHeader() {
           </a>
         </nav>
         <span className="bs-head-spacer" />
+        {SearchFull ? (
+          <span className="bs-head-wide">
+            <SearchFull className="bs-head-search" hideIfDisabled />
+          </span>
+        ) : null}
         {SearchSm ? (
           <span className="bs-head-phone">
             <SearchSm className="bs-head-icon" hideIfDisabled />
@@ -121,14 +127,21 @@ export function SiteHeader() {
         ) : null}
         <LightsButton />
         <a
-          aria-label="Backstage on GitHub"
+          aria-label={
+            stars ? `Backstage on GitHub, ${stars} stars` : "Backstage on GitHub"
+          }
           className="bs-head-icon bs-head-stars"
           href={githubRepoUrl}
           rel="noopener"
           target="_blank"
         >
           <GitHubIcon size={16} />
-          {stars ? <span>{stars}</span> : null}
+          {stars ? (
+            <span className="bs-head-star-count">
+              <Star aria-hidden="true" className="bs-head-star" size={13} />
+              {stars}
+            </span>
+          ) : null}
         </a>
         <a className="bs-head-cta" href={`${mainSiteUrl}/download`}>
           Download
