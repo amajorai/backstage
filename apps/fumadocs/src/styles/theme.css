@@ -28,6 +28,9 @@
   --font-display:
     var(--font-bs-display), var(--font-bs-body), ui-sans-serif, system-ui,
     sans-serif;
+  /* No code font on the docs: commands, addresses and file names use the
+   * body font, like the website. Fumadocs and Tailwind read this one name. */
+  --font-mono: var(--font-sans);
 }
 
 .dark {
