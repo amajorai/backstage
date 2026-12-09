@@ -33,6 +33,30 @@ Run the command, or paste the entry into your agent's configuration. Backstage m
 
 ## How the agent connects
 
+```mermaid
+sequenceDiagram
+  participant A as Your agent
+  participant B as MCP bridge<br/>127.0.0.1:37842
+  participant R as What agents<br/>may do
+  participant W as Backstage
+  A->>B: Tool call, Bearer token
+  alt Missing or wrong token
+    B-->>A: 401, nothing runs
+  end
+  B->>R: Rule for this action?
+  alt Allow
+    R->>W: Run the tool
+  else Ask me
+    R->>W: Allow this action?
+    Note over W: Allow once<br/>Allow until Backstage closes<br/>Refuse
+    W-->>R: Your answer
+  else Never
+    R-->>B: Refused
+  end
+  W-->>B: Result, logged in agent-tools.log
+  B-->>A: Result, or an error it can read
+```
+
 - **Transport.** MCP over HTTP. There is no stdio command in the app.
 - **Address.** `http://127.0.0.1:37842/mcp` by default. The port follows the **Port** setting.
 - **Sign-in.** Every request carries the header `Authorization: Bearer <token>`, with the token from **Access token**.

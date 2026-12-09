@@ -6,6 +6,30 @@ icon: Globe
 
 Use this page to see what leaves your computer and how to limit it. Your recordings, edits and exports are never uploaded. Where your files are kept is on [Data and privacy](/docs/reference/data-and-privacy).
 
+```mermaid
+flowchart LR
+  subgraph pc ["Stays on your computer"]
+    direction TB
+    L1["Recordings, edits and exports"]
+    L2["Image projects, the gallery and your settings"]
+    L3["Transcripts, captions, silence and filler cuts, made by local models"]
+    L4["API keys and tokens, encrypted, unlocked by your system keychain"]
+    L5["The agent bridge, on 127.0.0.1 only"]
+    L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5
+  end
+  pc -- "Product Analytics,<br/>until you switch it off" --> PH["PostHog"]
+  pc -- "Diagnostic Logging,<br/>until you switch it off" --> AX["Axiom"]
+  pc -- "License check at start,<br/>with a license" --> PO["Polar"]
+  pc -- "Update check,<br/>none of your data" --> GH["GitHub"]
+  pc -- "AI images and edits,<br/>with your own key" --> GE["Google Gemini"]
+  pc -- "Discovery, channel sign-in,<br/>thumbnail upload" --> YT["YouTube and Google"]
+  pc -- "One-time downloads:<br/>ffmpeg and models" --> DL["GitHub and Hugging Face"]
+  classDef here fill:#6fd9a5,stroke:#6fd9a5,color:#1c1a1a
+  classDef out fill:#ffd66b,stroke:#ffd66b,color:#1c1a1a
+  class L1,L2,L3,L4,L5 here
+  class PH,AX,PO,GH,GE,YT,DL out
+```
+
 ## Turn off analytics and logging
 
 Open **Settings**, then **Privacy**, and switch off **Product Analytics** and **Diagnostic Logging**. Both are on by default. The setup tour shows the same two switches on its **Your data, your rules** step.
