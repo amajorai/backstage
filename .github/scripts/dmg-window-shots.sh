@@ -112,20 +112,9 @@ window_shot() { # window_shot <name>: the window with a margin, and the whole sc
 }
 
 shots() {
-  local bounds x y x2 y2
   dark_mode false
   open_window
   window_shot light
-
-  # Finder's window bounds include the title bar, so the picture area is
-  # shorter than the window. A second light shot with the window 28 pt
-  # taller (this session only, the volume is read only) shows the art uncut.
-  bounds="$(window_bounds)"
-  IFS=', ' read -r x y x2 y2 <<<"$bounds"
-  osascript -e "tell application \"Finder\" to set bounds of container window of disk \"$DISK\" to {$x, $y, $x2, $((y2 + 28))}"
-  sleep 2
-  window_shot light-28pt-taller
-  osascript -e "tell application \"Finder\" to set bounds of container window of disk \"$DISK\" to {$x, $y, $x2, $y2}"
   close_window
 
   dark_mode true
