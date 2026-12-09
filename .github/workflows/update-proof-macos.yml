@@ -1,0 +1,70 @@
+name: Update proof (macOS)
+
+# Proof that the in-app update needs no installer: installs a released build
+# on a macOS runner, lets it find the newer release, clicks the app's own
+# prompt and checks the version after the restart. Screenshots (also one every
+# 3 seconds through the update) and the list of all windows on screen are
+# uploaded as the "update-proof-macos" artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: Release to update from
+        required: true
+      prompt:
+        description: Text of the app's update prompt
+        default: Update ready
+        required: true
+      button:
+        description: Text of the prompt's button
+        default: Restart
+        required: true
+      to_version:
+        description: Version expected after the update (empty = the latest release)
+        default: ""
+        required: false
+      update_endpoint:
+        description: latest.json of another release of this repo (empty = the app's own endpoint)
+        default: ""
+        required: false
+  # workflow_dispatch only works once this file is on master; until then a
+  # push to this branch runs it against the old update flow of 2.0.7.
+  push:
+    branches:
+      - eng/update-proof
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: In-app update (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Run the update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FROM_TAG: ${{ inputs.from_tag || 'v2.0.7' }}
+          PROMPT: ${{ inputs.prompt || 'Update Available' }}
+          BUTTON: ${{ inputs.button || 'Install' }}
+          TO_VERSION: ${{ inputs.to_version }}
+          UPDATE_ENDPOINT: ${{ inputs.update_endpoint }}
+          OUT: ${{ runner.temp }}/update-proof
+        run: bash .github/scripts/update-proof-macos.sh
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-proof-macos
+          path: ${{ runner.temp }}/update-proof
+          retention-days: 30
+          if-no-files-found: warn

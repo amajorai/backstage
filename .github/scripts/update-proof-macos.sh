@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# In-app update proof on macOS (called by update-proof-macos.yml).
+#
+# Installs a released build, starts it and lets it find the newer release by
+# itself. Waits for the app's own prompt, clicks its button as a user would
+# (see screen-ui.swift) and checks that the app comes back on the new version
+# with no other window on the way. A screenshot every few seconds and the
+# list of all windows on screen go to $OUT/timeline.
+#   FROM_TAG   release to start from, such as v2.0.9
+#   PROMPT     text of the app's prompt (default "Update ready")
+#   BUTTON     text of its button (default "Restart")
+#   TO_VERSION version expected afterwards (default: the latest release)
+#   UPDATE_ENDPOINT  optional latest.json of another release of this repo
+set -euo pipefail
+
+: "${REPO:?}" "${FROM_TAG:?}" "${OUT:?}"
+PROMPT="${PROMPT:-Update ready}"
+BUTTON="${BUTTON:-Restart}"
+WORK="$(mktemp -d)"
+# shellcheck source=.github/scripts/macos-app-ui.sh
+source "$(dirname "$0")/macos-app-ui.sh"
+TIMELINE="$OUT/timeline"
+mkdir -p "$TIMELINE"
+ui_setup
+
+visible_windows() { # "process: window title; ..." for every window on screen
+  osascript <<'OSA' 2>/dev/null || true
+set out to ""
+tell application "System Events"
+  repeat with p in (every process whose visible is true)
+    set n to name of p
+    repeat with w in (every window of p)
+      set out to out & n & ": " & (name of w) & "; "
+    end repeat
+  end repeat
+end tell
+return out
+OSA
+}
+
+timeline() { # a screenshot and the window list every 3 seconds until stopped
+  local i=0
+  while [ ! -e "$WORK/stop-timeline" ]; do
+    i=$((i + 1))
+    screencapture -x "$TIMELINE/$(printf '%03d' "$i").png" 2>/dev/null || true
+    echo "[$(date -u +%H:%M:%S)] $(printf '%03d' "$i") v$(app_version) | $(visible_windows)" >>"$TIMELINE/windows.log"
+    sleep 3
+  done
+}
+
+TO_VERSION="${TO_VERSION:-$(gh release view -R "$REPO" --json tagName -q .tagName)}"
+TO_VERSION="${TO_VERSION#v}"
+FROM_VERSION="${FROM_TAG#v}"
+log "update proof $FROM_VERSION -> $TO_VERSION (prompt \"$PROMPT\", button \"$BUTTON\")"
+
+DMG="Backstage_${FROM_VERSION}_aarch64.dmg"
+gh release download "$FROM_TAG" -R "$REPO" -p "$DMG" -D "$WORK/old"
+install_dmg "$WORK/old/$DMG"
+rm -rf "$DATA"
+check "installed version is $FROM_VERSION" test "$(app_version)" = "$FROM_VERSION"
+if [ -n "${UPDATE_ENDPOINT:-}" ]; then
+  launchctl setenv BACKSTAGE_UPDATE_ENDPOINT "$UPDATE_ENDPOINT"
+  log "update endpoint $UPDATE_ENDPOINT"
+fi
+
+timeline &
+launch
+shot "01-started-$FROM_VERSION"
+screen_text "01-started-$FROM_VERSION"
+
+# A fresh install opens on the onboarding, and the app looks for updates only
+# once that is done, so the test skips it the way a user can.
+if ui find "Skip setup" >/dev/null 2>&1; then
+  click "Skip setup" 6
+  shot "01b-after-onboarding"
+  screen_text "01b-after-onboarding"
+fi
+
+# From here the app checks for updates and downloads by itself; nothing is
+# clicked until its prompt shows.
+found=0
+for _ in $(seq 1 80); do
+  if ui find "$PROMPT" >/dev/null 2>&1; then found=1; break; fi
+  sleep 5
+done
+shot "02-prompt"
+screen_text "02-prompt"
+check "the app shows \"$PROMPT\" by itself" test "$found" = 1
+check "the installed app is still $FROM_VERSION before the restart" test "$(app_version)" = "$FROM_VERSION"
+
+click "$BUTTON" 1
+back=0
+for _ in $(seq 1 150); do
+  if [ "$(app_version)" = "$TO_VERSION" ] && pgrep -f "$APP/Contents/MacOS" >/dev/null \
+    && [ "$(windows)" -gt 0 ] 2>/dev/null; then back=1; break; fi
+  sleep 2
+done
+sleep 12
+shot "03-after-restart-$(app_version)"
+screen_text "03-after-restart"
+touch "$WORK/stop-timeline"
+wait || true
+
+check "the installed app is $TO_VERSION after the restart" test "$(app_version)" = "$TO_VERSION"
+check "the app is running again with a window" test "$back" = 1
+check "no installer or password window was on screen" \
+  bash -c '! grep -Eiq "SecurityAgent|Installer:|osascript" "$0"' "$TIMELINE/windows.log"
+
+quit_app
+cp -R "$HOME/Library/Logs/$BUNDLE_ID" "$OUT/app-logs" 2>/dev/null || true
+log "version before $FROM_VERSION, after $(app_version); failures: $FAILS"
+[ "$FAILS" -eq 0 ]
