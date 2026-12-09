@@ -7,7 +7,7 @@ import {
   cueAt,
   MIN_CAPTION_MS,
 } from "@/studio/ai/captions";
-import { wrapCaptionText } from "@/studio/lib/compositor";
+import { wrapCaptionText } from "@/studio/lib/compositor-caption";
 import type { Clip, TranscriptWord } from "@/studio/types";
 
 const word = (text: string, start: number, end: number): TranscriptWord => ({
