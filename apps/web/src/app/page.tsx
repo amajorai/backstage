@@ -3,17 +3,26 @@ import {
   FAQ_ITEMS,
   FEATURES,
   GITHUB_URL,
-  PRICE,
   SEO_DESCRIPTION,
   SITE_NAME,
   SITE_URL,
 } from "@/components/landing/content";
+import {
+  isLaunchPrice,
+  LAUNCH_ENDS_ISO,
+  priceAt,
+} from "@/components/landing/price";
+
+// Rebuild the page every 5 minutes, so the HTML follows the launch price end
+// within minutes; the client flips at the exact second (PriceProvider).
+export const revalidate = 300;
 
 const ORG_ID = "https://amajor.ai/#organization";
 const LESS_THAN_RE = /</g;
 
-// Structured data for search engines and AI answer engines.
-const jsonLd = {
+// Structured data for search engines and AI answer engines. Built per render,
+// so the offer follows the launch price and its end date.
+const buildJsonLd = (now: number) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -60,8 +69,9 @@ const jsonLd = {
         {
           "@type": "Offer",
           name: "Backstage Lifetime",
-          price: String(PRICE),
+          price: String(priceAt(now)),
           priceCurrency: "USD",
+          ...(isLaunchPrice(now) ? { priceValidUntil: LAUNCH_ENDS_ISO } : {}),
           url: `${SITE_URL}/#pricing`,
           availability: "https://schema.org/InStock",
         },
@@ -77,9 +87,10 @@ const jsonLd = {
       })),
     },
   ],
-};
+});
 
 export default function Home() {
+  const jsonLd = buildJsonLd(Date.now());
   return (
     <>
       <script

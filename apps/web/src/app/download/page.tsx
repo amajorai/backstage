@@ -1,4 +1,5 @@
-import { GITHUB_URL, PRICE } from "@/components/landing/content";
+import { GITHUB_URL } from "@/components/landing/content";
+import { priceAt } from "@/components/landing/price";
 import { SiteFrame } from "@/components/landing/site/site-frame";
 import { pageMetadata } from "@/lib/page-metadata";
 import type { DoorFile, DoorPlatform } from "./platforms";
@@ -119,7 +120,7 @@ export default async function DownloadPage() {
   }));
 
   return (
-    <SiteFrame cta={{ href: "/#pricing", label: `Buy for $${PRICE}` }}>
+    <SiteFrame cta={{ href: "/#pricing", label: `Buy for $${priceAt()}` }}>
       <StageDoor
         githubUrl={GITHUB_URL}
         platforms={platforms}

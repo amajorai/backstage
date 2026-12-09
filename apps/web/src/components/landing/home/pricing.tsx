@@ -1,6 +1,9 @@
+"use client";
+
 import { ArrowDownToLine } from "lucide-react";
 import "./pricing.css";
-import { LIST_PRICE, PRICE } from "../content";
+import { LAUNCH_ENDS_LABEL } from "../price";
+import { usePrice } from "../price-provider";
 import { Character } from "../site/cast";
 import { Reveal } from "../site/reveal";
 import { BuyButton } from "./cta";
@@ -17,6 +20,7 @@ const INCLUDED = [
 
 /** The one price on a soft card, with the ways in on a yellow panel. */
 export function Pricing({ onDownload }: { onDownload: () => void }) {
+  const { launch, list, price } = usePrice();
   return (
     <section className="bh-section" id="pricing">
       <div className="bh-wrap">
@@ -30,11 +34,17 @@ export function Pricing({ onDownload }: { onDownload: () => void }) {
             <div className="bh-price-main">
               <p className="bh-price-name">Backstage Lifetime</p>
               <p className="bh-price-tag">
-                <span className="bh-display">${PRICE}</span>
-                <span className="bh-price-was">
-                  <s>${LIST_PRICE}</s>
-                  <span>once, launch price</span>
-                </span>
+                <span className="bh-display">${price}</span>
+                {launch ? (
+                  <span className="bh-price-was">
+                    <s>${list}</s>
+                    <span>once, launch price until {LAUNCH_ENDS_LABEL}</span>
+                  </span>
+                ) : (
+                  <span className="bh-price-was">
+                    <span>once</span>
+                  </span>
+                )}
               </p>
               <ul className="bh-price-list">
                 {INCLUDED.map((item) => (

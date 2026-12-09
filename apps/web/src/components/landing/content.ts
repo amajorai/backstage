@@ -7,9 +7,7 @@ export const SITE_NAME = "Backstage";
 export const GITHUB_URL = "https://github.com/amajorai/backstage";
 export const X_HANDLE = "@amajor_ai";
 
-/** Launch price and list price in USD. Keep in step with the Polar product. */
-export const PRICE = 29;
-export const LIST_PRICE = 59;
+// The price and its launch discount live in ./price, which flips by date.
 
 /**
  * Where "Buy" goes: the "Website" checkout link of the Backstage Lifetime
@@ -22,7 +20,8 @@ export const CHECKOUT_URL =
 
 export const SEO_TITLE =
   "Backstage: the open-source Canva alternative, with screen recording and video";
-export const SEO_DESCRIPTION = `A modern, open-source alternative to Canva, Screen Studio and CapCut that runs on your own computer. Agentic video and image editing, with screen recording and screenshots, for Mac, Windows and Linux. Do it yourself or hand it to an AI agent. Pay $${PRICE} once.`;
+export const SEO_DESCRIPTION =
+  "A modern, open-source alternative to Canva, Screen Studio and CapCut that runs on your own computer. Agentic video and image editing, with screen recording and screenshots, for Mac, Windows and Linux. Do it yourself or hand it to an AI agent. Pay once, no subscription.";
 
 export const SEO_KEYWORDS = [
   "screen recorder",
@@ -80,7 +79,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "What does lifetime mean?",
-    a: `You pay $${PRICE} once and Backstage works on your machine for good. There is no subscription, no expiry and no credits meter. Your purchase includes one year of updates from the day you buy. After that year your app keeps running as it is, and you only renew if you want newer versions.`,
+    a: "You pay once and Backstage works on your machine for good. There is no subscription, no expiry and no credits meter. Your purchase includes one year of updates from the day you buy. After that year your app keeps running as it is, and you only renew if you want newer versions.",
   },
   {
     q: "Which agents can use it?",

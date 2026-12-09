@@ -5,7 +5,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import "./chrome.css";
 import { click as playClick } from "@/lib/sounds";
-import { GITHUB_URL, PRICE } from "../content";
+import { GITHUB_URL } from "../content";
 import { BackstageMark, GitHubIcon } from "./icons";
 import type { HouseLights } from "./use-house-lights";
 
@@ -35,7 +35,7 @@ const FOOTER_COLUMNS = [
       ["/#edit", "Video editor"],
       ["/#design", "Thumbnail maker"],
       ["/#agents", "AI agents"],
-      ["/#pricing", `Pricing ($${PRICE})`],
+      ["/#pricing", "Pricing"],
       ["/download", "Download"],
       [DOCS_URL, "Docs"],
     ],

@@ -10,6 +10,8 @@ import {
   X_HANDLE,
 } from "@/components/landing/content";
 
+import { isLaunchPrice } from "@/components/landing/price";
+import { PriceProvider } from "@/components/landing/price-provider";
 import "../index.css";
 
 // Every page sets its text in the site's own faces (landing/fonts.ts). These
@@ -114,7 +116,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
-        {children}
+        <PriceProvider serverLaunch={isLaunchPrice()}>{children}</PriceProvider>
       </body>
     </html>
   );

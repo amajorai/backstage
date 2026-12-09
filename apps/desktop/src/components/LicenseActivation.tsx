@@ -16,6 +16,12 @@ import {
   POLAR_EMBED_CHECKOUT_URL,
   usePolarCheckout,
 } from "@/hooks/use-polar-checkout";
+import {
+  isLaunchPrice,
+  LAUNCH_ENDS_LABEL,
+  LAUNCH_PRICE,
+  LIST_PRICE,
+} from "@/lib/launch-price";
 import { POLAR_CONFIG } from "@/lib/polar-config";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
@@ -47,6 +53,8 @@ export function LicenseActivation({ onBack }: { onBack?: () => void }) {
   const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
   const [conflictKey, setConflictKey] = useState("");
   const { isValidating, validateLicense } = useLicenseStore();
+  // Read when the page opens; the launch price ends at a fixed instant.
+  const launch = isLaunchPrice();
   const { openCheckout, anchorRef } = usePolarCheckout();
 
   const handleActivate = useCallback(async () => {
@@ -131,26 +139,32 @@ export function LicenseActivation({ onBack }: { onBack?: () => void }) {
                         "price-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.75s both",
                     }}
                   >
-                    $29
+                    ${launch ? LAUNCH_PRICE : LIST_PRICE}
                   </span>
-                  <span className="relative inline-block w-fit font-medium text-4xl text-muted-foreground">
-                    $59
-                    <span className="absolute inset-0 flex items-center">
+                  {launch ? (
+                    <>
+                      <span className="relative inline-block w-fit font-medium text-4xl text-muted-foreground">
+                        ${LIST_PRICE}
+                        <span className="absolute inset-0 flex items-center">
+                          <span
+                            className="block h-[3px] w-full bg-muted-foreground/70"
+                            style={{
+                              transformOrigin: "left center",
+                              animation: "slash-draw 0.4s ease-out 0.2s both",
+                            }}
+                          />
+                        </span>
+                      </span>
                       <span
-                        className="block h-[3px] w-full bg-muted-foreground/70"
+                        className="rounded-md bg-foreground px-2 py-0.5 font-medium text-background text-xs"
                         style={{
-                          transformOrigin: "left center",
-                          animation: "slash-draw 0.4s ease-out 0.2s both",
+                          animation: "item-fade-up 0.3s ease 1.1s both",
                         }}
-                      />
-                    </span>
-                  </span>
-                  <span
-                    className="rounded-md bg-foreground px-2 py-0.5 font-medium text-background text-xs"
-                    style={{ animation: "item-fade-up 0.3s ease 1.1s both" }}
-                  >
-                    Launch price
-                  </span>
+                      >
+                        Launch price until {LAUNCH_ENDS_LABEL}
+                      </span>
+                    </>
+                  ) : null}
                 </div>
                 <p
                   className="flex items-center gap-1.5 text-muted-foreground text-sm"

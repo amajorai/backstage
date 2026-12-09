@@ -2,10 +2,12 @@
 
 import { ArrowDownToLine } from "lucide-react";
 import { click as playClick } from "@/lib/sounds";
-import { CHECKOUT_URL, PRICE } from "../content";
+import { CHECKOUT_URL } from "../content";
+import { usePrice } from "../price-provider";
 
 /** Opens the Polar checkout over the page. Grey unless it is the main act. */
 export function BuyButton({ main }: { main?: boolean }) {
+  const { price } = usePrice();
   return (
     <a
       className="bh-btn"
@@ -15,7 +17,7 @@ export function BuyButton({ main }: { main?: boolean }) {
       href={CHECKOUT_URL}
       onClick={playClick}
     >
-      Buy for ${PRICE}
+      Buy for ${price}
     </a>
   );
 }

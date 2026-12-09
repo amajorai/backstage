@@ -4,7 +4,8 @@ import { env } from "@backstage/env/web";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { sileo } from "sileo";
-import { PRICE } from "@/components/landing/content";
+import { priceAnchor } from "@/components/landing/price";
+import { usePrice } from "@/components/landing/price-provider";
 import { authClient } from "@/lib/auth-client";
 import { click as playClick } from "@/lib/sounds";
 
@@ -59,6 +60,7 @@ async function openPortal() {
  */
 export default function Dashboard({ ownership }: { ownership: Ownership }) {
   const router = useRouter();
+  const { launch, price } = usePrice();
   const signOut = (
     <button
       className="bh-btn"
@@ -98,7 +100,7 @@ export default function Dashboard({ ownership }: { ownership: Ownership }) {
       <p className="ac-card-body">
         {owns
           ? "Your receipts and license key are in your Polar portal. Paste the key into the app, on every computer you personally use."
-          : `Pay $${PRICE} once and Backstage is yours for good, with a year of updates.`}
+          : `Pay ${priceAnchor(launch)}, once, and Backstage is yours for good, with a year of updates.`}
       </p>
       <div className="bh-cta-row">
         {owns ? (
@@ -120,7 +122,7 @@ export default function Dashboard({ ownership }: { ownership: Ownership }) {
             href="/#pricing"
             onClick={playClick}
           >
-            Buy for ${PRICE}
+            Buy for ${price}
           </Link>
         )}
         {signOut}

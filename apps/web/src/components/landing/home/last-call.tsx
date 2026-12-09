@@ -1,4 +1,8 @@
+"use client";
+
 import "./last-call.css";
+import { priceAnchor } from "../price";
+import { usePrice } from "../price-provider";
 import { type Placement, Scene } from "../site/cast";
 import { CtaRow } from "./cta";
 
@@ -23,6 +27,7 @@ const LINE_UP: Placement[] = [
 
 /** The last word, then the cast waiting by the door. */
 export function LastCall({ onDownload }: { onDownload: () => void }) {
+  const { launch } = usePrice();
   return (
     <section className="bh-last">
       <div className="bh-wrap bh-last-inner">
@@ -30,7 +35,8 @@ export function LastCall({ onDownload }: { onDownload: () => void }) {
           Make the next one <em>backstage.</em>
         </h2>
         <p className="bh-lead">
-          Free to use, $29 to take the watermark off. Mac, Windows and Linux.
+          Free to use. Taking the watermark off is {priceAnchor(launch)}. Mac,
+          Windows and Linux.
         </p>
         <CtaRow onDownload={onDownload} />
       </div>
