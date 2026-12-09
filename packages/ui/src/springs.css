@@ -1,0 +1,240 @@
+/*
+ * Springs. The open, close and chevron curves of beui's bouncy accordion
+ * (beui.dev/components/motion/bouncy-accordion), as CSS `linear()` easings,
+ * so an accordion moves like beui's while it keeps its own site's look.
+ * Shared by the UI kit's accordion (tailwind.css), the landing FAQ
+ * (apps/web/src/components/landing/home/faq.css) and the docs accordions
+ * (apps/fumadocs/src/app/global.css).
+ *
+ * Sampled every 12ms from motion's spring generator (motion-dom 14.14):
+ * open { duration: 0.58, bounce: 0.32 }, close { duration: 0.55,
+ * bounce: 0.38 }, chevron { duration: 0.42, bounce: 0.28 }. Each duration
+ * below is the time the spring takes to settle, so the curve ends at rest.
+ * Plain CSS, no Tailwind, so any app can import it.
+ */
+:root {
+  --spring-open-dur: 588ms;
+  --spring-open: linear(
+    0,
+    0.0196,
+    0.0712,
+    0.1449,
+    0.2326,
+    0.3274,
+    0.4241,
+    0.5186,
+    0.6079,
+    0.6899,
+    0.7633,
+    0.8275,
+    0.8824,
+    0.9282,
+    0.9654,
+    0.9947,
+    1.017,
+    1.0332,
+    1.0442,
+    1.0507,
+    1.0538,
+    1.0541,
+    1.0523,
+    1.049,
+    1.0446,
+    1.0397,
+    1.0345,
+    1.0292,
+    1.0242,
+    1.0195,
+    1.0152,
+    1.0114,
+    1.0081,
+    1.0054,
+    1.0031,
+    1.0012,
+    0.9998,
+    0.9987,
+    0.9979,
+    0.9974,
+    0.9972,
+    0.9971,
+    0.9971,
+    0.9972,
+    0.9974,
+    0.9977,
+    0.998,
+    0.9982,
+    0.9985,
+    1
+  );
+  --spring-close-dur: 552ms;
+  --spring-close: linear(
+    0,
+    0.025,
+    0.09,
+    0.182,
+    0.2897,
+    0.404,
+    0.5178,
+    0.6258,
+    0.7244,
+    0.8111,
+    0.885,
+    0.9457,
+    0.9936,
+    1.0297,
+    1.0553,
+    1.0718,
+    1.0807,
+    1.0835,
+    1.0817,
+    1.0764,
+    1.0688,
+    1.0598,
+    1.0503,
+    1.0408,
+    1.0317,
+    1.0234,
+    1.0161,
+    1.0099,
+    1.0048,
+    1.0007,
+    0.9977,
+    0.9955,
+    0.9941,
+    0.9933,
+    0.993,
+    0.9932,
+    0.9936,
+    0.9942,
+    0.995,
+    0.9958,
+    0.9966,
+    0.9973,
+    0.998,
+    0.9986,
+    0.9991,
+    0.9996,
+    1
+  );
+  --spring-chevron-dur: 420ms;
+  --spring-chevron: linear(
+    0,
+    0.0332,
+    0.1158,
+    0.2263,
+    0.3489,
+    0.4719,
+    0.5875,
+    0.6909,
+    0.7797,
+    0.8531,
+    0.9117,
+    0.9565,
+    0.9894,
+    1.0122,
+    1.0267,
+    1.0348,
+    1.0381,
+    1.038,
+    1.0355,
+    1.0316,
+    1.027,
+    1.0223,
+    1.0177,
+    1.0135,
+    1.0098,
+    1.0068,
+    1.0043,
+    1.0023,
+    1.0009,
+    0.9999,
+    0.9992,
+    0.9988,
+    0.9986,
+    0.9985,
+    0.9986,
+    1
+  );
+  /* The answer fades in and out on its own short curve, as in beui. */
+  --spring-fade-dur: 180ms;
+  --spring-fade: cubic-bezier(0.16, 1, 0.3, 1);
+  /* How far a closing panel pulls the rows below it up, at most (see
+     spring-close-pull). Kept under a trigger's own bottom padding. */
+  --spring-pull-max: 6px;
+}
+
+/* Reduced motion: every spring is instant. States still change, and Base UI
+   still gets the transitionend it waits for. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --spring-open-dur: 0.01ms;
+    --spring-close-dur: 0.01ms;
+    --spring-chevron-dur: 0.01ms;
+    --spring-fade-dur: 0.01ms;
+  }
+}
+
+/*
+ * The close spring swings past shut. A panel cannot be shorter than 0, so
+ * that swing pulls the rows below it up a little instead, as beui's does:
+ * the spring's overshoot, scaled so its peak is --spring-pull-max. It runs
+ * on the row above the closing panel (its header), not on the panel: Base
+ * UI times a panel by its transitions and warns when it also has an
+ * animation. Run it for --spring-close-dur, linear.
+ */
+@keyframes spring-close-pull {
+  0%,
+  26.1%,
+  64.1%,
+  100% {
+    margin-block-end: 0;
+  }
+  28.3% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.356);
+  }
+  30.4% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.662);
+  }
+  32.6% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.86);
+  }
+  34.8% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.966);
+  }
+  37% {
+    margin-block-end: calc(var(--spring-pull-max) * -1);
+  }
+  39.1% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.978);
+  }
+  41.3% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.915);
+  }
+  43.5% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.824);
+  }
+  45.7% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.716);
+  }
+  47.8% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.602);
+  }
+  50% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.489);
+  }
+  52.2% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.38);
+  }
+  54.3% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.28);
+  }
+  56.5% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.193);
+  }
+  58.7% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.119);
+  }
+  60.9% {
+    margin-block-end: calc(var(--spring-pull-max) * -0.057);
+  }
+}
