@@ -5,6 +5,7 @@
 @import "./components/agent-elements/agent-ui.css";
 @import "./components/tabs/tabs.css";
 @import "./components/islands.css";
+@import "./components/motion.css";
 @source "../../../packages/ui/src";
 
 /* The neutral theme comes from @repo/ui/theme.css. Below are only the

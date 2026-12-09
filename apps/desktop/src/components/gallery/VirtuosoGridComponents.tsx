@@ -1,4 +1,4 @@
-import { forwardRef, type HTMLAttributes } from "react";
+import { type CSSProperties, forwardRef, type HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,12 +23,21 @@ GridList.displayName = "GridList";
 /**
  * Stable grid item component for VirtuosoGrid.
  * MUST be defined outside the parent component to prevent remounting.
+ * Its place in the grid orders the cards' first appear (motion.css), which
+ * plays only while the grid's wrapper has `data-cards-intro`.
  */
 export const GridItem = forwardRef<
   HTMLDivElement,
-  HTMLAttributes<HTMLDivElement>
->(({ children, ...props }, ref) => (
-  <div ref={ref} {...props}>
+  HTMLAttributes<HTMLDivElement> & { "data-index"?: number }
+>(({ children, className, style, ...props }, ref) => (
+  <div
+    ref={ref}
+    {...props}
+    className={cn("bs-card-in", className)}
+    style={
+      { ...style, "--bs-card-i": props["data-index"] ?? 0 } as CSSProperties
+    }
+  >
     {children}
   </div>
 ));

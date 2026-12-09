@@ -14,6 +14,7 @@ import {
   coverPosition,
   useAiProjectPreview,
 } from "@/hooks/use-ai-project-preview";
+import { useCardsIntro } from "@/hooks/use-cards-intro";
 import type { AiProjectRecord } from "@/lib/ai-project-storage";
 import * as sounds from "@/lib/sounds";
 import { useAiProjectStore } from "@/stores/use-ai-project-store";
@@ -73,10 +74,13 @@ function SessionCover({
 
 function SessionCard({
   project,
+  index,
   onOpen,
   onDelete,
 }: {
   project: AiProjectRecord;
+  /** Its place in the grid, for the order the cards come in on first load. */
+  index: number;
   onOpen: () => void;
   onDelete: () => void;
 }) {
@@ -84,7 +88,10 @@ function SessionCard({
   const generations = preview?.generations ?? 0;
 
   return (
-    <div className="bs-session-card group relative">
+    <div
+      className="bs-session-card bs-card-in bs-card-lift group relative"
+      style={{ "--bs-card-i": index } as CSSProperties}
+    >
       <button
         className="flex w-full cursor-pointer flex-col gap-2 rounded-2xl p-2 text-left outline-none transition-colors hover:bg-(--bs-option) focus-visible:ring-2 focus-visible:ring-ring/50"
         onClick={() => {
@@ -152,6 +159,7 @@ export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
   const [deleteTarget, setDeleteTarget] = useState<AiProjectRecord | null>(
     null
   );
+  const cardsIntro = useCardsIntro(isLoaded && projects.length > 0);
 
   useEffect(() => {
     if (!isLoaded) {
@@ -208,9 +216,13 @@ export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
         </Button>
       </div>
 
-      <div className="-mx-2 grid grid-cols-2 gap-x-1 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        {projects.map((project) => (
+      <div
+        className="-mx-2 grid grid-cols-2 gap-x-1 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+        data-cards-intro={cardsIntro ? "true" : undefined}
+      >
+        {projects.map((project, index) => (
           <SessionCard
+            index={index}
             key={project.id}
             onDelete={() => setDeleteTarget(project)}
             onOpen={() => onOpenProject(project.id)}
