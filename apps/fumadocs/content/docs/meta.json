@@ -2,12 +2,13 @@
   "title": "Backstage",
   "pages": [
     "index",
+    "---User guide---",
     "get-started",
     "record",
     "edit",
     "design",
     "agents",
-    "reference",
-    "developers"
+    "---Reference---",
+    "reference"
   ]
 }

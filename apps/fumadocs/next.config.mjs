@@ -1,5 +1,7 @@
 import { createMDX } from "fumadocs-mdx/next";
 
+import { removedPageRedirects } from "./removed-pages.mjs";
+
 const withMDX = createMDX();
 
 /** @type {import('next').NextConfig} */
@@ -13,24 +15,11 @@ const config = {
     // on the deploy host.
     cpus: 2,
   },
-  // Pages for developers moved under /docs/developers on 9 Dec 2026. Old
-  // links keep working.
-  async redirects() {
-    const moved = [
-      ["get-started/license", "license"],
-      ["reference/build-from-source", "build-from-source"],
-      ["agents/bridge-settings", "bridge-settings"],
-      ["agents/mcp-tools", "mcp-tools"],
-      ["agents/mcp-tools-projects", "mcp-tools-projects"],
-      ["agents/mcp-tools-layers", "mcp-tools-layers"],
-      ["agents/mcp-tools-video", "mcp-tools-video"],
-      ["agents/mcp-protocol", "mcp-protocol"],
-    ];
-    return moved.map(([from, to]) => ({
-      source: `/docs/${from}`,
-      destination: `/docs/developers/${to}`,
-      permanent: true,
-    }));
+  // Pages for developers were cut on 9 Dec 2026. Each old address, before
+  // and after its short stay under /docs/developers, goes straight to the
+  // user page that replaces it. The list is in removed-pages.mjs.
+  redirects() {
+    return Promise.resolve(removedPageRedirects());
   },
 };
 

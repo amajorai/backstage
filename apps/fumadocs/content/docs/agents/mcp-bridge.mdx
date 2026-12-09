@@ -17,7 +17,7 @@ The bridge only runs while experimental features are on. See [Turn on the agent 
 <Step>
 ### Check that the bridge runs
 
-Open **Settings**, choose the **AI** tab, and find **Agent bridge (MCP)**. The **MCP bridge** row shows **Running on 127.0.0.1:37842**, or the port you chose. To change the port, see [Bridge port and token](/docs/developers/bridge-settings).
+Open **Settings**, choose the **AI** tab, and find **Agent bridge (MCP)**. The **MCP bridge** row shows **Running on 127.0.0.1:37842**, or the port you chose. To change the port, see [Change the port](#change-the-port).
 </Step>
 <Step>
 ### Copy a snippet
@@ -133,6 +133,33 @@ Content-Type: application/json
 
 Labeled **Shape read in source code, not run from here**. `<RYU_NODE_TOKEN>` is always a placeholder for your Ryu token. Ryu refuses loopback addresses unless its Core was started with `RYU_AGENT_EGRESS_ALLOW_HOSTS=127.0.0.1:37842`.
 
-## Clients that only speak stdio
+## Read the bridge status
 
-The source repository has a small stdio server in `packages/mcp-server` that forwards calls to the bridge. You build it from source. See [MCP protocol details](/docs/developers/mcp-protocol#stdio-proxy).
+The **MCP bridge** row has a colored dot and a status line.
+
+| Status line | Meaning |
+| --- | --- |
+| **Running on 127.0.0.1:37842** | The bridge accepts agents on that port. |
+| **Starting on 127.0.0.1:37842** | The bridge is opening the port. |
+| **Stopped** | The bridge is off. |
+| **Could not listen on 127.0.0.1:37842** | Backstage could not open the port, for example because another program uses it. Choose another port. |
+
+## Change the port
+
+The default port is 37842. In the **Port** box, type a number from 1025 to 65534 and click **Apply**. The bridge restarts on the new port and the snippets under **Connect an agent** update to the new address. Copy the snippets again, or change the port in your agent's configuration by hand.
+
+When the port has not changed and the bridge is not running, the button reads **Restart** and starts the bridge again.
+
+## Keep the token safe
+
+The **Access token** row shows the token hidden as dots. The eye button (**Show token**) shows it in clear text, and the copy button (**Copy token**) copies it. Anyone who has the token and can run a program on your computer can drive Backstage, so treat it like a password.
+
+The token stays the same across restarts, because Backstage keeps it in your system's secure storage. If that fails, the section shows **The token could not be saved to secure storage. It will change when Backstage restarts.**
+
+To replace a token you think someone else has, click **Replace** in the **Access token** row, then **Replace token** in the dialog **Replace the access token?**. Every agent that uses the old token is refused from then on, so copy the snippets again with **Copy with token**. Replacing the token does not affect the Assistant inside Backstage, and it forgets every **Allow until Backstage closes** answer you gave.
+
+## What the bridge accepts
+
+- It listens on `127.0.0.1` only, so other computers on your network cannot reach it.
+- It runs only while experimental features are on. Turning them off closes the port.
+- It refuses requests without the right token, and requests sent from a web page in a browser.
