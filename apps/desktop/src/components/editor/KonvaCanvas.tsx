@@ -21,7 +21,11 @@ import {
   renderTextLayer,
 } from "@/components/editor/layer-renderers";
 import { updateNewLayer } from "@/components/editor/new-layer-placement";
-import { dragEndPositions } from "@/lib/drag-commit";
+import {
+  commitMove,
+  dragEndPositions,
+  type PositionUpdates,
+} from "@/lib/drag-commit";
 import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
 import type { SelectionSegments } from "@/lib/magic-select";
 import { isComposing } from "@/lib/shortcut-match";
@@ -2002,7 +2006,7 @@ export function KonvaCanvas({
       });
 
       if (activeAtPos) {
-        pushHistory("Move");
+        // The undo step is added on release, and only if a layer moved
         isCustomDragging.current = true;
         customDragHasMoved.current = false;
         customDragStartPointer.current = pos;
@@ -2167,10 +2171,12 @@ export function KonvaCanvas({
       isCustomDragging.current = false;
       setSnapGuides({ vertical: [], horizontal: [] });
       if (customDragHasMoved.current) {
-        customDragStartPositions.current.forEach(({ id }) => {
+        const ends: PositionUpdates = {};
+        for (const { id } of customDragStartPositions.current) {
           const node = stageRef.current?.findOne(`#${id}`);
-          if (node) updateLayer(id, { x: node.x(), y: node.y() });
-        });
+          if (node) ends[id] = { x: node.x(), y: node.y() };
+        }
+        commitMove(editorStore.getState(), ends);
       }
       customDragHasMoved.current = false;
       customDragStartPointer.current = null;
@@ -2456,7 +2462,7 @@ export function KonvaCanvas({
 
   const handleDragStart = useCallback(
     (e: Konva.KonvaEventObject<DragEvent>) => {
-      pushHistory("Move");
+      // The undo step is added in handleDragEnd, and only if a layer moved
       const draggedNode = e.target;
       if (activeLayerIds.includes(draggedNode.id())) {
         const selectedNodes = transformerRef.current?.nodes() || [];
@@ -2467,7 +2473,7 @@ export function KonvaCanvas({
         }));
       }
     },
-    [activeLayerIds, pushHistory]
+    [activeLayerIds]
   );
 
   const handleDragMove = useCallback(
@@ -2521,7 +2527,7 @@ export function KonvaCanvas({
         { id: layerId, x: dragged.x(), y: dragged.y() },
         nodes.map((node) => ({ id: node.id(), x: node.x(), y: node.y() }))
       );
-      editorStore.getState().updateLayersMap(updates);
+      commitMove(editorStore.getState(), updates);
       selectedNodesInitialPos.current = [];
     },
     [editorStore]

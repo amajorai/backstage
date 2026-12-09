@@ -1,5 +1,6 @@
 /**
- * What a canvas drag writes back to the store when it ends (B39).
+ * What a canvas drag writes back to the store when it ends (B39), and the
+ * one place that turns a finished drag into an undo step.
  *
  * Shapes are draggable while they are not selected (press and drag), so the
  * dragged node is not always one of the transformer's nodes. The dragged node
@@ -28,4 +29,48 @@ export const dragEndPositions = (
   }
   updates[dragged.id] = { x: dragged.x, y: dragged.y };
   return updates;
+};
+
+/** The part of an editor store a finished move writes to. */
+export interface MoveCommitStore {
+  layers: readonly NodePosition[];
+  pushHistory: (label?: string) => void;
+  updateLayersMap: (updates: PositionUpdates) => void;
+}
+
+/** The entries of `updates` that put a layer somewhere other than where it is. */
+export const movedPositions = (
+  layers: readonly NodePosition[],
+  updates: PositionUpdates
+): PositionUpdates => {
+  const moved: PositionUpdates = {};
+  for (const [id, pos] of Object.entries(updates)) {
+    const layer = layers.find((l) => l.id === id);
+    if (layer && (layer.x !== pos.x || layer.y !== pos.y)) {
+      moved[id] = pos;
+    }
+  }
+  return moved;
+};
+
+/**
+ * Writes a finished canvas move to the store as one "Move" undo step.
+ *
+ * The canvas moves Konva nodes during a drag and leaves the store alone, so
+ * the store still holds the positions from before the drag. A press and
+ * release with no movement (a plain click on a selected layer) therefore
+ * finds nothing moved and adds no undo step, which keeps a freshly opened
+ * project from showing as unsaved. Returns whether a step was added.
+ */
+export const commitMove = (
+  store: MoveCommitStore,
+  updates: PositionUpdates
+): boolean => {
+  const moved = movedPositions(store.layers, updates);
+  if (Object.keys(moved).length === 0) {
+    return false;
+  }
+  store.pushHistory("Move");
+  store.updateLayersMap(moved);
+  return true;
 };

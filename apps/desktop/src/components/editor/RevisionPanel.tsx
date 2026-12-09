@@ -152,8 +152,8 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Restore Revision</AlertDialogTitle>
             <AlertDialogDescription>
-              This will replace your current canvas with the selected revision.
-              Unsaved changes will be lost (but this action is undoable).
+              The canvas is replaced with this revision, and Undo brings back
+              your current work, unsaved changes included.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
