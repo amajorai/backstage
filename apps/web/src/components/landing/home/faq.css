@@ -59,7 +59,7 @@
   height: 2px;
   border-radius: 2px;
   background: currentColor;
-  transition: transform var(--acc-expand) var(--acc-ease);
+  transition: transform var(--spring-chevron-dur) var(--spring-chevron);
 }
 .bh-faq-mark::after {
   transform: rotate(90deg);
@@ -67,27 +67,48 @@
 [data-open] .bh-faq-mark::after {
   transform: rotate(0deg);
 }
-/* transitions.dev accordion: the track grows from 0fr to 1fr, the inner
-   part clips and fades. No blur on the words. Padding stays on the inner
-   part, or a closed answer would keep a strip of height. */
+/* The answer opens and closes on the springs of beui's bouncy accordion
+   (@repo/ui springs.css). It grows a little past its height and settles
+   back, and closing pulls the rows below up a few px, then lets go. The
+   inner part clips and fades on its own short curve. No blur on the words.
+   Padding stays on the inner part, or a closed answer would keep a strip
+   of height. Browsers without interpolate-size grow the grid track from 0fr
+   to 1fr on the same curves, which cannot overshoot. */
 .bh-faq-a {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--acc-collapse) var(--acc-ease);
+  transition: grid-template-rows var(--spring-close-dur) var(--spring-close);
 }
 [data-open] > .bh-faq-a {
   grid-template-rows: 1fr;
-  transition: grid-template-rows var(--acc-expand) var(--acc-ease);
+  transition: grid-template-rows var(--spring-open-dur) var(--spring-open);
+}
+@supports (interpolate-size: allow-keywords) {
+  .bh-faq-a {
+    display: block;
+    height: 0;
+    overflow: clip;
+    interpolate-size: allow-keywords;
+    transition: height var(--spring-close-dur) var(--spring-close);
+  }
+  [data-open] > .bh-faq-a {
+    height: auto;
+    transition: height var(--spring-open-dur) var(--spring-open);
+  }
+}
+/* The question of the row that just closed carries the pull (faq.tsx sets
+   data-closing until it ends). */
+.bh-faq-item[data-closing]:not([data-open]) > .bh-faq-q {
+  animation: spring-close-pull var(--spring-close-dur) linear;
 }
 .bh-faq-a-inner {
   min-height: 0;
   overflow: hidden;
   opacity: 0;
-  transition: opacity var(--acc-collapse) var(--acc-ease);
+  transition: opacity var(--spring-fade-dur) var(--spring-fade);
 }
 [data-open] > .bh-faq-a > .bh-faq-a-inner {
   opacity: 1;
-  transition: opacity var(--acc-expand) var(--acc-ease);
 }
 @media (prefers-reduced-motion: reduce) {
   .bh-faq-a,

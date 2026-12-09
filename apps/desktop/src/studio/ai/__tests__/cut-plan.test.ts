@@ -135,6 +135,20 @@ describe("plan cuts", () => {
     expect(plan.count).toBe(0);
   });
 
+  test("a transition stays on the first piece of a split clip only", () => {
+    const fade = { type: "crossfade", durationMs: 400 } as const;
+    const plan = planCuts(
+      [clip("a", 0, 5000), { ...clip("b", 5000, 9000), transitionIn: fade }],
+      [{ start: 6000, end: 7000 }],
+      ids()
+    );
+    expect(plan.clips).toEqual([
+      clip("a", 0, 5000),
+      { ...clip("b", 5000, 6000), transitionIn: fade },
+      clip("new-1", 7000, 9000),
+    ]);
+  });
+
   test("the input clips are not changed", () => {
     const clips = [clip("a", 0, 10_000)];
     const copy = structuredClone(clips);

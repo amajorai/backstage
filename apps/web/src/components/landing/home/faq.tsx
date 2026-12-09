@@ -8,6 +8,9 @@ import { Reveal } from "../site/reveal";
 
 export function Faq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  // The row that just closed: its question pulls the rows below up a few
+  // px as the answer springs shut (faq.css), then this clears.
+  const [closingIndex, setClosingIndex] = useState<number | null>(null);
 
   return (
     <section className="bh-section" id="faq">
@@ -23,6 +26,7 @@ export function Faq() {
             return (
               <div
                 className="bh-faq-item"
+                data-closing={closingIndex === i ? "" : undefined}
                 data-open={open ? "" : undefined}
                 key={item.q}
               >
@@ -30,8 +34,16 @@ export function Faq() {
                   aria-controls={`faq-a-${i}`}
                   aria-expanded={open}
                   className="bh-faq-q"
+                  onAnimationEnd={(event) => {
+                    if (event.animationName === "spring-close-pull") {
+                      setClosingIndex(null);
+                    }
+                  }}
                   onClick={() => {
                     playClick();
+                    if (openIndex !== null) {
+                      setClosingIndex(openIndex);
+                    }
                     setOpenIndex(open ? null : i);
                   }}
                   type="button"
@@ -41,7 +53,7 @@ export function Faq() {
                 </button>
                 {/* Every answer stays in the server HTML so search engines
                     can read it. Closed answers collapse to zero height:
-                    the transitions.dev accordion, grid rows 0fr to 1fr. */}
+                    the springs of beui's bouncy accordion (faq.css). */}
                 <div className="bh-faq-a" id={`faq-a-${i}`} inert={!open}>
                   <div className="bh-faq-a-inner">
                     <p>{item.a}</p>

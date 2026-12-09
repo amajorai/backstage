@@ -1,5 +1,5 @@
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
@@ -41,12 +41,10 @@ function AccordionTrigger({
         {...props}
       >
         {children}
+        {/* One chevron that turns from a "v" to a "^" on the chevron spring
+            of beui's bouncy accordion (springs.css). */}
         <ChevronDownIcon
-          className="pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden"
-          data-slot="accordion-trigger-icon"
-        />
-        <ChevronUpIcon
-          className="pointer-events-none hidden shrink-0 group-aria-expanded/accordion-trigger:inline"
+          className="pointer-events-none shrink-0 transition-[rotate] duration-(--spring-chevron-dur) ease-(--spring-chevron) group-aria-expanded/accordion-trigger:rotate-180"
           data-slot="accordion-trigger-icon"
         />
       </AccordionPrimitive.Trigger>
@@ -54,6 +52,8 @@ function AccordionTrigger({
   );
 }
 
+// The panel springs open and shut like beui's bouncy accordion. Its height
+// and fade live in tailwind.css, keyed on data-slot="accordion-content".
 function AccordionContent({
   className,
   children,
@@ -61,7 +61,7 @@ function AccordionContent({
 }: AccordionPrimitive.Panel.Props) {
   return (
     <AccordionPrimitive.Panel
-      className="overflow-hidden px-4 text-sm data-closed:animate-accordion-up data-open:animate-accordion-down"
+      className="overflow-hidden px-4 text-sm"
       data-slot="accordion-content"
       {...props}
     >

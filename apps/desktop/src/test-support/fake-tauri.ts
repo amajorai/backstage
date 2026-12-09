@@ -44,6 +44,7 @@ const silentLogger = {
 type AnyModule = Record<string, unknown>;
 
 const CLASS_NAME = /^[A-Z]/;
+const WINDOWS_ABSOLUTE = /^[A-Za-z]:[\\/]/;
 
 /**
  * Wraps each function of `fake` so it runs while this file's tests run and
@@ -131,6 +132,8 @@ export async function installFakeTauri(): Promise<FakeTauri> {
         dirname: (path: string) => posix.dirname(path),
         basename: (path: string, ext?: string) => posix.basename(path, ext),
         extname: (path: string) => posix.extname(path).slice(1),
+        isAbsolute: (path: string) =>
+          path.startsWith("/") || WINDOWS_ABSOLUTE.test(path),
       }),
       earlierPath,
       isActive

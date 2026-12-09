@@ -336,6 +336,10 @@ export interface AudioEditSegment {
   /** Playback rate of the piece; pitch is kept. */
   speed: number;
   gain: number;
+  /** Fade from silence at the start, output milliseconds. Absent means none. */
+  fadeInMs?: number;
+  /** Fade to silence at the end, output milliseconds. Absent means none. */
+  fadeOutMs?: number;
 }
 
 export interface ExportOptions {

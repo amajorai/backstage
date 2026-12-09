@@ -47,6 +47,23 @@ describe("sanitizeCaptionSettings", () => {
     } as CaptionSettings);
   });
 
+  test("keeps valid word fixes, drops broken ones, adds none", () => {
+    expect(
+      sanitizeCaptionSettings({
+        ...DEFAULT_CAPTION_SETTINGS,
+        wordFixes: { "100:400": " Hi ", nope: "x", "500:900": "" },
+      })
+    ).toEqual({ ...DEFAULT_CAPTION_SETTINGS, wordFixes: { "100:400": "Hi" } });
+    expect(
+      "wordFixes" in sanitizeCaptionSettings(DEFAULT_CAPTION_SETTINGS)
+    ).toBe(false);
+    const broken = {
+      ...DEFAULT_CAPTION_SETTINGS,
+      wordFixes: ["Hi"],
+    } as unknown as CaptionSettings;
+    expect("wordFixes" in sanitizeCaptionSettings(broken)).toBe(false);
+  });
+
   test("is idempotent", () => {
     const once = sanitizeCaptionSettings({
       enabled: true,

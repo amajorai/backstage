@@ -5,6 +5,8 @@
 // Every change to the timeline goes through the editor's one edit path
 // (`applyEdit`), so each action is exactly one undo step. Transcripts are
 // stored on the project (`setTranscript`), never in a log or anywhere else.
+// Editing the video through the transcript (cut, keep, restore and correct
+// words) is in `word-actions.ts`.
 
 import {
   type AiEditorStore,
@@ -25,16 +27,13 @@ import {
   LicenseCheckError,
 } from "@/studio/ai/engines/types";
 import { formatSrt, formatVtt } from "@/studio/ai/subtitles";
-import {
-  selectionToSourceRange,
-  toSourceWords,
-  transcriptFor,
-} from "@/studio/ai/transcript";
+import { toSourceWords, transcriptFor } from "@/studio/ai/transcript";
 import {
   findSilences as findSilenceRanges,
   type SilenceSettings,
 } from "@/studio/ai/vad-segments";
 import { sanitizeCaptionSettings } from "@/studio/lib/caption-settings";
+import { fitTransitions } from "@/studio/lib/editing/main-track";
 import type { TimeRange } from "@/studio/lib/timeline";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
 import type { CaptionSettings, Transcript } from "@/studio/types";
@@ -230,7 +229,11 @@ export const updateSilenceSettings = (
   });
 };
 
-const cutRanges = (
+/**
+ * Cuts source ranges out of the video: one undo step, nothing when they cut
+ * nothing. Transitions are fitted to the shorter clips.
+ */
+export const cutSourceRanges = (
   editor: VideoEditorStore,
   ranges: readonly TimeRange[],
   label: (count: number) => string
@@ -241,11 +244,14 @@ const cutRanges = (
   }
   editor
     .getState()
-    .applyEdit((edit) => ({ ...edit, clips: plan.clips }), label(plan.count));
+    .applyEdit(
+      (edit) => ({ ...edit, clips: fitTransitions(plan.clips) }),
+      label(plan.count)
+    );
   return { count: plan.count, removedMs: plan.removedOutputMs };
 };
 
-const plural = (count: number, one: string, many: string): string =>
+export const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
 
 /** Cuts the previewed silences: one undo step. */
@@ -254,7 +260,7 @@ export const cutSilences = (
   ai: AiEditorStore
 ): SilenceSummary => {
   const { silences } = ai.getState();
-  const result = cutRanges(
+  const result = cutSourceRanges(
     editor,
     silences ?? [],
     (count) => `Cut ${plural(count, "silence", "silences")}`
@@ -318,27 +324,6 @@ export const speechTranscript = (
   return transcriptFor(project.transcripts, track?.kind ?? null);
 };
 
-/** Cuts the words `from` to `to` (inclusive) out of the video: one undo step. */
-export const cutWords = (
-  editor: VideoEditorStore,
-  from: number,
-  to: number
-): SilenceSummary => {
-  const transcript = speechTranscript(editor);
-  const range = transcript
-    ? selectionToSourceRange(transcript.words, from, to)
-    : null;
-  if (!range) {
-    return { count: 0, removedMs: 0 };
-  }
-  const words = Math.abs(to - from) + 1;
-  return cutRanges(
-    editor,
-    [range],
-    () => `Delete ${plural(words, "word", "words")}`
-  );
-};
-
 // ---------------------------------------------------------------------------
 // Filler words (Uhm)
 // ---------------------------------------------------------------------------
@@ -371,7 +356,7 @@ export const cutFillers = (
   ai: AiEditorStore
 ): SilenceSummary => {
   const { fillers } = ai.getState();
-  const result = cutRanges(
+  const result = cutSourceRanges(
     editor,
     fillers ?? [],
     (count) => `Cut ${plural(count, "filler word", "filler words")}`

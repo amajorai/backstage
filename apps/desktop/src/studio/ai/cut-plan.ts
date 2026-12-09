@@ -65,7 +65,8 @@ export const visibleRanges = (
 
 /**
  * Removes the source ranges from the clips. A clip that a range splits keeps
- * its id for the first piece; later pieces get new ids. Pieces shorter than
+ * its id and its transition for the first piece; later pieces get new ids
+ * and no transition. Pieces shorter than
  * `MIN_CLIP_SOURCE_MS` are dropped with the cut. Speeds are kept. When the
  * cut would leave no clip at all, nothing is cut.
  */
@@ -92,12 +93,19 @@ export const planCuts = (
         removedOutputMs += (end - start) / clip.speed;
         return;
       }
-      result.push({
-        ...clip,
-        id: firstPiece ? clip.id : createId(),
-        sourceStart: start,
-        sourceEnd: end,
-      });
+      if (firstPiece) {
+        result.push({ ...clip, sourceStart: start, sourceEnd: end });
+      } else {
+        // A transition belongs to the clip's first cut only; a piece left
+        // over by a cut inside the clip starts with a plain cut.
+        const { transitionIn: _transition, ...rest } = clip;
+        result.push({
+          ...rest,
+          id: createId(),
+          sourceStart: start,
+          sourceEnd: end,
+        });
+      }
       firstPiece = false;
     };
     for (const [cutIndex, cut] of cuts.entries()) {

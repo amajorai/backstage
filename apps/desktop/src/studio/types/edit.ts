@@ -122,7 +122,19 @@ export interface CaptionSettings {
   size: number;
   /** Most words on one caption line, 1 to 12. */
   maxWordsPerLine: number;
+  /**
+   * Transcript words whose text was corrected by hand, shown in the
+   * transcript and in the captions. Absent means none. Part of the edit, so
+   * a correction is an undo step and merges word by word in a session.
+   */
+  wordFixes?: WordFixes;
 }
+
+/**
+ * Corrected text of transcript words, keyed by `"<start>:<end>"` (the word's
+ * source times, `wordKey` in `ai/word-edits.ts`).
+ */
+export type WordFixes = Record<string, string>;
 
 export interface VideoEdit {
   frame: FrameStyle;

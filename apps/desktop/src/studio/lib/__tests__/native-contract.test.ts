@@ -339,6 +339,8 @@ describe("commands with arguments", () => {
           outputStartMs: 0,
           speed: 1,
           gain: 1,
+          fadeInMs: 250,
+          fadeOutMs: 500,
         },
       ],
     });

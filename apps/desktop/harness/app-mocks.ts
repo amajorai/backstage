@@ -1,6 +1,7 @@
 // Extra Tauri stand-ins for the whole-app harness page (app.html): settings
 // and license stores, a tiny SQL fake with example rows, app data paths, folder
-// listings and the recorder's native queries. Everything is in memory; nothing
+// listings and the recorder's native queries. Everything is in memory (saved
+// presets also go to localStorage, to survive a reload); nothing
 // here talks to a real backend. URL switches (all optional):
 //   ?onboarding=0     show the onboarding flow
 //   ?theme=light      start in the light theme (dark is the default)
@@ -119,6 +120,28 @@ const storeSeeds: Record<string, Row> = {
 };
 const stores = new Map<number, Map<string, unknown>>();
 const storeIds = new Map<string, number>();
+// Store files kept in localStorage, so they survive a harness reload the way
+// the real files survive a restart (saved presets).
+const PERSISTED_STORE_FILES = new Set(["presets.json"]);
+const persistedKey = (file: string) => `backstage-harness-store:${file}`;
+
+const storeSeed = (file: string): Row => {
+  if (PERSISTED_STORE_FILES.has(file)) {
+    const saved = window.localStorage.getItem(persistedKey(file));
+    return saved ? (JSON.parse(saved) as Row) : {};
+  }
+  return storeSeeds[file] ?? {};
+};
+
+const persistStore = (rid: unknown): void => {
+  const file = [...storeIds].find(([, id]) => id === Number(rid))?.[0];
+  if (file && PERSISTED_STORE_FILES.has(file)) {
+    window.localStorage.setItem(
+      persistedKey(file),
+      JSON.stringify(Object.fromEntries(storeFor(rid)))
+    );
+  }
+};
 
 const storeFor = (rid: unknown): Map<string, unknown> => {
   const store = stores.get(Number(rid));
@@ -135,7 +158,7 @@ const storeCommand = (name: string, record: Row): unknown => {
     if (rid === undefined) {
       rid = storeIds.size + 100;
       storeIds.set(file, rid);
-      stores.set(rid, new Map(Object.entries(storeSeeds[file] ?? {})));
+      stores.set(rid, new Map(Object.entries(storeSeed(file))));
     }
     return rid;
   }
@@ -162,6 +185,9 @@ const storeCommand = (name: string, record: Row): unknown => {
     case "clear":
     case "reset":
       store.clear();
+      return null;
+    case "save":
+      persistStore(record.rid);
       return null;
     default:
       return null;

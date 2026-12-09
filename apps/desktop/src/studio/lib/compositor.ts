@@ -6,77 +6,49 @@
 //   2. `frameStateAt` - view, cursor and click rings at a source time (pure)
 //   3. `drawFrame`    - paint background, video, cursor, camera, caption
 
+import { roundedRectPath } from "@/studio/lib/canvas-path";
+import { drawCaption } from "@/studio/lib/compositor-caption";
+import { drawCover, drawStaticLayer } from "@/studio/lib/compositor-static";
+import type {
+  Canvas2D,
+  ClickRing,
+  FrameLayout,
+  FrameSources,
+  FrameState,
+  Rect,
+  TransitionLayers,
+} from "@/studio/lib/compositor-types";
 import type { CursorSampler } from "@/studio/lib/cursor";
 import { clamp, easeOutCubic, lerp, toEven } from "@/studio/lib/math";
+import { drawTransition } from "@/studio/lib/transition-draw";
 import { IDENTITY_VIEW, type ViewState, viewAt } from "@/studio/lib/zoom";
 import type {
   AspectRatio,
-  BackgroundStyle,
   CameraSettings,
-  CaptionSettings,
   CaptureInfo,
   CursorStyle,
   FrameStyle,
   VideoEdit,
 } from "@/studio/types";
 
-export type Canvas2D =
-  | CanvasRenderingContext2D
-  | OffscreenCanvasRenderingContext2D;
+export type {
+  Canvas2D,
+  ClickRing,
+  CursorFrame,
+  FrameLayout,
+  FrameSources,
+  FrameState,
+  Rect,
+  SideScene,
+  TransitionLayers,
+} from "@/studio/lib/compositor-types";
 
-export interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface FrameLayout {
-  outputWidth: number;
-  outputHeight: number;
-  /** Where the screen recording is drawn. */
-  video: Rect;
-  /** Corner radius of the video in output pixels. */
-  radius: number;
-  /** Height of the drawn cursor in output pixels at zoom 1 and size 1. */
-  cursorHeight: number;
-  /** Margin between the camera bubble and the frame edge. */
-  cameraMargin: number;
-}
-
-export interface FrameSources {
-  display: CanvasImageSource | null;
-  displayWidth: number;
-  displayHeight: number;
-  camera?: CanvasImageSource | null;
-  cameraWidth?: number;
-  cameraHeight?: number;
-  backgroundImage?: CanvasImageSource | null;
-  backgroundWidth?: number;
-  backgroundHeight?: number;
-}
-
-export interface CursorFrame {
-  /** Position normalized to the recording. */
-  x: number;
-  y: number;
-  opacity: number;
-  /** 1 normally, slightly below 1 while the button is held. */
-  scale: number;
-}
-
-export interface ClickRing {
-  x: number;
-  y: number;
-  /** 0 at the press, 1 when the ring has faded out. */
-  progress: number;
-}
-
-export interface FrameState {
-  view: ViewState;
-  cursor: CursorFrame | null;
-  rings: ClickRing[];
-}
+/** Nothing of the recording on screen: no zoom, no cursor. */
+export const EMPTY_FRAME_STATE: FrameState = {
+  view: IDENTITY_VIEW,
+  cursor: null,
+  rings: [],
+};
 
 const ASPECT_VALUES: Record<Exclude<AspectRatio, "auto">, number> = {
   "16:9": 16 / 9,
@@ -284,300 +256,6 @@ export const cameraRect = (
   };
 };
 
-// ---------------------------------------------------------------------------
-// Painting
-// ---------------------------------------------------------------------------
-
-const roundedRectPath = (ctx: Canvas2D, rect: Rect, radius: number): void => {
-  const r = clamp(radius, 0, Math.min(rect.width, rect.height) / 2);
-  ctx.beginPath();
-  ctx.moveTo(rect.x + r, rect.y);
-  ctx.arcTo(
-    rect.x + rect.width,
-    rect.y,
-    rect.x + rect.width,
-    rect.y + rect.height,
-    r
-  );
-  ctx.arcTo(
-    rect.x + rect.width,
-    rect.y + rect.height,
-    rect.x,
-    rect.y + rect.height,
-    r
-  );
-  ctx.arcTo(rect.x, rect.y + rect.height, rect.x, rect.y, r);
-  ctx.arcTo(rect.x, rect.y, rect.x + rect.width, rect.y, r);
-  ctx.closePath();
-};
-
-/** Draws `source` so it covers `target`, cropping what does not fit. */
-const drawCover = (
-  ctx: Canvas2D,
-  source: CanvasImageSource,
-  sourceWidth: number,
-  sourceHeight: number,
-  target: Rect
-): void => {
-  if (sourceWidth <= 0 || sourceHeight <= 0) {
-    return;
-  }
-  const scale = Math.max(
-    target.width / sourceWidth,
-    target.height / sourceHeight
-  );
-  const cropWidth = target.width / scale;
-  const cropHeight = target.height / scale;
-  ctx.drawImage(
-    source,
-    (sourceWidth - cropWidth) / 2,
-    (sourceHeight - cropHeight) / 2,
-    cropWidth,
-    cropHeight,
-    target.x,
-    target.y,
-    target.width,
-    target.height
-  );
-};
-
-const drawBackground = (
-  ctx: Canvas2D,
-  layout: FrameLayout,
-  background: BackgroundStyle,
-  sources: FrameSources
-): void => {
-  const { outputWidth: width, outputHeight: height } = layout;
-  const full: Rect = { x: 0, y: 0, width, height };
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 0, width, height);
-
-  if (background.type === "color") {
-    ctx.fillStyle = background.color;
-    ctx.fillRect(0, 0, width, height);
-    return;
-  }
-  if (background.type === "gradient") {
-    // CSS convention: 0deg points up, 90deg points right.
-    const radians = (background.angle * Math.PI) / 180;
-    const dx = Math.sin(radians);
-    const dy = -Math.cos(radians);
-    const reach = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
-    const gradient = ctx.createLinearGradient(
-      width / 2 - dx * reach,
-      height / 2 - dy * reach,
-      width / 2 + dx * reach,
-      height / 2 + dy * reach
-    );
-    gradient.addColorStop(0, background.from);
-    gradient.addColorStop(1, background.to);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
-    return;
-  }
-  if (background.type === "image" && sources.backgroundImage) {
-    const blur = Math.max(0, background.blur) * Math.min(width, height) * 0.01;
-    ctx.save();
-    if (blur > 0 && "filter" in ctx) {
-      ctx.filter = `blur(${blur}px)`;
-    }
-    // Draw past the edges so a blurred image has no transparent border.
-    const bleed = blur * 2;
-    drawCover(
-      ctx,
-      sources.backgroundImage,
-      sources.backgroundWidth ?? width,
-      sources.backgroundHeight ?? height,
-      {
-        x: full.x - bleed,
-        y: full.y - bleed,
-        width: full.width + bleed * 2,
-        height: full.height + bleed * 2,
-      }
-    );
-    ctx.restore();
-  }
-};
-
-/** Drop shadow under the video. Part of the static layer. */
-const drawVideoShadow = (
-  ctx: Canvas2D,
-  layout: FrameLayout,
-  frame: FrameStyle
-): void => {
-  const { video, radius } = layout;
-  const framed = frame.background.type !== "none";
-  const shadow = clamp(frame.shadow, 0, 1);
-  if (!(framed && shadow > 0)) {
-    return;
-  }
-  const blur = Math.min(video.width, video.height) * 0.08 * shadow;
-  ctx.save();
-  ctx.shadowColor = `rgba(0, 0, 0, ${0.55 * shadow})`;
-  ctx.shadowBlur = blur;
-  ctx.shadowOffsetY = blur * 0.35;
-  ctx.fillStyle = "#000000";
-  roundedRectPath(ctx, video, radius);
-  ctx.fill();
-  ctx.restore();
-};
-
-// ---------------------------------------------------------------------------
-// Static layer: the background and the video's shadow do not change from one
-// frame to the next, and a blurred image or a large shadow blur costs far more
-// than everything else in the frame. They are painted once into a canvas of
-// their own and copied from there. The copy is 1:1 and opaque, so a frame with
-// the cache is the same pixels as a frame without it.
-// ---------------------------------------------------------------------------
-
-type LayerCanvas = OffscreenCanvas | HTMLCanvasElement;
-
-interface StaticSignature {
-  background: BackgroundStyle;
-  shadow: number;
-  image: CanvasImageSource | null;
-  outputWidth: number;
-  outputHeight: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  radius: number;
-}
-
-interface StaticLayerSlot {
-  /** What `canvas` holds, or null when nothing is cached. */
-  cached: StaticSignature | null;
-  canvas: LayerCanvas | null;
-  /** What the last frame painted directly. */
-  last: StaticSignature | null;
-}
-
-const staticLayers = new WeakMap<Canvas2D, StaticLayerSlot>();
-
-const staticSignature = (
-  layout: FrameLayout,
-  frame: FrameStyle,
-  sources: FrameSources
-): StaticSignature => ({
-  background: frame.background,
-  shadow: frame.shadow,
-  image:
-    frame.background.type === "image"
-      ? (sources.backgroundImage ?? null)
-      : null,
-  outputWidth: layout.outputWidth,
-  outputHeight: layout.outputHeight,
-  x: layout.video.x,
-  y: layout.video.y,
-  width: layout.video.width,
-  height: layout.video.height,
-  radius: layout.radius,
-});
-
-const sameSignature = (
-  a: StaticSignature | null,
-  b: StaticSignature
-): boolean =>
-  a !== null &&
-  a.background === b.background &&
-  a.shadow === b.shadow &&
-  a.image === b.image &&
-  a.outputWidth === b.outputWidth &&
-  a.outputHeight === b.outputHeight &&
-  a.x === b.x &&
-  a.y === b.y &&
-  a.width === b.width &&
-  a.height === b.height &&
-  a.radius === b.radius;
-
-const createLayerCanvas = (
-  width: number,
-  height: number
-): LayerCanvas | null => {
-  if (typeof OffscreenCanvas !== "undefined") {
-    return new OffscreenCanvas(width, height);
-  }
-  if (typeof document !== "undefined") {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    return canvas;
-  }
-  return null;
-};
-
-/** True when painting the layer costs more than copying it. */
-const isWorthCaching = (frame: FrameStyle, sources: FrameSources): boolean => {
-  const { background } = frame;
-  if (background.type === "none") {
-    return false;
-  }
-  if (background.type === "image") {
-    return Boolean(sources.backgroundImage) || frame.shadow > 0;
-  }
-  // A flat color or a gradient alone is as cheap to fill as to copy.
-  return frame.shadow > 0;
-};
-
-const paintStaticLayer = (
-  ctx: Canvas2D,
-  layout: FrameLayout,
-  frame: FrameStyle,
-  sources: FrameSources
-): void => {
-  drawBackground(ctx, layout, frame.background, sources);
-  drawVideoShadow(ctx, layout, frame);
-};
-
-/**
- * Background and shadow, from the cache when the same layer was painted for
- * the frame before. A layer that changes every frame (a slider being dragged)
- * is painted directly, so a drag never pays for a cache it throws away.
- */
-const drawStaticLayer = (
-  ctx: Canvas2D,
-  layout: FrameLayout,
-  frame: FrameStyle,
-  sources: FrameSources
-): void => {
-  if (!isWorthCaching(frame, sources)) {
-    paintStaticLayer(ctx, layout, frame, sources);
-    return;
-  }
-  let slot = staticLayers.get(ctx);
-  if (!slot) {
-    slot = { cached: null, canvas: null, last: null };
-    staticLayers.set(ctx, slot);
-  }
-  const signature = staticSignature(layout, frame, sources);
-  if (slot.canvas && sameSignature(slot.cached, signature)) {
-    ctx.drawImage(slot.canvas, 0, 0);
-    return;
-  }
-  if (sameSignature(slot.last, signature)) {
-    const { outputWidth, outputHeight } = layout;
-    let { canvas } = slot;
-    if (
-      !canvas ||
-      canvas.width !== outputWidth ||
-      canvas.height !== outputHeight
-    ) {
-      canvas = createLayerCanvas(outputWidth, outputHeight);
-    }
-    const layerContext = canvas?.getContext("2d") as Canvas2D | null;
-    if (canvas && layerContext) {
-      paintStaticLayer(layerContext, layout, frame, sources);
-      slot.canvas = canvas;
-      slot.cached = signature;
-      ctx.drawImage(canvas, 0, 0);
-      return;
-    }
-  }
-  slot.last = signature;
-  paintStaticLayer(ctx, layout, frame, sources);
-};
-
 const drawVideo = (
   ctx: Canvas2D,
   layout: FrameLayout,
@@ -589,13 +267,16 @@ const drawVideo = (
   ctx.save();
   roundedRectPath(ctx, video, radius);
   ctx.clip();
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(video.x, video.y, video.width, video.height);
+  // The picture covers the whole rectangle, so black only stands in for a
+  // missing one. Filling under it as well would darken a fading transition.
   if (
-    sources.display &&
-    sources.displayWidth > 0 &&
-    sources.displayHeight > 0
+    !sources.display ||
+    sources.displayWidth <= 0 ||
+    sources.displayHeight <= 0
   ) {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(video.x, video.y, video.width, video.height);
+  } else {
     const cropWidth = sources.displayWidth / view.scale;
     const cropHeight = sources.displayHeight / view.scale;
     ctx.imageSmoothingEnabled = true;
@@ -745,87 +426,28 @@ const drawCamera = (
   ctx.restore();
 };
 
-// Captions: white text on a dark rounded plate, as wide as the text, at
-// most 88% of the frame. A line too wide for that wraps once more.
-const CAPTION_MAX_WIDTH = 0.88;
-const CAPTION_MARGIN = 0.06;
-const CAPTION_LINE_HEIGHT = 1.25;
-const WHITESPACE = /\s+/;
-const CAPTION_FONT =
-  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-/** Splits caption text into lines no wider than `maxWidth` (greedy, by word). */
-export const wrapCaptionText = (
-  text: string,
-  maxWidth: number,
-  measure: (line: string) => number
-): string[] => {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(WHITESPACE).filter(Boolean)) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (line && measure(candidate) > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
-    }
-  }
-  if (line) {
-    lines.push(line);
-  }
-  return lines;
-};
-
-const drawCaption = (
+/** Both clips of a transition, each with its own video, zoom and cursor. */
+const drawTransitionLayers = (
   ctx: Canvas2D,
   layout: FrameLayout,
-  settings: CaptionSettings,
-  text: string
+  edit: VideoEdit,
+  layers: TransitionLayers
 ): void => {
-  const { outputWidth: width, outputHeight: height } = layout;
-  const shortSide = Math.min(width, height);
-  const fontSize = Math.max(8, clamp(settings.size, 0.02, 0.12) * shortSide);
   ctx.save();
-  ctx.font = `700 ${fontSize}px ${CAPTION_FONT}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const paddingX = fontSize * 0.55;
-  const paddingY = fontSize * 0.3;
-  const lines = wrapCaptionText(
-    text,
-    width * CAPTION_MAX_WIDTH - paddingX * 2,
-    (line) => ctx.measureText(line).width
-  );
-  if (lines.length === 0) {
-    ctx.restore();
-    return;
-  }
-  const lineHeight = fontSize * CAPTION_LINE_HEIGHT;
-  const plateWidth =
-    Math.max(...lines.map((line) => ctx.measureText(line).width)) +
-    paddingX * 2;
-  const plateHeight = lines.length * lineHeight + paddingY * 2;
-  const margin = shortSide * CAPTION_MARGIN;
-  let top = height - margin - plateHeight;
-  if (settings.position === "top") {
-    top = margin;
-  } else if (settings.position === "middle") {
-    top = (height - plateHeight) / 2;
-  }
-  const plate: Rect = {
-    x: (width - plateWidth) / 2,
-    y: top,
-    width: plateWidth,
-    height: plateHeight,
-  };
-  ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
-  roundedRectPath(ctx, plate, fontSize * 0.35);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  for (const [index, line] of lines.entries()) {
-    ctx.fillText(line, width / 2, top + paddingY + lineHeight * (index + 0.5));
-  }
+  roundedRectPath(ctx, layout.video, layout.radius);
+  ctx.clip();
+  drawTransition(ctx, layout.video, layers.look, (side, rect) => {
+    const scene = layers[side];
+    const sideLayout: FrameLayout = {
+      ...layout,
+      video: rect,
+      radius: 0,
+      cursorHeight:
+        layout.cursorHeight * (rect.width / Math.max(1, layout.video.width)),
+    };
+    drawVideo(ctx, sideLayout, scene.sources, scene.state.view);
+    drawCursorLayer(ctx, sideLayout, edit, scene.state);
+  });
   ctx.restore();
 };
 
@@ -834,7 +456,9 @@ const drawCaption = (
  * `layout.outputHeight` pixels; for a preview at a smaller size, build the
  * layout for that smaller size (every measure in it scales with the output).
  * `caption` is the caption line showing at this moment, if any; it is drawn
- * only while captions are switched on.
+ * only while captions are switched on. With `transition`, its two clips take
+ * the place of the video and cursor of `sources` and `state`; the camera and
+ * caption still follow `sources` and `state` (the clip under the playhead).
  */
 export const drawFrame = (
   ctx: Canvas2D,
@@ -842,14 +466,19 @@ export const drawFrame = (
   edit: VideoEdit,
   sources: FrameSources,
   state: FrameState,
-  caption: string | null = null
+  caption: string | null = null,
+  transition: TransitionLayers | null = null
 ): void => {
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   drawStaticLayer(ctx, layout, edit.frame, sources);
-  drawVideo(ctx, layout, sources, state.view);
-  drawCursorLayer(ctx, layout, edit, state);
+  if (transition) {
+    drawTransitionLayers(ctx, layout, edit, transition);
+  } else {
+    drawVideo(ctx, layout, sources, state.view);
+    drawCursorLayer(ctx, layout, edit, state);
+  }
   drawCamera(ctx, layout, edit.camera, sources, state.view);
   if (caption && edit.captions?.enabled) {
     drawCaption(ctx, layout, edit.captions, caption);
