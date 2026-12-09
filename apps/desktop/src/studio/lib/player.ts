@@ -1,129 +1,81 @@
 // Playback engine of the video editor. Framework-free.
 //
-// The clock is OUTPUT time (the edited video). Each frame maps it to a clip
-// and a source time with `outputToSource`, keeps the media elements at the
-// matching media time, and paints the canvas with the one compositor
-// (`layoutFrame` + `frameStateAt` + `drawFrame`), so the preview is the export.
+// The clock is OUTPUT time (the edited video). Each frame plans what the
+// timeline shows there (`planFrame`) and what plays (`playback-plan.ts`),
+// keeps the media elements at the matching media times (`player-media.ts`),
+// and paints the canvas with the one compositor, so the preview is the
+// export. A transition shows two clips at once, each on its own element;
+// every sound segment (main-track clips, detached audio, audio items) plays
+// on its own element at its own volume and fades.
 //
-// Media elements follow the clock: a drift above 80 ms is corrected by
-// seeking, a small drift by nudging `playbackRate`. While paused or
-// scrubbing, the canvas is repainted only once the seeked frame is decoded
-// (`requestVideoFrameCallback` when present, `seeked` otherwise), so it never
-// shows a stale frame.
+// While paused or scrubbing, the canvas is repainted only once a seeked
+// frame is decoded (`requestVideoFrameCallback` when present, `seeked`
+// otherwise), so it never shows a stale frame.
 
 import { type CaptionCue, cueAt } from "@/studio/ai/captions";
-import {
-  drawFrame,
-  type FrameSources,
-  frameStateAt,
-  layoutFrame,
-  resolveOutputSize,
-} from "@/studio/lib/compositor";
+import { layoutFrame, resolveOutputSize } from "@/studio/lib/compositor";
 import type { CursorSampler } from "@/studio/lib/cursor";
+import { timelineDuration } from "@/studio/lib/editing/frame";
+import type { TimelineBounds } from "@/studio/lib/editing/media";
+import { type SoundSegment, soundSegments } from "@/studio/lib/editing/sound";
+import {
+  drawPlannedFrame,
+  type FramePlan,
+  type Picture,
+  type PlannedPicture,
+  planFrame,
+} from "@/studio/lib/frame-plan";
 import { clamp } from "@/studio/lib/math";
-import { outputDuration, outputToSource } from "@/studio/lib/timeline";
-import type {
-  AudioTrackSource,
-  CaptureInfo,
-  VideoEdit,
-  VideoTrackSource,
-} from "@/studio/types";
+import {
+  PREROLL_MS,
+  pictureVoices,
+  soundVoices,
+} from "@/studio/lib/playback-plan";
+import {
+  HAVE_CURRENT_DATA,
+  MediaPool,
+  mediaErrorMessage,
+} from "@/studio/lib/player-media";
+import {
+  type PlayerCallbacks,
+  PlayerCamera,
+  type PlayerMedia,
+  soundFiles,
+  soundSourceIds,
+} from "@/studio/lib/player-sources";
+import { PRIMARY_MEDIA_ID, type VideoEdit } from "@/studio/types";
 
-/** Drift above this is corrected by seeking (seconds). */
-const HARD_DRIFT_S = 0.08;
-/** Drift below this is left alone (seconds). */
-const SOFT_DRIFT_S = 0.01;
-/** Largest playbackRate nudge while catching up a small drift. */
-const MAX_RATE_NUDGE = 0.1;
-/** How strongly a small drift bends the rate (per second of drift). */
-const RATE_NUDGE_GAIN = 2;
-/** A seek closer than this to the current media time is skipped (seconds). */
-const SEEK_EPSILON_S = 0.001;
-/** `HTMLMediaElement.HAVE_CURRENT_DATA`. */
-const HAVE_CURRENT_DATA = 2;
-
-export interface PlayerMedia {
-  display: VideoTrackSource;
-  displayUrl: string;
-  camera?: VideoTrackSource;
-  cameraUrl?: string | null;
-  microphone?: AudioTrackSource;
-  microphoneUrl?: string | null;
-  systemAudio?: AudioTrackSource;
-  systemAudioUrl?: string | null;
-  capture?: CaptureInfo;
-}
-
-export interface PlayerCallbacks {
-  /** Output time while playing, once per painted frame. */
-  onTime?: (outputMs: number) => void;
-  /** Playback reached the end and stopped. */
-  onEnded?: () => void;
-  /** The screen recording could not be loaded or decoded. */
-  onError?: (message: string) => void;
-  /** The first frame of the screen recording is ready. */
-  onReady?: () => void;
-}
+export type { PlayerCallbacks, PlayerMedia } from "@/studio/lib/player-sources";
 
 type FrameCallbackVideo = HTMLVideoElement & {
   requestVideoFrameCallback?: (callback: () => void) => number;
   cancelVideoFrameCallback?: (handle: number) => void;
 };
 
-interface Track {
-  element: HTMLMediaElement;
-  offsetMs: number;
-  kind: "display" | "camera" | "microphone" | "system";
-}
-
-const mediaErrorMessage = (element: HTMLMediaElement): string => {
-  const code = element.error?.code;
-  if (code === 4) {
-    return "This video format cannot be played here.";
-  }
-  if (code === 3) {
-    return "The video file is damaged and could not be decoded.";
-  }
-  if (code === 2) {
-    return "The video file could not be read.";
-  }
-  return "The video could not be loaded.";
-};
-
-const hideElement = (element: HTMLElement): void => {
-  element.setAttribute("aria-hidden", "true");
-  element.style.position = "absolute";
-  element.style.width = "1px";
-  element.style.height = "1px";
-  element.style.opacity = "0";
-  element.style.pointerEvents = "none";
-  element.style.left = "0";
-  element.style.top = "0";
-};
-
 export class VideoPlayer {
   private readonly canvas: HTMLCanvasElement;
-  private readonly host: HTMLElement;
   private readonly media: PlayerMedia;
   private readonly sampler: CursorSampler;
   private readonly callbacks: PlayerCallbacks;
   private readonly abort = new AbortController();
-  private readonly tracks: Track[] = [];
-  private readonly display: FrameCallbackVideo;
-  private readonly camera: HTMLVideoElement | null = null;
+  private readonly bounds: TimelineBounds;
+  private readonly soundIds: readonly string[];
+  private readonly pictures: MediaPool;
+  private readonly sounds: MediaPool;
+  private readonly camera: PlayerCamera | null = null;
+  private readonly frameCallbacks = new Map<FrameCallbackVideo, number>();
   private backgroundImage: HTMLImageElement | null = null;
   /** Caption lines in output time (from the transcript and the edit). */
   private captions: readonly CaptionCue[] = [];
 
   private edit: VideoEdit;
+  private segments: SoundSegment[];
   private outputMs = 0;
   private playing = false;
   private clockStartOutput = 0;
   private clockStartPerf = 0;
-  private activeClipIndex = -1;
   private loopHandle: number | null = null;
   private drawHandle: number | null = null;
-  private frameCallbackHandle: number | null = null;
   private containerWidth = 0;
   private containerHeight = 0;
   private destroyed = false;
@@ -137,65 +89,61 @@ export class VideoPlayer {
     callbacks: PlayerCallbacks = {}
   ) {
     this.canvas = canvas;
-    this.host = host;
     this.media = media;
     this.edit = edit;
     this.sampler = sampler;
     this.callbacks = callbacks;
+    this.bounds = { primaryDurationMs: Math.max(0, media.display.durationMs) };
+    this.soundIds = soundSourceIds(media);
+    this.segments = this.soundsOf(edit);
 
-    this.display = this.createVideo(media.displayUrl);
-    this.tracks.push({
-      element: this.display,
-      offsetMs: media.display.offsetMs,
-      kind: "display",
-    });
     const { signal } = this.abort;
-    this.display.addEventListener(
-      "loadeddata",
-      () => {
-        this.seekMedia();
-        this.callbacks.onReady?.();
+    let first = true;
+    this.pictures = new MediaPool({
+      host,
+      files: new Map([
+        [
+          PRIMARY_MEDIA_ID,
+          { url: media.displayUrl, offsetMs: media.display.offsetMs },
+        ],
+      ]),
+      sound: false,
+      onCreate: (element) => {
+        if (first) {
+          first = false;
+          element.addEventListener(
+            "loadeddata",
+            () => {
+              this.seekMedia();
+              this.callbacks.onReady?.();
+            },
+            { signal }
+          );
+        }
+        element.addEventListener(
+          "error",
+          () => this.callbacks.onError?.(mediaErrorMessage(element)),
+          { signal }
+        );
+        element.addEventListener("seeked", () => this.onPictureSeeked(), {
+          signal,
+        });
       },
-      { signal }
-    );
-    this.display.addEventListener(
-      "error",
-      () => this.callbacks.onError?.(mediaErrorMessage(this.display)),
-      { signal }
-    );
-    this.display.addEventListener("seeked", () => this.onDisplaySeeked(), {
-      signal,
     });
 
     if (media.camera && media.cameraUrl) {
-      const camera = this.createVideo(media.cameraUrl);
-      camera.muted = true;
-      camera.addEventListener("seeked", () => this.requestDraw(), { signal });
-      camera.addEventListener("loadeddata", () => this.seekMedia(), {
+      this.camera = new PlayerCamera(host, media.camera, media.cameraUrl, {
+        onSeeked: () => this.requestDraw(),
+        onLoaded: () => this.seekMedia(),
         signal,
       });
-      this.camera = camera;
-      this.tracks.push({
-        element: camera,
-        offsetMs: media.camera.offsetMs,
-        kind: "camera",
-      });
     }
-    if (media.microphone && media.microphoneUrl) {
-      this.tracks.push({
-        element: this.createAudio(media.microphoneUrl),
-        offsetMs: media.microphone.offsetMs,
-        kind: "microphone",
-      });
-    }
-    if (media.systemAudio && media.systemAudioUrl) {
-      this.tracks.push({
-        element: this.createAudio(media.systemAudioUrl),
-        offsetMs: media.systemAudio.offsetMs,
-        kind: "system",
-      });
-    }
-    this.applyAudioSettings();
+    this.sounds = new MediaPool({
+      host,
+      files: soundFiles(media),
+      sound: true,
+    });
+    this.seekMedia();
   }
 
   get currentTime(): number {
@@ -207,7 +155,7 @@ export class VideoPlayer {
   }
 
   get duration(): number {
-    return outputDuration(this.edit.clips);
+    return timelineDuration(this.edit);
   }
 
   /** Output frame size in pixels at the recording's own resolution. */
@@ -237,14 +185,13 @@ export class VideoPlayer {
     }
     const aspectChanged = edit.frame.aspect !== this.edit.frame.aspect;
     this.edit = edit;
-    this.applyAudioSettings();
+    this.segments = this.soundsOf(edit);
     if (aspectChanged) {
       this.applySize();
     }
     this.outputMs = clamp(this.outputMs, 0, this.duration);
     if (this.playing) {
       // Clips may have moved under the playhead: re-anchor the clock.
-      this.activeClipIndex = -1;
       this.restartClock(this.outputMs);
       return;
     }
@@ -288,7 +235,6 @@ export class VideoPlayer {
       this.outputMs = 0;
     }
     this.playing = true;
-    this.activeClipIndex = -1;
     this.restartClock(this.outputMs);
     this.loopHandle = requestAnimationFrame(this.tick);
   }
@@ -302,9 +248,7 @@ export class VideoPlayer {
       cancelAnimationFrame(this.loopHandle);
       this.loopHandle = null;
     }
-    for (const track of this.tracks) {
-      track.element.pause();
-    }
+    this.pauseAll();
     this.seekMedia();
   }
 
@@ -313,7 +257,6 @@ export class VideoPlayer {
     const next = clamp(outputMs, 0, this.duration);
     this.outputMs = next;
     if (this.playing) {
-      this.activeClipIndex = -1;
       this.restartClock(next);
       return;
     }
@@ -333,20 +276,14 @@ export class VideoPlayer {
     if (this.drawHandle !== null) {
       cancelAnimationFrame(this.drawHandle);
     }
-    if (
-      this.frameCallbackHandle !== null &&
-      this.display.cancelVideoFrameCallback
-    ) {
-      this.display.cancelVideoFrameCallback(this.frameCallbackHandle);
+    for (const [video, handle] of this.frameCallbacks) {
+      video.cancelVideoFrameCallback?.(handle);
     }
+    this.frameCallbacks.clear();
     this.abort.abort();
-    for (const track of this.tracks) {
-      track.element.pause();
-      track.element.removeAttribute("src");
-      track.element.src = "";
-      track.element.load();
-      track.element.remove();
-    }
+    this.pictures.destroy();
+    this.camera?.destroy();
+    this.sounds.destroy();
     if (this.backgroundImage) {
       this.backgroundImage.src = "";
       this.backgroundImage = null;
@@ -357,44 +294,21 @@ export class VideoPlayer {
   // Internals
   // -------------------------------------------------------------------------
 
-  private createVideo(url: string): FrameCallbackVideo {
-    const video = document.createElement("video");
-    video.preload = "auto";
-    video.playsInline = true;
-    video.disablePictureInPicture = true;
-    hideElement(video);
-    video.src = url;
-    this.host.appendChild(video);
-    return video;
+  private soundsOf(edit: VideoEdit): SoundSegment[] {
+    return soundSegments(edit, {
+      primaryDurationMs: this.bounds.primaryDurationMs,
+      primaryAudioMediaIds: this.soundIds,
+    });
   }
 
-  private createAudio(url: string): HTMLAudioElement {
-    const audio = document.createElement("audio");
-    audio.preload = "auto";
-    hideElement(audio);
-    audio.src = url;
-    this.host.appendChild(audio);
-    return audio;
+  private plan(): FramePlan {
+    return planFrame(this.edit, this.bounds, this.sampler, this.outputMs);
   }
 
-  private applyAudioSettings(): void {
-    const { audio } = this.edit;
-    for (const track of this.tracks) {
-      if (track.kind === "camera") {
-        track.element.muted = true;
-        continue;
-      }
-      if (track.kind === "display") {
-        // An imported video carries its own sound; count it as system audio.
-        track.element.muted = audio.muted || !this.media.display.hasAudio;
-        track.element.volume = clamp(audio.systemGain, 0, 1);
-        continue;
-      }
-      const gain =
-        track.kind === "microphone" ? audio.microphoneGain : audio.systemGain;
-      track.element.muted = audio.muted;
-      track.element.volume = clamp(gain, 0, 1);
-    }
+  private pauseAll(): void {
+    this.pictures.pauseAll();
+    this.camera?.pause();
+    this.sounds.pauseAll();
   }
 
   private applySize(): void {
@@ -433,79 +347,41 @@ export class VideoPlayer {
       return;
     }
     const duration = this.duration;
-    const elapsed = performance.now() - this.clockStartPerf;
-    const outputMs = this.clockStartOutput + elapsed;
+    const outputMs =
+      this.clockStartOutput + (performance.now() - this.clockStartPerf);
     if (outputMs >= duration) {
       this.outputMs = duration;
       this.playing = false;
-      for (const track of this.tracks) {
-        track.element.pause();
-      }
+      this.pauseAll();
       this.seekMedia();
       this.callbacks.onTime?.(duration);
       this.callbacks.onEnded?.();
       return;
     }
     this.outputMs = outputMs;
-    const position = outputToSource(this.edit.clips, outputMs);
-    if (position) {
-      const enteredClip = position.clipIndex !== this.activeClipIndex;
-      this.activeClipIndex = position.clipIndex;
-      for (const track of this.tracks) {
-        this.followClock(
-          track,
-          position.sourceMs,
-          position.clip.speed,
-          enteredClip
-        );
-      }
-      this.paint(position.sourceMs);
-    }
+    const plan = this.plan();
+    this.syncMedia(plan, true);
+    this.paint(plan);
     this.callbacks.onTime?.(outputMs);
     this.loopHandle = requestAnimationFrame(this.tick);
   };
 
-  /** Keeps one media element at the clock while playing. */
-  private followClock(
-    track: Track,
-    sourceMs: number,
-    speed: number,
-    enteredClip: boolean
-  ): void {
-    const { element } = track;
-    const target = (sourceMs - track.offsetMs) / 1000;
-    const mediaDuration = Number.isFinite(element.duration)
-      ? element.duration
-      : Number.POSITIVE_INFINITY;
-    if (target < 0 || target > mediaDuration) {
-      // This track has not started yet or has already ended here.
-      if (!element.paused) {
-        element.pause();
-      }
-      return;
-    }
-    if (element.readyState < HAVE_CURRENT_DATA && !enteredClip) {
-      return;
-    }
-    const drift = element.currentTime - target;
-    if (enteredClip || Math.abs(drift) > HARD_DRIFT_S) {
-      if (!element.seeking || enteredClip) {
-        element.currentTime = target;
-      }
-      element.playbackRate = speed;
-    } else if (Math.abs(drift) > SOFT_DRIFT_S) {
-      const nudge = clamp(
-        1 - drift * RATE_NUDGE_GAIN,
-        1 - MAX_RATE_NUDGE,
-        1 + MAX_RATE_NUDGE
-      );
-      element.playbackRate = speed * nudge;
-    } else if (element.playbackRate !== speed) {
-      element.playbackRate = speed;
-    }
-    if (element.paused) {
-      element.play().catch(() => undefined);
-    }
+  /**
+   * Puts every element where `plan` needs it. Returns the picture elements
+   * that seeked (paused only), whose new frame is not decoded yet.
+   */
+  private syncMedia(plan: FramePlan, playing: boolean): FrameCallbackVideo[] {
+    const preroll = playing ? PREROLL_MS : 0;
+    const moved = this.pictures.sync(
+      pictureVoices(this.edit, this.bounds, plan.frame, preroll),
+      playing
+    );
+    this.sounds.sync(
+      soundVoices(this.segments, plan.frame.outputMs, preroll),
+      playing
+    );
+    this.camera?.sync(plan, playing);
+    return moved as FrameCallbackVideo[];
   }
 
   /** While paused: put every element on the frame of the playhead, then paint. */
@@ -513,43 +389,33 @@ export class VideoPlayer {
     if (this.destroyed) {
       return;
     }
-    const position = outputToSource(this.edit.clips, this.outputMs);
-    if (!position) {
+    const moved = this.syncMedia(this.plan(), false);
+    const waiting = moved.filter((video) => video.requestVideoFrameCallback);
+    if (waiting.length === 0) {
+      // Without frame callbacks `seeked` paints.
       this.requestDraw();
       return;
     }
-    let displayMoved = false;
-    for (const track of this.tracks) {
-      const target = Math.max(0, (position.sourceMs - track.offsetMs) / 1000);
-      if (Math.abs(track.element.currentTime - target) > SEEK_EPSILON_S) {
-        track.element.currentTime = target;
-        if (track.kind === "display") {
-          displayMoved = true;
-        }
-      }
-    }
-    if (displayMoved) {
-      this.waitForDisplayFrame();
-    } else {
-      this.requestDraw();
+    for (const video of waiting) {
+      this.waitForFrame(video);
     }
   }
 
-  private waitForDisplayFrame(): void {
-    const { display } = this;
-    if (!display.requestVideoFrameCallback) {
-      return; // `seeked` paints.
+  private waitForFrame(video: FrameCallbackVideo): void {
+    const pending = this.frameCallbacks.get(video);
+    if (pending !== undefined) {
+      video.cancelVideoFrameCallback?.(pending);
     }
-    if (this.frameCallbackHandle !== null && display.cancelVideoFrameCallback) {
-      display.cancelVideoFrameCallback(this.frameCallbackHandle);
-    }
-    this.frameCallbackHandle = display.requestVideoFrameCallback(() => {
-      this.frameCallbackHandle = null;
+    const handle = video.requestVideoFrameCallback?.(() => {
+      this.frameCallbacks.delete(video);
       this.requestDraw();
     });
+    if (handle !== undefined) {
+      this.frameCallbacks.set(video, handle);
+    }
   }
 
-  private onDisplaySeeked(): void {
+  private onPictureSeeked(): void {
     if (this.playing) {
       return;
     }
@@ -565,40 +431,36 @@ export class VideoPlayer {
     }
     this.drawHandle = requestAnimationFrame(() => {
       this.drawHandle = null;
-      const position = outputToSource(this.edit.clips, this.outputMs);
-      this.paint(position?.sourceMs ?? 0);
+      this.paint(this.plan());
     });
   }
 
-  private paint(sourceMs: number): void {
+  private readonly pictureOf = (picture: PlannedPicture): Picture | null => {
+    const element = this.pictures.elementFor(
+      picture.mediaId,
+      picture.key
+    ) as HTMLVideoElement | null;
+    if (!element || element.readyState < HAVE_CURRENT_DATA) {
+      return null;
+    }
+    return {
+      image: element,
+      width: element.videoWidth || this.media.display.width,
+      height: element.videoHeight || this.media.display.height,
+    };
+  };
+
+  private paint(plan: FramePlan): void {
     // Every frame is opaque (the compositor fills it first), so the canvas
     // needs no alpha channel: cheaper to composite into the page.
     const context = this.canvas.getContext("2d", { alpha: false });
     if (!context || this.canvas.width < 2) {
       return;
     }
-    const { display, camera, backgroundImage } = this;
-    const cameraInRange =
-      camera !== null &&
-      this.media.camera !== undefined &&
-      camera.readyState >= HAVE_CURRENT_DATA &&
-      sourceMs >= this.media.camera.offsetMs &&
-      sourceMs - this.media.camera.offsetMs <= camera.duration * 1000;
+    const { backgroundImage } = this;
+    const camera = this.camera?.element ?? null;
     const backgroundReady =
-      backgroundImage !== null &&
-      backgroundImage.complete &&
-      backgroundImage.naturalWidth > 0;
-    const sources: FrameSources = {
-      display: display.readyState >= HAVE_CURRENT_DATA ? display : null,
-      displayWidth: display.videoWidth || this.media.display.width,
-      displayHeight: display.videoHeight || this.media.display.height,
-      camera: cameraInRange ? camera : null,
-      cameraWidth: camera?.videoWidth,
-      cameraHeight: camera?.videoHeight,
-      backgroundImage: backgroundReady ? backgroundImage : null,
-      backgroundWidth: backgroundImage?.naturalWidth,
-      backgroundHeight: backgroundImage?.naturalHeight,
-    };
+      backgroundImage?.complete && backgroundImage.naturalWidth > 0;
     const layout = layoutFrame(
       this.edit.frame,
       this.canvas.width,
@@ -607,10 +469,24 @@ export class VideoPlayer {
       this.media.display.height,
       this.media.capture
     );
-    const state = frameStateAt(this.edit, this.sampler, sourceMs);
     const caption = this.edit.captions?.enabled
-      ? (cueAt(this.captions, this.outputMs)?.text ?? null)
+      ? (cueAt(this.captions, plan.frame.outputMs)?.text ?? null)
       : null;
-    drawFrame(context, layout, this.edit, sources, state, caption);
+    drawPlannedFrame(
+      context,
+      layout,
+      this.edit,
+      plan,
+      {
+        camera: this.camera?.pictureFor(plan) ?? null,
+        cameraWidth: camera?.videoWidth,
+        cameraHeight: camera?.videoHeight,
+        backgroundImage: backgroundReady ? backgroundImage : null,
+        backgroundWidth: backgroundImage?.naturalWidth,
+        backgroundHeight: backgroundImage?.naturalHeight,
+      },
+      this.pictureOf,
+      caption
+    );
   }
 }
