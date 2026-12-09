@@ -5,9 +5,9 @@
 //! The minisign check and the pubkey are not touched: the plugin verifies
 //! every download against the key in tauri.conf.json, whatever the endpoint.
 
-mod quit_marker;
+pub mod quit_marker;
 
-pub use quit_marker::{exit_if_user_quit, mark_update_quit};
+pub use quit_marker::exit_if_user_quit;
 
 use serde::Serialize;
 use serde_json::Value;

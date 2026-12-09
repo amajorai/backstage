@@ -20,6 +20,7 @@ import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { NewFolderDialog } from "@/components/shared/NewFolderDialog";
 import { Toaster } from "@/components/ui/sonner";
+import { UpdateUnsavedDialog } from "@/components/update-unsaved-dialog";
 import { VersionGateModal } from "@/components/VersionGateModal";
 import {
   type EditorRightPanel,
@@ -132,7 +133,7 @@ export type Page =
 
 function UpdateChecker() {
   useAppUpdater();
-  return null;
+  return <UpdateUnsavedDialog />;
 }
 
 function WindowBoundsManager() {

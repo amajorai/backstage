@@ -181,6 +181,12 @@ export const appCommand = async (
     case "is_bria_available":
     case "local_embeddings_available":
       return false;
+    // The demo never updates itself: no install kind, nothing to install
+    // on quit.
+    case "update_install_info":
+      return { kind: "other", silent: false };
+    case "mark_update_quit":
+      return null;
     case "secure_storage_exists":
       return secrets.has(String(record.key));
     case "secure_storage_retrieve":

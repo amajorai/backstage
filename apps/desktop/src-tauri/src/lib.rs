@@ -276,7 +276,7 @@ pub fn run() {
             backup_manifest,
             migrate_app_data,
             update_install::update_install_info,
-            update_install::mark_update_quit,
+            update_install::quit_marker::mark_update_quit,
             system_fonts::list_system_fonts,
             system_fonts::refresh_system_fonts,
             upscale::upscaler_status,

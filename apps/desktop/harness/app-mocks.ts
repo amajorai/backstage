@@ -8,6 +8,9 @@
 //   ?ffmpeg=missing   the recorder asks to download ffmpeg first
 //   ?exportfail=1     the video export fails right after it starts
 //   ?experimental=1   experimental features (assistant launcher) on
+//   ?update=ready     an update downloads and asks to restart (update-mocks.ts)
+
+import { updateCheckOn, updateCommand } from "./update-mocks";
 
 type Row = Record<string, unknown>;
 
@@ -109,7 +112,7 @@ const storeSeeds: Record<string, Row> = {
     sounds_enabled: false,
     experimental_features_enabled: params.get("experimental") === "1",
     persist_tabs: false,
-    auto_check_for_updates: false,
+    auto_check_for_updates: updateCheckOn,
     analytics_enabled: false,
     logging_enabled: false,
   },
@@ -334,8 +337,6 @@ const nativeCommand = (cmd: string, record: Row): Answer => {
       return value("Backstage");
     case "plugin:app|tauri_version":
       return value("2.4.0");
-    case "plugin:updater|check":
-      return value(null);
     case "plugin:autostart|is_enabled":
       return value(false);
     case "plugin:window|is_maximized":
@@ -412,5 +413,5 @@ export const appCommand = async (cmd: string, record: Row): Promise<Answer> => {
   if (cmd.startsWith("plugin:path|") || cmd.startsWith("plugin:fs|")) {
     return await fileCommand(cmd, record);
   }
-  return nativeCommand(cmd, record);
+  return (await updateCommand(cmd, record)) ?? nativeCommand(cmd, record);
 };

@@ -60,6 +60,7 @@ import {
   saveRecovery,
 } from "@/lib/revision-storage";
 import * as sounds from "@/lib/sounds";
+import { useProjectSaver } from "@/lib/updates/unsaved-work";
 import {
   useEditorStore,
   useEditorStoreApi,
@@ -1198,9 +1199,9 @@ export function ImageEditor({
     [activeLayerId, layers, addImageLayer, editorStore]
   );
 
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (): Promise<boolean> => {
     if (!exportRef.current || isSaving) {
-      return;
+      return false;
     }
     setIsSaving(true);
     try {
@@ -1221,9 +1222,11 @@ export function ImageEditor({
       useTabsStore.getState().markTabSaved(tabId, newHistoryIndex);
       await createRevision(savedId, pages);
       if (savedId) await deleteRecovery(savedId);
+      return true;
     } catch (error) {
       console.error("Save failed:", error);
       sileo.error({ title: "Failed to save" });
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -1238,6 +1241,8 @@ export function ImageEditor({
     editorStore,
     tabId,
   ]);
+
+  useProjectSaver(tabId, handleSave);
 
   const handleSaveAsNew = useCallback(async () => {
     if (!exportRef.current) {

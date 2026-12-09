@@ -6,12 +6,19 @@ import {
   Loader2Icon,
   RefreshCwIcon,
   RotateCcwIcon,
+  RotateCwIcon,
   UploadIcon,
   Volume2Icon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { sileo } from "sileo";
-import { checkForUpdate, useUpdateStore } from "@/hooks/use-app-updater";
+import { checkForUpdate } from "@/hooks/use-app-updater";
+import { restartToUpdate } from "@/lib/updates/update-runner";
+import {
+  isChecking,
+  readyVersion,
+  useUpdateStore,
+} from "@/lib/updates/update-store";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { openSettings } from "@/stores/use-settings-dialog-store";
 import type { RunCommand } from "./palette-commands";
@@ -115,7 +122,9 @@ function SettingToggleItem({
 
 /** Updates, setting switches, onboarding reset and backup shortcuts. */
 export function SystemGroup({ run }: { run: RunCommand }) {
-  const checking = useUpdateStore((s) => s.checking);
+  const checking = useUpdateStore((s) => isChecking(s.phase));
+  // A downloaded update turns "Check for Updates" into "Restart to Update".
+  const ready = useUpdateStore((s) => readyVersion(s.phase));
   const setOnboardingCompleted = useAppSettingsStore(
     (s) => s.setOnboardingCompleted
   );
@@ -123,17 +132,34 @@ export function SystemGroup({ run }: { run: RunCommand }) {
   return (
     <PaletteGroup heading="System">
       <PaletteItem
-        command={{
-          value: "check-updates",
-          label: "Check for Updates",
-          icon: checking ? (
-            <Loader2Icon className="animate-spin" />
-          ) : (
-            <RefreshCwIcon />
-          ),
-          keywords: ["check", "update", "version", "upgrade", "new version"],
-          onSelect: () => run(checkForUpdate),
-        }}
+        command={
+          ready
+            ? {
+                value: "check-updates",
+                label: "Restart to Update",
+                icon: <RotateCwIcon />,
+                suffix: <RowHint>Backstage {ready}</RowHint>,
+                keywords: ["check", "update", "version", "upgrade", "restart"],
+                onSelect: () => run(restartToUpdate),
+              }
+            : {
+                value: "check-updates",
+                label: "Check for Updates",
+                icon: checking ? (
+                  <Loader2Icon className="animate-spin" />
+                ) : (
+                  <RefreshCwIcon />
+                ),
+                keywords: [
+                  "check",
+                  "update",
+                  "version",
+                  "upgrade",
+                  "new version",
+                ],
+                onSelect: () => run(() => checkForUpdate({ manual: true })),
+              }
+        }
       />
       {SETTING_TOGGLES.map((toggle) => (
         <SettingToggleItem key={toggle.value} run={run} toggle={toggle} />
