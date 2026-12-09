@@ -68,10 +68,18 @@ launch
 shot "01-started-$FROM_VERSION"
 screen_text "01-started-$FROM_VERSION"
 
-# The app checks for updates by itself after start and downloads in the
-# background; nothing is clicked until its prompt shows.
+# A fresh install opens on the onboarding, and the app looks for updates only
+# once that is done, so the test skips it the way a user can.
+if ui find "Skip setup" >/dev/null 2>&1; then
+  click "Skip setup" 6
+  shot "01b-after-onboarding"
+  screen_text "01b-after-onboarding"
+fi
+
+# From here the app checks for updates and downloads by itself; nothing is
+# clicked until its prompt shows.
 found=0
-for _ in $(seq 1 120); do
+for _ in $(seq 1 80); do
   if ui find "$PROMPT" >/dev/null 2>&1; then found=1; break; fi
   sleep 5
 done
