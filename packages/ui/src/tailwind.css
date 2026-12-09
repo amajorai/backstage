@@ -1,3 +1,6 @@
+/* The springs of beui's bouncy accordion, for the accordion below. */
+@import "./springs.css";
+
 @theme inline {
   @keyframes accordion-down {
     from {
@@ -90,5 +93,41 @@
 
   &::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/*
+ * Accordion (accordion.tsx): the panel springs open to the height of its
+ * content, a little past it and back, as beui's bouncy accordion does. Base
+ * UI measures that height into --accordion-panel-height. Closing springs it
+ * shut and pulls the rows below up a few px (springs.css). The answer fades
+ * in and out on its own short curve. Only the motion: the look stays in
+ * accordion.tsx. Reduced motion makes every spring instant.
+ */
+@layer components {
+  [data-slot="accordion-content"] {
+    height: var(--accordion-panel-height, auto);
+    transition:
+      height var(--spring-open-dur) var(--spring-open),
+      opacity var(--spring-fade-dur) var(--spring-fade);
+  }
+
+  [data-slot="accordion-content"][data-starting-style],
+  [data-slot="accordion-content"][data-ending-style] {
+    height: 0;
+    opacity: 0;
+  }
+
+  [data-slot="accordion-content"][data-ending-style] {
+    transition:
+      height var(--spring-close-dur) var(--spring-close),
+      opacity var(--spring-fade-dur) var(--spring-fade);
+  }
+
+  /* The header above a closing panel carries its pull: Base UI times a
+     panel by its transitions and warns when it has an animation too. */
+  [data-slot="accordion-item"]
+    > :has(+ [data-slot="accordion-content"][data-ending-style]) {
+    animation: spring-close-pull var(--spring-close-dur) linear;
   }
 }

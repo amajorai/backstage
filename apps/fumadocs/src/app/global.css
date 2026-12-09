@@ -3,3 +3,77 @@
 @import "fumadocs-ui/css/preset.css";
 @import "../styles/theme.css";
 @import "../styles/parts.css";
+@import "../../../../packages/ui/src/springs.css";
+
+/*
+ * Accordions (fumadocs <Accordions>, on Radix) open and close on the springs
+ * of beui's bouncy accordion (packages/ui/src/springs.css). Only the motion
+ * changes: borders, colours, type and radius stay fumadocs'. The header is
+ * an h3 with data-accordion-value and its panel is the next sibling. Radix
+ * measures the panel into --radix-accordion-content-height and waits for the
+ * panel's own animation to end before it hides it, so the height springs
+ * there and the answer fades on its child.
+ */
+[data-accordion-value] + [role="region"][data-state="open"] {
+  animation: bs-accordion-open var(--spring-open-dur) var(--spring-open);
+}
+
+[data-accordion-value] + [role="region"][data-state="closed"] {
+  animation: bs-accordion-close var(--spring-close-dur) var(--spring-close);
+}
+
+/* A panel open from the first render does not animate (Radix sets its
+   animation-name to none), so its answer does not fade in either. */
+[data-accordion-value]
+  + [role="region"][data-state="open"]:not([style*="animation-name: none"])
+  > * {
+  animation: bs-accordion-fade-in var(--spring-fade-dur) var(--spring-fade);
+}
+
+[data-accordion-value] + [role="region"][data-state="closed"] > * {
+  animation: bs-accordion-fade-out var(--spring-fade-dur) var(--spring-fade)
+    forwards;
+}
+
+/* Closing, the rows below are pulled up past the rest point and settle. The
+   header carries the pull while its panel is still shown. */
+[data-accordion-value]:has(
+    + [role="region"][data-state="closed"]:not([hidden])
+  ) {
+  animation: spring-close-pull var(--spring-close-dur) linear;
+}
+
+[data-accordion-value] > button:first-child > svg:first-child {
+  transition-timing-function: var(--spring-chevron);
+  transition-duration: var(--spring-chevron-dur);
+}
+
+@keyframes bs-accordion-open {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+
+@keyframes bs-accordion-close {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+@keyframes bs-accordion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bs-accordion-fade-out {
+  to {
+    opacity: 0;
+  }
+}

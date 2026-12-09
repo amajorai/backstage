@@ -8,7 +8,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/alert-dialog";
-import { Badge } from "@repo/ui/badge";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -83,6 +82,7 @@ import {
   useTabStripDrag,
 } from "@/components/tabs/use-tab-strip-drag";
 import { useTabDragStore } from "@/components/workspace/tab-drag";
+import { NEW_TAB_MENU_PAGES } from "@/lib/page-availability";
 import * as sounds from "@/lib/sounds";
 import { isEqualized, leafOrder } from "@/lib/split-tree";
 import { useLiveHistoryIndexes } from "@/stores/editor-store-registry";
@@ -111,8 +111,6 @@ const PAGE_LABELS: Record<PageId, string> = {
   "my-channel": "My Channel",
 };
 
-const EXPERIMENTAL_PAGES = new Set<PageId>(["ai-projects", "my-channel"]);
-
 const PAGE_ICONS: Record<PageId, ReactNode> = {
   gallery: <GalleryHorizontal className="size-3 shrink-0" />,
   "ai-generate": <Sparkles className="size-3 shrink-0" />,
@@ -123,19 +121,6 @@ const PAGE_ICONS: Record<PageId, ReactNode> = {
   explore: <Compass className="size-3 shrink-0" />,
   "my-channel": <Tv2 className="size-3 shrink-0" />,
 };
-
-// Order the "+" menu offers pages in.
-const ADDABLE_PAGES: PageId[] = [
-  "gallery",
-  "ai-generate",
-  "ai-projects",
-  "my-channel",
-  "explore",
-  "archive",
-  "trash",
-  // Not a tab: it opens the Settings dialog.
-  "settings",
-];
 
 const noDrag = { WebkitAppRegion: "no-drag" } as CSSProperties;
 
@@ -253,8 +238,6 @@ function TabChip({
   onPointerDown,
 }: TabChipProps) {
   const label = labelOf(tab);
-  const isExperimental =
-    tab.kind === "page" && EXPERIMENTAL_PAGES.has(tab.page);
   let state = "idle";
   if (isActive) {
     state = "active";
@@ -305,12 +288,6 @@ function TabChip({
             <TabIcon strong={isActive || isOnScreen} tab={tab} />
           </span>
           <span className="min-w-0 flex-1 truncate">{label}</span>
-          {isExperimental && (
-            <span
-              className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50"
-              title="Experimental"
-            />
-          )}
           <TabCloseSlot
             dirty={dirty}
             isActive={isActive}
@@ -944,7 +921,7 @@ export function TabBar({
                 Import Video to Edit
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {ADDABLE_PAGES.map((p) => (
+              {NEW_TAB_MENU_PAGES.map((p) => (
                 <DropdownMenuItem
                   key={p}
                   onClick={() => {
@@ -954,16 +931,6 @@ export function TabBar({
                 >
                   {PAGE_ICONS[p]}
                   {PAGE_LABELS[p]}
-                  {EXPERIMENTAL_PAGES.has(p) && (
-                    // Neutral, not red: red reads as an error, and this is
-                    // only a "still in progress" label.
-                    <Badge
-                      className="ml-auto font-normal text-muted-foreground"
-                      variant="outline"
-                    >
-                      Experimental
-                    </Badge>
-                  )}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
