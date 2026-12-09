@@ -35,26 +35,26 @@ Run the command, or paste the entry into your agent's configuration. Backstage m
 
 ```mermaid
 sequenceDiagram
-  autonumber
-  participant A as Your agent<br/>(Claude Code, Agent SDK, Ryu)
-  participant B as MCP bridge<br/>127.0.0.1:37842/mcp
-  participant R as What agents may do
-  participant W as Backstage window
-  A->>B: Tool call over HTTP with Authorization: Bearer token
+  participant A as Your agent
+  participant B as MCP bridge<br/>127.0.0.1:37842
+  participant R as What agents<br/>may do
+  participant W as Backstage
+  A->>B: Tool call, Bearer token
   alt Missing or wrong token
     B-->>A: 401, nothing runs
   end
-  B->>R: Which rule covers this kind of action?
+  B->>R: Rule for this action?
   alt Allow
     R->>W: Run the tool
   else Ask me
     R->>W: Allow this action?
-    W-->>R: Allow once, Allow until Backstage closes, or Refuse
+    Note over W: Allow once<br/>Allow until Backstage closes<br/>Refuse
+    W-->>R: Your answer
   else Never
     R-->>B: Refused
   end
-  W-->>B: Result, and one line in agent-tools.log
-  B-->>A: Tool result, or an error the model can read
+  W-->>B: Result, logged in agent-tools.log
+  B-->>A: Result, or an error it can read
 ```
 
 - **Transport.** MCP over HTTP. There is no stdio command in the app.

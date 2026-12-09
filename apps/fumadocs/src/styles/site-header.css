@@ -11,6 +11,16 @@
   --bs-bg-2: #f4f2ee;
 }
 
+/* The bar is fixed, so the page column starts below it and anchors land
+   clear of it, in line with the sidebar and the table of contents. */
+#nd-page {
+  margin-top: var(--fd-banner-height);
+}
+
+html {
+  scroll-padding-top: calc(var(--fd-banner-height) + 16px);
+}
+
 .dark {
   --bs-fg-2: rgb(244 243 240 / 0.7);
   --bs-bg-2: #19191b;
@@ -201,9 +211,10 @@
   }
 }
 
+/* Phones: like the landing, keep the theme switch and Download, drop GitHub. */
 @media (max-width: 440px) {
-  .bs-head-stars,
-  .bs-head-cta {
+  .bs-head .bs-head-stars,
+  .bs-head .bs-head-docs {
     display: none;
   }
 }
