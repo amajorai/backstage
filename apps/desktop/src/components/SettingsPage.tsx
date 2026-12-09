@@ -56,6 +56,8 @@ import { AiProvidersSettings } from "@/components/settings/ai-providers-settings
 import { CaptureSettings } from "@/components/settings/capture-settings";
 import { LocalAiSettings } from "@/components/settings/local-ai-settings";
 import { McpBridgeSettings } from "@/components/settings/mcp-bridge-settings";
+import { SettingRow } from "@/components/settings/setting-row";
+import { UpdateSettings } from "@/components/settings/update-settings";
 import {
   getSeasonDisplayEmoji,
   SEASONS,
@@ -64,11 +66,6 @@ import {
 import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
 import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import { ColorPickerSwatch } from "@/components/ui/color-picker/swatch";
-import {
-  checkForUpdate,
-  downloadAndInstall,
-  useUpdateStore,
-} from "@/hooks/use-app-updater";
 import { type BriaModelState, useBriaModels } from "@/hooks/use-bria-models";
 import {
   AGENT_PRESETS,
@@ -101,6 +98,7 @@ import {
 import type { SettingsTabId } from "@/lib/settings-tabs";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
+import { useRunningJob } from "@/lib/updates/running-jobs";
 import { getOAuthCredentials } from "@/lib/youtube-oauth";
 import {
   getYoutubeApiKey,
@@ -158,37 +156,6 @@ export function SettingsSection({ tab, onBusyChange }: SettingsSectionProps) {
     default:
       return null;
   }
-}
-
-interface SettingRowProps {
-  title: React.ReactNode;
-  description?: React.ReactNode;
-  children: React.ReactNode;
-  /** A logo shown before the title, for rows about another company's service. */
-  icon?: React.ReactNode;
-}
-
-function SettingRow({ title, description, children, icon }: SettingRowProps) {
-  return (
-    // Label and control share a line while they fit; a wide control (two
-    // inputs and a button) moves under the text instead of squeezing it.
-    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-2.5">
-      <div className="flex min-w-[min(14rem,100%)] flex-1 items-center">
-        {icon ? <div className="mr-3 shrink-0">{icon}</div> : null}
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-sm">{title}</p>
-          {description && (
-            <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-              {description}
-            </p>
-          )}
-        </div>
-      </div>
-      <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
-        {children}
-      </div>
-    </div>
-  );
 }
 
 function ExploreSettings() {
@@ -1659,6 +1626,11 @@ function StorageSettings({
   const [regenerating, setRegenerating] = useState(false);
   const [regenerateProgress, setRegenerateProgress] = useState("");
   const [isWiping, setIsWiping] = useState(false);
+  useRunningJob(exporting, "A backup export");
+  useRunningJob(importing, "A backup import");
+  useRunningJob(regenerating, "A preview rebuild");
+  useRunningJob(isPurging, "A storage cleanup");
+  useRunningJob(isWiping, "Deleting all data");
 
   useEffect(() => {
     onTransferChange(exporting || importing);
@@ -2342,303 +2314,6 @@ function PrivacySettings() {
                 v ? sounds.switchOn() : sounds.switchOff();
                 setLoggingEnabled(v);
               }}
-            />
-          </SettingRow>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Strip a trailing commit reference like " ([8d12463](https://…/commit/…))".
-const COMMIT_REF_RE = /\s*\(\[[0-9a-f]{6,40}\]\([^)]*\)\)\s*$/i;
-// Reduce a markdown link "[text](url)" down to just its text.
-const MD_LINK_RE = /\[([^\]]+)\]\([^)]*\)/g;
-const HEADING_PREFIX_RE = /^#+\s*/;
-const META_LINE_RE = /^\*\*(Full Changelog|All Commits)\*\*/i;
-const DOWNLOADS_HEADING_RE = /^##\s+Downloads/i;
-
-function cleanReleaseLine(text: string): string {
-  return text
-    .replace(COMMIT_REF_RE, "")
-    .replace(MD_LINK_RE, "$1")
-    .replaceAll("**", "")
-    .trim();
-}
-
-interface ReleaseLine {
-  kind: "h2" | "h3" | "li" | "p";
-  text: string;
-}
-
-function parseReleaseNotes(body: string): ReleaseLine[] {
-  const lines: ReleaseLine[] = [];
-  for (const raw of body.split("\n")) {
-    const trimmed = raw.trim();
-    // The generated changelog ends with a Downloads table that is noise in-app.
-    if (DOWNLOADS_HEADING_RE.test(trimmed)) {
-      break;
-    }
-    if (!trimmed || META_LINE_RE.test(trimmed)) {
-      continue;
-    }
-    if (trimmed.startsWith("### ")) {
-      lines.push({ kind: "h3", text: cleanReleaseLine(trimmed.slice(4)) });
-    } else if (trimmed.startsWith("## ")) {
-      lines.push({ kind: "h2", text: cleanReleaseLine(trimmed.slice(3)) });
-    } else if (trimmed.startsWith("#")) {
-      lines.push({
-        kind: "h2",
-        text: cleanReleaseLine(trimmed.replace(HEADING_PREFIX_RE, "")),
-      });
-    } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-      lines.push({ kind: "li", text: cleanReleaseLine(trimmed.slice(2)) });
-    } else {
-      lines.push({ kind: "p", text: cleanReleaseLine(trimmed) });
-    }
-  }
-  return lines.filter((l) => l.text.length > 0);
-}
-
-function ReleaseNotes({ body }: { body: string }) {
-  const lines = parseReleaseNotes(body);
-  if (lines.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-md bg-background/60 p-3 text-xs">
-      {lines.map((line, i) => {
-        // Notes are static once rendered, so index keys are safe here.
-        const key = `${i}-${line.kind}`;
-        if (line.kind === "h2") {
-          return (
-            <p className="font-semibold text-sm" key={key}>
-              {line.text}
-            </p>
-          );
-        }
-        if (line.kind === "h3") {
-          return (
-            <p className="pt-1 font-medium text-muted-foreground" key={key}>
-              {line.text}
-            </p>
-          );
-        }
-        if (line.kind === "li") {
-          return (
-            <div className="flex gap-1.5" key={key}>
-              <span className="text-muted-foreground">•</span>
-              <span>{line.text}</span>
-            </div>
-          );
-        }
-        return (
-          <p className="text-muted-foreground" key={key}>
-            {line.text}
-          </p>
-        );
-      })}
-    </div>
-  );
-}
-
-function UpdateSettings() {
-  const {
-    autoCheckForUpdates,
-    setAutoCheckForUpdates,
-    betaUpdatesEnabled,
-    setBetaUpdatesEnabled,
-  } = useAppSettingsStore();
-  const { checking, downloading, progress, available, manualUpdate } =
-    useUpdateStore();
-  const [currentVersion, setCurrentVersion] = useState<string | null>(null);
-
-  useEffect(() => {
-    getVersion()
-      .then(setCurrentVersion)
-      .catch(() => {});
-  }, []);
-
-  const handleCheckNow = useCallback(async () => {
-    await checkForUpdate();
-    const state = useUpdateStore.getState();
-    if (!(state.available || state.manualUpdate)) {
-      sileo.success({
-        title: "You're up to date",
-        description: currentVersion
-          ? `Version ${currentVersion} is the latest.`
-          : undefined,
-      });
-    }
-  }, [currentVersion]);
-
-  const handleInstall = useCallback(async () => {
-    if (available) {
-      await downloadAndInstall(available);
-    }
-  }, [available]);
-
-  const handleBetaToggle = useCallback(
-    async (enabled: boolean) => {
-      if (enabled) {
-        sounds.switchOn();
-      } else {
-        sounds.switchOff();
-      }
-      // Persist first so checkForUpdate() reads the new channel, then re-check
-      // immediately instead of waiting for the next launch's auto-check.
-      await setBetaUpdatesEnabled(enabled);
-      await checkForUpdate();
-    },
-    [setBetaUpdatesEnabled]
-  );
-
-  return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <p className="pl-2 font-medium text-muted-foreground text-xs">
-          Version
-        </p>
-        <div className="space-y-2">
-          <SettingRow
-            description={
-              currentVersion ? `Current version: ${currentVersion}` : undefined
-            }
-            title="Backstage"
-          >
-            <div className="flex items-center gap-2">
-              {available && !downloading && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary text-xs">
-                  v{available.version} available
-                </span>
-              )}
-              <Button
-                disabled={checking || downloading}
-                onClick={() => {
-                  sounds.click();
-                  handleCheckNow();
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                <RefreshCw
-                  className={`mr-2 size-4 ${checking ? "animate-spin" : ""}`}
-                />
-                {checking ? "Checking…" : "Check for updates"}
-              </Button>
-            </div>
-          </SettingRow>
-          {available && (
-            <div className="rounded-xl bg-[var(--bs-glass-solid)] p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
-                  <p className="font-medium text-sm">
-                    Version {available.version} is available
-                  </p>
-                  {available.date && (
-                    <p className="text-muted-foreground text-xs">
-                      Released{" "}
-                      {new Date(available.date).toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  disabled={downloading}
-                  onClick={() => {
-                    sounds.download();
-                    handleInstall();
-                  }}
-                  size="sm"
-                >
-                  <Download className="mr-2 size-4" />
-                  {downloading ? "Installing…" : "Update now"}
-                </Button>
-              </div>
-              {available.body && <ReleaseNotes body={available.body} />}
-              {downloading && (
-                <div className="mt-3 space-y-1">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary/20">
-                    <div
-                      className="h-full bg-primary transition-all duration-300"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                  <p className="text-muted-foreground text-xs">{progress}%</p>
-                </div>
-              )}
-            </div>
-          )}
-          {manualUpdate && (
-            <div className="rounded-xl bg-[var(--bs-glass-solid)] p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium text-sm">
-                      Version {manualUpdate.version} is available
-                    </p>
-                    {manualUpdate.prerelease && (
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary text-xs">
-                        Beta
-                      </span>
-                    )}
-                  </div>
-                  {manualUpdate.date && (
-                    <p className="text-muted-foreground text-xs">
-                      Released{" "}
-                      {new Date(manualUpdate.date).toLocaleDateString(
-                        undefined,
-                        { year: "numeric", month: "long", day: "numeric" }
-                      )}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  onClick={() => {
-                    sounds.click();
-                    openUrl(manualUpdate.url);
-                  }}
-                  size="sm"
-                  variant="outline"
-                >
-                  <ExternalLink className="mr-2 size-4" />
-                  View release
-                </Button>
-              </div>
-              {manualUpdate.body && <ReleaseNotes body={manualUpdate.body} />}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <p className="pl-2 font-medium text-muted-foreground text-xs">
-          Preferences
-        </p>
-        <div className="space-y-2">
-          <SettingRow
-            description="Automatically check for updates when the app starts"
-            title="Check for updates automatically"
-          >
-            <Switch
-              checked={autoCheckForUpdates}
-              onCheckedChange={(v) => {
-                v ? sounds.switchOn() : sounds.switchOff();
-                setAutoCheckForUpdates(v);
-              }}
-            />
-          </SettingRow>
-          <SettingRow
-            description="Get early beta releases. These are pre-release builds and may be unstable."
-            title="Receive beta updates"
-          >
-            <Switch
-              checked={betaUpdatesEnabled}
-              onCheckedChange={handleBetaToggle}
             />
           </SettingRow>
         </div>

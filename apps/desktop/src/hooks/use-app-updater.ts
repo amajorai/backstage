@@ -1,12 +1,11 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import { appCacheDir, join } from "@tauri-apps/api/path";
 import { exists, remove } from "@tauri-apps/plugin-fs";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { relaunch } from "@tauri-apps/plugin-process";
-import { check, type Update } from "@tauri-apps/plugin-updater";
+import { check } from "@tauri-apps/plugin-updater";
 import { useEffect } from "react";
 import { sileo } from "sileo";
-import { create } from "zustand";
 import {
   betaOffer,
   type ManualUpdate,
@@ -18,12 +17,26 @@ import {
   isVersionOutsideEntitlement,
 } from "@/lib/github-releases";
 import { logger } from "@/lib/logger";
+import { watchQuitInstall } from "@/lib/updates/quit-guard";
+import {
+  dispatch,
+  setPendingUpdate,
+  setUpdateCheck,
+} from "@/lib/updates/update-runner";
+import {
+  type InstallInfo,
+  isChecking,
+  useUpdateStore,
+} from "@/lib/updates/update-store";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import {
   isUpdateWindowExpired,
   useLicenseStore,
 } from "@/stores/use-license-store";
 import { useVersionGateStore } from "@/stores/use-version-gate-store";
+
+/** How often a running app looks for an update again. */
+export const RECHECK_MS = 4 * 60 * 60 * 1000;
 
 async function cleanInstallerCache() {
   try {
@@ -36,36 +49,6 @@ async function cleanInstallerCache() {
     // Cleanup failure is non-critical
   }
 }
-
-// ─── Update download store ────────────────────────────────────────────────────
-
-export type { ManualUpdate } from "@/hooks/update-offer";
-
-interface UpdateStore {
-  checking: boolean;
-  downloading: boolean;
-  progress: number;
-  available: Update | null;
-  manualUpdate: ManualUpdate | null;
-  setChecking: (v: boolean) => void;
-  setDownloading: (v: boolean) => void;
-  setProgress: (v: number) => void;
-  setAvailable: (v: Update | null) => void;
-  setManualUpdate: (v: ManualUpdate | null) => void;
-}
-
-export const useUpdateStore = create<UpdateStore>()((set) => ({
-  checking: false,
-  downloading: false,
-  progress: 0,
-  available: null,
-  manualUpdate: null,
-  setChecking: (v) => set({ checking: v }),
-  setDownloading: (v) => set({ downloading: v }),
-  setProgress: (v) => set({ progress: v }),
-  setAvailable: (v) => set({ available: v }),
-  setManualUpdate: (v) => set({ manualUpdate: v }),
-}));
 
 function notifyManualUpdate(update: ManualUpdate) {
   useUpdateStore.getState().setManualUpdate(update);
@@ -93,131 +76,113 @@ export function resetUpdateSession(): void {
   sessionGateChecked = false;
 }
 
-// ─── Download & install ───────────────────────────────────────────────────────
+// ─── Install kind ─────────────────────────────────────────────────────────────
 
-export async function downloadAndInstall(update: Update) {
-  const { setDownloading, setProgress } = useUpdateStore.getState();
-  setDownloading(true);
-  setProgress(0);
-
-  const toastId = sileo.show({
-    title: "Downloading update...",
-    type: "loading",
-    duration: null,
-    description: "0%",
-  }) as string;
-
-  let totalBytes = 0;
-  let downloadedBytes = 0;
-
-  try {
-    await update.downloadAndInstall((event) => {
-      if (event.event === "Started" && event.data.contentLength) {
-        totalBytes = event.data.contentLength;
-      } else if (event.event === "Progress") {
-        downloadedBytes += event.data.chunkLength;
-        const progress =
-          totalBytes > 0 ? Math.round((downloadedBytes / totalBytes) * 100) : 0;
-        setProgress(progress);
-        sileo.show({
-          title: "Downloading update...",
-          type: "loading",
-          duration: null,
-          description: `${progress}%`,
-          id: toastId,
-        } as Parameters<typeof sileo.show>[0]);
-      } else if (event.event === "Finished") {
-        sileo.success({
-          title: "Update downloaded",
-          description: "Restarting app...",
-          id: toastId,
-        } as Parameters<typeof sileo.success>[0]);
-      }
-    });
-    await cleanInstallerCache();
-    await relaunch();
-  } catch {
-    sileo.error({
-      title: "Update failed",
-      description: "Please try again later.",
-      id: toastId,
-    } as Parameters<typeof sileo.error>[0]);
-    setDownloading(false);
+/** Asks Rust once; any doubt means "not silent", so no install on quit. */
+export async function loadInstallInfo(): Promise<InstallInfo> {
+  const known = useUpdateStore.getState().installInfo;
+  if (known) {
+    return known;
   }
+  const info = await invoke<InstallInfo>("update_install_info").catch(
+    () => null
+  );
+  const installInfo: InstallInfo = {
+    kind: info?.kind ?? "other",
+    silent: info?.silent === true,
+  };
+  useUpdateStore.setState({ installInfo });
+  return installInfo;
 }
 
 // ─── Update check ─────────────────────────────────────────────────────────────
 
-export async function checkForUpdate() {
-  const { checking, downloading, setChecking, setAvailable, setManualUpdate } =
-    useUpdateStore.getState();
-  if (checking || downloading) return;
-
-  setChecking(true);
-  setAvailable(null);
-  setManualUpdate(null);
+/**
+ * Looks for an update. Inside the license's update window a stable update
+ * downloads in the background and then asks to restart (`update-machine`);
+ * betas and releases after an ended window are offered as a manual download.
+ * `manual` checks (Settings, command palette, onboarding) always answer.
+ */
+export async function checkForUpdate(
+  options: { manual?: boolean } = {}
+): Promise<void> {
+  const manual = options.manual ?? false;
+  if (isChecking(useUpdateStore.getState().phase)) {
+    return;
+  }
+  dispatch({ type: "checkStarted", manual });
+  // Already downloading or ready: the machine answered, nothing to check.
+  if (!isChecking(useUpdateStore.getState().phase)) {
+    return;
+  }
+  useUpdateStore.getState().setManualUpdate(null);
   try {
     const betaEnabled = useAppSettingsStore.getState().betaUpdatesEnabled;
     const licenseData = useLicenseStore.getState().validatedData;
     const currentVersion = await getVersion();
 
-    // No update window restriction → normal auto-update flow
-    if (!(licenseData && isUpdateWindowExpired(licenseData))) {
-      // Stable channel still installs silently via the Tauri updater endpoint.
-      const update = await check();
-      if (update) {
-        setAvailable(update);
-        sileo.show({
-          title: "Update Available",
-          description: `Version ${update.version} is ready to install.`,
-          duration: 10_000,
-          button: {
-            title: "Install",
-            onClick: () => downloadAndInstall(update),
-          },
-        });
+    // Update window expired: respect `expiresAt`, follow the chosen channel.
+    if (licenseData && isUpdateWindowExpired(licenseData)) {
+      const release = await getLatestRelease({
+        includePrerelease: betaEnabled,
+        updatesUntil: new Date(licenseData.expiresAt as string),
+      });
+      const offer = windowOffer(release, currentVersion);
+      if (offer) {
+        notifyManualUpdate(offer);
       }
-
-      // Beta opt-in: offer the newest pre-release when it beats both the running
-      // version and any stable update the silent updater just found.
-      if (betaEnabled) {
-        const release = await getLatestRelease({ includePrerelease: true });
-        const offer = betaOffer(
-          release,
-          currentVersion,
-          update ? update.version : null
-        );
-        if (offer) {
-          notifyManualUpdate(offer);
-        }
-      }
+      dispatch({ type: "checkNone" });
       return;
     }
 
-    // Update window expired → respect `expiresAt`, but follow the chosen channel.
-    const updatesUntil = new Date(licenseData.expiresAt as string);
-    const release = await getLatestRelease({
-      includePrerelease: betaEnabled,
-      updatesUntil,
-    });
-    const offer = windowOffer(release, currentVersion);
-    if (offer) {
-      notifyManualUpdate(offer);
+    const update = await check();
+    // Beta opt-in: offer the newest pre-release when it beats both the
+    // running version and the stable update just found.
+    if (betaEnabled) {
+      // GitHub out of reach must not stop the stable update.
+      const release = await getLatestRelease({ includePrerelease: true }).catch(
+        () => null
+      );
+      const offer = betaOffer(
+        release,
+        currentVersion,
+        update ? update.version : null
+      );
+      if (offer) {
+        notifyManualUpdate(offer);
+      }
     }
-  } catch {
-    // Network unavailable or no release found — silent
-  } finally {
-    setChecking(false);
+    if (!update) {
+      dispatch({ type: "checkNone" });
+      return;
+    }
+    await loadInstallInfo();
+    await cleanInstallerCache();
+    setPendingUpdate(update);
+    dispatch({ type: "checkFound", version: update.version });
+  } catch (error) {
+    logger.warn({ err: error }, "[Updater] Check failed");
+    dispatch({
+      type: "checkFailed",
+      reason: error instanceof Error ? error.message : String(error),
+      now: Date.now(),
+    });
   }
 }
+
+setUpdateCheck((manual) => checkForUpdate({ manual }));
 
 // ─── Version gate check ───────────────────────────────────────────────────────
 
 export async function checkVersionGate() {
   const { validatedData: licenseData, usingCachedValidation } =
     useLicenseStore.getState();
-  if (!licenseData?.expiresAt) return;
-  if (!isUpdateWindowExpired(licenseData)) return;
+  if (!licenseData?.expiresAt) {
+    return;
+  }
+  if (!isUpdateWindowExpired(licenseData)) {
+    return;
+  }
 
   // If license data came from disk cache (Polar unreachable), `expiresAt` may
   // be stale — possibly a renewal landed server-side but we can't see it.
@@ -236,7 +201,9 @@ export async function checkVersionGate() {
       currentVersion,
       updatesUntil
     );
-    if (!outside) return;
+    if (!outside) {
+      return;
+    }
 
     const maxVersion = await getMaxEntitledVersion(updatesUntil);
     // Guard against degenerate case: no releases within the entitlement window
@@ -263,7 +230,9 @@ export function useAppUpdater() {
   useEffect(() => {
     // Everyone gets update checks, licensed or not. Wait for the stored
     // license to load so a licensee's update window is respected.
-    if (!isInitialLoadDone || isValidating) return;
+    if (!isInitialLoadDone || isValidating) {
+      return;
+    }
 
     if (isValidated && !sessionGateChecked) {
       sessionGateChecked = true;
@@ -271,9 +240,36 @@ export function useAppUpdater() {
       setTimeout(() => checkVersionGate(), 4000);
     }
 
-    if (!autoCheckForUpdates) return;
-    if (sessionChecked) return;
+    if (!autoCheckForUpdates) {
+      return;
+    }
+    if (sessionChecked) {
+      return;
+    }
     sessionChecked = true;
     setTimeout(() => checkForUpdate(), 3000);
   }, [isInitialLoadDone, autoCheckForUpdates, isValidated, isValidating]);
+
+  // Again every 4 hours while the app runs.
+  useEffect(() => {
+    if (!(isInitialLoadDone && autoCheckForUpdates)) {
+      return;
+    }
+    const timer = setInterval(() => {
+      checkForUpdate().catch(() => undefined);
+    }, RECHECK_MS);
+    return () => clearInterval(timer);
+  }, [isInitialLoadDone, autoCheckForUpdates]);
+
+  // Back online after a failed check or download: try again at once.
+  useEffect(() => {
+    const online = () => dispatch({ type: "online" });
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
+
+  useEffect(() => {
+    loadInstallInfo().catch(() => undefined);
+    return watchQuitInstall();
+  }, []);
 }
