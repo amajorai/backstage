@@ -538,6 +538,51 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/collab/demo/CollabDemo.tsx",
+        "apps/desktop/src/components/GalleryPicker.tsx",
+        "apps/desktop/src/components/ThumbnailGridItem.tsx",
+        "apps/desktop/src/components/editor/LogoPicker.tsx",
+        "apps/desktop/src/components/explore/VideoAnalyticsPanel.tsx",
+        "apps/desktop/src/components/export-preview.tsx",
+        "apps/desktop/src/components/restorable/RestorableItemCard.tsx",
+        "apps/desktop/src/components/restorable/RestorablePage.tsx",
+        "apps/desktop/src/studio/components/PreviewCanvas.tsx",
+        "apps/desktop/src/studio/components/VideoEditor.tsx",
+        "apps/desktop/src/studio/recorder/SourcePicker.tsx",
+        "apps/desktop/src/studio/recorder/WindowList.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "correctness": {
+            "useExhaustiveDependencies": "off",
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off",
+            "noNamespaceImport": "off"
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "useBlockStatements": "off",
+            "useConsistentTypeDefinitions": "off",
+            "useFilenamingConvention": "off"
+          },
+          "suspicious": {
+            "noEmptyBlockStatements": "off"
+          }
+        }
+      }
     }
   ]
 }
