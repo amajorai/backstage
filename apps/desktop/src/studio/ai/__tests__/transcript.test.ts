@@ -110,6 +110,20 @@ describe("word under a time", () => {
     expect(wordIndexAtOutput(WORDS, clips, 1500)).toBe(4); // source 3500
     expect(wordIndexAtOutput(WORDS, [], 100)).toBe(-1);
   });
+
+  test("other media, a freeze frame or a reversed clip has no word", () => {
+    const range = { sourceStart: 1000, sourceEnd: 2000, speed: 1 };
+    const clips: Clip[] = [
+      { id: "i", mediaId: "asset-1", ...range },
+      { id: "f", freezeAtMs: 1200, ...range },
+      { id: "r", reversed: true, ...range },
+      { id: "a", ...range },
+    ];
+    expect(wordIndexAtOutput(WORDS, clips, 200)).toBe(-1);
+    expect(wordIndexAtOutput(WORDS, clips, 1200)).toBe(-1);
+    expect(wordIndexAtOutput(WORDS, clips, 2200)).toBe(-1);
+    expect(wordIndexAtOutput(WORDS, clips, 3200)).toBe(0);
+  });
 });
 
 describe("kept words and seeking", () => {

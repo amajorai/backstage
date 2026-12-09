@@ -2,6 +2,7 @@
 // playhead, and a selection of words to the source range a "Delete" cuts.
 // Pure: unit-tested.
 
+import { isRecordingFootage } from "@/studio/lib/editing/media";
 import { clamp } from "@/studio/lib/math";
 import {
   outputToSource,
@@ -90,14 +91,20 @@ export const wordIndexAtSource = (
   return -1;
 };
 
-/** Index of the word under the playhead (output time), or -1. */
+/**
+ * Index of the word under the playhead (output time), or -1. Only a clip
+ * that plays the recording forward has words: other media, a freeze frame
+ * or a reversed clip under the playhead has none.
+ */
 export const wordIndexAtOutput = (
   words: readonly TranscriptWord[],
   clips: readonly Clip[],
   outputMs: number
 ): number => {
   const position = outputToSource(clips, outputMs);
-  return position ? wordIndexAtSource(words, position.sourceMs) : -1;
+  return position && isRecordingFootage(position.clip)
+    ? wordIndexAtSource(words, position.sourceMs)
+    : -1;
 };
 
 /** True when the middle of the word is still in the video. */

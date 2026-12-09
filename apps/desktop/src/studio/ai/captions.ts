@@ -1,12 +1,14 @@
 // Captions from a transcript: words still in the video grouped into short
 // lines, timed in OUTPUT time (the edited video), so the preview, the
-// burned-in export and the SRT/VTT files all agree after cuts and speed
-// changes. Pure: unit-tested.
+// burned-in export and the SRT/VTT files all agree after cuts, speed
+// changes and reorders. Words corrected in the transcript show their new
+// text (`edit.captions.wordFixes`). Pure: unit-tested.
 
 import { speechTrackOf } from "@/studio/ai/audio-source";
-import { isWordKept, transcriptFor } from "@/studio/ai/transcript";
+import { transcriptFor } from "@/studio/ai/transcript";
+import { correctedWords } from "@/studio/ai/word-edits";
+import { footageIndex, wordOutputSpans } from "@/studio/ai/word-timing";
 import { clamp } from "@/studio/lib/math";
-import { sourceToOutputSnapped } from "@/studio/lib/timeline";
 import {
   type CaptionSettings,
   type Clip,
@@ -43,7 +45,8 @@ interface TimedWord {
  * Caption lines. A line ends after `maxWordsPerLine` words, at a pause of
  * `CAPTION_PAUSE_MS` or more (a cut that joins two distant moments is not a
  * pause in the output, so it is judged in output time), and after a word
- * that ends a sentence. Words that were cut out are left out.
+ * that ends a sentence. Words that were cut out are left out; a word whose
+ * moment plays twice (a clip used twice) is captioned twice.
  */
 export const buildCaptionCues = (
   words: readonly TranscriptWord[],
@@ -53,15 +56,15 @@ export const buildCaptionCues = (
   const maxWords = Math.round(
     clamp(settings.maxWordsPerLine, MIN_CAPTION_WORDS, MAX_CAPTION_WORDS)
   );
+  const index = footageIndex(clips);
   const timed: TimedWord[] = [];
   for (const word of words) {
-    if (!isWordKept(word, clips)) {
-      continue;
+    for (const span of wordOutputSpans(index, word)) {
+      timed.push({ text: word.text, start: span.start, end: span.end });
     }
-    const start = sourceToOutputSnapped(clips, word.start);
-    const end = Math.max(start, sourceToOutputSnapped(clips, word.end));
-    timed.push({ text: word.text, start, end });
   }
+  // Output order: after a reorder it is not the order of the transcript.
+  timed.sort((a, b) => a.start - b.start);
 
   const groups: TimedWord[][] = [];
   let current: TimedWord[] = [];
@@ -123,7 +126,8 @@ export const cueAt = (
 
 /**
  * The caption lines of a project: from the transcript of its speech track,
- * laid out on the given edit. Empty without a transcript.
+ * with the words corrected in the transcript, laid out on the given edit.
+ * Empty without a transcript.
  */
 export const projectCaptionCues = (
   project: Pick<StudioProject, "sources" | "transcripts">,
@@ -132,6 +136,10 @@ export const projectCaptionCues = (
   const track = speechTrackOf(project.sources);
   const transcript = transcriptFor(project.transcripts, track?.kind ?? null);
   return transcript
-    ? buildCaptionCues(transcript.words, edit.clips, edit.captions)
+    ? buildCaptionCues(
+        correctedWords(transcript.words, edit.captions.wordFixes),
+        edit.clips,
+        edit.captions
+      )
     : [];
 };
