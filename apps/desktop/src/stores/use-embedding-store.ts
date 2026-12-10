@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import {
   embedImageForIndex,
-  embedQueryText,
   getEmbeddingProviderStatus,
 } from "@/lib/embedding-provider";
 import { logger } from "@/lib/logger";
@@ -9,37 +8,53 @@ import {
   deleteEmbedding,
   deleteEmbeddingsBatch,
   getEmbeddedProjectIds,
-  getEmbeddingStats,
   markEmbeddingFailed,
-  searchSimilarEmbeddings,
   storeEmbedding,
 } from "@/lib/semantic-search";
 import { loadPreview } from "@/lib/thumbnail-storage";
 
 const CONCURRENCY = 3;
 
-interface EmbeddingProgress {
+export interface EmbeddingProgress {
   current: number;
   total: number;
   failed: number;
 }
 
+/** The indexing run going on now, shared by every caller that asks for one. */
+let batchRun: Promise<void> | null = null;
+/** Project ids asked for while a run was going: indexed again once it ends. */
+let batchAgain: string[] | null = null;
+/** Projects with a scheduled embed going, and whether a newer save waits. */
+const singleRuns = new Map<string, boolean>();
+
 interface EmbeddingState {
   isEmbedding: boolean;
   progress: EmbeddingProgress;
   embeddedIds: Set<string>;
-  stats: { embedded: number; failed: number } | null;
+  /**
+   * Goes up when the index changes outside a run, and once when a run ends,
+   * so an open search can ask again and show the projects indexed since.
+   */
+  indexVersion: number;
 
   loadEmbeddedIds: () => Promise<void>;
-  loadStats: () => Promise<void>;
 
-  // Schedule single embed (fire-and-forget, used when adding new images)
+  /**
+   * Embeds one project soon, after the caller's turn. Saves that land while
+   * that project is still being embedded are folded into one more run, so the
+   * newest image is the one that stays in the index.
+   */
   scheduleEmbed: (projectId: string) => void;
 
   // Embed a specific image immediately (returns error string if fails)
   embedSingle: (projectId: string) => Promise<string | null>;
 
-  // Check missing embeddings vs given project IDs, embed all missing
+  /**
+   * Embeds every given project that has no vector yet. A call while a run is
+   * going waits for that run and then indexes once more, so projects added or
+   * a model changed in the meantime are not skipped.
+   */
   checkAndEmbedMissing: (
     allProjectIds: string[],
     onProgress?: (progress: EmbeddingProgress) => void
@@ -48,76 +63,16 @@ interface EmbeddingState {
   // Remove embedding for a project
   removeEmbedding: (projectId: string) => Promise<void>;
   removeEmbeddingsBatch: (projectIds: string[]) => Promise<void>;
-
-  // Semantic search: embed query text, then KNN search
-  performSemanticSearch: (query: string) => Promise<string[]>;
 }
 
-export const useEmbeddingStore = create<EmbeddingState>()((set, get) => ({
-  isEmbedding: false,
-  progress: { current: 0, total: 0, failed: 0 },
-  embeddedIds: new Set(),
-  stats: null,
-
-  loadEmbeddedIds: async () => {
-    try {
-      const ids = await getEmbeddedProjectIds();
-      set({ embeddedIds: new Set(ids) });
-    } catch (err) {
-      logger.error({ err }, "[Embedding] Failed to load embedded IDs");
-    }
-  },
-
-  loadStats: async () => {
-    try {
-      const stats = await getEmbeddingStats();
-      set({ stats });
-    } catch (err) {
-      logger.error({ err }, "[Embedding] Failed to load stats");
-    }
-  },
-
-  scheduleEmbed: (projectId) => {
-    setTimeout(() => {
-      get()
-        .embedSingle(projectId)
-        .catch((err) => {
-          logger.error(
-            { err, projectId },
-            "[Embedding] Scheduled embed failed"
-          );
-        });
-    }, 0);
-  },
-
-  embedSingle: async (projectId) => {
-    try {
-      const previewDataUrl = await loadPreview(projectId);
-      if (!previewDataUrl) return `No image found for ${projectId}`;
-
-      const { embedding, modelVersion } =
-        await embedImageForIndex(previewDataUrl);
-      await storeEmbedding(projectId, embedding, modelVersion);
-
-      set((state) => ({
-        embeddedIds: new Set([...state.embeddedIds, projectId]),
-      }));
-
-      logger.info({ projectId }, "[Embedding] Embedded successfully");
-      return null;
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      logger.error({ err, projectId }, "[Embedding] Failed to embed");
-      await markEmbeddingFailed(projectId, reason).catch(() => {});
-      return reason;
-    }
-  },
-
-  checkAndEmbedMissing: async (allProjectIds, onProgress) => {
-    if (get().isEmbedding) return;
-
+export const useEmbeddingStore = create<EmbeddingState>()((set, get) => {
+  /** Indexes the given projects that have no vector yet, with progress. */
+  const embedMissing = async (
+    allProjectIds: string[],
+    onProgress?: (progress: EmbeddingProgress) => void
+  ): Promise<void> => {
     // The active provider must be ready before we try to embed anything: the
-    // local model installed, or (on Gemini-fallback builds) an API key present.
+    // local model installed, or a key for the chosen cloud provider.
     try {
       const status = await getEmbeddingProviderStatus();
       if (!status.ready) {
@@ -132,8 +87,7 @@ export const useEmbeddingStore = create<EmbeddingState>()((set, get) => ({
       return;
     }
 
-    const embeddedIds = await getEmbeddedProjectIds();
-    const embeddedSet = new Set(embeddedIds);
+    const embeddedSet = new Set(await getEmbeddedProjectIds());
     const missing = allProjectIds.filter((id) => !embeddedSet.has(id));
 
     if (missing.length === 0) {
@@ -153,78 +107,179 @@ export const useEmbeddingStore = create<EmbeddingState>()((set, get) => ({
     let current = 0;
     let failed = 0;
 
-    // Process in batches of CONCURRENCY
-    for (let i = 0; i < missing.length; i += CONCURRENCY) {
-      const batch = missing.slice(i, i + CONCURRENCY);
+    try {
+      // Process in batches of CONCURRENCY
+      for (let i = 0; i < missing.length; i += CONCURRENCY) {
+        const batch = missing.slice(i, i + CONCURRENCY);
 
-      await Promise.all(
-        batch.map(async (projectId) => {
-          const err = await get().embedSingle(projectId);
-          current += 1;
-          if (err) failed += 1;
-
-          const progress = {
-            current,
-            total: missing.length,
-            failed,
-          };
-          set({ progress });
-          onProgress?.(progress);
-        })
-      );
+        await Promise.all(
+          batch.map(async (projectId) => {
+            const err = await get().embedSingle(projectId);
+            current += 1;
+            if (err) {
+              failed += 1;
+            }
+            const progress = { current, total: missing.length, failed };
+            set({ progress });
+            onProgress?.(progress);
+          })
+        );
+      }
+    } finally {
+      // A run that stops early must not leave the index marked busy.
+      set((state) => ({
+        isEmbedding: false,
+        progress: { current, total: missing.length, failed },
+        indexVersion: state.indexVersion + 1,
+      }));
     }
-
-    // Reload stats
-    await get().loadStats();
-
-    set({
-      isEmbedding: false,
-      progress: { current, total: missing.length, failed },
-    });
 
     logger.info(
       { embedded: current - failed, failed },
       "[Embedding] Batch embed complete"
     );
-  },
+  };
 
-  removeEmbedding: async (projectId) => {
+  /** Runs embedMissing, then again for any call that came in meanwhile. */
+  const runBatches = async (
+    first: string[],
+    onProgress?: (progress: EmbeddingProgress) => void
+  ): Promise<void> => {
     try {
-      await deleteEmbedding(projectId);
-      set((state) => {
-        const next = new Set(state.embeddedIds);
-        next.delete(projectId);
-        return { embeddedIds: next };
-      });
-    } catch (err) {
-      logger.error(
-        { err, projectId },
-        "[Embedding] Failed to remove embedding"
-      );
+      let next: string[] | null = first;
+      while (next) {
+        batchAgain = null;
+        await embedMissing(next, onProgress);
+        next = batchAgain;
+      }
+    } finally {
+      batchRun = null;
+      batchAgain = null;
     }
-  },
+  };
 
-  removeEmbeddingsBatch: async (projectIds) => {
-    try {
-      await deleteEmbeddingsBatch(projectIds);
-      set((state) => {
-        const next = new Set(state.embeddedIds);
-        for (const id of projectIds) next.delete(id);
-        return { embeddedIds: next };
-      });
-    } catch (err) {
-      logger.error({ err }, "[Embedding] Failed to batch remove embeddings");
-    }
-  },
+  /** Embeds one project now, and again while a newer save is waiting. */
+  const runScheduled = (projectId: string) => {
+    setTimeout(() => {
+      get()
+        .embedSingle(projectId)
+        .catch((err) => {
+          logger.error(
+            { err, projectId },
+            "[Embedding] Scheduled embed failed"
+          );
+        })
+        .finally(() => {
+          if (singleRuns.get(projectId)) {
+            singleRuns.set(projectId, false);
+            runScheduled(projectId);
+          } else {
+            singleRuns.delete(projectId);
+          }
+        });
+    }, 0);
+  };
 
-  performSemanticSearch: async (query) => {
-    try {
-      const embedding = await embedQueryText(query);
-      const ids = await searchSimilarEmbeddings(embedding, 100);
-      return ids;
-    } catch (err) {
-      logger.error({ err }, "[Embedding] Semantic search failed");
-      return [];
-    }
-  },
-}));
+  return {
+    isEmbedding: false,
+    progress: { current: 0, total: 0, failed: 0 },
+    embeddedIds: new Set(),
+    indexVersion: 0,
+
+    loadEmbeddedIds: async () => {
+      try {
+        const ids = await getEmbeddedProjectIds();
+        set({ embeddedIds: new Set(ids) });
+      } catch (err) {
+        logger.error({ err }, "[Embedding] Failed to load embedded IDs");
+      }
+    },
+
+    scheduleEmbed: (projectId) => {
+      if (singleRuns.has(projectId)) {
+        singleRuns.set(projectId, true);
+        return;
+      }
+      singleRuns.set(projectId, false);
+      runScheduled(projectId);
+    },
+
+    embedSingle: async (projectId) => {
+      try {
+        const previewDataUrl = await loadPreview(projectId);
+        if (!previewDataUrl) {
+          return `No image found for ${projectId}`;
+        }
+
+        const { embedding, modelVersion } =
+          await embedImageForIndex(previewDataUrl);
+        await storeEmbedding(projectId, embedding, modelVersion);
+
+        set((state) => ({
+          embeddedIds: new Set([...state.embeddedIds, projectId]),
+          // A run counts once at its end instead of once per project.
+          indexVersion: state.isEmbedding
+            ? state.indexVersion
+            : state.indexVersion + 1,
+        }));
+
+        logger.info({ projectId }, "[Embedding] Embedded successfully");
+        return null;
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        logger.error({ err, projectId }, "[Embedding] Failed to embed");
+        await markEmbeddingFailed(projectId, reason).catch((markErr) => {
+          // The project is still missing from the index, so it is retried.
+          logger.error(
+            { err: markErr, projectId },
+            "[Embedding] Failed to record the failure"
+          );
+        });
+        return reason;
+      }
+    },
+
+    checkAndEmbedMissing: (allProjectIds, onProgress) => {
+      if (batchRun) {
+        batchAgain = allProjectIds;
+        return batchRun;
+      }
+      if (get().isEmbedding) {
+        return Promise.resolve();
+      }
+      batchRun = runBatches(allProjectIds, onProgress);
+      return batchRun;
+    },
+
+    removeEmbedding: async (projectId) => {
+      try {
+        await deleteEmbedding(projectId);
+        set((state) => {
+          const next = new Set(state.embeddedIds);
+          next.delete(projectId);
+          return { embeddedIds: next };
+        });
+      } catch (err) {
+        logger.error(
+          { err, projectId },
+          "[Embedding] Failed to remove embedding"
+        );
+      }
+    },
+
+    removeEmbeddingsBatch: async (projectIds) => {
+      try {
+        await deleteEmbeddingsBatch(projectIds);
+        set((state) => {
+          const next = new Set(state.embeddedIds);
+          for (const id of projectIds) {
+            next.delete(id);
+          }
+          return { embeddedIds: next };
+        });
+      } catch (err) {
+        logger.error({ err }, "[Embedding] Failed to batch remove embeddings");
+      }
+    },
+  };
+});

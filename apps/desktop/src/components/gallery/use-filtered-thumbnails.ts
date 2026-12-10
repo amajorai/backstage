@@ -4,8 +4,12 @@ import {
   NO_FOLDER_ID,
   queryThumbnails,
 } from "@/components/gallery/thumbnail-query";
+import { isSemanticSearchOn } from "@/lib/semantic-search-on";
+import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useGalleryUIStore } from "@/stores/use-gallery-ui-store";
+
+const NO_IDS: string[] = [];
 
 /**
  * Folder counts and the filtered, sorted project list of the gallery grid.
@@ -18,9 +22,17 @@ export function useFilteredThumbnails() {
   const sortOrder = useGalleryStore((s) => s.sortOrder);
   const searchQuery = useGalleryUIStore((s) => s.searchQuery);
   const selectedFolderId = useGalleryUIStore((s) => s.selectedFolderId);
-  const semanticIds = useGalleryUIStore((s) =>
-    s.searchMode === "semantic" ? s.semanticResultIds : null
-  );
+  const semanticMode = useGalleryUIStore((s) => s.searchMode === "semantic");
+  const semanticResultIds = useGalleryUIStore((s) => s.semanticResultIds);
+  const semanticOn = useAppSettingsStore(isSemanticSearchOn);
+  // A semantic query with no answer yet shows nothing (the gallery draws the
+  // pending skeleton) rather than name matches that would then jump away.
+  const semanticIds = useMemo(() => {
+    if (!(semanticMode && semanticOn && searchQuery.trim())) {
+      return null;
+    }
+    return semanticResultIds ?? NO_IDS;
+  }, [semanticMode, semanticOn, searchQuery, semanticResultIds]);
   const { setSelectedFolderId, setFilteredCount, setFilteredIds } =
     useGalleryUIStore.getState();
 

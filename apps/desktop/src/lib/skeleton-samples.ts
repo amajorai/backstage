@@ -7,7 +7,6 @@
  * takes the same space the content will.
  */
 import type { SvglLogo } from "@/lib/svgl";
-import type { DailyMetrics, VideoAnalytics } from "@/lib/youtube-analytics-api";
 import type { YoutubeVideo } from "@/lib/youtube-api";
 import type { MyChannelVideo } from "@/lib/youtube-my-channel-api";
 
@@ -58,39 +57,6 @@ export const SAMPLE_MY_CHANNEL_VIDEOS: MyChannelVideo[] = sampleList(
     durationSeconds: 600,
   })
 );
-
-/** One video's stats panel: four stat cards, a 28-day chart, two uploads. */
-export const SAMPLE_VIDEO_ANALYTICS: VideoAnalytics = {
-  videoId: "skeleton",
-  views: 120_000,
-  estimatedMinutesWatched: 480_000,
-  averageViewDuration: 245,
-  impressions: 1_500_000,
-  impressionsCtr: 0.064,
-};
-
-export const SAMPLE_DAILY_METRICS: DailyMetrics[] = sampleList(28, (i) => ({
-  day: `2026-01-${String(i + 1).padStart(2, "0")}`,
-  views: 4000,
-  impressions: 50_000,
-  impressionsCtr: 0.064,
-}));
-
-export const SAMPLE_THUMBNAIL_UPLOADS: {
-  id: string;
-  videoId: string;
-  thumbnailUrl: string;
-  projectId: string | null;
-  note: string | null;
-  uploadedAt: number;
-}[] = sampleList(2, (i) => ({
-  id: `skeleton-${i}`,
-  videoId: "skeleton",
-  thumbnailUrl: BLANK_IMAGE,
-  projectId: null,
-  note: "Layout sample note",
-  uploadedAt: Date.UTC(2026, 0, 1),
-}));
 
 /** Enough logo tiles to fill the logo picker's grid. */
 export const SAMPLE_LOGOS: SvglLogo[] = sampleList(48, (i) => ({

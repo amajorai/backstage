@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  RELEASE_FEATURES,
+  type ReleaseFeatureList,
+} from "@/lib/release-features";
+import {
   DEFAULT_SETTINGS_TAB,
-  isExperimentalSettingsTab,
   readLastSettingsTab,
   SETTINGS_TAB_IDS,
   saveLastSettingsTab,
@@ -9,6 +12,19 @@ import {
   shownSettingsTab,
   visibleSettingsTabs,
 } from "@/lib/settings-tabs";
+
+const ALL_IN: ReleaseFeatureList = {
+  assistant: true,
+  carouselGenerator: true,
+  semanticSearch: true,
+  mcpBridge: true,
+};
+const ALL_OUT: ReleaseFeatureList = {
+  assistant: false,
+  carouselGenerator: false,
+  semanticSearch: false,
+  mcpBridge: false,
+};
 
 const storage = globalThis as { localStorage?: Storage };
 const realStorage = storage.localStorage;
@@ -58,20 +74,43 @@ describe("settings tabs", () => {
     expect(settingsTabFor(3)).toBeUndefined();
   });
 
-  test("the bridge and policy tabs are offered with experimental features only", () => {
-    expect(visibleSettingsTabs(true)).toEqual([...SETTINGS_TAB_IDS]);
-    const plain = visibleSettingsTabs(false);
-    expect(plain).not.toContain("mcp-bridge");
-    expect(plain).not.toContain("agent-policy");
-    expect(plain).toHaveLength(SETTINGS_TAB_IDS.length - 2);
-    expect(isExperimentalSettingsTab("mcp-bridge")).toBe(true);
-    expect(isExperimentalSettingsTab("ai")).toBe(false);
+  test("every tab is offered when every feature ships", () => {
+    expect(visibleSettingsTabs(ALL_IN)).toEqual([...SETTINGS_TAB_IDS]);
+  });
+
+  test("the bridge tab follows the bridge in the release list", () => {
+    const noBridge = visibleSettingsTabs({ ...ALL_IN, mcpBridge: false });
+    expect(noBridge).not.toContain("mcp-bridge");
+    expect(noBridge).toContain("agent-policy");
+    expect(noBridge).toHaveLength(SETTINGS_TAB_IDS.length - 1);
+  });
+
+  test("the policy tab stays while the assistant or the bridge ships", () => {
+    expect(
+      visibleSettingsTabs({ ...ALL_IN, assistant: false, mcpBridge: true })
+    ).toContain("agent-policy");
+    expect(
+      visibleSettingsTabs({ ...ALL_IN, assistant: true, mcpBridge: false })
+    ).toContain("agent-policy");
+    const neither = visibleSettingsTabs(ALL_OUT);
+    expect(neither).not.toContain("agent-policy");
+    expect(neither).not.toContain("mcp-bridge");
+    expect(neither).toHaveLength(SETTINGS_TAB_IDS.length - 2);
+  });
+
+  test("the default is this build's own release list", () => {
+    expect(visibleSettingsTabs()).toEqual(
+      visibleSettingsTabs(RELEASE_FEATURES)
+    );
   });
 
   test("a tab that is not on offer falls back to General", () => {
-    expect(shownSettingsTab("agent-policy", true)).toBe("agent-policy");
-    expect(shownSettingsTab("agent-policy", false)).toBe(DEFAULT_SETTINGS_TAB);
-    expect(shownSettingsTab("privacy", false)).toBe("privacy");
+    expect(shownSettingsTab("agent-policy", ALL_IN)).toBe("agent-policy");
+    expect(shownSettingsTab("agent-policy", ALL_OUT)).toBe(
+      DEFAULT_SETTINGS_TAB
+    );
+    expect(shownSettingsTab("mcp-bridge", ALL_OUT)).toBe(DEFAULT_SETTINGS_TAB);
+    expect(shownSettingsTab("privacy", ALL_OUT)).toBe("privacy");
   });
 
   test("the last tab is remembered", () => {

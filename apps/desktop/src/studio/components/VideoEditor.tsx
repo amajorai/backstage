@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { useEditorShortcuts } from "@/studio/components/use-editor-shortcuts";
 import { VideoEditorWorkspace } from "@/studio/components/VideoEditorWorkspace";
+import { adoptBackgroundImage } from "@/studio/lib/background-image";
 import {
   loadCursorTrack,
   loadProject,
@@ -86,7 +87,10 @@ const loadCursorSafely = async (
 };
 
 const openProject = async (projectDir: string): Promise<LoadState> => {
-  const project = await loadProject(projectDir);
+  const project = await adoptBackgroundImage(
+    projectDir,
+    await loadProject(projectDir)
+  );
   if (!hasRecording(project)) {
     // A blank project (schema 3 "New video") has no recording, and this
     // editor, its preview and the export all run on the recording.

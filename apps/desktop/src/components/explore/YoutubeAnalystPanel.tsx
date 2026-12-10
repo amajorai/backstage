@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the explore components are PascalCase files; renaming this one pulls ExplorePage.tsx into the change
 import {
   Drawer,
   DrawerClose,
@@ -7,6 +8,7 @@ import {
   DrawerTitle,
 } from "@repo/ui/drawer";
 import { Bot, X } from "lucide-react";
+import { useEffect } from "react";
 import { AgentChat } from "@/components/agent-elements/agent-chat";
 import { useChatTurns } from "@/hooks/use-chat-turns";
 import { acpPrompt } from "@/lib/acp-client";
@@ -30,14 +32,27 @@ export function YoutubeAnalystPanel({
 
   const channelName = useYtOAuthStore((s) => s.channelName);
   const channelId = useYtOAuthStore((s) => s.channelId);
+  const isConnected = useYtOAuthStore((s) => s.isConnected);
+  const channel = useYtMyChannelStore((s) => s.channel);
   const videos = useYtMyChannelStore((s) => s.videos);
+  const loadVideos = useYtMyChannelStore((s) => s.loadVideos);
+
+  // The answers draw on the channel's videos; load them if My Channel has not.
+  useEffect(() => {
+    if (open && isConnected) {
+      const { channel: loaded, isLoading } = useYtMyChannelStore.getState();
+      if (!(loaded || isLoading)) {
+        loadVideos();
+      }
+    }
+  }, [open, isConnected, loadVideos]);
 
   const chat = useChatTurns(async (question) => {
     const agent = acpTextGenAgentId
       ? acpAgents.find((a) => a.id === acpTextGenAgentId)
       : null;
     if (!agent) {
-      return "No AI agent configured. Go to Settings → AI Agents to set one up.";
+      return "No AI agent is set up yet. Choose one in Settings, under AI Agents.";
     }
 
     const topVideos = videos
@@ -54,7 +69,14 @@ export function YoutubeAnalystPanel({
         durationSeconds: v.durationSeconds,
       }));
 
-    const context = { channelName, channelId, topVideos };
+    const context = {
+      channelName,
+      channelId,
+      subscriberCount: channel?.subscriberCount ?? null,
+      totalViews: channel?.viewCount ?? null,
+      videoCount: channel?.videoCount ?? null,
+      topVideos,
+    };
 
     const prompt = `You are a YouTube analytics expert and creative strategist helping a content creator improve their channel.
 
@@ -69,8 +91,16 @@ Provide specific, actionable insights based on the data.`;
   });
 
   return (
-    <Drawer direction="right" onClose={onClose} open={open}>
-      <DrawerContent className="w-[420px] max-w-full">
+    <Drawer
+      direction="right"
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      open={open}
+    >
+      <DrawerContent className="overflow-x-hidden">
         <DrawerHeader className="flex flex-row items-center justify-between border-border border-b pb-4">
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">

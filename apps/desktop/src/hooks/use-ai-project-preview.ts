@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { pickedImageIndex } from "@/lib/ai-project-generate";
 import {
   type AiGenerationNode,
   type AiProjectGraph,
@@ -36,6 +37,15 @@ export const pickPreviewNode = (
   );
 };
 
+/**
+ * Which image of `node` the card shows: the one picked in the session when
+ * `node` is the open generation, else its first.
+ */
+export const previewImageIndex = (
+  graph: AiProjectGraph,
+  node: AiGenerationNode
+): number => (node.id === graph.activeNodeId ? pickedImageIndex(graph) : 0);
+
 /** The newest prompt the session holds, typed or suggested, trimmed. */
 export const latestPrompt = (graph: AiProjectGraph): string | null => {
   let newest: AiGenerationNode | null = null;
@@ -68,9 +78,14 @@ const cache = new Map<string, AiProjectPreview>();
 const readPreview = async (projectId: string): Promise<AiProjectPreview> => {
   const graph = await loadProjectGraph(projectId);
   const node = pickPreviewNode(graph);
-  const images = node ? await loadNodeImages(projectId, node.id, 1) : [];
+  const index = node ? previewImageIndex(graph, node) : 0;
+  const images = node
+    ? await loadNodeImages(projectId, node.id, index + 1)
+    : [];
   return {
-    image: images[0] ?? null,
+    // The picked image, or another one of the generation when its file is
+    // missing.
+    image: images[index] ?? images.find((src) => src !== null) ?? null,
     generations: graph.nodes.length,
     prompt: latestPrompt(graph),
   };

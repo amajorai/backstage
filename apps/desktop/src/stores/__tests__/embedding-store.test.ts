@@ -37,7 +37,6 @@ const serveEngine = (options: { ready?: boolean } = {}) => {
   fake.commands.set("secure_storage_retrieve", () => (ready ? "key" : null));
   fake.commands.set("secure_storage_exists", () => ready);
   fake.commands.set("embed_image", () => VECTOR);
-  fake.commands.set("embed_text", () => VECTOR);
   gemini.embed = () => VECTOR;
   fake.commands.set("store_embedding", (args) => {
     embedded.add(String(args.projectId));
@@ -46,10 +45,6 @@ const serveEngine = (options: { ready?: boolean } = {}) => {
     failed.set(String(args.projectId), String(args.reason));
   });
   fake.commands.set("get_embedded_project_ids", () => [...embedded]);
-  fake.commands.set("get_embedding_stats", () => ({
-    embedded: embedded.size,
-    failed: failed.size,
-  }));
   fake.commands.set("delete_embedding", (args) => {
     embedded.delete(String(args.projectId));
   });
@@ -58,7 +53,6 @@ const serveEngine = (options: { ready?: boolean } = {}) => {
       embedded.delete(id);
     }
   });
-  fake.commands.set("search_similar_embeddings", () => ["b", "a"]);
   return { embedded, failed };
 };
 
@@ -140,7 +134,6 @@ describe("checkAndEmbedMissing", () => {
     expect(seen.at(-1)?.failed).toBe(1);
     expect(embedding().isEmbedding).toBe(false);
     expect(embedding().progress).toEqual({ current: 5, total: 5, failed: 1 });
-    expect(embedding().stats).toEqual({ embedded: 5, failed: 0 });
     expect([...embedding().embeddedIds].sort()).toEqual([
       "a",
       "b",
@@ -180,6 +173,51 @@ describe("checkAndEmbedMissing", () => {
 
     expect(fake.calls).toEqual([]);
   });
+
+  test("a call during a run waits for it, then indexes what is new", async () => {
+    serveEngine();
+    for (const id of ["a", "b"]) {
+      writePreview(id);
+    }
+
+    const first = embedding().checkAndEmbedMissing(["a"]);
+    const second = embedding().checkAndEmbedMissing(["a", "b"]);
+    await Promise.all([first, second]);
+
+    // Each project is embedded once, and the one added later is not skipped.
+    expect(
+      callsOf("store_embedding")
+        .map((c) => c.args.projectId)
+        .sort()
+    ).toEqual(["a", "b"]);
+    expect(embedding().isEmbedding).toBe(false);
+  });
+
+  test("a finished run tells open searches once", async () => {
+    serveEngine();
+    for (const id of ["a", "b", "c", "d"]) {
+      writePreview(id);
+    }
+
+    await embedding().checkAndEmbedMissing(["a", "b", "c", "d"]);
+
+    expect(embedding().indexVersion).toBe(blank.indexVersion + 1);
+  });
+
+  test("a run that throws does not leave the index busy", async () => {
+    serveEngine();
+    writePreview("a");
+    useEmbeddingStore.setState({
+      embedSingle: () => Promise.reject(new Error("engine stopped")),
+    });
+
+    await expect(embedding().checkAndEmbedMissing(["a"])).rejects.toThrow(
+      "engine stopped"
+    );
+
+    expect(embedding().isEmbedding).toBe(false);
+    expect(embedding().indexVersion).toBe(blank.indexVersion + 1);
+  });
 });
 
 describe("remove", () => {
@@ -210,28 +248,6 @@ describe("remove", () => {
   });
 });
 
-describe("performSemanticSearch", () => {
-  test("embeds the query and returns the nearest ids", async () => {
-    serveEngine();
-    expect(await embedding().performSemanticSearch("red car")).toEqual([
-      "b",
-      "a",
-    ]);
-    expect(callsOf("search_similar_embeddings")[0]?.args).toEqual({
-      embedding: VECTOR,
-      limit: 100,
-    });
-  });
-
-  test("a failed search gives no results instead of throwing", async () => {
-    serveEngine();
-    fake.commands.set("search_similar_embeddings", () => {
-      throw new Error("index locked");
-    });
-    expect(await embedding().performSemanticSearch("red car")).toEqual([]);
-  });
-});
-
 describe("scheduleEmbed", () => {
   test("embeds later, not in the caller's turn", async () => {
     const engine = serveEngine();
@@ -252,5 +268,42 @@ describe("scheduleEmbed", () => {
 
     expect(await finished).toBeNull();
     expect(engine.embedded.has("a")).toBe(true);
+  });
+
+  test("an embed outside a run tells open searches", async () => {
+    serveEngine();
+    writePreview("a");
+
+    expect(await embedding().embedSingle("a")).toBeNull();
+
+    expect(embedding().indexVersion).toBe(blank.indexVersion + 1);
+  });
+
+  test("saves during an embed fold into one more embed", async () => {
+    serveEngine();
+    writePreview("a");
+    const embedSingle = embedding().embedSingle;
+    let runs = 0;
+    const secondRun = new Promise<void>((resolve) => {
+      useEmbeddingStore.setState({
+        embedSingle: async (id) => {
+          runs += 1;
+          const result = await embedSingle(id);
+          if (runs === 2) {
+            resolve();
+          }
+          return result;
+        },
+      });
+    });
+
+    embedding().scheduleEmbed("a");
+    embedding().scheduleEmbed("a");
+    embedding().scheduleEmbed("a");
+    await secondRun;
+    // Long enough for a third run to start if one were wrongly scheduled.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(runs).toBe(2);
   });
 });

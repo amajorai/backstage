@@ -70,7 +70,7 @@ pub struct SecureStorageManager {
 impl SecureStorageManager {
     /// Initialize secure storage with a persistent random master key.
     pub fn new(app_name: &str, app_data_dir: &PathBuf) -> SecureStorageResult<Self> {
-        let storage_dir = app_data_dir.join("secure_storage");
+        let storage_dir = app_data_dir.join(crate::secret_folders::SECURE_STORAGE_DIR);
         if let Err(e) = fs::create_dir_all(&storage_dir) {
             return Err(SecureStorageError::IoError(e));
         }
@@ -296,15 +296,19 @@ impl SecureStorageManager {
         Ok(keys)
     }
 
-    /// Clear all stored data
-    ///
-    /// # Returns
-    /// * `Ok(())` if clearing succeeds
-    /// * `Err(SecureStorageError)` if clearing fails
-    pub fn clear_all(&self) -> SecureStorageResult<()> {
-        if self.storage_dir.exists() {
-            fs::remove_dir_all(&self.storage_dir)?;
-            fs::create_dir_all(&self.storage_dir)?;
+    /// The entry names the window may see: every stored entry except the
+    /// reserved ones (`secure_entry::check_window_name`).
+    pub fn window_keys(&self) -> SecureStorageResult<Vec<String>> {
+        let mut keys = self.list_keys()?;
+        keys.retain(|key| crate::secure_entry::check_window_name(key).is_ok());
+        Ok(keys)
+    }
+
+    /// Removes every entry the window may name. Reserved entries (such as the
+    /// YouTube sign-in) and the folder's other files stay.
+    pub fn clear_window_entries(&self) -> SecureStorageResult<()> {
+        for key in self.window_keys()? {
+            self.remove(&key)?;
         }
         Ok(())
     }
@@ -469,7 +473,8 @@ pub async fn secure_storage_list_keys(
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
 
-    storage.list_keys().map_err(|e| e.to_string())
+    // SECURITY: reserved entries are not the window's (`secure_entry`).
+    storage.window_keys().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -477,6 +482,8 @@ pub async fn secure_storage_clear_all(_app_handle: tauri::AppHandle) -> Result<(
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
 
-    storage.clear_all().map_err(|e| e.to_string())
+    // SECURITY: reserved entries are not the window's (`secure_entry`), so
+    // clearing leaves them and the folder's other files in place.
+    storage.clear_window_entries().map_err(|e| e.to_string())
 }
 #[cfg(test)] #[path = "secure_storage_tests.rs"] mod entry_name_tests;

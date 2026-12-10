@@ -4,16 +4,20 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { appCommand } from "./app-mocks";
+import { installSessionsMocks } from "./sessions-mocks";
 import { installTauriMocks } from "./tauri-mocks";
 import "../src/index.css";
 
 installTauriMocks(appCommand);
+// The Sessions page's sessions, files, image key and image calls.
+const sessionsMocks = installSessionsMocks();
 
 const theme = new URLSearchParams(window.location.search).get("theme");
 localStorage.setItem("backstage:theme", theme ?? "dark");
 document.documentElement.classList.toggle("dark", theme !== "light");
 
 const start = async (): Promise<void> => {
+  await sessionsMocks;
   const [
     { default: App },
     { useTabsStore },

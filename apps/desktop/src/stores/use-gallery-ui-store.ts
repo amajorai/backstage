@@ -3,6 +3,13 @@ import { create } from "zustand";
 
 export type SearchMode = "text" | "semantic";
 
+/** Why the last semantic search could not run. */
+export interface SemanticSearchError {
+  message: string;
+  /** It ran on an AI provider while this device was offline. */
+  offline: boolean;
+}
+
 interface GalleryUIState {
   lastClickedIndex: number | null;
   setLastClickedIndex: (index: number | null) => void;
@@ -27,6 +34,12 @@ interface GalleryUIState {
   setSemanticResultIds: (ids: string[] | null) => void;
   isSemanticSearching: boolean;
   setIsSemanticSearching: (v: boolean) => void;
+  /** Why the last semantic search could not run, shown instead of "No results". */
+  semanticError: SemanticSearchError | null;
+  setSemanticError: (error: SemanticSearchError | null) => void;
+  /** Goes up on "Try again", so the same query is searched once more. */
+  semanticRetries: number;
+  retrySemanticSearch: () => void;
 }
 
 export const useGalleryUIStore = create<GalleryUIState>()((set) => ({
@@ -52,4 +65,9 @@ export const useGalleryUIStore = create<GalleryUIState>()((set) => ({
   setSemanticResultIds: (ids) => set({ semanticResultIds: ids }),
   isSemanticSearching: false,
   setIsSemanticSearching: (v) => set({ isSemanticSearching: v }),
+  semanticError: null,
+  setSemanticError: (error) => set({ semanticError: error }),
+  semanticRetries: 0,
+  retrySemanticSearch: () =>
+    set((state) => ({ semanticRetries: state.semanticRetries + 1 })),
 }));

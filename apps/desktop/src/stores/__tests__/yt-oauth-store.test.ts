@@ -1,215 +1,411 @@
-import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 import { until } from "@/test-support/until";
 
-const { sileo } = await import("sileo");
-const showError = sileo.error;
-const toasts: { title?: string; description?: string }[] = [];
-sileo.error = ((options: { title?: string; description?: string }) => {
-  toasts.push(options);
-}) as typeof sileo.error;
-afterAll(() => {
-  sileo.error = showError;
-});
-
-// A channel connected in an earlier session: the store reads it while it
-// loads and subscribes to the OAuth result event once.
+// The sign-in as the web view sees it. Rust owns the tokens and the client
+// secret; this store only learns the channel's public details, whether a
+// client is saved, and why a command stopped (a short code).
 const fake = await installFakeTauri();
-fake.serveSecureStorage();
-const SAVED: [string, string][] = [
-  ["yt_oauth_access_token", "access-1"],
-  ["yt_oauth_refresh_token", "refresh-1"],
-  ["yt_oauth_expires_at", "2000000000"],
-  ["yt_oauth_channel_id", "UC1"],
-  ["yt_oauth_channel_name", "My channel"],
-  ["yt_oauth_channel_thumbnail", "https://img/1.jpg"],
-];
-for (const [key, value] of SAVED) {
-  fake.secureStorage.set(key, value);
+
+// What `youtube_oauth_status` returns: Rust sends null for a missing value.
+interface StatusReply {
+  signed_in: boolean;
+  channel_id: string | null;
+  channel_name: string | null;
+  channel_thumbnail: string | null;
+  client_saved: boolean;
+  client_id: string | null;
 }
+
+const STATUS: StatusReply = {
+  signed_in: true,
+  channel_id: "UC1",
+  channel_name: "My channel",
+  channel_thumbnail: "https://img/1.jpg",
+  client_saved: true,
+  client_id: "123-abc.apps.googleusercontent.com",
+};
+const SIGNED_OUT_STATUS: Partial<StatusReply> = {
+  signed_in: false,
+  channel_id: null,
+  channel_name: null,
+  channel_thumbnail: null,
+};
+const serveStatus = (status: Partial<StatusReply> = {}) => {
+  fake.commands.set("youtube_oauth_status", () => ({ ...STATUS, ...status }));
+};
+
+/** A video of the channel signed in before, in the my-channel list. */
+const OLD_VIDEO = {
+  id: "old",
+  title: "Old",
+  description: "",
+  thumbnailUrl: "",
+  publishedAt: "",
+  viewCount: 0,
+  likeCount: 0,
+  commentCount: 0,
+  durationSeconds: 0,
+};
+
+// A channel signed in during an earlier session: the store reads it while it
+// loads and subscribes to the sign-in event once.
+serveStatus();
 const { useYtOAuthStore } = await import("@/stores/use-yt-oauth-store");
+const { useYtMyChannelStore } = await import(
+  "@/stores/use-yt-my-channel-store"
+);
+const oauth = () => useYtOAuthStore.getState();
+await until(() => oauth().isLoaded, "first status read");
 await until(
   () => (fake.listeners.get("yt_oauth_complete")?.size ?? 0) > 0,
-  "OAuth listener"
+  "sign-in listener"
 );
-const atStartup = { ...useYtOAuthStore.getState() };
+const atStartup = { ...oauth() };
+
+const CONSENT_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=s";
 
 const blank = {
-  ...useYtOAuthStore.getState(),
+  ...oauth(),
   isConnected: false,
   isConnecting: false,
+  isSigningOut: false,
   channelId: null,
   channelName: null,
   channelThumbnail: null,
+  clientSaved: true,
+  clientId: "123-abc.apps.googleusercontent.com",
+  authUrl: null,
+  failure: null,
 };
-const oauth = () => useYtOAuthStore.getState();
+
+/** Each command answers `undefined`, or fails with its code from `codes`. */
+function serveCommands(codes: Record<string, string> = {}) {
+  const answers: Record<string, unknown> = {
+    youtube_oauth_initiate: CONSENT_URL,
+    // Nothing was stored before the cancel landed.
+    youtube_oauth_cancel: false,
+  };
+  for (const command of [
+    "youtube_oauth_initiate",
+    "youtube_oauth_cancel",
+    "youtube_oauth_sign_out",
+    "youtube_oauth_save_client",
+    "youtube_oauth_forget_client",
+  ]) {
+    fake.commands.set(command, () => {
+      const code = codes[command];
+      if (code) {
+        throw code;
+      }
+      return answers[command];
+    });
+  }
+}
+
+const sent = (command: string) =>
+  fake.calls.filter((call) => call.command === command);
+
+const outcome = (fields: Record<string, unknown>) =>
+  fake.emit("yt_oauth_complete", {
+    success: false,
+    error: null,
+    channel_id: null,
+    channel_name: null,
+    channel_thumbnail: null,
+    ...fields,
+  });
 
 afterEach(() => {
   useYtOAuthStore.setState(blank, true);
+  useYtMyChannelStore.getState().reset();
   fake.reset();
-  fake.serveSecureStorage();
-  toasts.length = 0;
 });
 
-test("a channel saved in an earlier session is connected at start up", () => {
-  expect(atStartup).toMatchObject({
-    isConnected: true,
-    channelId: "UC1",
-    channelName: "My channel",
-    channelThumbnail: "https://img/1.jpg",
+describe("load", () => {
+  test("a channel signed in during an earlier session is connected at start up", () => {
+    expect(atStartup).toMatchObject({
+      isLoaded: true,
+      isConnected: true,
+      channelId: "UC1",
+      channelName: "My channel",
+      channelThumbnail: "https://img/1.jpg",
+      clientSaved: true,
+      clientId: "123-abc.apps.googleusercontent.com",
+      failure: null,
+    });
+  });
+
+  test("subscribes to the sign-in event only once", async () => {
+    serveStatus();
+    await oauth().load();
+    await oauth().load();
+    expect(fake.listeners.get("yt_oauth_complete")?.size).toBe(1);
+  });
+
+  test("signed out with no client saved", async () => {
+    serveStatus({
+      signed_in: false,
+      channel_id: null,
+      channel_name: null,
+      channel_thumbnail: null,
+      client_saved: false,
+      client_id: null,
+    });
+    await oauth().load();
+    expect(oauth()).toMatchObject({
+      isConnected: false,
+      channelId: null,
+      clientSaved: false,
+      clientId: null,
+    });
+  });
+
+  test("an avatar that is not https is dropped", async () => {
+    serveStatus({ channel_thumbnail: "http://img/1.jpg" });
+    await oauth().load();
+    expect(oauth().channelThumbnail).toBe("");
+  });
+
+  test("a status read that fails says why in plain words", async () => {
+    fake.commands.set("youtube_oauth_status", () => {
+      // biome-ignore lint/style/useThrowOnlyError: Tauri rejects a failed command with its error string.
+      throw "store_failed";
+    });
+    await oauth().load();
+    expect(oauth().isLoaded).toBe(true);
+    expect(oauth().failure?.code).toBe("store_failed");
+    expect(oauth().failure?.title).toBe("Could not use the secure storage");
   });
 });
 
 describe("connect", () => {
-  test("saves the client and opens the consent page", async () => {
-    fake.commands.set("youtube_oauth_initiate", (args) => {
-      expect(args).toEqual({ clientId: "client", clientSecret: "secret" });
-      return "https://accounts.google.com/o/oauth2/auth?x=1";
+  test("opens Google's consent page and waits for the answer", async () => {
+    serveCommands();
+    await oauth().connect();
+
+    expect(sent("youtube_oauth_initiate")).toHaveLength(1);
+    expect(fake.opened).toEqual([CONSENT_URL]);
+    expect(oauth()).toMatchObject({
+      isConnecting: true,
+      authUrl: CONSENT_URL,
+      failure: null,
     });
-
-    await oauth().connect("client", "secret");
-
-    expect(oauth().isConnecting).toBe(true);
-    expect(fake.secureStorage.get("yt_oauth_client_id")).toBe("client");
-    expect(fake.secureStorage.get("yt_oauth_client_secret")).toBe("secret");
-    expect(fake.opened).toEqual([
-      "https://accounts.google.com/o/oauth2/auth?x=1",
-    ]);
   });
 
-  test("a failed start stops connecting and says why", async () => {
-    fake.commands.set("youtube_oauth_initiate", () => {
-      throw new Error("port 8085 in use");
-    });
-
-    await oauth().connect("client", "secret");
-
-    expect(oauth().isConnecting).toBe(false);
-    expect(fake.opened).toEqual([]);
-    expect(toasts).toEqual([
-      { title: "Connection failed", description: "port 8085 in use" },
-    ]);
+  test("a second click while waiting starts nothing new", async () => {
+    serveCommands();
+    await oauth().connect();
+    await oauth().connect();
+    expect(sent("youtube_oauth_initiate")).toHaveLength(1);
   });
 
-  test("cancel stops waiting for the browser", () => {
-    useYtOAuthStore.setState({ isConnecting: true });
-    oauth().cancel();
-    expect(oauth().isConnecting).toBe(false);
-  });
-});
+  test("a successful answer connects the channel and empties the old list", async () => {
+    serveCommands();
+    useYtMyChannelStore.setState({ videos: [OLD_VIDEO] });
+    await oauth().connect();
 
-describe("the OAuth result event", () => {
-  test("success stores the tokens and connects the channel", async () => {
-    useYtOAuthStore.setState({ isConnecting: true });
-
-    await fake.emit("yt_oauth_complete", {
+    await outcome({
       success: true,
-      access_token: "access-2",
-      refresh_token: "refresh-2",
-      expires_at: 1_900_000_000,
       channel_id: "UC2",
       channel_name: "Second",
       channel_thumbnail: "https://img/2.jpg",
     });
 
     expect(oauth()).toMatchObject({
-      isConnected: true,
       isConnecting: false,
+      isConnected: true,
       channelId: "UC2",
       channelName: "Second",
+      channelThumbnail: "https://img/2.jpg",
+      authUrl: null,
+      failure: null,
     });
-    expect(Object.fromEntries(fake.secureStorage)).toEqual({
-      yt_oauth_access_token: "access-2",
-      yt_oauth_refresh_token: "refresh-2",
-      yt_oauth_expires_at: "1900000000",
-      yt_oauth_channel_id: "UC2",
-      yt_oauth_channel_name: "Second",
-      yt_oauth_channel_thumbnail: "https://img/2.jpg",
+    expect(useYtMyChannelStore.getState().videos).toEqual([]);
+  });
+
+  test("a failed answer says why and leaves the channel signed out", async () => {
+    serveCommands();
+    await oauth().connect();
+
+    await outcome({ error: "scope_missing" });
+
+    expect(oauth()).toMatchObject({ isConnecting: false, isConnected: false });
+    expect(oauth().failure).toMatchObject({
+      code: "scope_missing",
+      title: "YouTube access was not granted",
     });
   });
 
-  test("a refused consent stops connecting and shows the error", async () => {
-    useYtOAuthStore.setState({ isConnecting: true });
+  test("a code this build does not know shows the general words", async () => {
+    serveCommands();
+    await oauth().connect();
 
-    await fake.emit("yt_oauth_complete", {
-      success: false,
-      error: "access_denied",
-    });
+    await outcome({ error: "Some raw text from somewhere" });
 
+    expect(oauth().failure?.code).toBe("internal");
+    expect(oauth().failure?.title).toBe("The sign-in did not finish");
+    expect(JSON.stringify(oauth().failure)).not.toContain("raw text");
+  });
+
+  test("a sign-in that cannot start says why and opens nothing", async () => {
+    serveCommands({ youtube_oauth_initiate: "client_missing" });
+    await oauth().connect();
+
+    expect(fake.opened).toEqual([]);
     expect(oauth().isConnecting).toBe(false);
-    expect(oauth().isConnected).toBe(false);
-    expect(toasts).toEqual([
-      { title: "OAuth failed", description: "access_denied" },
-    ]);
+    expect(oauth().failure?.code).toBe("client_missing");
   });
 
-  test("tokens that cannot be saved leave the channel disconnected", async () => {
-    useYtOAuthStore.setState({ isConnecting: true });
-    fake.commands.set("secure_storage_store", () => {
-      throw new Error("keychain locked");
+  test("raw error text from a command never reaches the screen", async () => {
+    fake.commands.set("youtube_oauth_initiate", () => {
+      throw new Error("token=secret-value");
     });
+    await oauth().connect();
 
-    await fake.emit("yt_oauth_complete", {
-      success: true,
-      access_token: "a",
-      channel_id: "UC3",
+    expect(oauth().failure?.code).toBe("internal");
+    expect(JSON.stringify(oauth().failure)).not.toContain("secret-value");
+  });
+
+  test("the answer to a cancelled sign-in changes nothing", async () => {
+    serveCommands();
+    serveStatus(SIGNED_OUT_STATUS);
+    await oauth().connect();
+    await oauth().cancel();
+
+    await outcome({ success: true, channel_id: "UC9", channel_name: "Late" });
+
+    expect(sent("youtube_oauth_cancel")).toHaveLength(1);
+    expect(sent("youtube_oauth_status")).toHaveLength(1);
+    expect(oauth()).toMatchObject({
+      isConnecting: false,
+      isConnected: false,
+      channelId: null,
+      authUrl: null,
+      failure: null,
     });
+  });
 
-    expect(oauth()).toMatchObject({ isConnected: false, isConnecting: false });
-    expect(toasts).toEqual([
-      {
-        title: "OAuth failed",
-        description: "Failed to save authentication tokens",
-      },
-    ]);
+  test("a cancel that lands after Rust stored the sign-in shows the channel", async () => {
+    serveCommands();
+    fake.commands.set("youtube_oauth_cancel", () => true);
+    serveStatus({
+      channel_id: "UC2",
+      channel_name: "Second",
+      channel_thumbnail: "https://img/2.jpg",
+    });
+    useYtMyChannelStore.setState({ videos: [OLD_VIDEO] });
+    await oauth().connect();
+    await oauth().cancel();
+
+    // Its success event arrives late and is dropped; the status read
+    // already shows the stored sign-in.
+    await outcome({ success: true, channel_id: "UC2", channel_name: "Second" });
+
+    expect(oauth()).toMatchObject({
+      isConnecting: false,
+      isConnected: true,
+      channelId: "UC2",
+      channelName: "Second",
+      channelThumbnail: "https://img/2.jpg",
+      authUrl: null,
+      failure: null,
+    });
+    expect(useYtMyChannelStore.getState().videos).toEqual([]);
+  });
+
+  test("a cancel that fails still shows what Rust holds", async () => {
+    serveCommands({ youtube_oauth_cancel: "internal" });
+    serveStatus(SIGNED_OUT_STATUS);
+    useYtOAuthStore.setState({ isConnected: true, channelId: "UC1" });
+    await oauth().connect();
+    await oauth().cancel();
+
+    expect(sent("youtube_oauth_status")).toHaveLength(1);
+    expect(oauth()).toMatchObject({
+      isConnecting: false,
+      isConnected: false,
+      channelId: null,
+      authUrl: null,
+    });
+  });
+
+  test("the consent page opens again on request", async () => {
+    serveCommands();
+    await oauth().connect();
+    await oauth().reopenConsentPage();
+    expect(fake.opened).toEqual([CONSENT_URL, CONSENT_URL]);
   });
 });
 
 describe("disconnect", () => {
-  const connected = () => {
-    for (const [key, value] of SAVED) {
-      fake.secureStorage.set(key, value);
-    }
-    fake.secureStorage.set("yt_oauth_client_id", "client");
-    fake.secureStorage.set("yt_oauth_client_secret", "secret");
-    useYtOAuthStore.setState({
-      isConnected: true,
-      channelId: "UC1",
-      channelName: "My channel",
-    });
-  };
+  test("signs out through Rust and forgets the channel", async () => {
+    serveCommands();
+    useYtOAuthStore.setState({ isConnected: true, channelId: "UC1" });
 
-  test("revokes the refresh token and forgets tokens and client", async () => {
-    connected();
-    const revoked: unknown[] = [];
-    fake.commands.set("youtube_oauth_revoke", (args) => {
-      revoked.push(args);
-    });
+    expect(await oauth().disconnect()).toBe(true);
 
-    await oauth().disconnect();
-
-    expect(revoked).toEqual([{ accessToken: "refresh-1" }]);
-    expect(fake.secureStorage.size).toBe(0);
+    expect(sent("youtube_oauth_sign_out")).toHaveLength(1);
     expect(oauth()).toMatchObject({
       isConnected: false,
+      isSigningOut: false,
       channelId: null,
-      channelName: null,
+      failure: null,
     });
   });
 
-  test("a failed revoke keeps everything so the user can retry", async () => {
-    connected();
-    fake.commands.set("youtube_oauth_revoke", () => {
-      throw new Error("offline");
+  test("a revoke Google did not confirm keeps the sign-in so it can be retried", async () => {
+    serveCommands({ youtube_oauth_sign_out: "revoke_failed" });
+    useYtOAuthStore.setState({ isConnected: true, channelId: "UC1" });
+
+    expect(await oauth().disconnect()).toBe(false);
+
+    expect(oauth()).toMatchObject({
+      isConnected: true,
+      isSigningOut: false,
+      channelId: "UC1",
     });
-
-    await oauth().disconnect();
-
-    expect(fake.secureStorage.get("yt_oauth_refresh_token")).toBe(
-      "refresh-1"
-    );
-    expect(fake.secureStorage.get("yt_oauth_client_id")).toBe("client");
-    expect(oauth().isConnected).toBe(true);
-    expect(toasts[0]?.title).toBe("Disconnect failed");
+    expect(oauth().failure?.code).toBe("revoke_failed");
   });
+});
+
+describe("the OAuth client", () => {
+  test("is saved through Rust and only its id is kept here", async () => {
+    serveCommands();
+    useYtOAuthStore.setState({ clientSaved: false, clientId: null });
+
+    expect(await oauth().saveClient("  id-1.apps  ", "the-secret")).toBe(true);
+
+    expect(sent("youtube_oauth_save_client")[0]?.args).toEqual({
+      clientId: "  id-1.apps  ",
+      clientSecret: "the-secret",
+    });
+    expect(oauth()).toMatchObject({ clientSaved: true, clientId: "id-1.apps" });
+    expect(JSON.stringify(oauth())).not.toContain("the-secret");
+  });
+
+  test("a client Rust refuses is not marked saved", async () => {
+    serveCommands({ youtube_oauth_save_client: "client_malformed" });
+    useYtOAuthStore.setState({ clientSaved: false, clientId: null });
+
+    expect(await oauth().saveClient("bad id", "s")).toBe(false);
+
+    expect(oauth().clientSaved).toBe(false);
+    expect(oauth().failure?.code).toBe("client_malformed");
+  });
+
+  test("is forgotten through Rust", async () => {
+    serveCommands();
+
+    expect(await oauth().forgetClient()).toBe(true);
+
+    expect(sent("youtube_oauth_forget_client")).toHaveLength(1);
+    expect(oauth()).toMatchObject({ clientSaved: false, clientId: null });
+  });
+});
+
+test("the store never reads secure storage itself", () => {
+  expect(
+    fake.calls.some((call) => call.command.startsWith("secure_storage"))
+  ).toBe(false);
 });

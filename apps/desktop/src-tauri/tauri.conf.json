@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Backstage",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "identifier": "com.backstage.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -33,10 +33,34 @@
       }
     ],
     "security": {
-      "csp": null,
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval' blob:",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' asset: http://asset.localhost bscap: http://bscap.localhost blob: data: https://i.ytimg.com https://*.ytimg.com https://yt3.ggpht.com https://*.ggpht.com https://*.googleusercontent.com https://svgl.app https://raw.githubusercontent.com https://github.com https://*.githubusercontent.com",
+        "media-src": "'self' asset: http://asset.localhost blob: data:",
+        "font-src": "'self' data:",
+        "worker-src": "'self' blob:",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: http://asset.localhost bscap: http://bscap.localhost blob: data: https://api.github.com https://api.svgl.app https://svgl.app https://api.polar.sh https://sandbox-api.polar.sh https://www.googleapis.com https://youtubeanalytics.googleapis.com https://www.youtube.com https://raw.githubusercontent.com https://unpkg.com https://us.i.posthog.com https://us-assets.i.posthog.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://staticimgly.com https://events.desertant.com https://license.desertant.com https://api.axiom.co",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "frame-src": "https://polar.sh https://*.polar.sh"
+      },
+      "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": {
         "enable": true,
-        "scope": ["**"]
+        "scope": {
+          "requireLiteralLeadingDot": false,
+          "allow": ["$APPDATA/recordings/**", "$APPDATA/preset-images/**"],
+          "deny": [
+            "$APPDATA/secure_storage",
+            "$APPDATA/secure_storage/**",
+            "$APPDATA/[sS][eE][cC][uU][rR][eE]_[sS][tT][oO][rR][aA][gG][eE]",
+            "$APPDATA/[sS][eE][cC][uU][rR][eE]_[sS][tT][oO][rR][aA][gG][eE]/**",
+            "$DATA/pub.youtube.desktop/secure_storage",
+            "$DATA/pub.youtube.desktop/secure_storage/**"
+          ]
+        }
       }
     }
   },

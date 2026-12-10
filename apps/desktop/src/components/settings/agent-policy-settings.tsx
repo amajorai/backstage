@@ -7,6 +7,7 @@ import {
 } from "@repo/ui/select";
 import { useCallback, useEffect, useState } from "react";
 import { sileo } from "sileo";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   type AgentToolPolicy,
   type CallerPolicy,
@@ -18,20 +19,42 @@ import {
   type PolicyMode,
   setToolPolicy,
 } from "@/lib/agent-permissions";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import { click as playClick } from "@/lib/sounds";
 
-const CALLERS: { key: PolicyCallerKey; label: string; help: string }[] = [
+const ALL_CALLERS: {
+  key: PolicyCallerKey;
+  label: string;
+  help: string;
+  shipped: boolean;
+}[] = [
   {
     key: "external",
     label: "Agents from outside",
     help: "Claude Code, the Claude Agent SDK, Ryu and anything else that connects with the access token",
+    shipped: RELEASE_FEATURES.mcpBridge,
   },
   {
     key: "inApp",
     label: "The assistant in Backstage",
     help: "The agent you chat with in the assistant panel",
+    shipped: RELEASE_FEATURES.assistant,
   },
 ];
+
+/** Only callers whose feature is in this build get a section. */
+const CALLERS = ALL_CALLERS.filter((caller) => caller.shipped);
+
+const SAMPLE_CALLER_POLICY = Object.fromEntries(
+  POLICY_CLASSES.map((info) => [info.id, info.modes[0]])
+) as CallerPolicy;
+
+/** Layout stand-in measured into the skeleton while the real policy loads. */
+const SAMPLE_POLICY: AgentToolPolicy = {
+  external: SAMPLE_CALLER_POLICY,
+  inApp: SAMPLE_CALLER_POLICY,
+  schemaVersion: 0,
+};
 
 interface PolicySelectProps {
   caller: PolicyCallerKey;
@@ -132,14 +155,19 @@ export function AgentPolicySettings() {
     );
   }
 
-  if (!policy) {
-    return (
-      <div className="py-8 text-center text-muted-foreground text-sm">
-        Loading…
-      </div>
-    );
-  }
+  return (
+    <Skeleton label="Loading agent permissions" loading={!policy}>
+      <PolicyList onChange={handleChange} policy={policy ?? SAMPLE_POLICY} />
+    </Skeleton>
+  );
+}
 
+interface PolicyListProps {
+  onChange: PolicySelectProps["onChange"];
+  policy: AgentToolPolicy;
+}
+
+function PolicyList({ policy, onChange }: PolicyListProps) {
   return (
     <div className="space-y-2">
       <h3 className="pl-2 font-medium text-muted-foreground text-xs">
@@ -171,7 +199,7 @@ export function AgentPolicySettings() {
                 <PolicySelect
                   caller={caller.key}
                   modes={info.modes}
-                  onChange={handleChange}
+                  onChange={onChange}
                   policyClass={info.id}
                   value={policy[caller.key][info.id]}
                 />

@@ -6,16 +6,10 @@ import type { PageId } from "@/stores/use-tabs-store";
 /**
  * Pages that are not finished. Their code stays so they can be finished, but
  * nothing opens them: not the new tab menu, not an agent, not a tab saved
- * by an older version.
- * - Sessions ("ai-projects"): a branch does not use the image it branches
- *   from, and the generate panel does not fit its column.
- * - My Channel: Analytics fails with a YouTube API error, and the thumbnail
- *   upload dialog scrolls sideways.
+ * by an older version. Every page is finished in 2.0.10, so the set is
+ * empty; a page goes in here, with the reason, only while it is broken.
  */
-const UNFINISHED_PAGES: ReadonlySet<string> = new Set<PageId>([
-  "ai-projects",
-  "my-channel",
-]);
+const UNFINISHED_PAGES: ReadonlySet<string> = new Set<PageId>([]);
 
 /** False for a page that is not finished (see above). */
 export const isPageOpenable = (page: string): boolean =>

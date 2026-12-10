@@ -1,3 +1,5 @@
+use crate::secret_folders;
+
 pub fn migrate_app_data_to(new_data_dir: &std::path::Path) -> Result<bool, String> {
     std::fs::create_dir_all(new_data_dir).map_err(|error| error.to_string())?;
     // Skip if already migrated
@@ -6,8 +8,7 @@ pub fn migrate_app_data_to(new_data_dir: &std::path::Path) -> Result<bool, Strin
         return Ok(false);
     }
 
-    let roaming_dir = new_data_dir.parent().ok_or("no parent")?;
-    let old_data_dir = roaming_dir.join("pub.youtube.desktop");
+    let old_data_dir = secret_folders::legacy_data_dir(new_data_dir).ok_or("no parent")?;
 
     if !old_data_dir.exists() {
         // Mark as done so we don't check again on every launch
@@ -16,9 +17,11 @@ pub fn migrate_app_data_to(new_data_dir: &std::path::Path) -> Result<bool, Strin
     }
 
     // Secret migration must complete before a new vault key can be generated.
-    let old_secrets = old_data_dir.join("secure_storage");
+    // The old folder stays on disk; the window is kept out of its secrets
+    // (`secret_folders`).
+    let old_secrets = old_data_dir.join(secret_folders::SECURE_STORAGE_DIR);
     if old_secrets.exists() {
-        copy_secrets(&old_secrets, &new_data_dir.join("secure_storage"))?;
+        copy_secrets(&old_secrets, &new_data_dir.join(secret_folders::SECURE_STORAGE_DIR))?;
     }
     copy_dir_best_effort(&old_data_dir, &new_data_dir);
     std::fs::write(&marker, b"").map_err(|error| error.to_string())?;
@@ -40,7 +43,7 @@ fn copy_dir_best_effort(src: &std::path::Path, dst: &std::path::Path) {
         if ty.is_dir() {
             copy_dir_best_effort(&entry.path(), &dest_path);
         } else {
-            // Skip files that are locked (e.g. SQLite WAL) — non-fatal
+            // Skip files that are locked (e.g. SQLite WAL); not fatal
             let _ = std::fs::copy(entry.path(), dest_path);
         }
     }

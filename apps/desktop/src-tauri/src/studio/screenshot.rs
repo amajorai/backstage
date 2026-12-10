@@ -363,6 +363,11 @@ async fn finish(app: &AppHandle, frame: Arc<BgraImage>, rect: Option<RectPx>, gr
     let result = tauri::async_runtime::spawn_blocking(move || pipeline(&frame, rect, &settings, &folder, grab_ms, started))
         .await
         .map_err(|e| StudioError::new(format!("The screenshot could not be made: {e}")))??;
+    // The save folder can be anywhere; the asset protocol serves only listed
+    // folders, so the preview card may load just this file.
+    if !result.path.is_empty() {
+        let _ = app.asset_protocol_scope().allow_file(&result.path);
+    }
     let _ = app.emit(SCREENSHOT_TAKEN_EVENT, &result);
     Ok(result)
 }

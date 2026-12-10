@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { useSemanticSearch } from "@/components/gallery/use-semantic-search";
 import { HistorySearchField } from "@/components/shared/HistorySearchField";
 import { TooltipButton } from "@/components/shared/TooltipButton";
+import { isSemanticSearchOn } from "@/lib/semantic-search-on";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useGalleryUIStore } from "@/stores/use-gallery-ui-store";
 
@@ -20,8 +21,7 @@ export function GallerySearchBar({
   const filteredCount = useGalleryUIStore((s) => s.filteredCount);
   const searchMode = useGalleryUIStore((s) => s.searchMode);
   const setSearchMode = useGalleryUIStore((s) => s.setSearchMode);
-  const isSemanticSearching = useGalleryUIStore((s) => s.isSemanticSearching);
-  const semanticEnabled = useAppSettingsStore((s) => s.semanticSearchEnabled);
+  const semanticEnabled = useAppSettingsStore(isSemanticSearchOn);
   useSemanticSearch();
 
   const semantic = searchMode === "semantic";
@@ -29,7 +29,6 @@ export function GallerySearchBar({
   return (
     <div className="bs-island bs-island-pill flex h-11 min-w-0 items-center justify-center gap-1 px-1.5">
       <HistorySearchField
-        busy={isSemanticSearching}
         className="h-9 min-w-0 max-w-full shrink rounded-full bg-transparent focus-within:ring-0"
         count={searchMode === "text" ? filteredCount : 0}
         escapeClears

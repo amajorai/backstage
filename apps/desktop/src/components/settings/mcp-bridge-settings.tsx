@@ -1,4 +1,3 @@
-import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
   Dialog,
@@ -8,9 +7,11 @@ import {
   DialogTitle,
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
-import { Check, Copy, Eye, EyeOff, KeyRound, RotateCw } from "lucide-react";
+import { Switch } from "@repo/ui/switch";
+import { Check, Copy, Eye, EyeOff, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
+import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   type BridgeStatus,
   describeBridgeStatus,
@@ -22,21 +23,30 @@ import {
 } from "@/lib/mcp-bridge";
 import {
   buildConnectSnippets,
-  type ConnectSnippet,
   isValidBridgePort,
   MAX_BRIDGE_PORT,
   MIN_BRIDGE_PORT,
-  PROOF_LABELS,
   type SnippetId,
 } from "@/lib/mcp-bridge-snippets";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import {
   click as playClick,
   dialogClose as playDialogClose,
   dialogOpen as playDialogOpen,
+  switchOff as playSwitchOff,
+  switchOn as playSwitchOn,
 } from "@/lib/sounds";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
+import { SnippetCard } from "./mcp-bridge-snippet-card";
 
 const MASKED_TOKEN = "•".repeat(32);
+
+const SWITCH_DESCRIPTION = RELEASE_FEATURES.assistant
+  ? "Lets AI agents on this computer, such as Claude Code or Cursor, use Backstage. The agent in the chat panel also needs it for its Backstage tools."
+  : "Lets AI agents on this computer, such as Claude Code or Cursor, use Backstage.";
+const ROTATE_DESCRIPTION = RELEASE_FEATURES.assistant
+  ? "Every agent that uses the current token is refused from now on, until you give it the new token. The chat inside Backstage is not affected."
+  : "Every agent that uses the current token is refused from now on, until you give it the new token.";
 const COPIED_FLASH_MS = 2000;
 
 const STATUS_DOT_CLASS: Record<BridgeStatus["state"], string> = {
@@ -70,65 +80,21 @@ function StatusDot({ status }: StatusDotProps) {
   );
 }
 
-interface SnippetCardProps {
-  copiedKey: string | null;
-  onCopy: (snippetId: SnippetId, withToken: boolean) => void;
-  snippet: ConnectSnippet;
-}
-
-function SnippetCard({ snippet, copiedKey, onCopy }: SnippetCardProps) {
-  const plainKey = `${snippet.id}:plain`;
-  const tokenKey = `${snippet.id}:token`;
-  return (
-    <article className="space-y-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-medium text-sm">{snippet.title}</h4>
-        <Badge
-          variant={snippet.proof === "code-read" ? "secondary" : "outline"}
-        >
-          {PROOF_LABELS[snippet.proof]}
-        </Badge>
-      </header>
-      <pre className="overflow-x-auto rounded-lg bg-[var(--bs-floor)] px-3 py-2 font-sans text-xs">
-        {snippet.code}
-      </pre>
-      <p className="text-muted-foreground text-xs leading-snug">
-        {snippet.note}
-      </p>
-      <div className="flex items-center gap-2">
-        <Button
-          onClick={() => {
-            playClick();
-            onCopy(snippet.id, false);
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          {copiedKey === plainKey ? (
-            <Check className="size-3.5" />
-          ) : (
-            <Copy className="size-3.5" />
-          )}
-          {copiedKey === plainKey ? "Copied" : "Copy"}
-        </Button>
-        <Button
-          onClick={() => {
-            playClick();
-            onCopy(snippet.id, true);
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          {copiedKey === tokenKey ? (
-            <Check className="size-3.5" />
-          ) : (
-            <KeyRound className="size-3.5" />
-          )}
-          {copiedKey === tokenKey ? "Copied" : "Copy with token"}
-        </Button>
-      </div>
-    </article>
-  );
+/** The line under "MCP bridge": what the listener is doing right now. */
+function statusDescription(
+  status: BridgeStatus | null,
+  enabled: boolean,
+  unreadable: boolean
+): string {
+  if (!status) {
+    return unreadable
+      ? "Could not read the bridge status. Reopen Settings to try again."
+      : "Checking the bridge";
+  }
+  if (!enabled && status.state === "stopped") {
+    return "Off. No port is open.";
+  }
+  return describeBridgeStatus(status);
 }
 
 interface McpBridgeSettingsProps {
@@ -139,8 +105,12 @@ interface McpBridgeSettingsProps {
 export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
   const mcpPort = useAppSettingsStore((s) => s.mcpPort);
   const setMcpPort = useAppSettingsStore((s) => s.setMcpPort);
+  const bridgeEnabled = useAppSettingsStore((s) => s.mcpBridgeEnabled);
+  const setMcpBridgeEnabled = useAppSettingsStore((s) => s.setMcpBridgeEnabled);
 
   const [status, setStatus] = useState<BridgeStatus | null>(null);
+  /** The status could not be read, as opposed to not read yet. */
+  const [statusUnreadable, setStatusUnreadable] = useState(false);
   const [portDraft, setPortDraft] = useState(String(mcpPort));
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
   const [rotateOpen, setRotateOpen] = useState(false);
@@ -158,11 +128,13 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
       .catch(() => {
         if (!disposed) {
           setStatus(null);
+          setStatusUnreadable(true);
         }
       });
     const unlistenPromise = onBridgeStatus((next) => {
       if (!disposed) {
         setStatus(next);
+        setStatusUnreadable(false);
       }
     });
     return () => {
@@ -175,7 +147,10 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
     setPortDraft(String(mcpPort));
   }, [mcpPort]);
 
-  const activePort = status?.port ?? mcpPort;
+  // A stopped bridge still reports the port it last used. The saved port is
+  // the one it opens on next, so the snippets and the Apply button follow it.
+  const activePort =
+    status && status.state !== "stopped" ? status.port : mcpPort;
   const snippets = useMemo(
     () => buildConnectSnippets({ port: activePort, token: null, exePath }),
     [activePort, exePath]
@@ -198,7 +173,11 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
     }
     try {
       await setMcpPort(port);
-      setStatus(await setBridgeEnabled(true));
+      // The port is saved either way. Only a bridge that is on is restarted
+      // on it; an off bridge opens there the next time it is turned on.
+      if (useAppSettingsStore.getState().mcpBridgeEnabled) {
+        setStatus(await setBridgeEnabled(true));
+      }
     } catch (error) {
       sileo.error({
         title: "Could not restart the bridge",
@@ -206,6 +185,38 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
       });
     }
   }, [portDraft, setMcpPort]);
+
+  const handleToggleBridge = useCallback(
+    async (on: boolean) => {
+      on ? playSwitchOn() : playSwitchOff();
+      await setMcpBridgeEnabled(on);
+      // The store keeps the old value when the switch could not be saved.
+      if (useAppSettingsStore.getState().mcpBridgeEnabled !== on) {
+        sileo.error({
+          title: on
+            ? "Could not turn the bridge on"
+            : "Could not turn the bridge off",
+          description: "The setting could not be saved. Try again.",
+        });
+      }
+      try {
+        const next = await getBridgeStatus();
+        setStatus(next);
+        setStatusUnreadable(false);
+        if (!on && next.state !== "stopped") {
+          sileo.error({
+            title: "The bridge is still running",
+            description:
+              "It stays off after Backstage restarts. Restart Backstage to close the port now.",
+          });
+        }
+      } catch {
+        setStatus(null);
+        setStatusUnreadable(true);
+      }
+    },
+    [setMcpBridgeEnabled]
+  );
 
   const handleToggleReveal = useCallback(async () => {
     if (revealedToken) {
@@ -283,13 +294,33 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
       <div className="space-y-2">
         <div className="flex items-center justify-between rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
           <div className="flex-1 pr-4">
+            <p className="font-medium text-sm">Allow agents to connect</p>
+            <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
+              {SWITCH_DESCRIPTION}
+            </p>
+          </div>
+          <Switch
+            aria-label="Allow agents to connect"
+            checked={bridgeEnabled}
+            onCheckedChange={(on) => {
+              handleToggleBridge(on);
+            }}
+          />
+        </div>
+        <div className="flex items-center justify-between rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
+          <div className="flex-1 pr-4">
             <p className="flex items-center gap-2 font-medium text-sm">
               MCP bridge
               <StatusDot status={status} />
             </p>
-            <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-              {describeBridgeStatus(status)}
-            </p>
+            <Skeleton
+              label="Checking the bridge"
+              loading={status === null && !statusUnreadable}
+            >
+              <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
+                {statusDescription(status, bridgeEnabled, statusUnreadable)}
+              </p>
+            </Skeleton>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <label
@@ -308,7 +339,9 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
               value={portDraft}
             />
             <Button
-              disabled={!portChanged && status?.state === "running"}
+              disabled={
+                !(portChanged || (bridgeEnabled && status?.state !== "running"))
+              }
               onClick={() => {
                 playClick();
                 handleApplyPort();
@@ -316,14 +349,14 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
               size="sm"
               variant="outline"
             >
-              {portChanged ? "Apply" : "Restart"}
+              {portChanged || !bridgeEnabled ? "Apply" : "Restart"}
             </Button>
           </div>
         </div>
         <p className="pl-4 text-muted-foreground text-xs leading-snug">
-          The bridge listens on 127.0.0.1 only, while experimental features are
-          on, and asks for the token below on every request. Turning
-          experimental features off closes the port.
+          The bridge listens on 127.0.0.1 only, and only while the switch above
+          is on. It asks for the token below on every request. Turning it off
+          closes the port.
         </p>
       </div>
 
@@ -417,9 +450,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
             <DialogTitle>Replace the access token?</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm leading-snug">
-            Every agent that uses the current token is refused from now on,
-            until you give it the new token. The chat inside Backstage is not
-            affected.
+            {ROTATE_DESCRIPTION}
           </p>
           <DialogFooter>
             <Button

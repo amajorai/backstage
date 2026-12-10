@@ -2,7 +2,6 @@
 // the chosen section on the right, scrolling inside the dialog. Everything
 // that opens Settings goes through `use-settings-dialog-store`.
 
-import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
   Dialog,
@@ -38,13 +37,11 @@ import {
 import { PageFallback } from "@/components/workspace/PageFallback";
 import { FEEDBACK_URL } from "@/lib/feedback";
 import {
-  isExperimentalSettingsTab,
   type SettingsTabId,
   shownSettingsTab,
   visibleSettingsTabs,
 } from "@/lib/settings-tabs";
 import { dialogClose, dialogOpen, click as playClick } from "@/lib/sounds";
-import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useSettingsDialogStore } from "@/stores/use-settings-dialog-store";
 
 // The sections bring the backup code (zip) and the AI provider list with
@@ -101,9 +98,6 @@ export function SettingsDialog() {
   const tab = useSettingsDialogStore((s) => s.tab);
   const setTab = useSettingsDialogStore((s) => s.setTab);
   const closeSettings = useSettingsDialogStore((s) => s.closeSettings);
-  const experimentalFeaturesEnabled = useAppSettingsStore(
-    (s) => s.experimentalFeaturesEnabled
-  );
   // A backup being written or read must finish before Settings can close
   // or change tab.
   const [busy, setBusy] = useState(false);
@@ -120,8 +114,10 @@ export function SettingsDialog() {
     }
   }, [open]);
 
-  const visible = visibleSettingsTabs(experimentalFeaturesEnabled);
-  const shown = shownSettingsTab(tab, experimentalFeaturesEnabled);
+  // Tabs of features this build leaves out (`release-features.ts`) are
+  // never offered.
+  const visible = visibleSettingsTabs();
+  const shown = shownSettingsTab(tab);
 
   return (
     <DialogContainerContext.Provider value={container}>
@@ -211,15 +207,6 @@ export function SettingsDialog() {
                   <h3 className="truncate font-semibold text-base">
                     {TAB_LABELS[shown]}
                   </h3>
-                  {isExperimentalSettingsTab(shown) && (
-                    // Neutral, not red: red reads as an error.
-                    <Badge
-                      className="font-normal text-muted-foreground"
-                      variant="outline"
-                    >
-                      Experimental
-                    </Badge>
-                  )}
                 </div>
                 <DialogClose
                   disabled={busy}

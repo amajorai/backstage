@@ -58,6 +58,7 @@
       "includes": [
         "apps/desktop/src/components/GlobalChat.tsx",
         "apps/desktop/src/components/MyChannelPage.tsx",
+        "apps/desktop/src/components/gallery/GalleryEmptyState.tsx",
         "apps/desktop/src/components/gallery/GalleryFolderBar.tsx",
         "apps/desktop/src/components/gallery/GallerySearchBar.tsx",
         "apps/desktop/src/components/gallery/VirtuosoGridComponents.tsx",

@@ -33,7 +33,7 @@ import { EditorMockup } from "@/components/onboarding/EditorMockup";
 import { ExploreMockup } from "@/components/onboarding/ExploreMockup";
 import { GalleryMockup } from "@/components/onboarding/GalleryMockup";
 import { UpdateStep } from "@/components/onboarding/update-step";
-import { Skeleton } from "@/components/shared/loading-skeleton";
+import { Skeleton, SkeletonBox } from "@/components/shared/loading-skeleton";
 import { useBriaModels } from "@/hooks/use-bria-models";
 import {
   PROVIDERS as AI_PROVIDERS,
@@ -42,6 +42,7 @@ import {
 import { hasProviderKey, setProviderKey } from "@/lib/ai-providers/keys";
 import { FEEDBACK_URL } from "@/lib/feedback";
 import { getHfToken, setHfToken } from "@/lib/hf-store";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
 import { getYoutubeApiKey, setYoutubeApiKey } from "@/lib/youtube-store";
@@ -261,8 +262,7 @@ function AiKeyStep() {
         )}
       </div>
       <p className="text-muted-foreground text-xs">
-        Have a Claude or ChatGPT subscription instead? Add its agent later in
-        Settings &gt; AI.{" "}
+        You can add more providers later in Settings &gt; AI.{" "}
         {provider?.keyUrl && (
           <button
             className="inline-flex items-center gap-0.5 text-foreground hover:underline"
@@ -317,25 +317,30 @@ function smartSearchDescription({
   downloadPct,
   ready,
   provider,
+  error,
 }: {
   isWorking: boolean;
   downloadPct: number | null;
   ready: boolean | null;
   provider: "local" | "gemini" | "cloud";
+  error: string | null;
 }): string {
+  if (error) {
+    return `Could not set up search (${error}). Try again here or in Settings > AI.`;
+  }
   if (provider !== "local") {
     return ready
-      ? "Search your projects by what they look like, powered by the AI provider you chose."
-      : "Search your projects by what they look like. Needs an AI provider key, added in Settings > AI.";
+      ? "Find a project by describing how it looks. Uses your AI provider."
+      : "Find a project by describing how it looks. Add an AI provider key in Settings > AI first.";
   }
   if (isWorking) {
     return downloadPct === null
-      ? "Setting up on-device search (~880 MB, one time). This can take a few minutes."
-      : `Downloading the search model… ${downloadPct}% (~880 MB, one time)`;
+      ? "Setting up search. This can take a few minutes."
+      : `Downloading the search model: ${downloadPct}% of 880 MB.`;
   }
   return ready
-    ? "Search your projects by what they look like. Runs fully on your device."
-    : "Search your projects by what they look like. Enabling downloads a ~880 MB model once, then works offline.";
+    ? "Find a project by describing how it looks. Runs on this device."
+    : "Find a project by describing how it looks. Turning it on downloads an 880 MB model once. After that it works offline.";
 }
 
 function SmartSearchStep() {
@@ -347,6 +352,7 @@ function SmartSearchStep() {
   );
   const [isWorking, setIsWorking] = useState(false);
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     import("@/lib/embedding-provider")
@@ -376,6 +382,7 @@ function SmartSearchStep() {
 
   const handleToggle = useCallback(
     async (enabled: boolean) => {
+      setError(null);
       if (!enabled) {
         await setSemanticSearchEnabled(false);
         return;
@@ -396,7 +403,8 @@ function SmartSearchStep() {
         const modelVersion = await getActiveEmbeddingModelVersion();
         await clearEmbeddingsOtherModel(modelVersion).catch(() => {});
         await setSemanticSearchEnabled(true);
-      } catch {
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
         await setSemanticSearchEnabled(false);
       } finally {
         setIsWorking(false);
@@ -413,22 +421,27 @@ function SmartSearchStep() {
         style={{ animation: "fade-slide-up 0.38s ease-out 120ms both" }}
       >
         <div className="flex-1 pr-4">
-          <p className="font-medium text-sm">Smart image search</p>
+          <p className="font-medium text-sm">Search by description</p>
           <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
             {smartSearchDescription({
               isWorking,
               downloadPct,
               ready,
               provider,
+              error,
             })}
           </p>
         </div>
         {isWorking ? (
-          <Loader2 className="size-5 shrink-0 animate-spin text-muted-foreground" />
+          <SkeletonBox height={20} radius="999px" width={36} />
         ) : (
           <Switch
             checked={semanticSearchEnabled}
-            disabled={ready === null}
+            // A cloud provider without a key cannot index anything yet.
+            disabled={
+              ready === null ||
+              (provider !== "local" && !ready && !semanticSearchEnabled)
+            }
             onCheckedChange={handleToggle}
           />
         )}
@@ -864,7 +877,7 @@ function FeedbackStep() {
   );
 }
 
-const STEPS = [
+const ALL_STEPS = [
   {
     id: "welcome",
     title: "This is your Backstage",
@@ -888,8 +901,7 @@ const STEPS = [
   {
     id: "ai",
     title: "AI that works for you",
-    subtitle:
-      "Generate images, remove backgrounds, remix ideas. Your creativity, amplified",
+    subtitle: "Generate images, remove backgrounds and remix ideas",
   },
   {
     id: "explore",
@@ -909,15 +921,14 @@ const STEPS = [
   },
   {
     id: "gemini",
-    title: "Supercharge with AI",
+    title: "Add an AI provider",
     subtitle:
-      "Generate images, write carousels, and rename projects with the AI provider you choose",
+      "Generate images and rename projects with the AI provider you choose",
   },
   {
     id: "smartsearch",
     title: "Find work by how it looks",
-    subtitle:
-      "Search your projects visually, right on your device. No account, no cloud",
+    subtitle: "Describe a project in your own words and Backstage finds it",
   },
   {
     id: "youtube",
@@ -942,6 +953,11 @@ const STEPS = [
     subtitle: "Let us know what features you want or bugs you find",
   },
 ] as const;
+
+// A build without semantic search skips its step.
+const STEPS = ALL_STEPS.filter(
+  (step) => step.id !== "smartsearch" || RELEASE_FEATURES.semanticSearch
+);
 
 // Velvet folds, shared by both curtains and the valance above them.
 const CURTAIN_FOLDS =

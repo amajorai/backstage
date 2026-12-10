@@ -51,3 +51,36 @@ fn a_name_that_leaves_the_storage_folder_is_refused_and_touches_nothing() {
     assert_eq!(fs::read(&outside).unwrap(), before);
     assert_eq!(storage.list_keys().unwrap(), vec!["inside".to_string()]);
 }
+
+#[test]
+fn the_window_neither_lists_nor_clears_a_reserved_entry() {
+    let root = tempfile::tempdir().unwrap();
+    let storage = manager(root.path().to_path_buf());
+    let reserved = [
+        "yt_oauth_refresh_token",
+        "YT_OAUTH_client_secret",
+        "ai_custom_endpoint_origin",
+    ];
+    storage.store("gemini_api_key", "value").unwrap();
+    for name in reserved {
+        storage.store(name, "value").unwrap();
+    }
+    fs::write(root.path().join("other.bin"), b"not an entry").unwrap();
+
+    assert_eq!(storage.list_keys().unwrap().len(), 4);
+    assert_eq!(
+        storage.window_keys().unwrap(),
+        vec!["gemini_api_key".to_string()]
+    );
+
+    storage.clear_window_entries().unwrap();
+    assert!(!storage.exists("gemini_api_key").unwrap());
+    for name in reserved {
+        assert_eq!(
+            storage.retrieve(name).unwrap().as_deref(),
+            Some("value"),
+            "{name}"
+        );
+    }
+    assert!(root.path().join("other.bin").is_file());
+}

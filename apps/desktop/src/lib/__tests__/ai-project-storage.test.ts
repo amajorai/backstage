@@ -61,6 +61,14 @@ describe("project records", () => {
     expect(fake.dirs.has(`${BASE}/b`)).toBe(true);
   });
 
+  test("renameAiProjectIfNamed renames only while the name still matches", async () => {
+    await storage.createAiProject("a", "Untitled");
+    await storage.renameAiProjectIfNamed("a", "Other", "Nope");
+    expect((await storage.listAiProjects())[0]?.name).toBe("Untitled");
+    await storage.renameAiProjectIfNamed("a", "Untitled", "A cat");
+    expect((await storage.listAiProjects())[0]?.name).toBe("A cat");
+  });
+
   test("a duplicate id is refused and leaves the first project alone", async () => {
     await storage.createAiProject("a", "First");
     await expect(storage.createAiProject("a", "Again")).rejects.toThrow();
@@ -125,19 +133,41 @@ describe("project graph", () => {
 });
 
 describe("node images", () => {
-  test("saved images load back in index order and missing indexes are skipped", async () => {
+  test("saved images load back at their index, a missing one as null", async () => {
     const png = (byte: number) =>
-      `data:image/webp;base64,${btoa(String.fromCharCode(byte, byte))}`;
+      `data:image/png;base64,${btoa(String.fromCharCode(0x89, 0x50, 0x4e, 0x47, byte))}`;
     await storage.saveNodeImage("a", "n1", 0, png(1));
     await storage.saveNodeImage("a", "n1", 2, png(3));
     await storage.saveNodeImage("a", "n2", 1, png(9));
 
-    expect([...(fake.files.get(`${BASE}/a/n1_0.webp`) ?? [])]).toEqual([1, 1]);
+    expect([...(fake.files.get(`${BASE}/a/n1_0.webp`) ?? [])]).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 1,
+    ]);
     expect(await storage.loadNodeImages("a", "n1", 3)).toEqual([
       png(1),
+      null,
       png(3),
     ]);
     expect(await storage.loadNodeImages("a", "n1", 0)).toEqual([]);
+  });
+
+  // Regression: provider PNGs were saved as .webp and read back as
+  // image/webp, so a branch sent its source to the provider with the wrong type.
+  test("the type of an image is read from its bytes, not its file name", () => {
+    const bytes = (...values: number[]) => new Uint8Array(values);
+    const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0));
+    expect(storage.sniffImageType(bytes(0x89, 0x50, 0x4e, 0x47))).toBe(
+      "image/png"
+    );
+    expect(storage.sniffImageType(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe(
+      "image/jpeg"
+    );
+    expect(
+      storage.sniffImageType(
+        bytes(...ascii("RIFF"), 0, 0, 0, 0, ...ascii("WEBP"))
+      )
+    ).toBe("image/webp");
+    expect(storage.sniffImageType(bytes(...ascii("GIF89a")))).toBe("image/gif");
   });
 
   test("a data URL without content is refused before anything is written", async () => {

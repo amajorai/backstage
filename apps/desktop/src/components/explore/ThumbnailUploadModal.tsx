@@ -2,18 +2,26 @@ import { Button } from "@repo/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/dialog";
-import { Loader2, Upload } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ImageOff, Info, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
-import { getDb } from "@/lib/db";
+import { YoutubeProblemNotice } from "@/components/explore/youtube-problem-notice";
+import { Skeleton, SkeletonBox } from "@/components/shared/loading-skeleton";
 import { logger } from "@/lib/logger";
+import { click, success } from "@/lib/sounds";
 import { loadFullImage } from "@/lib/thumbnail-storage";
+import { cn } from "@/lib/utils";
+import { YoutubeApiError } from "@/lib/youtube-api-error";
+import { SAMPLE_PROJECT_TILES } from "@/lib/youtube-channel-samples";
 import { uploadThumbnail } from "@/lib/youtube-my-channel-api";
-import { getValidAccessToken } from "@/lib/youtube-oauth";
+import { withAccessToken } from "@/lib/youtube-oauth";
+import { recordThumbnailUpload } from "@/lib/youtube-thumbnail-history";
+import { prepareThumbnail } from "@/lib/youtube-thumbnail-image";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 
 interface ThumbnailUploadModalProps {
@@ -21,6 +29,7 @@ interface ThumbnailUploadModalProps {
   videoTitle: string;
   open: boolean;
   onClose: () => void;
+  onSettings: () => void;
 }
 
 type SelectedSource =
@@ -28,211 +37,225 @@ type SelectedSource =
   | { type: "file"; file: File }
   | null;
 
+/** How many recent projects the dialog offers. */
+const PROJECT_LIMIT = 12;
+
+/** A picture problem the dialog explains itself, not a YouTube problem. */
+class PictureError extends Error {}
+
+async function readSource(source: NonNullable<SelectedSource>): Promise<Blob> {
+  if (source.type === "file") {
+    return source.file;
+  }
+  const dataUrl = await loadFullImage(source.projectId);
+  if (!dataUrl) {
+    throw new PictureError("missing");
+  }
+  return await (await fetch(dataUrl)).blob();
+}
+
 export function ThumbnailUploadModal({
   videoId,
   videoTitle,
   open,
   onClose,
+  onSettings,
 }: ThumbnailUploadModalProps) {
+  const galleryLoaded = useGalleryStore((s) => s.isLoaded);
   const thumbnails = useGalleryStore((s) => s.thumbnails);
+  const loadFromDb = useGalleryStore((s) => s.loadFromDb);
   const loadPreviewForId = useGalleryStore((s) => s.loadPreviewForId);
 
-  const [selectedSource, setSelectedSource] = useState<SelectedSource>(null);
+  const [selected, setSelected] = useState<SelectedSource>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [previews, setPreviews] = useState<Map<string, string>>(new Map());
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<unknown>(null);
+  /** Project id to preview URL; null once known to have no preview. */
+  const [previews, setPreviews] = useState<Map<string, string | null>>(
+    new Map()
+  );
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const projects = thumbnails.slice(0, PROJECT_LIMIT);
 
-  // Reset state when modal opens/closes
+  useEffect(() => {
+    if (open && !galleryLoaded) {
+      loadFromDb();
+    }
+  }, [open, galleryLoaded, loadFromDb]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the project ids, not the array
   useEffect(() => {
     if (!open) {
-      setSelectedSource(null);
-      setFilePreviewUrl(null);
+      return;
     }
-  }, [open]);
-
-  // Load previews for projects when modal opens
-  useEffect(() => {
-    if (!open) return;
-    const loadAll = async () => {
-      const newPreviews = new Map<string, string>();
-      await Promise.all(
-        thumbnails.slice(0, 20).map(async (t) => {
-          const url = await loadPreviewForId(t.id);
-          if (url) newPreviews.set(t.id, url);
-        })
-      );
-      setPreviews(newPreviews);
+    let cancelled = false;
+    for (const project of projects) {
+      loadPreviewForId(project.id)
+        .catch(() => null)
+        .then((url) => {
+          if (cancelled) {
+            return;
+          }
+          setPreviews((current) => new Map(current).set(project.id, url));
+        });
+    }
+    return () => {
+      cancelled = true;
     };
-    loadAll();
-  }, [open, thumbnails, loadPreviewForId]);
+  }, [open, projects.map((p) => p.id).join(","), loadPreviewForId]);
 
-  const handleFileChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      setSelectedSource({ type: "file", file });
-      const objectUrl = URL.createObjectURL(file);
-      setFilePreviewUrl(objectUrl);
+  useEffect(
+    () => () => {
+      if (filePreviewUrl) {
+        URL.revokeObjectURL(filePreviewUrl);
+      }
     },
-    []
+    [filePreviewUrl]
   );
 
-  const handleUpload = useCallback(async () => {
-    if (!selectedSource) return;
+  const choose = (source: SelectedSource) => {
+    click();
+    setSelected(source);
+    setError(null);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) {
+      return;
+    }
+    choose({ type: "file", file });
+    setFilePreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleUpload = async () => {
+    if (!selected) {
+      return;
+    }
+    click();
     setIsUploading(true);
-
+    setError(null);
     try {
-      const accessToken = await getValidAccessToken();
-      if (!accessToken) {
-        sileo.error({
-          title: "Not authenticated",
-          description: "Please reconnect your YouTube channel in Settings.",
-        });
-        setIsUploading(false);
-        return;
-      }
-
-      let blob: Blob;
-      let projectId: string | null = null;
-
-      if (selectedSource.type === "project") {
-        projectId = selectedSource.projectId;
-        const dataUrl = await loadFullImage(projectId);
-        if (!dataUrl) {
-          sileo.error({ title: "Could not load project image" });
-          setIsUploading(false);
-          return;
-        }
-        const res = await fetch(dataUrl);
-        blob = await res.blob();
-      } else {
-        blob = selectedSource.file;
-      }
-
-      const { url: uploadedUrl } = await uploadThumbnail(
-        accessToken,
-        videoId,
-        blob
-      );
-
+      let prepared: Awaited<ReturnType<typeof prepareThumbnail>>;
+      const source = await readSource(selected).catch((e: unknown) => {
+        throw e instanceof PictureError ? e : new PictureError("unreadable");
+      });
       try {
-        const db = await getDb();
-        await db.execute(
-          `INSERT INTO yt_thumbnail_history (id, videoId, thumbnailUrl, projectId, uploadedAt)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [crypto.randomUUID(), videoId, uploadedUrl, projectId, Date.now()]
-        );
-      } catch (dbErr) {
-        logger.error(
-          { err: dbErr },
-          "[ThumbnailUploadModal] Failed to save upload history"
-        );
+        prepared = await prepareThumbnail(source);
+      } catch {
+        throw new PictureError("unreadable");
       }
-
-      sileo.success({ title: "Thumbnail uploaded successfully!" });
+      await withAccessToken((token) =>
+        uploadThumbnail(token, videoId, prepared.upload)
+      );
+      try {
+        await recordThumbnailUpload({
+          videoId,
+          thumbnailUrl: prepared.historyPreview,
+          projectId: selected.type === "project" ? selected.projectId : null,
+        });
+      } catch {
+        logger.warn("[YtUpload] The upload history could not be saved");
+      }
+      success();
+      sileo.success({
+        title: "Thumbnail updated",
+        description: "YouTube can take a few minutes to show it everywhere.",
+      });
       onClose();
     } catch (err) {
-      logger.error({ err }, "[ThumbnailUploadModal] Upload failed");
-      sileo.error({
-        title: "Upload failed",
-        description: err instanceof Error ? err.message : "Unknown error",
-      });
+      if (err instanceof YoutubeApiError) {
+        logger.warn(
+          { problem: err.problem, reason: err.reason },
+          "[YtUpload] The thumbnail did not upload"
+        );
+      }
+      setError(err);
     } finally {
       setIsUploading(false);
     }
-  }, [selectedSource, videoId, onClose]);
+  };
 
   return (
-    <Dialog onOpenChange={(o) => !o && onClose()} open={open}>
-      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Upload Thumbnail to YouTube</DialogTitle>
-          <p
-            className="line-clamp-1 text-muted-foreground text-sm"
-            title={videoTitle}
-          >
+    <Dialog
+      onOpenChange={(next) => {
+        if (!(next || isUploading)) {
+          onClose();
+        }
+      }}
+      open={open}
+    >
+      <DialogContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden sm:max-w-lg">
+        <DialogHeader className="min-w-0">
+          <DialogTitle>Upload a thumbnail to YouTube</DialogTitle>
+          <DialogDescription className="truncate" title={videoTitle}>
             {videoTitle}
-          </p>
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-5">
-          {/* Section 1: From Your Projects */}
-          <div className="flex flex-col gap-2">
-            <p className="font-medium text-sm">From Your Projects</p>
-            {thumbnails.length === 0 ? (
-              <p className="text-muted-foreground text-xs">
-                No projects yet. Create a thumbnail in the editor first.
-              </p>
-            ) : (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {thumbnails.slice(0, 20).map((t) => {
-                  const isSelected =
-                    selectedSource?.type === "project" &&
-                    selectedSource.projectId === t.id;
-                  const previewUrl = previews.get(t.id);
-                  return (
-                    <button
-                      className={`flex shrink-0 flex-col gap-1 rounded-md border-2 p-1 transition-colors ${
-                        isSelected
-                          ? "border-primary"
-                          : "border-transparent hover:border-border"
-                      }`}
-                      key={t.id}
-                      onClick={() =>
-                        setSelectedSource({ type: "project", projectId: t.id })
-                      }
-                      type="button"
-                    >
-                      <div className="h-[67px] w-[120px] overflow-hidden rounded bg-muted">
-                        {previewUrl ? (
-                          <img
-                            alt={t.name}
-                            className="h-full w-full object-cover"
-                            src={previewUrl}
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center">
-                            <Loader2 className="size-4 animate-spin text-muted-foreground" />
-                          </div>
-                        )}
-                      </div>
-                      <p className="w-[120px] truncate text-center text-[10px] text-muted-foreground">
-                        {t.name}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+        <div className="flex min-w-0 flex-col gap-5">
+          <section className="flex flex-col gap-2">
+            <p className="font-medium text-sm">From your projects</p>
+            <Skeleton
+              data={galleryLoaded ? projects : null}
+              label="Loading your projects"
+              sample={SAMPLE_PROJECT_TILES}
+            >
+              {(tiles) =>
+                tiles.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    No projects yet. Make a thumbnail in the editor first, or
+                    pick a file below.
+                  </p>
+                ) : (
+                  <div className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto overflow-x-hidden pr-1">
+                    {tiles.map((t) => (
+                      <ProjectTile
+                        isSelected={
+                          selected?.type === "project" &&
+                          selected.projectId === t.id
+                        }
+                        key={t.id}
+                        name={t.name}
+                        onSelect={() =>
+                          choose({ type: "project", projectId: t.id })
+                        }
+                        preview={previews.get(t.id)}
+                      />
+                    ))}
+                  </div>
+                )
+              }
+            </Skeleton>
+          </section>
 
-          {/* Section 2: Upload a File */}
-          <div className="flex flex-col gap-2">
-            <p className="font-medium text-sm">Upload a File</p>
-            <div className="flex items-center gap-3">
-              <button
-                className="flex items-center gap-2 rounded-full bg-muted px-3.5 py-2 text-sm transition-colors hover:bg-muted-foreground/15"
-                onClick={() => fileInputRef.current?.click()}
-                type="button"
+          <section className="flex min-w-0 flex-col gap-2">
+            <p className="font-medium text-sm">Or a file</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <Button
+                onClick={() => {
+                  click();
+                  fileInputRef.current?.click();
+                }}
+                size="sm"
+                variant="outline"
               >
                 <Upload className="size-4" />
                 Choose file
-              </button>
-              {selectedSource?.type === "file" && (
-                <span className="truncate text-muted-foreground text-xs">
-                  {selectedSource.file.name}
+              </Button>
+              {selected?.type === "file" && (
+                <span className="min-w-0 truncate text-muted-foreground text-xs">
+                  {selected.file.name}
                 </span>
               )}
             </div>
-            {filePreviewUrl && selectedSource?.type === "file" && (
-              <div className="mt-1 h-[90px] w-[160px] overflow-hidden rounded-lg bg-muted">
-                <img
-                  alt="Selected file preview"
-                  className="h-full w-full object-cover"
-                  src={filePreviewUrl}
-                />
-              </div>
+            {filePreviewUrl && selected?.type === "file" && (
+              <img
+                alt="The chosen file"
+                className="aspect-video w-40 rounded-lg bg-muted object-cover"
+                src={filePreviewUrl}
+              />
             )}
             <input
               accept="image/jpeg,image/png,image/webp"
@@ -241,37 +264,100 @@ export function ThumbnailUploadModal({
               ref={fileInputRef}
               type="file"
             />
-          </div>
+          </section>
+
+          <p className="flex items-start gap-2 text-muted-foreground text-xs">
+            <Info className="mt-px size-3.5 shrink-0" />
+            The new picture replaces the video&apos;s thumbnail on YouTube right
+            away. Backstage fits it within 1280 by 720 and under 2 MB.
+          </p>
+
+          {error instanceof PictureError ? (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive text-sm">
+              {error.message === "missing"
+                ? "This project has no saved picture yet. Open it in the editor and save, or pick a file."
+                : "This picture could not be read. Try a JPEG, PNG or WebP file."}
+            </p>
+          ) : (
+            error !== null && (
+              <YoutubeProblemNotice
+                compact
+                error={error}
+                onRetry={handleUpload}
+                onSettings={onSettings}
+              />
+            )
+          )}
         </div>
 
         <DialogFooter>
           <Button
             disabled={isUploading}
-            onClick={onClose}
+            onClick={() => {
+              click();
+              onClose();
+            }}
             size="sm"
             variant="ghost"
           >
             Cancel
           </Button>
           <Button
-            disabled={!selectedSource || isUploading}
+            disabled={!selected || isUploading}
             onClick={handleUpload}
             size="sm"
           >
-            {isUploading ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                Uploading…
-              </>
-            ) : (
-              <>
-                <Upload className="size-4" />
-                Upload
-              </>
-            )}
+            <Upload className="size-4" />
+            {isUploading ? "Uploading" : "Upload"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+function ProjectTile({
+  name,
+  preview,
+  isSelected,
+  onSelect,
+}: {
+  name: string;
+  /** Undefined while loading, null when the project has no preview. */
+  preview: string | null | undefined;
+  isSelected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      aria-pressed={isSelected}
+      className={cn(
+        "flex min-w-0 flex-col gap-1 rounded-md border-2 p-1 transition-colors",
+        isSelected ? "border-primary" : "border-transparent hover:border-border"
+      )}
+      onClick={onSelect}
+      type="button"
+    >
+      <div className="aspect-video w-full overflow-hidden rounded bg-muted">
+        <TilePreview preview={preview} />
+      </div>
+      <p className="w-full truncate text-center text-[10px] text-muted-foreground">
+        {name}
+      </p>
+    </button>
+  );
+}
+
+function TilePreview({ preview }: { preview: string | null | undefined }) {
+  if (preview === undefined) {
+    return <SkeletonBox height="100%" radius={0} width="100%" />;
+  }
+  if (preview === null) {
+    return (
+      <div className="flex h-full items-center justify-center text-muted-foreground">
+        <ImageOff className="size-4" />
+      </div>
+    );
+  }
+  return <img alt="" className="h-full w-full object-cover" src={preview} />;
 }
