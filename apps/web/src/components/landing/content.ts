@@ -5,6 +5,7 @@
 export const SITE_URL = "https://backstage.amajor.ai";
 export const SITE_NAME = "Backstage";
 export const GITHUB_URL = "https://github.com/amajorai/backstage";
+export const DOCS_URL = "https://docs-backstage.amajor.ai";
 export const X_HANDLE = "@amajor_ai";
 
 // The price and its launch discount live in ./price, which flips by date.

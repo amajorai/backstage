@@ -10,7 +10,10 @@
     "lint:links": "fumadocs-mdx && bun --preload ./scripts/mdx-preload.ts ./scripts/lint-links.ts",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "page-dates": "bun scripts/page-dates.ts",
+    "page-dates:check": "bun scripts/page-dates.ts --check",
+    "test": "bun test src"
   },
   "dependencies": {
     "@axiomhq/js": "^1.6.1",

@@ -6,7 +6,7 @@ import Link from "next/link";
 import "./chrome.css";
 import { Skeleton } from "@/components/skeleton";
 import { click as playClick } from "@/lib/sounds";
-import { GITHUB_URL } from "../content";
+import { DOCS_URL, GITHUB_URL } from "../content";
 import { BackstageMark } from "./icons";
 import type { HouseLights } from "./use-house-lights";
 
@@ -15,8 +15,6 @@ export type NavCta = { label: string } & (
   | { href: Route }
   | { onClick: () => void }
 );
-
-const DOCS_URL = "https://docs-backstage.amajor.ai";
 
 // Section links start with "/" so they work from every page of the site.
 const NAV_LINKS = [
