@@ -1,10 +1,4 @@
 {
   "title": "Use AI agents",
-  "pages": [
-    "overview",
-    "assistant",
-    "local-ai",
-    "permissions",
-    "mcp-bridge"
-  ]
+  "pages": ["overview", "assistant", "local-ai", "permissions", "mcp-bridge"]
 }
