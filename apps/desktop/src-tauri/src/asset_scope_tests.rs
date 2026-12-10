@@ -43,18 +43,50 @@ fn scope(app_data: &Path, data: &Path) -> Scope {
     Scope { allow: list("allow"), deny: list("deny") }
 }
 
-/// A scope entry as tauri pushes it: as given and, where it resolves, in
-/// its canonical form.
+/// A scope entry as tauri pushes it (`push_pattern` in tauri `scope/fs.rs`):
+/// as given, on Windows also without a `\\?\` prefix, and with its nearest
+/// existing folder in canonical form. The last one is what matches a served
+/// file, whose path is canonical (on Windows `\\?\C:\...` with long names).
 fn patterns(path: &Path) -> Vec<Pattern> {
     let path: PathBuf = path.components().collect();
     let mut forms = vec![path.clone()];
-    if let Ok(canonical) = std::fs::canonicalize(&path) {
+    #[cfg(windows)]
+    if let Some(std::path::Component::Prefix(prefix)) = path.components().next() {
+        if matches!(prefix.kind(), std::path::Prefix::VerbatimDisk(..)) {
+            if let Some(simplified) = path.to_str().and_then(|text| text.get(4..)) {
+                forms.push(PathBuf::from(simplified));
+            }
+        }
+    }
+    if let Some(canonical) = canonicalize_parent(path) {
         forms.push(canonical);
     }
     forms
         .iter()
         .map(|form| Pattern::new(&form.to_string_lossy()).expect("valid glob"))
         .collect()
+}
+
+/// Tauri's `canonicalize_parent`: the canonical form of the deepest part of
+/// `path` that exists, with the rest (such as `recordings/**`) put back on.
+fn canonicalize_parent(mut path: PathBuf) -> Option<PathBuf> {
+    let mut rest: Option<PathBuf> = None;
+    loop {
+        if let Ok(canonical) = path.canonicalize() {
+            return Some(match rest {
+                Some(rest) => canonical.join(rest),
+                None => canonical,
+            });
+        }
+        let mut last = PathBuf::from(path.iter().next_back()?);
+        if !path.pop() {
+            return None;
+        }
+        if let Some(rest) = &rest {
+            last.push(rest);
+        }
+        rest = Some(last);
+    }
 }
 
 fn served(scope: &Scope, path: &Path) -> bool {
