@@ -1,8 +1,0 @@
-{
-  "enabledMcpjsonServers": [
-    "context7",
-    "shadcn",
-    "better-auth",
-    "next-devtools"
-  ]
-}
