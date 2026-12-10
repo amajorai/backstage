@@ -146,7 +146,8 @@
           },
           "highlightColor": {
             "type": "string",
-            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "minLength": 4,
+            "maxLength": 9,
             "description": "Colour of the highlight, as #rrggbb."
           },
           "activeScale": {
@@ -178,12 +179,14 @@
           },
           "textColor": {
             "type": "string",
-            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "minLength": 4,
+            "maxLength": 9,
             "description": "Colour of the words, as #rrggbb."
           },
           "strokeColor": {
             "type": "string",
-            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "minLength": 4,
+            "maxLength": 9,
             "description": "Colour of the outline around the words, as #rrggbb."
           },
           "strokeWidth": {
@@ -200,7 +203,8 @@
           },
           "plateColor": {
             "type": "string",
-            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "minLength": 4,
+            "maxLength": 9,
             "description": "Colour of the box behind the line, as #rrggbb."
           },
           "plateOpacity": {
