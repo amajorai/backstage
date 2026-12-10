@@ -5,7 +5,8 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
 import { drawWatermark } from "@/lib/watermark";
-import { cueAt, projectCaptionCues } from "@/studio/ai/captions";
+import { captionFrameAt, projectCaptionCues } from "@/studio/ai/captions";
+import { loadCaptionFont } from "@/studio/lib/caption-fonts";
 import { type FrameSources, layoutFrame } from "@/studio/lib/compositor";
 import { createCursorSampler } from "@/studio/lib/cursor";
 import { resolveMedia } from "@/studio/lib/editing/media";
@@ -241,6 +242,10 @@ export const exportProject = async (
   const captions = edit.captions?.enabled
     ? projectCaptionCues(project, edit)
     : [];
+  if (captions.length > 0) {
+    // A face still loading would burn in the fallback font.
+    await loadCaptionFont(edit.captions);
+  }
 
   const media = await loadMedia(project, projectDir, signal);
   let sink: FrameSink | null = null;
@@ -283,7 +288,7 @@ export const exportProject = async (
         frame,
         await readBaseSources(media, sources, frame.recordingMs),
         (picture) => decoded.get(picture.key) ?? null,
-        cueAt(captions, outputMs)?.text ?? null
+        captionFrameAt(captions, outputMs)
       );
       if (request.watermark) {
         drawWatermark(context);

@@ -3,10 +3,16 @@
 // merge (`collab/normalize.ts`), so a shared session and solo editing always
 // agree on what a valid setting is.
 
+import { readHexColor, readOneOf } from "@/lib/presets/sanitize-fields";
 import { sanitizeWordFixes } from "@/studio/ai/word-edits";
 import { clamp } from "@/studio/lib/math";
 import {
+  CAPTION_LIMITS,
+  type CaptionEntrance,
+  type CaptionFont,
+  type CaptionHighlight,
   type CaptionPosition,
+  type CaptionReveal,
   type CaptionSettings,
   DEFAULT_CAPTION_SETTINGS,
   MAX_CAPTION_SIZE,
@@ -15,20 +21,66 @@ import {
   MIN_CAPTION_WORDS,
 } from "@/studio/types";
 
-const CAPTION_POSITIONS: readonly CaptionPosition[] = [
+export const CAPTION_POSITIONS: readonly CaptionPosition[] = [
   "bottom",
   "middle",
   "top",
+];
+export const CAPTION_REVEALS: readonly CaptionReveal[] = [
+  "line",
+  "word",
+  "build",
+];
+export const CAPTION_HIGHLIGHTS: readonly CaptionHighlight[] = [
+  "none",
+  "color",
+  "spoken",
+  "box",
+];
+export const CAPTION_ENTRANCES: readonly CaptionEntrance[] = [
+  "none",
+  "pop",
+  "fade",
+  "rise",
+  "bounce",
+];
+export const CAPTION_FONTS: readonly CaptionFont[] = [
+  "system",
+  "inter",
+  "montserrat",
+  "nunito",
+  "playfair",
+  "bebas",
+  "anton",
+  "mono",
 ];
 
 const finiteOr = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
+type LimitedKey = keyof typeof CAPTION_LIMITS;
+
+const limited = (
+  settings: Partial<CaptionSettings>,
+  key: LimitedKey
+): number => {
+  const { min, max } = CAPTION_LIMITS[key];
+  return clamp(finiteOr(settings[key], DEFAULT_CAPTION_SETTINGS[key]), min, max);
+};
+
+/** A `#rgb` colour written out as `#rrggbb`; other valid colours as they are. */
+const readColor = (value: unknown, fallback: string): string => {
+  const color = readHexColor(value, fallback).toLowerCase();
+  return color.length === 4
+    ? `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`
+    : color;
+};
+
 /**
- * Caption settings inside their limits: size and words per line clamped
- * (words rounded to a whole number), a missing or damaged field set to its
- * default, and word fixes reduced to the valid ones (absent when none).
- * Keys this version does not know are kept. Idempotent.
+ * Caption settings inside their limits: numbers clamped (words per line and
+ * weight rounded), a missing or damaged field set to its default, and word
+ * fixes reduced to the valid ones (absent when none). Keys this version does
+ * not know are kept. Idempotent.
  */
 export const sanitizeCaptionSettings = (
   value: Partial<CaptionSettings> | undefined
@@ -43,9 +95,7 @@ export const sanitizeCaptionSettings = (
       typeof settings.enabled === "boolean"
         ? settings.enabled
         : defaults.enabled,
-    position: CAPTION_POSITIONS.includes(settings.position as CaptionPosition)
-      ? (settings.position as CaptionPosition)
-      : defaults.position,
+    position: readOneOf(settings.position, CAPTION_POSITIONS, defaults.position),
     size: clamp(
       finiteOr(settings.size, defaults.size),
       MIN_CAPTION_SIZE,
@@ -58,5 +108,28 @@ export const sanitizeCaptionSettings = (
         MAX_CAPTION_WORDS
       )
     ),
+    reveal: readOneOf(settings.reveal, CAPTION_REVEALS, defaults.reveal),
+    entrance: readOneOf(settings.entrance, CAPTION_ENTRANCES, defaults.entrance),
+    entranceMs: Math.round(limited(settings, "entranceMs")),
+    highlight: readOneOf(
+      settings.highlight,
+      CAPTION_HIGHLIGHTS,
+      defaults.highlight
+    ),
+    activeScale: limited(settings, "activeScale"),
+    upcomingOpacity: limited(settings, "upcomingOpacity"),
+    font: readOneOf(settings.font, CAPTION_FONTS, defaults.font),
+    weight: Math.round(limited(settings, "weight") / 100) * 100,
+    uppercase:
+      typeof settings.uppercase === "boolean"
+        ? settings.uppercase
+        : defaults.uppercase,
+    textColor: readColor(settings.textColor, defaults.textColor),
+    highlightColor: readColor(settings.highlightColor, defaults.highlightColor),
+    strokeColor: readColor(settings.strokeColor, defaults.strokeColor),
+    strokeWidth: limited(settings, "strokeWidth"),
+    shadow: limited(settings, "shadow"),
+    plateColor: readColor(settings.plateColor, defaults.plateColor),
+    plateOpacity: limited(settings, "plateOpacity"),
   };
 };

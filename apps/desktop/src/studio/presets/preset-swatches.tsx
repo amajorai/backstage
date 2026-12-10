@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { CSSProperties, ReactNode } from "react";
+import { CaptionStylePreview } from "@/studio/components/caption-style-preview";
 import type { CaptionStyle } from "@/studio/presets/caption-style";
 import type { LayoutLook } from "@/studio/presets/layout-look";
 import {
@@ -69,31 +70,26 @@ export const LayoutSwatch = ({ look }: { look: LayoutLook }) => {
   );
 };
 
-const CAPTION_ALIGN: Record<CaptionStyle["position"], string> = {
-  top: "flex-start",
-  middle: "center",
-  bottom: "flex-end",
-};
+/** Sample words for a caption style swatch: short enough for two lines. */
+const SWATCH_WORDS = ["It", "just", "pops"] as const;
+/**
+ * Drawn as a slightly bigger pretend video shown at the swatch's size, so the
+ * smallest caption font still leaves room for the words.
+ */
+const SWATCH_DRAW_SCALE = 1.25;
 
-/** A video frame with a caption plate placed and sized like the style's. */
-export const CaptionStyleSwatch = ({ style }: { style: CaptionStyle }) => {
-  // Size is a fraction of the video's short side, as in the compositor: the
-  // plate's height follows it, its width follows the words per line.
-  const plateHeight = Math.max(4, Math.round(style.size * SWATCH_HEIGHT * 1.8));
-  const plateWidth = Math.min(46, 12 + style.maxWordsPerLine * 4);
-  return (
-    <Slot>
-      <span
-        className="flex h-full w-full flex-col items-center rounded-[3px] border border-foreground/10 bg-[linear-gradient(160deg,#f4f4f5_0%,#a1a1aa_100%)] px-1 py-1.5"
-        style={{ justifyContent: CAPTION_ALIGN[style.position] }}
-      >
-        <span
-          className="flex items-center justify-center rounded-[2px] bg-black/65 px-[3px]"
-          style={{ width: plateWidth, height: plateHeight }}
-        >
-          <span className="block h-[42%] w-full rounded-[1px] bg-white" />
-        </span>
-      </span>
-    </Slot>
-  );
-};
+/** The caption style itself, drawn on sample words; it plays on hover. */
+export const CaptionStyleSwatch = ({ style }: { style: CaptionStyle }) => (
+  <Slot>
+    <CaptionStylePreview
+      className="rounded-[3px] border border-foreground/10"
+      cssHeight={SWATCH_HEIGHT}
+      cssWidth={SWATCH_WIDTH}
+      height={Math.round(SWATCH_HEIGHT * SWATCH_DRAW_SCALE)}
+      hoverRoot="row"
+      look={style}
+      width={Math.round(SWATCH_WIDTH * SWATCH_DRAW_SCALE)}
+      words={SWATCH_WORDS}
+    />
+  </Slot>
+);

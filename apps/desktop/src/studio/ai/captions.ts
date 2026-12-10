@@ -8,6 +8,7 @@ import { speechTrackOf } from "@/studio/ai/audio-source";
 import { transcriptFor } from "@/studio/ai/transcript";
 import { correctedWords } from "@/studio/ai/word-edits";
 import { footageIndex, wordOutputSpans } from "@/studio/ai/word-timing";
+import type { CaptionFrame } from "@/studio/lib/caption-layout";
 import { clamp } from "@/studio/lib/math";
 import { outputDuration } from "@/studio/lib/timeline";
 import {
@@ -20,11 +21,20 @@ import {
   type VideoEdit,
 } from "@/studio/types";
 
+/** One word of a caption line, in output time (ms). */
+export interface CaptionWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
 export interface CaptionCue {
   text: string;
   /** Output time (ms). */
   start: number;
   end: number;
+  /** The words of the line, in order, for word by word animation. */
+  words: CaptionWord[];
 }
 
 /** A pause at least this long between words starts a new line (ms). */
@@ -39,11 +49,7 @@ export const MIN_CAPTION_MS = 500;
 
 const SENTENCE_END = /[.!?]["')\]]*$/;
 
-interface TimedWord {
-  text: string;
-  start: number;
-  end: number;
-}
+type TimedWord = CaptionWord;
 
 /**
  * Caption lines. A line ends after `maxWordsPerLine` words, at a pause of
@@ -93,6 +99,7 @@ export const buildCaptionCues = (
     text: group.map((word) => word.text).join(" "),
     start: group[0].start,
     end: (group.at(-1) as TimedWord).end,
+    words: group,
   }));
   // The last line holds until the video ends, not past it.
   const videoEnd = outputDuration(clips);
@@ -128,6 +135,15 @@ export const cueAt = (
     }
   }
   return null;
+};
+
+/** The caption line showing at an output time and that time, or null. */
+export const captionFrameAt = (
+  cues: readonly CaptionCue[],
+  outputMs: number
+): CaptionFrame | null => {
+  const cue = cueAt(cues, outputMs);
+  return cue ? { cue, timeMs: outputMs } : null;
 };
 
 /**

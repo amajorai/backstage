@@ -102,11 +102,39 @@ export const MAX_CAPTION_SIZE = 0.12;
 export const MIN_CAPTION_WORDS = 1;
 export const MAX_CAPTION_WORDS = 12;
 
+/** Limits of the caption look, used by the sanitizer and the sliders. */
+export const CAPTION_LIMITS = {
+  entranceMs: { min: 60, max: 800 },
+  activeScale: { min: 1, max: 1.5 },
+  upcomingOpacity: { min: 0, max: 1 },
+  weight: { min: 100, max: 900 },
+  strokeWidth: { min: 0, max: 0.2 },
+  shadow: { min: 0, max: 1 },
+  plateOpacity: { min: 0, max: 1 },
+} as const;
+
+/** The look captions had before styles existed: a dark plate, white bold text. */
 export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = {
   enabled: false,
   position: "bottom",
   size: 0.05,
   maxWordsPerLine: 6,
+  reveal: "line",
+  entrance: "none",
+  entranceMs: 220,
+  highlight: "none",
+  activeScale: 1,
+  upcomingOpacity: 1,
+  font: "system",
+  weight: 700,
+  uppercase: false,
+  textColor: "#ffffff",
+  highlightColor: "#facc15",
+  strokeColor: "#000000",
+  strokeWidth: 0,
+  shadow: 0,
+  plateColor: "#000000",
+  plateOpacity: 0.62,
 };
 
 export const DEFAULT_TRANSFORM: ClipTransform = {

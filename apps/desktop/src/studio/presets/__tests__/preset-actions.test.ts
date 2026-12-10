@@ -13,7 +13,13 @@ const { useCaptionStylePresetsStore, useLayoutPresetsStore } = await import(
 const { createVideoEditorStore } = await import(
   "@/studio/stores/video-editor-store"
 );
-const { createDefaultEdit } = await import("@/studio/types");
+const { createDefaultEdit, DEFAULT_CAPTION_SETTINGS } = await import(
+  "@/studio/types"
+);
+const { pickCaptionStyle } = await import("@/studio/presets/caption-style");
+const { animatedCaptionStylePresets } = await import(
+  "@/studio/presets/built-in-presets"
+);
 
 type RecordingProject = import("@/studio/types").RecordingProject;
 type VideoEdit = import("@/studio/types").VideoEdit;
@@ -107,7 +113,9 @@ beforeEach(async () => {
 describe("layout presets", () => {
   test("a first run lists the built-in layouts and caption styles", () => {
     expect(useLayoutPresetsStore.getState().presets.length).toBe(4);
-    expect(useCaptionStylePresetsStore.getState().presets.length).toBe(3);
+    expect(useCaptionStylePresetsStore.getState().presets.length).toBe(
+      3 + animatedCaptionStylePresets().length
+    );
   });
 
   test("save copies the image, and the preset survives a restart", async () => {
@@ -269,11 +277,9 @@ describe("caption style presets", () => {
       styledEditor(),
       "Top big"
     );
-    expect(saved.value).toEqual({
-      position: "top",
-      size: 0.08,
-      maxWordsPerLine: 6,
-    });
+    expect(saved.value).toEqual(
+      pickCaptionStyle({ ...DEFAULT_CAPTION_SETTINGS, position: "top", size: 0.08 })
+    );
     await restart();
     const preset = useCaptionStylePresetsStore
       .getState()
@@ -316,5 +322,37 @@ describe("caption style presets", () => {
         .getState()
         .presets.some((p) => p.id === saved.id)
     ).toBe(false);
+  });
+});
+
+describe("caption styles saved before animated captions", () => {
+  test("version 1 lists keep their styles and gain the animated ones", async () => {
+    const mine = {
+      id: "mine",
+      name: "Mine",
+      createdAt: "2026-12-01T00:00:00Z",
+      updatedAt: "2026-12-01T00:00:00Z",
+      value: { position: "top", size: 0.06, maxWordsPerLine: 4 },
+    };
+    fake.storeFiles.set(
+      PRESETS_STORE_FILE,
+      new Map([["captionStyles", { schemaVersion: 1, presets: [mine] }]])
+    );
+    await restart();
+    const { presets, lock } = useCaptionStylePresetsStore.getState();
+    expect(lock).toBeNull();
+    expect(presets.map((preset) => preset.id)).toEqual([
+      "mine",
+      ...animatedCaptionStylePresets().map((preset) => preset.id),
+    ]);
+    // The old style reads the classic look for everything it did not store.
+    expect(presets[0].value).toEqual(
+      pickCaptionStyle({
+        ...DEFAULT_CAPTION_SETTINGS,
+        position: "top",
+        size: 0.06,
+        maxWordsPerLine: 4,
+      })
+    );
   });
 });
