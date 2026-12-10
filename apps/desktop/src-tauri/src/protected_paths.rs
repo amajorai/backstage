@@ -59,6 +59,13 @@ pub(crate) const HOME_STARTUP_AND_LOGIN_PATHS: &[&str] = &[
     ".pypirc",
     ".yarnrc",
     ".yarnrc.yml",
+    // Files and folders whose code other programs load: editor extensions,
+    // the vim start file, and the programs installed for this user on
+    // Windows.
+    ".vscode/extensions",
+    ".cursor/extensions",
+    ".vimrc",
+    "AppData/Local/Programs",
 ];
 
 /// The Startup folder of all users, below `%ProgramData%`.

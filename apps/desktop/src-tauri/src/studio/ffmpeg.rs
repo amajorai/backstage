@@ -321,6 +321,36 @@ fn read_custom_path(app: &AppHandle) -> Option<PathBuf> {
     }
 }
 
+/// The SHA-256 the custom program had when the user picked it.
+fn read_custom_sha256(app: &AppHandle) -> Option<String> {
+    let value = private_settings::get(&app_data_dir(app).ok()?, private_settings::FFMPEG_SHA256_KEY)?;
+    value.as_str().map(str::to_string)
+}
+
+/// The SHA-256 of the file at `path`, as lower case hex.
+fn file_sha256(path: &Path) -> Result<String, String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|_| "the file cannot be read".to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1 << 16];
+    loop {
+        let read = file.read(&mut buffer).map_err(|_| "the file cannot be read".to_string())?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(to_hex(hasher.finalize().as_slice()))
+}
+
+/// `file_sha256` off the async runtime: ffmpeg is a large file.
+async fn file_sha256_blocking(path: &Path) -> Result<String, String> {
+    let path = path.to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || file_sha256(&path))
+        .await
+        .map_err(|_| "the file cannot be read".to_string())?
+}
+
 /// The managed ffprobe when it is in place. It got there only through the
 /// verified install below.
 fn managed_ffprobe(app: &AppHandle) -> Option<PathBuf> {
@@ -409,11 +439,13 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 /// Checks one candidate binary and runs `-version` on it unless the same file
-/// (path, size, modification time) already passed.
+/// (path, size, modification time) already passed. With `pinned_sha256`, a
+/// file whose SHA-256 differs is refused before it runs.
 async fn check_binary(
     state: &FfmpegState,
     path: &Path,
     source: BinarySource,
+    pinned_sha256: Option<&str>,
 ) -> Result<(PathBuf, String), String> {
     if !path.is_absolute() {
         return Err("its path is not absolute".to_string());
@@ -448,6 +480,11 @@ async fn check_binary(
             }
         }
     }
+    if let Some(pinned) = pinned_sha256 {
+        if !file_sha256_blocking(path).await?.eq_ignore_ascii_case(pinned) {
+            return Err("the file changed after it was chosen. Choose it again in Settings".to_string());
+        }
+    }
     let version = run_version(path).await?;
     if let Some(found) = parse_major_minor(&version) {
         if found < MIN_VERSION {
@@ -468,12 +505,19 @@ async fn check_binary(
 }
 
 /// `check_binary` for the custom path, which may not be inside the app's
-/// own folders: the window can write files there.
-async fn check_custom(app: &AppHandle, state: &FfmpegState, path: &Path) -> Result<(PathBuf, String), String> {
+/// own folders: the window can write files there. A folder the user picked
+/// for the window can hold it too, so after the pick it runs only while its
+/// SHA-256 is the one saved then.
+async fn check_custom(
+    app: &AppHandle,
+    state: &FfmpegState,
+    path: &Path,
+    pinned_sha256: Option<&str>,
+) -> Result<(PathBuf, String), String> {
     if super::app_folders::is_inside_app_folders(app, path) {
         return Err("it is inside Backstage's own folders".to_string());
     }
-    check_binary(state, path, BinarySource::Custom).await
+    check_binary(state, path, BinarySource::Custom, pinned_sha256).await
 }
 
 /// The binary to use, and a note for the user when the custom path was set
@@ -481,7 +525,11 @@ async fn check_custom(app: &AppHandle, state: &FfmpegState, path: &Path) -> Resu
 async fn resolve(app: &AppHandle, state: &FfmpegState) -> (Option<ReadyBinary>, Option<String>) {
     let mut message: Option<String> = None;
     if let Some(custom) = read_custom_path(app) {
-        match check_custom(app, state, &custom).await {
+        let checked = match read_custom_sha256(app) {
+            Some(pinned) => check_custom(app, state, &custom, Some(&pinned)).await,
+            None => Err("its fingerprint was not saved. Choose it again in Settings".to_string()),
+        };
+        match checked {
             Ok((path, version)) => {
                 return (
                     Some(ReadyBinary {
@@ -505,7 +553,7 @@ async fn resolve(app: &AppHandle, state: &FfmpegState) -> (Option<ReadyBinary>, 
         let managed = dir.join(FFMPEG_NAME);
         // The managed install is complete only when ffprobe is there too.
         if managed.is_file() && managed_ffprobe(app).is_some() {
-            match check_binary(state, &managed, BinarySource::Managed).await {
+            match check_binary(state, &managed, BinarySource::Managed, None).await {
                 Ok((path, version)) => {
                     return (
                         Some(ReadyBinary {
@@ -669,12 +717,17 @@ pub async fn studio_ffmpeg_choose_custom(
     let ffmpeg = &state.ffmpeg;
     // The file is checked and run once BEFORE the setting is written, so a
     // path that is not ffmpeg never reaches the settings.
-    check_custom(&app, ffmpeg, &candidate).await.map_err(|reason| {
+    // The hash is taken first, so the file that is checked and run is the
+    // one whose fingerprint is saved, or the next check refuses it.
+    let unusable = |reason: String| {
         StudioError::new(format!("\"{}\" cannot be used as ffmpeg: {reason}.", candidate.display()))
-    })?;
+    };
+    let sha256 = file_sha256_blocking(&candidate).await.map_err(unusable)?;
+    check_custom(&app, ffmpeg, &candidate, Some(&sha256)).await.map_err(unusable)?;
     let text = candidate.to_string_lossy().into_owned();
     private_settings::update(&app_data_dir(&app)?, |values| {
         values.insert(private_settings::FFMPEG_PATH_KEY.to_string(), serde_json::Value::String(text));
+        values.insert(private_settings::FFMPEG_SHA256_KEY.to_string(), serde_json::Value::String(sha256));
     })
     .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))?;
     Ok(Some(current_status(&app, ffmpeg).await))

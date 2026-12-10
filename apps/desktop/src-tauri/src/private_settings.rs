@@ -29,7 +29,10 @@ const TEMP_NAME: &str = "settings.json.tmp";
 pub(crate) const CAPTURE_KEY: &str = "capture";
 /// The ffmpeg program the user picked, an absolute path.
 pub(crate) const FFMPEG_PATH_KEY: &str = "studio_ffmpeg_path";
-/// Set once the two keys above were moved out of `settings.json`.
+/// The SHA-256 of that program when the user picked it. A file that no
+/// longer matches is not run.
+pub(crate) const FFMPEG_SHA256_KEY: &str = "studio_ffmpeg_sha256";
+/// Set once the capture settings were moved out of `settings.json`.
 pub(crate) const MIGRATED_KEY: &str = "sharedSettingsMigrated";
 
 /// One writer at a time, so two changes cannot drop each other.

@@ -270,6 +270,73 @@ fn a_picked_home_folder_never_lets_the_page_write_login_items_or_shell_files() {
 }
 
 #[test]
+fn a_picked_home_folder_never_moves_a_folder_that_holds_a_protected_one() {
+    let folders = Folders::new();
+    let home = &folders.home;
+    let legacy = folders.data.join("pub.youtube.desktop");
+    std::fs::create_dir_all(legacy.join("secure_storage")).expect("old app folder");
+    std::fs::create_dir_all(folders.app_data.join("private")).expect("private folder");
+    let mut window = Window::new(&folders);
+    window.picked.extend(picked_folder(home, true));
+
+    // `fs:rename` checks only the two ends of a move, so each folder above a
+    // protected one is itself denied, in any letter case.
+    for path in [
+        folders.app_data.clone(),
+        legacy.clone(),
+        folders.data.clone(),
+        home.join("AppData"),
+        home_path(home, "APPDATA/ROAMING/PUB.YOUTUBE.DESKTOP"),
+        home.join(".config"),
+        home_path(home, "Library/Application Support"),
+        home_path(home, "AppData/Roaming/Microsoft"),
+    ] {
+        assert!(window.forbids("rename", &path), "rename {}", path.display());
+        assert!(!window.allows("rename", &path), "rename {}", path.display());
+    }
+    // The home folder, what else is in those folders, and `Documents` (above
+    // the PowerShell profiles, denied under any parent) stay usable.
+    assert!(!window.forbids("read-dir", home));
+    assert!(window.allows("rename", &home.join("Documents")));
+    assert!(window.allows("rename", &folders.data.join("SomeApp")));
+    // A pick opens dot folders on Windows only, so this checks the deny.
+    assert!(!window.forbids("write-file", &home.join(".config").join("other.toml")));
+}
+
+#[test]
+fn a_picked_home_folder_never_opens_the_programs_and_models_rust_runs() {
+    let folders = Folders::new();
+    let app = |tail: &str| home_path(&folders.app_data, tail);
+    let mut window = Window::new(&folders);
+    window.picked.extend(picked_folder(&folders.home, true));
+
+    for path in [
+        app("bin/ffmpeg/7.1/ffmpeg.exe"),
+        app("BIN/FFMPEG/7.1/ffprobe.exe"),
+        app("upscaler/realesrgan-ncnn-vulkan.exe"),
+        app("models/rmbg/model.onnx"),
+        app("models/embeddings/tokenizer.json"),
+        app("bin"),
+    ] {
+        for command in ["write-file", "rename", "remove", "mkdir"] {
+            assert!(!window.allows(command, &path), "{command} {}", path.display());
+        }
+    }
+}
+
+#[test]
+fn a_picked_home_folder_never_opens_windows_credentials_chat_logins_or_histories() {
+    assert_closed_after_home_pick(&[
+        "AppData/Roaming/Microsoft/Protect/S-1-5-21/key",
+        "AppData/Local/Microsoft/Credentials/ABC",
+        "AppData/Roaming/discord/Local Storage/leveldb/000.ldb",
+        ".config/Slack/Cookies",
+        ".bash_history",
+        ".zsh_history",
+    ]);
+}
+
+#[test]
 fn app_folders_and_a_picked_export_folder_stay_usable() {
     let folders = Folders::new();
     let app = |tail: &str| home_path(&folders.app_data, tail);

@@ -98,6 +98,30 @@ pub(crate) const HOME_SECRET_DIRS: &[&str] = &[
     "Library/Application Support/JetBrains",
     ".config/JetBrains",
     ".local/share/JetBrains",
+    // Windows keeps the keys that unlock saved passwords (DPAPI) and the
+    // Credential Manager files here.
+    "AppData/Roaming/Microsoft/Protect",
+    "AppData/Roaming/Microsoft/Credentials",
+    "AppData/Local/Microsoft/Credentials",
+    "AppData/Roaming/Microsoft/Vault",
+    "AppData/Local/Microsoft/Vault",
+    // Chat apps keep their login tokens in these.
+    "AppData/Roaming/discord",
+    "AppData/Roaming/Slack",
+    "AppData/Roaming/Telegram Desktop",
+    ".config/discord",
+    ".config/Slack",
+    ".local/share/TelegramDesktop",
+    "Library/Application Support/discord",
+    "Library/Application Support/Slack",
+    "Library/Application Support/Telegram Desktop",
+    // Shell and tool histories, which often hold typed tokens.
+    ".bash_history",
+    ".zsh_history",
+    ".python_history",
+    ".node_repl_history",
+    ".psql_history",
+    ".mysql_history",
 ];
 /// Folder names denied at any depth below the home folder: the profile
 /// folder of Chromium browsers on Windows (`AppData/Local/<vendor>/<browser>/User Data`),
@@ -111,13 +135,20 @@ pub(crate) fn legacy_data_dir(app_data_dir: &Path) -> Option<PathBuf> {
     app_data_dir.parent().map(|data_dir| data_dir.join(LEGACY_APP_DIR))
 }
 
+/// Folders in the app data folder that hold programs and models Rust runs
+/// or loads: the managed ffmpeg (`bin/ffmpeg/<version>`), the upscaler and
+/// the background removal and embedding models. The window never uses them.
+pub(crate) const RUST_ONLY_DIRS: &[&str] = &["bin", "upscaler", "models"];
+
 /// Every folder the window must never read or write, with what is in it:
-/// the secure storage folders and the settings only Rust reads.
+/// the secure storage folders, the settings only Rust reads, and the
+/// programs and models Rust runs.
 pub(crate) fn protected_dirs(app_data_dir: &Path) -> Vec<PathBuf> {
     let mut dirs = vec![
         app_data_dir.join(SECURE_STORAGE_DIR),
         app_data_dir.join(crate::private_settings::PRIVATE_DIR),
     ];
+    dirs.extend(RUST_ONLY_DIRS.iter().map(|dir| app_data_dir.join(dir)));
     if let Some(legacy) = legacy_data_dir(app_data_dir) {
         dirs.push(legacy.join(SECURE_STORAGE_DIR));
     }
@@ -152,10 +183,57 @@ pub(crate) fn window_deny_patterns(home: &Path, app_data_dir: &Path) -> Vec<Stri
     push_unique(&mut patterns, home_secret_patterns(home));
     push_unique(&mut patterns, crate::protected_paths::startup_patterns(home));
     let machine_startup = crate::protected_paths::machine_startup_dir();
+    let mut targets = protected_dirs(app_data_dir);
+    targets.extend(
+        HOME_SECRET_DIRS
+            .iter()
+            .chain(crate::protected_paths::HOME_STARTUP_AND_LOGIN_PATHS)
+            .filter(|tail| !below_any_depth_dir(tail))
+            .map(|tail| crate::protected_paths::home_path(home, tail)),
+    );
+    targets.extend(machine_startup.clone());
+    push_unique(&mut patterns, parent_patterns(home, &targets));
     let mut drives = vec![home, app_data_dir];
     drives.extend(machine_startup.as_deref());
     push_unique(&mut patterns, crate::windows_aliases::windows_alias_names(&drives));
     patterns
+}
+
+/// Exact, case blind patterns for every folder above each of `targets`, up
+/// to the home folder or the root of the drive, neither included. `fs:rename`
+/// checks only the two ends of a move, so without these the window could
+/// move a folder that holds a protected one (the app data folder, the old
+/// app's folder, `AppData/Roaming`), read or plant files below it under the
+/// new name, and move it back. Only the folders themselves are denied; what
+/// else is in them stays reachable through a folder the user picked. A move
+/// to a name with a trailing dot or space is denied by `windows_aliases`.
+pub(crate) fn parent_patterns(home: &Path, targets: &[PathBuf]) -> Vec<String> {
+    let mut parents: Vec<&Path> = Vec::new();
+    for target in targets {
+        let mut folder = target.parent();
+        while let Some(dir) = folder {
+            if home.starts_with(dir) || dir.parent().is_none() {
+                break;
+            }
+            if !parents.contains(&dir) {
+                parents.push(dir);
+            }
+            folder = dir.parent();
+        }
+    }
+    let mut patterns = Vec::new();
+    for dir in parents {
+        push_unique(&mut patterns, blind_forms(dir));
+    }
+    patterns
+}
+
+/// Whether `tail` (`/` separated, below the home folder) passes through an
+/// `ANY_DEPTH_DIRS` folder. Such a folder is denied under any name of its
+/// parents, so moving a parent exposes nothing, and its parents (such as
+/// `Documents`) stay usable as picked folders.
+fn below_any_depth_dir(tail: &str) -> bool {
+    tail.split('/').any(|part| ANY_DEPTH_DIRS.iter().any(|name| name.eq_ignore_ascii_case(part)))
 }
 
 /// Glob patterns that match `dir` and everything in it, in any letter case,
