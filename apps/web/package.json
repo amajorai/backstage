@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "bun run --bun --cwd ../desktop demo:build && next build",
     "start": "next start",
-    "check-types": "next typegen && tsc --noEmit"
+    "check-types": "next typegen && tsc --noEmit",
+    "page-dates": "bun scripts/page-dates.ts",
+    "page-dates:check": "bun scripts/page-dates.ts --check",
+    "test": "bun test src"
   },
   "dependencies": {
     "@axiomhq/js": "^1.6.1",
