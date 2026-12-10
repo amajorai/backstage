@@ -1,3 +1,5 @@
+// First: stops zod probing for eval, which the CSP blocks.
+import "./lib/zod-no-eval";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";

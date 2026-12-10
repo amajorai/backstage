@@ -67,6 +67,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { BackstageMark } from "@/components/backstage-mark";
+import { ExperimentalPill } from "@/components/shared/experimental-pill";
 import {
   getCurrentSeason,
   SEASONS,
@@ -492,7 +493,7 @@ export function TabBar({
     }
   };
 
-  // Keyboard shortcuts — use refs so the handler is registered once
+  // Keyboard shortcuts. They use refs so the handler is registered once
   useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.ctrlKey) {
@@ -629,7 +630,7 @@ export function TabBar({
     }
     // React portals (Radix dropdowns, dialogs) bubble through the React tree
     // but their DOM nodes live outside this bar element. If the actual DOM target
-    // is not inside the bar, it came from a portal — don't start dragging.
+    // is not inside the bar, it came from a portal, so don't start dragging.
     if (!e.currentTarget.contains(e.target as Node)) {
       return;
     }
@@ -883,7 +884,7 @@ export function TabBar({
             {segments.map(segment)}
           </div>
 
-          {/* New-tab button — opens any page as its own tab */}
+          {/* New-tab button: opens any page as its own tab */}
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Open a new tab"
@@ -931,6 +932,7 @@ export function TabBar({
                 >
                   {PAGE_ICONS[p]}
                   {PAGE_LABELS[p]}
+                  <ExperimentalPill className="ml-auto" page={p} />
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

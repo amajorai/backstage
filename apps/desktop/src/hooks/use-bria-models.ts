@@ -16,7 +16,6 @@ import {
   briaDownloadPercent,
 } from "@/lib/bria-models";
 import { messageOf } from "@/lib/error-message";
-import { getHfToken } from "@/lib/hf-store";
 
 export interface BriaModelState {
   /** Null until the status was read, and on builds without BRIA. */
@@ -68,10 +67,9 @@ const useBriaModel = (model: BriaModel, available: boolean): BriaModelState => {
     setProgress(null);
     setError(null);
     try {
-      // RMBG-2.0 is gated on Hugging Face: Rust sends the saved token.
-      const args =
-        model === "v2" ? { hfToken: (await getHfToken()) ?? undefined } : {};
-      await invoke(commands.download, args);
+      // RMBG-2.0 is gated on Hugging Face: Rust reads the saved token itself
+      // (`hf/token.rs`), so the window never holds it.
+      await invoke(commands.download);
       await loadStatus();
       return null;
     } catch (cause) {
@@ -82,7 +80,7 @@ const useBriaModel = (model: BriaModel, available: boolean): BriaModelState => {
       setDownloading(false);
       setProgress(null);
     }
-  }, [commands, loadStatus, model]);
+  }, [commands, loadStatus]);
 
   return {
     status,

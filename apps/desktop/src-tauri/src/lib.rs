@@ -11,13 +11,20 @@ pub mod acp;
 pub mod embeddings;
 pub mod http_bridge;
 mod http_auth;
+mod plugin_guard;
+mod protected_paths;
 mod secret_folders;
 mod secure_entry;
 pub mod secure_storage;
 mod secure_storage_status;
 mod storage_key;
 mod data_migration;
+mod image_header;
+mod private_settings;
+mod windows_aliases;
+pub mod hf;
 pub mod security;
+mod telemetry;
 pub mod studio;
 mod system_fonts;
 pub mod tools;
@@ -34,6 +41,10 @@ mod window_icon;
 pub mod youtube_oauth;
 #[cfg(test)]
 mod asset_scope_tests;
+#[cfg(test)]
+mod fs_scope_tests;
+#[cfg(test)]
+mod csp_tests;
 
 #[tauri::command]
 async fn migrate_app_data(app: tauri::AppHandle) -> Result<bool, String> {
@@ -92,6 +103,11 @@ pub fn run() {
     // endpoint depend on how this copy was installed.
     update_install::exit_if_user_quit(&context);
     update_install::configure(&mut context);
+    // The asset protocol scope is built from the config, so the case blind
+    // deny of the home folder's secrets goes in before the build.
+    protected_paths::deny_asset_access(&mut context.config_mut().app.security.asset_protocol.scope);
+    // Before any database opens, so SQL from the page cannot ATTACH a file.
+    plugin_guard::block_attached_databases().expect("SQLite attach limit");
     // WebDriver (E2E) and webview debugging pass switches in an environment
     // variable that WebView2 skips for apps with switches of their own. Debug
     // builds only (E2E builds with --debug): a released build never takes
@@ -106,8 +122,8 @@ pub fn run() {
         .plugin(tauri_plugin_decorum::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_sql::Builder::new().build())
-        .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(plugin_guard::guard(tauri_plugin_sql::Builder::new().build(), plugin_guard::sql_check))
+        .plugin(plugin_guard::guard(tauri_plugin_store::Builder::default().build(), plugin_guard::store_check))
         .plugin(tauri_plugin_opener::init())
         .plugin(update_install::updater_plugin())
         .plugin(tauri_plugin_process::init())
@@ -164,6 +180,9 @@ pub fn run() {
             // Never a panic: without a key store the app starts with secure
             // storage off and tells the user (`secure_storage_status`).
             secure_storage_status::start(&app_name, &app_data_dir);
+            // Moves the capture settings and the ffmpeg program out of the
+            // store the page can write, once, before anything reads them.
+            studio::settings_migration::run(app.handle(), &app_data_dir);
 
             // Initialize Embedding DB (sqlite-vec)
             let embedding_conn = embeddings::init_embedding_db(&app_data_dir)
@@ -197,6 +216,9 @@ pub fn run() {
             // AI provider requests in flight (`provider_http_*`).
             app.manage(provider_http::ProviderHttpState::new());
 
+            // Hugging Face model downloads and reads (`hf_*`).
+            app.manage(hf::HfState::default());
+
             // Studio (recording, media tools, export): one state for all
             // `studio_*` commands. Nothing runs until a command asks for it.
             app.manage(studio::StudioState::new());
@@ -228,6 +250,20 @@ pub fn run() {
             provider_http::custom_endpoint::provider_http_custom_endpoint,
             provider_http::custom_endpoint::provider_http_allow_custom_endpoint,
             provider_http::custom_endpoint::provider_http_forget_custom_endpoint,
+            hf::hf_download,
+            hf::hf_cancel,
+            hf::hf_cached,
+            hf::hf_read,
+            hf::hf_cache_delete,
+            hf::hf_stream_open,
+            hf::hf_stream_read,
+            hf::token::hf_token_status,
+            hf::token::hf_token_save,
+            hf::token::hf_token_remove,
+            telemetry::telemetry_status,
+            telemetry::analytics_capture,
+            telemetry::log_ingest,
+            telemetry::telemetry_set_enabled,
             tools::agent_tools_set_domains,
             tools::agent_tools_list,
             tools::permissions::agent_permission_respond,
@@ -310,7 +346,7 @@ pub fn run() {
             background_removal::remove_background_bria_v2,
             studio::ffmpeg::studio_ffmpeg_status,
             studio::ffmpeg::studio_ffmpeg_install,
-            studio::ffmpeg::studio_ffmpeg_set_custom_path,
+            studio::ffmpeg::studio_ffmpeg_choose_custom,
             studio::capture::studio_capture_capabilities,
             studio::capture::studio_list_displays,
             studio::capture::studio_list_windows,
@@ -325,6 +361,7 @@ pub fn run() {
             studio::media::studio_finalize_webview_track,
             studio::media::studio_import_video,
             studio::media::studio_audio_peaks,
+            studio::background_image::studio_adopt_background_image,
             studio::chunks::studio_chunk_open,
             studio::chunks::studio_chunk_append,
             studio::chunks::studio_chunk_close,

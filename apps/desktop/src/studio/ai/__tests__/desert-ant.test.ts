@@ -216,4 +216,12 @@ describe("Desert Ant source rules", () => {
   test("no CDN address is in the file", () => {
     expect(code).not.toMatch(WEB_ADDRESS);
   });
+
+  test("Hugging Face requests are routed through Rust before the SDK loads", () => {
+    const route = code.indexOf("installHfFetchRoute(globalThis)");
+    expect(route).toBeGreaterThan(-1);
+    expect(route).toBeLessThan(
+      code.indexOf('await import("@desert-ant-labs/uhm")')
+    );
+  });
 });

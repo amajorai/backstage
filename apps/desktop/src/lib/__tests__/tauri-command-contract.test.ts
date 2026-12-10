@@ -196,7 +196,8 @@ describe("Tauri commands called by the window", () => {
       expect(rust).toContain(`"${model.progress}"`);
     }
     expect(commandParams("download_bria_model")).toEqual([]);
-    expect(commandParams("download_bria_v2_model")).toEqual(["hfToken"]);
+    // The Hugging Face token stays in Rust: the window never sends it.
+    expect(commandParams("download_bria_v2_model")).toEqual([]);
   });
 });
 

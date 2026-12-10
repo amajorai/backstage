@@ -172,14 +172,7 @@ jobs:
             echo "**All Commits**: https://github.com/${REPO}/commits/${VERSION}/"
             
             echo ""
-            echo "## Downloads"
-            echo ""
-            echo "| Platform | Download |"
-            echo "|----------|-----------|"
-            echo "| macOS (Apple Silicon) | \`.dmg\` (arm64) |"
-            echo "| macOS (Intel) | \`.dmg\` (x64) |"
-            echo "| Windows | \`.exe\` / \`.msi\` installer |"
-            echo "| Linux | \`.deb\` / \`.AppImage\` |"
+            bash .github/scripts/release-downloads.sh "$REPO" "$VERSION"
           } > "$RUNNER_TEMP/release-notes.md"
 
           if [ -n "$PREV_TAG" ]; then

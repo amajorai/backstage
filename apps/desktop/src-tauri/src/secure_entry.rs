@@ -14,6 +14,9 @@
 //! - Names under a reserved prefix (the YouTube sign-in, `yt_oauth_`) belong
 //!   to Rust too. Their values are stored as 2.0.9 wrote them, unsealed, so
 //!   the window is kept out by name and by the fs deny.
+//! - The Hugging Face token (`HF_TOKEN_ENTRY`) belongs to Rust from 2.0.11
+//!   on, under the name and unsealed form 2.0.10 wrote, so a saved token
+//!   keeps working. The window learns only whether one is saved (`hf::token`).
 
 use crate::secure_storage::get_secure_storage;
 
@@ -21,8 +24,16 @@ use crate::secure_storage::get_secure_storage;
 /// (`provider_http::custom_endpoint`).
 pub const CUSTOM_ENDPOINT_ENTRY: &str = "ai_custom_endpoint_origin";
 
+/// The user's Hugging Face access token, sent only by Rust and only to
+/// Hugging Face (`hf::token`).
+pub const HF_TOKEN_ENTRY: &str = "huggingface_token";
+
 /// Entries only Rust reads and writes.
 const RESERVED_ENTRIES: &[&str] = &[CUSTOM_ENDPOINT_ENTRY];
+
+/// Entries only Rust reads and writes whose values stay unsealed, as earlier
+/// releases wrote them from the window.
+const RESERVED_UNSEALED_ENTRIES: &[&str] = &[HF_TOKEN_ENTRY];
 
 /// Name prefixes of entries only Rust reads and writes. The YouTube sign-in
 /// (`youtube_oauth::vault`) keeps its tokens and OAuth client here; their
@@ -54,6 +65,7 @@ pub fn is_valid_name(name: &str) -> bool {
 fn is_reserved(name: &str) -> bool {
     RESERVED_ENTRIES
         .iter()
+        .chain(RESERVED_UNSEALED_ENTRIES)
         .any(|reserved| reserved.eq_ignore_ascii_case(name))
         || RESERVED_PREFIXES.iter().any(|prefix| {
             name.len() >= prefix.len()
@@ -125,7 +137,6 @@ mod tests {
         // Releases up to 1.5.3 and 2.0.x store exactly these.
         for name in [
             "gemini_api_key",
-            "huggingface_token",
             "youtube_api_key",
             "mcp_bridge_token",
             // The AI provider keys (`src/lib/ai-providers/keys.ts`).
@@ -136,6 +147,17 @@ mod tests {
             assert!(check_window_name(name).is_ok(), "{name}");
         }
         assert!(is_valid_name(CUSTOM_ENDPOINT_ENTRY));
+        assert!(is_valid_name(HF_TOKEN_ENTRY));
+    }
+
+    #[test]
+    fn the_window_cannot_name_the_hugging_face_token_in_any_letter_case() {
+        assert_eq!(HF_TOKEN_ENTRY, "huggingface_token");
+        for name in [HF_TOKEN_ENTRY, "HUGGINGFACE_TOKEN", "HuggingFace_Token"] {
+            assert!(check_window_name(name).is_err(), "{name}");
+        }
+        assert!(check_window_name("huggingface_token2").is_ok());
+        assert!(check_window_name("my_huggingface_token").is_ok());
     }
 
     /// The YouTube sign-in entries keep their old names (stored tokens keep

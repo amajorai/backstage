@@ -41,7 +41,7 @@ import {
 } from "@/lib/ai-providers/catalog";
 import { hasProviderKey, setProviderKey } from "@/lib/ai-providers/keys";
 import { FEEDBACK_URL } from "@/lib/feedback";
-import { getHfToken, setHfToken } from "@/lib/hf-store";
+import { hasHfToken, setHfToken } from "@/lib/hf-store";
 import { RELEASE_FEATURES } from "@/lib/release-features";
 import { isComposing } from "@/lib/shortcut-match";
 import * as sounds from "@/lib/sounds";
@@ -581,8 +581,8 @@ function BgRemovalStep() {
   const [hfTokenSaved, setHfTokenSaved] = useState(false);
 
   useEffect(() => {
-    getHfToken().then((t) => {
-      if (t) setHfTokenSaved(true);
+    hasHfToken().then((saved) => {
+      if (saved) setHfTokenSaved(true);
     });
   }, []);
 

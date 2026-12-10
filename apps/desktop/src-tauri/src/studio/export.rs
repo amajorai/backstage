@@ -40,7 +40,7 @@ use tokio::sync::{watch, Notify};
 use super::ffmpeg::{self, ffmpeg_command, ProgressParser, ReadyBinary, StderrTail, StdinMode};
 use super::file_manager::spawn_file_manager;
 use super::{
-    app_data_dir, body_bytes, header_value, lock, recordings_root, require_absolute_file, uuid_v4,
+    app_data_dir, body_bytes, header_value, lock, recordings_root, require_readable_file, uuid_v4,
     StudioError, StudioResult, StudioState,
 };
 
@@ -641,6 +641,10 @@ fn check_output_path(app: &AppHandle, text: &str, format: ExportFormat) -> Studi
             )));
         }
     }
+    if !picked_in_save_dialog(app, text, format) {
+        return Err(StudioError::new("Choose where to save the export in the save dialog."));
+    }
+    crate::protected_paths::refuse_denied_path(app, &path, "Backstage does not save exports in that folder.")?;
     let part = parent.join(format!("{name}.part"));
     // What is replaced must be a plain file: never a folder, never a link.
     for existing in [&path, &part] {
@@ -654,6 +658,33 @@ fn check_output_path(app: &AppHandle, text: &str, format: ExportFormat) -> Studi
         }
     }
     Ok((path, part))
+}
+
+/// Whether the user picked `text` in the save dialog this run. The dialog
+/// adds the exact file it returns to the fs plugin's runtime scope, which
+/// starts empty. The page appends the format's extension when the user typed
+/// a name without it (`withExtension`), so the name without that extension
+/// counts too.
+fn picked_in_save_dialog(app: &AppHandle, text: &str, format: ExportFormat) -> bool {
+    use tauri_plugin_fs::FsExt;
+    let Some(scope) = app.try_fs_scope() else {
+        return false;
+    };
+    save_dialog_names(text, format)
+        .into_iter()
+        .any(|candidate| scope.is_allowed(Path::new(candidate)))
+}
+
+/// The paths the save dialog may have returned for the output `text`: the
+/// text itself, and the text without the format's extension.
+fn save_dialog_names(text: &str, format: ExportFormat) -> Vec<&str> {
+    let suffix = format!(".{}", format.extension());
+    let typed = text
+        .len()
+        .checked_sub(suffix.len())
+        .filter(|cut| *cut > 0 && text.is_char_boundary(*cut) && text[*cut..].eq_ignore_ascii_case(&suffix))
+        .map(|cut| &text[..cut]);
+    std::iter::once(text).chain(typed).collect()
 }
 
 /// Checks the audio edit list and returns the distinct files and the graph.
@@ -712,7 +743,7 @@ fn plan_audio(
         }
         // Sound comes only from project files: an absolute path to an
         // existing file whose resolved location is inside the recordings folder.
-        let file = require_absolute_file(&segment.path)?;
+        let file = require_readable_file(app, &segment.path)?;
         let resolved = std::fs::canonicalize(&file)
             .map_err(|_| StudioError::new(format!("The file \"{}\" does not exist.", segment.path)))?;
         if !resolved.starts_with(&root) {

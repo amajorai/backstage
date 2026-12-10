@@ -1,23 +1,26 @@
-import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
+import { afterEach, describe, expect, test } from "bun:test";
+import { type HfDownloadOptions, HfError } from "@/lib/hf-download";
 import {
-  downloadModelFile,
+  overrideParakeetBackend,
   PARAKEET_BASE_URL,
-  PARAKEET_CACHE_NAME,
   PARAKEET_FILE_INFO,
   PARAKEET_FILES,
+  PARAKEET_LEGACY_CACHE_PREFIX,
   PARAKEET_REPO,
   PARAKEET_REVISION,
-  verifyModelFile,
+  parakeetFileNames,
+  parakeetFileUrl,
 } from "@/studio/ai/engines/parakeet";
+import {
+  deleteParakeetCache,
+  fetchParakeetFiles,
+  isParakeetCached,
+  type ParakeetCache,
+} from "@/studio/ai/engines/parakeet-files";
+import { CancelledError } from "@/studio/ai/engines/types";
 
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
-
-const infoOf = (bytes: Uint8Array) => ({
-  bytes: bytes.length,
-  sha256: createHash("sha256").update(bytes).digest("hex"),
-});
 
 describe("Parakeet model pin", () => {
   test("the revision is a full commit id, never a branch or tag", () => {
@@ -31,8 +34,10 @@ describe("Parakeet model pin", () => {
     expect(PARAKEET_BASE_URL).not.toContain("/main/");
   });
 
-  test("the cache is named after the revision", () => {
-    expect(PARAKEET_CACHE_NAME).toContain(PARAKEET_REVISION);
+  test("every file URL is the pinned base and the file name", () => {
+    for (const name of parakeetFileNames("wasm")) {
+      expect(parakeetFileUrl(name)).toBe(`${PARAKEET_BASE_URL}${name}`);
+    }
   });
 
   test("every file of every backend has a pinned size and hash", () => {
@@ -47,137 +52,186 @@ describe("Parakeet model pin", () => {
   });
 });
 
-describe("download verification", () => {
-  const bytes = new TextEncoder().encode("model bytes for the test");
+/** A model cache in memory that records what Parakeet asks of it. */
+const fakeCache = (cachedNames: string[] = []) => {
+  const downloads: HfDownloadOptions[] = [];
+  const reads: [string, number][] = [];
+  const deleted: string[] = [];
+  const cached = new Set(cachedNames.map(parakeetFileUrl));
+  const cache: ParakeetCache = {
+    download: (options) => {
+      downloads.push(options);
+      const size = options.expected.bytes;
+      options.onProgress?.({ received: size / 2, total: size });
+      options.onProgress?.({ received: size, total: size });
+      cached.add(options.url);
+      return Promise.resolve(size);
+    },
+    cached: (url, bytes) =>
+      Promise.resolve(cached.has(url) && bytes !== undefined),
+    readBlob: (url, size) => {
+      reads.push([url, size]);
+      return Promise.resolve(new Blob([url]));
+    },
+    cacheDelete: (repo) => {
+      deleted.push(repo);
+      return Promise.resolve();
+    },
+  };
+  return { cache, downloads, reads, deleted };
+};
 
-  test("a file with the pinned size and hash passes", async () => {
-    const result = await verifyModelFile(
-      "a.onnx",
-      new Blob([bytes]),
-      infoOf(bytes)
+const WASM_FILES = parakeetFileNames("wasm");
+
+/** The name 2.0.10 kept the model under in the browser's Cache API. */
+const LEGACY_CACHE = `${PARAKEET_LEGACY_CACHE_PREFIX}${PARAKEET_REVISION}`;
+
+/**
+ * Runs `run` with a browser Cache API holding the old Parakeet copy and one
+ * other cache, and returns the names it deleted. `failDelete` makes every
+ * delete fail.
+ */
+const withBrowserCaches = async (
+  run: () => Promise<unknown>,
+  failDelete = false
+): Promise<string[]> => {
+  const removed: string[] = [];
+  const globals = globalThis as { caches?: unknown };
+  const before = globals.caches;
+  globals.caches = {
+    keys: () => Promise.resolve([LEGACY_CACHE, "something-else"]),
+    delete: (name: string) => {
+      if (failDelete) {
+        return Promise.reject(new Error("storage is busy"));
+      }
+      removed.push(name);
+      return Promise.resolve(true);
+    },
+  };
+  try {
+    await run();
+  } finally {
+    globals.caches = before;
+  }
+  return removed;
+};
+
+afterEach(() => {
+  overrideParakeetBackend(null);
+});
+
+describe("Parakeet model files", () => {
+  test("every file is downloaded from its pinned URL with its pinned size and hash", async () => {
+    const { cache, downloads } = fakeCache();
+    await fetchParakeetFiles("wasm", {}, cache);
+    expect(downloads.map((options) => options.url)).toEqual(
+      WASM_FILES.map(parakeetFileUrl)
     );
-    expect(result).toEqual({ hashed: true });
+    expect(downloads.map((options) => options.expected)).toEqual(
+      WASM_FILES.map((name) => PARAKEET_FILE_INFO[name])
+    );
   });
 
-  test("a truncated file is refused", async () => {
-    const cut = bytes.slice(0, bytes.length - 1);
-    await expect(
-      verifyModelFile("a.onnx", new Blob([cut]), infoOf(bytes))
-    ).rejects.toThrow("incomplete or damaged");
+  test("the files are read back from the cache at their pinned size", async () => {
+    const { cache, reads } = fakeCache();
+    const blobs = await fetchParakeetFiles("wasm", {}, cache);
+    expect(Object.keys(blobs)).toEqual(WASM_FILES);
+    expect(reads).toEqual(
+      WASM_FILES.map((name) => [
+        parakeetFileUrl(name),
+        PARAKEET_FILE_INFO[name].bytes,
+      ])
+    );
   });
 
-  test("a file of the right size with other content is refused", async () => {
-    const tampered = Uint8Array.from(bytes);
-    tampered[3] += 1;
-    await expect(
-      verifyModelFile("a.onnx", new Blob([tampered]), infoOf(bytes))
-    ).rejects.toThrow("does not match the pinned model");
+  test("progress counts the bytes of every file and ends at one", async () => {
+    const { cache } = fakeCache();
+    const seen: number[] = [];
+    await fetchParakeetFiles(
+      "wasm",
+      { onProgress: (fraction) => seen.push(fraction) },
+      cache
+    );
+    expect(seen.at(-1)).toBe(1);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen.every((fraction) => fraction > 0 && fraction <= 1)).toBe(true);
   });
 
-  test("a file that is not part of the pinned model is refused", async () => {
-    await expect(
-      verifyModelFile("something-else.onnx", new Blob([bytes]))
-    ).rejects.toThrow("not part of the pinned model");
+  test("the signal reaches every download", async () => {
+    const { cache, downloads } = fakeCache();
+    const controller = new AbortController();
+    await fetchParakeetFiles("wasm", { signal: controller.signal }, cache);
+    for (const options of downloads) {
+      expect(options.signal).toBe(controller.signal);
+    }
   });
 
-  test("an empty download is refused", async () => {
+  test("a cancelled download becomes a CancelledError", async () => {
+    const { cache } = fakeCache();
+    cache.download = () => Promise.reject(new HfError("hf:cancelled"));
+    await expect(fetchParakeetFiles("wasm", {}, cache)).rejects.toBeInstanceOf(
+      CancelledError
+    );
+  });
+
+  test("an aborted signal stops before any file is read", async () => {
+    const { cache, reads } = fakeCache();
+    const controller = new AbortController();
+    controller.abort();
     await expect(
-      verifyModelFile("a.onnx", new Blob([]), infoOf(bytes))
-    ).rejects.toThrow("incomplete or damaged");
+      fetchParakeetFiles("wasm", { signal: controller.signal }, cache)
+    ).rejects.toBeInstanceOf(CancelledError);
+    expect(reads).toEqual([]);
+  });
+
+  test("any other failure keeps its plain message", async () => {
+    const { cache } = fakeCache();
+    cache.download = () => Promise.reject(new HfError("hf:mismatch"));
+    await expect(fetchParakeetFiles("wasm", {}, cache)).rejects.toThrow(
+      "incomplete or damaged"
+    );
+  });
+
+  test("the model reads as cached only with every file of this PC's backend", async () => {
+    overrideParakeetBackend("wasm");
+    const some = fakeCache(WASM_FILES.slice(1));
+    expect(await isParakeetCached(some.cache)).toBe(false);
+    const all = fakeCache(WASM_FILES);
+    expect(await isParakeetCached(all.cache)).toBe(true);
+  });
+
+  test("delete removes the repo from the model cache and the old browser caches", async () => {
+    const { cache, deleted } = fakeCache();
+    const removed = await withBrowserCaches(() => deleteParakeetCache(cache));
+    expect(deleted).toEqual([PARAKEET_REPO]);
+    expect(removed).toEqual([LEGACY_CACHE]);
   });
 });
 
-describe("model download", () => {
-  const first = new TextEncoder().encode("first part, ");
-  const second = new TextEncoder().encode("second part");
-  const URL_OF_FILE = "https://models.test/a.onnx";
-
-  /** A response whose body gives the chunks, then ends or breaks off. */
-  const responseOf = (chunks: Uint8Array[], breakOff?: Error): Response =>
-    new Response(
-      new ReadableStream<Uint8Array>({
-        start: (controller) => {
-          for (const chunk of chunks) {
-            controller.enqueue(chunk);
-          }
-          if (breakOff) {
-            controller.error(breakOff);
-          } else {
-            controller.close();
-          }
-        },
-      }),
-      {
-        headers: {
-          "content-length": String(first.length + second.length),
-        },
-      }
+describe("the copy versions before 2.0.11 kept", () => {
+  test("is deleted once every file is in the model cache", async () => {
+    const { cache } = fakeCache();
+    const removed = await withBrowserCaches(() =>
+      fetchParakeetFiles("wasm", {}, cache)
     );
-
-  const fetcherOf = (answer: () => Promise<Response>): typeof fetch =>
-    answer as unknown as typeof fetch;
-
-  test("the chunks arrive in order, with the bytes counted as they come", async () => {
-    const seen: [number, number][] = [];
-    const blob = await downloadModelFile(
-      "a.onnx",
-      URL_OF_FILE,
-      (loaded, total) => seen.push([loaded, total]),
-      fetcherOf(() => Promise.resolve(responseOf([first, second])))
-    );
-    expect(await blob.text()).toBe("first part, second part");
-    const total = first.length + second.length;
-    expect(seen.at(-1)).toEqual([total, total]);
-    expect(seen.map(([loaded]) => loaded)).toEqual(
-      [...seen.map(([loaded]) => loaded)].sort((a, b) => a - b)
-    );
+    expect(removed).toEqual([LEGACY_CACHE]);
   });
 
-  test("no connection gives a reason a person can act on", async () => {
-    await expect(
-      downloadModelFile(
-        "a.onnx",
-        URL_OF_FILE,
-        () => undefined,
-        fetcherOf(() => Promise.reject(new TypeError("Failed to fetch")))
-      )
-    ).rejects.toThrow(
-      "The model file a.onnx could not be downloaded. Check the internet connection and try again."
+  test("is kept when a download fails", async () => {
+    const { cache } = fakeCache();
+    cache.download = () => Promise.reject(new HfError("hf:network"));
+    const removed = await withBrowserCaches(() =>
+      fetchParakeetFiles("wasm", {}, cache).catch(() => undefined)
     );
+    expect(removed).toEqual([]);
   });
 
-  test("a connection that breaks off in the middle gives the same reason", async () => {
-    await expect(
-      downloadModelFile(
-        "a.onnx",
-        URL_OF_FILE,
-        () => undefined,
-        fetcherOf(() =>
-          Promise.resolve(responseOf([first], new TypeError("network error")))
-        )
-      )
-    ).rejects.toThrow("Check the internet connection");
-  });
-
-  test("an HTTP error names the status", async () => {
-    await expect(
-      downloadModelFile(
-        "a.onnx",
-        URL_OF_FILE,
-        () => undefined,
-        fetcherOf(() => Promise.resolve(new Response("gone", { status: 404 })))
-      )
-    ).rejects.toThrow("HTTP 404");
-  });
-
-  test("an error that is not a network failure is passed on unchanged", async () => {
-    await expect(
-      downloadModelFile(
-        "a.onnx",
-        URL_OF_FILE,
-        () => undefined,
-        fetcherOf(() => Promise.reject(new RangeError("out of memory")))
-      )
-    ).rejects.toThrow(RangeError);
+  test("that cannot be deleted does not stop the model from loading", async () => {
+    const { cache } = fakeCache();
+    let blobs: Record<string, Blob> = {};
+    await withBrowserCaches(async () => {
+      blobs = await fetchParakeetFiles("wasm", {}, cache);
+    }, true);
+    expect(Object.keys(blobs)).toEqual(WASM_FILES);
   });
 });

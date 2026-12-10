@@ -123,7 +123,7 @@ window.__harness.localAi = {
   /** `"wasm"` or `"webgpu"` for the next Parakeet load, null for automatic. */
   parakeetBackend: async (backend: "webgpu" | "wasm" | null) => {
     const { parakeet } = await openDemo();
-    await parakeet.forceParakeetBackend(backend);
+    parakeet.forceParakeetBackend(backend);
     return backend;
   },
   loadUhm: async () => {

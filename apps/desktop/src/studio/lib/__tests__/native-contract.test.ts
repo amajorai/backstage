@@ -72,8 +72,6 @@ const SNAKE_LETTER = /_([a-z])/g;
 const RUST_FIELD = /^pub (\w+): (.+),$/;
 const REGISTERED_COMMAND = /studio::\w+::(studio_\w+),/g;
 const INVOKED_COMMAND = /invoke\(\s*"(studio_\w+)"/g;
-const CUSTOM_PATH_PARAM =
-  /studio_ffmpeg_set_custom_path\([^)]*path: Option<String>/;
 
 const camel = (snake: string): string =>
   snake.replace(SNAKE_LETTER, (_, letter: string) => letter.toUpperCase());
@@ -216,6 +214,7 @@ describe("commands without arguments", () => {
   const cases: [string, () => Promise<unknown>][] = [
     ["studio_ffmpeg_status", native.ffmpegStatus],
     ["studio_ffmpeg_install", native.ffmpegInstall],
+    ["studio_ffmpeg_choose_custom", native.ffmpegChooseCustom],
     ["studio_capture_capabilities", native.captureCapabilities],
     ["studio_list_displays", native.listDisplays],
     ["studio_list_windows", native.listWindows],
@@ -239,16 +238,6 @@ describe("commands without arguments", () => {
 });
 
 describe("commands with arguments", () => {
-  test("ffmpegSetCustomPath sends `path`, also as null", async () => {
-    await native.ffmpegSetCustomPath(null);
-    expect(lastCall()).toMatchObject({
-      command: "studio_ffmpeg_set_custom_path",
-      args: { path: null },
-    });
-    expect(commandShape(lastCall())).toEqual(COMMAND_OK);
-    expect(rust).toMatch(CUSTOM_PATH_PARAM);
-  });
-
   test("startRecording wraps the options and matches StartRecordingOptions", async () => {
     await native.startRecording({
       target: { kind: "display", displayId: "d1" },

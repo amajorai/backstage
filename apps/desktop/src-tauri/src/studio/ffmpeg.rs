@@ -5,8 +5,9 @@
 //!   `ffprobe(.exe)`, downloaded by `studio_ffmpeg_install` from the pinned
 //!   URLs and checked against the pinned SHA-256 before they are unpacked or
 //!   made executable.
-//! - "custom": the path in settings store key `studio_ffmpeg_path`, set
-//!   through `studio_ffmpeg_set_custom_path`.
+//! - "custom": the program the user picked in the Rust file dialog of
+//!   `studio_ffmpeg_choose_custom`, kept in the settings only Rust reads
+//!   (`private_settings`).
 //!
 //! A system ffmpeg on PATH is never looked up or run. ffprobe is only ever
 //! run from the managed folder; with a custom ffmpeg and no managed install,
@@ -22,15 +23,13 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, State};
-use tauri_plugin_store::StoreExt;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 
 use super::{app_data_dir, lock, uuid_v4, StudioError, StudioResult, StudioState};
+use crate::private_settings;
 
 pub const FFMPEG_PROGRESS_EVENT: &str = "studio-ffmpeg-progress";
 
-const SETTINGS_STORE: &str = "settings.json";
-const CUSTOM_PATH_KEY: &str = "studio_ffmpeg_path";
 
 /// Largest download that is accepted, whatever the pin table says.
 const MAX_DOWNLOAD_BYTES: u64 = 300 * 1024 * 1024;
@@ -313,8 +312,7 @@ fn emit_progress(app: &AppHandle, downloaded_bytes: u64, total_bytes: Option<u64
 }
 
 fn read_custom_path(app: &AppHandle) -> Option<PathBuf> {
-    let store = app.store(SETTINGS_STORE).ok()?;
-    let value = store.get(CUSTOM_PATH_KEY)?;
+    let value = private_settings::get(&app_data_dir(app).ok()?, private_settings::FFMPEG_PATH_KEY)?;
     let text = value.as_str()?.trim().to_string();
     if text.is_empty() {
         None
@@ -469,12 +467,21 @@ async fn check_binary(
     Ok((path.to_path_buf(), version))
 }
 
+/// `check_binary` for the custom path, which may not be inside the app's
+/// own folders: the window can write files there.
+async fn check_custom(app: &AppHandle, state: &FfmpegState, path: &Path) -> Result<(PathBuf, String), String> {
+    if super::app_folders::is_inside_app_folders(app, path) {
+        return Err("it is inside Backstage's own folders".to_string());
+    }
+    check_binary(state, path, BinarySource::Custom).await
+}
+
 /// The binary to use, and a note for the user when the custom path was set
 /// but could not be used.
 async fn resolve(app: &AppHandle, state: &FfmpegState) -> (Option<ReadyBinary>, Option<String>) {
     let mut message: Option<String> = None;
     if let Some(custom) = read_custom_path(app) {
-        match check_binary(state, &custom, BinarySource::Custom).await {
+        match check_custom(app, state, &custom).await {
             Ok((path, version)) => {
                 return (
                     Some(ReadyBinary {
@@ -637,49 +644,40 @@ pub async fn studio_ffmpeg_install(
     Ok(status)
 }
 
+/// Lets the user pick an ffmpeg program they already have, in a file dialog
+/// Rust opens, so the page never names the program Rust runs. `None` when
+/// the user closed the dialog.
+///
+/// The dialog is the Rust one: unlike the dialog command, it does not add
+/// the file to the window's fs scope.
 #[tauri::command]
-pub async fn studio_ffmpeg_set_custom_path(
+pub async fn studio_ffmpeg_choose_custom(
     app: AppHandle,
     state: State<'_, StudioState>,
-    path: Option<String>,
-) -> StudioResult<FfmpegStatus> {
+) -> StudioResult<Option<FfmpegStatus>> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = app.dialog().file().set_title("Choose your ffmpeg program");
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file())
+        .await
+        .map_err(|e| StudioError::new(format!("The file dialog could not open: {e}")))?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let candidate = picked
+        .into_path()
+        .map_err(|_| StudioError::new("That file is not on this computer."))?;
     let ffmpeg = &state.ffmpeg;
-    let wanted = path
-        .map(|text| text.trim().to_string())
-        .filter(|text| !text.is_empty());
-    match wanted {
-        None => {
-            let store = app
-                .store(SETTINGS_STORE)
-                .map_err(|e| StudioError::new(format!("Cannot open the settings: {e}")))?;
-            store.delete(CUSTOM_PATH_KEY);
-            store
-                .save()
-                .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))?;
-            *lock(&ffmpeg.cache) = None;
-        }
-        Some(text) => {
-            if text.contains('\0') {
-                return Err(StudioError::new("That path is not valid."));
-            }
-            let candidate = PathBuf::from(&text);
-            // The file is checked and run once BEFORE the setting is written,
-            // so a path that is not ffmpeg never reaches the settings.
-            check_binary(ffmpeg, &candidate, BinarySource::Custom)
-                .await
-                .map_err(|reason| {
-                    StudioError::new(format!("\"{text}\" cannot be used as ffmpeg: {reason}."))
-                })?;
-            let store = app
-                .store(SETTINGS_STORE)
-                .map_err(|e| StudioError::new(format!("Cannot open the settings: {e}")))?;
-            store.set(CUSTOM_PATH_KEY, serde_json::Value::String(text));
-            store
-                .save()
-                .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))?;
-        }
-    }
-    Ok(current_status(&app, ffmpeg).await)
+    // The file is checked and run once BEFORE the setting is written, so a
+    // path that is not ffmpeg never reaches the settings.
+    check_custom(&app, ffmpeg, &candidate).await.map_err(|reason| {
+        StudioError::new(format!("\"{}\" cannot be used as ffmpeg: {reason}.", candidate.display()))
+    })?;
+    let text = candidate.to_string_lossy().into_owned();
+    private_settings::update(&app_data_dir(&app)?, |values| {
+        values.insert(private_settings::FFMPEG_PATH_KEY.to_string(), serde_json::Value::String(text));
+    })
+    .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))?;
+    Ok(Some(current_status(&app, ffmpeg).await))
 }
 
 // ---------------------------------------------------------------------------

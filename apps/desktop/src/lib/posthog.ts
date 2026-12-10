@@ -1,57 +1,80 @@
+import { invoke } from "@tauri-apps/api/core";
 import type { PostHog } from "posthog-js";
-
-const KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
-const HOST =
-  (import.meta.env.VITE_POSTHOG_HOST as string | undefined) ??
-  "https://us.i.posthog.com";
+import {
+  migratePersistence,
+  PERSISTENCE_NAME,
+  RELAY_TOKEN,
+  type RelayEvent,
+  relayBeforeSend,
+} from "@/lib/analytics-relay";
+import { reportTelemetrySwitch, telemetryStatus } from "@/lib/telemetry-status";
 
 // posthog-js is loaded after the first render instead of in the startup
-// bundle. Calls made before it finishes loading are no-ops, matching the old
-// behaviour before `init` ran.
+// bundle, and only when this build has an analytics key (in Rust). Calls made
+// before it finishes loading are no-ops, matching the old behaviour before
+// `init` ran. Events leave through Rust (`analytics-relay.ts`).
 let client: PostHog | null = null;
-let loading: Promise<PostHog> | null = null;
+let loading: Promise<PostHog | null> | null = null;
 let wantEnabled = false;
 
-function loadClient(): Promise<PostHog> {
-  loading ??= import("posthog-js").then((mod) => mod.default);
+const sendEvent = (event: RelayEvent) => invoke("analytics_capture", { event });
+
+function loadClient(): Promise<PostHog | null> {
+  loading ??= telemetryStatus().then(async (status) =>
+    status.analytics ? (await import("posthog-js")).default : null
+  );
   return loading;
 }
 
 export function initPostHog(enabled: boolean) {
-  if (!KEY) {
-    return;
-  }
   wantEnabled = enabled;
+  reportTelemetrySwitch("analytics", enabled);
 
   if (client) {
     setAnalyticsCaptureEnabled(enabled);
     return;
   }
 
-  loadClient().then((posthog) => {
-    if (!posthog.__loaded) {
-      posthog.init(KEY, {
-        api_host: HOST,
-        capture_pageview: false,
-        capture_pageleave: true,
-        disable_session_recording: true,
-        // The CSP allows no remote scripts; PostHog must not try to load any.
-        disable_external_dependency_loading: true,
-        persistence: "localStorage+cookie",
-        opt_out_capturing_by_default: !wantEnabled,
-      });
-    } else if (wantEnabled) {
-      posthog.opt_in_capturing();
-    } else {
-      posthog.opt_out_capturing();
-    }
-    client = posthog;
-  });
+  loadClient()
+    .then((posthog) => {
+      if (!posthog) {
+        return;
+      }
+      if (posthog.__loaded) {
+        if (wantEnabled) {
+          posthog.opt_in_capturing();
+        } else {
+          posthog.opt_out_capturing();
+        }
+      } else {
+        migratePersistence(window.localStorage);
+        posthog.init(RELAY_TOKEN, {
+          capture_pageview: false,
+          capture_pageleave: true,
+          disable_session_recording: true,
+          // The CSP allows no remote scripts; PostHog must not try to load any.
+          disable_external_dependency_loading: true,
+          // Only events leave the app (through Rust): no flags, remote
+          // config, surveys or other requests of posthog-js's own.
+          advanced_disable_flags: true,
+          disable_surveys: true,
+          disable_web_experiments: true,
+          disable_product_tours: true,
+          disable_conversations: true,
+          persistence: "localStorage+cookie",
+          persistence_name: PERSISTENCE_NAME,
+          opt_out_capturing_by_default: !wantEnabled,
+          before_send: relayBeforeSend(sendEvent),
+        });
+      }
+      client = posthog;
+    })
+    .catch(() => undefined);
 }
 
 export function setAnalyticsCaptureEnabled(enabled: boolean) {
   wantEnabled = enabled;
-  if (!(KEY && client?.__loaded)) {
+  if (!client?.__loaded) {
     return;
   }
   if (enabled) {

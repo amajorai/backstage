@@ -1,28 +1,24 @@
-// Web Worker shell around `parakeet.ts`: the download, the graph compile and
-// the transcription never block the editor. This file only routes messages.
+// Web Worker shell around `parakeet.ts`: the graph compile and the
+// transcription never block the editor. The model files arrive from the main
+// thread (`parakeet-client.ts`), which reads them from Rust's model cache.
+// This file only routes messages.
 
 import {
+  loadedParakeetBackend,
   loadParakeet,
-  overrideParakeetBackend,
   type ParakeetBackend,
   transcribeWithParakeet,
 } from "@/studio/ai/engines/parakeet";
 import { serveRpc, workerScope } from "@/studio/ai/worker-rpc";
 
-const DOWNLOAD = "Downloading the transcription model";
-
 serveRpc(workerScope(), {
-  overrideBackend: (raw) => {
-    overrideParakeetBackend(
-      (raw as { backend: ParakeetBackend | null }).backend
-    );
-    return Promise.resolve({ value: true });
-  },
-  load: async (_params, context) => {
-    context.progress(null, DOWNLOAD);
-    const { backend } = await loadParakeet((fraction) =>
-      context.progress(fraction, DOWNLOAD)
-    );
+  status: async () => ({ value: await loadedParakeetBackend() }),
+  load: async (raw) => {
+    const { backend, files } = raw as {
+      backend: ParakeetBackend;
+      files: Record<string, Blob>;
+    };
+    await loadParakeet(backend, files);
     return { value: { backend } };
   },
   transcribe: async (raw, context) => {
@@ -30,8 +26,6 @@ serveRpc(workerScope(), {
       samples: Float32Array;
       sampleRate: number;
     };
-    context.progress(null, "Loading the transcription model");
-    await loadParakeet((fraction) => context.progress(fraction, DOWNLOAD));
     context.progress(null, "Transcribing");
     const value = await transcribeWithParakeet(samples, sampleRate);
     return { value };

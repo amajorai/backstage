@@ -7,6 +7,7 @@ import { SessionComposer } from "@/components/ai-project/session-composer";
 import { SessionSourceCard } from "@/components/ai-project/session-source-card";
 import { SessionTitle } from "@/components/ai-project/session-title";
 import { EmptyState } from "@/components/gallery/EmptyState";
+import { ExperimentalPill } from "@/components/shared/experimental-pill";
 import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import { useSessionImages } from "@/hooks/use-session-images";
 import { branchSourceFor, pickedImageIndex } from "@/lib/ai-project-generate";
@@ -94,6 +95,7 @@ export function AiProjectPage({
     return (
       <EmptyState
         action={{ label: "Back to sessions", onClick: onClose }}
+        badge={<ExperimentalPill page="ai-projects" />}
         description="It was deleted, so there is nothing to show."
         icon={<SearchX className="size-10" />}
         title="This session is gone"
@@ -114,6 +116,7 @@ export function AiProjectPage({
     <div className="flex h-11 shrink-0 items-center gap-2 px-3">
       {back}
       {title}
+      <ExperimentalPill page="ai-projects" />
     </div>
   );
 

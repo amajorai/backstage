@@ -1,6 +1,7 @@
 import { Button } from "@repo/ui/button";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { SignInFailureNote } from "@/components/explore/my-channel-states";
 import { click } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,8 @@ interface YoutubeProblemNoticeProps {
   onSettings?: () => void;
   /** A small box inside a panel or dialog instead of a page-sized notice. */
   compact?: boolean;
+  /** A small pill above the title of the page-sized notice. */
+  badge?: ReactNode;
   className?: string;
 }
 
@@ -33,6 +36,7 @@ export function YoutubeProblemNotice({
   onRetry,
   onSettings,
   compact = false,
+  badge,
   className,
 }: YoutubeProblemNoticeProps) {
   const problem = problemOf(error);
@@ -141,6 +145,7 @@ export function YoutubeProblemNotice({
     >
       <div className="flex max-w-md flex-col items-center gap-4 rounded-xl border border-border bg-muted/30 p-8 text-center">
         <AlertTriangle className="size-10 text-muted-foreground opacity-60" />
+        {badge}
         <div className="flex flex-col gap-1.5">
           <p className="font-medium text-base">{title}</p>
           <p className="text-muted-foreground text-sm leading-relaxed">

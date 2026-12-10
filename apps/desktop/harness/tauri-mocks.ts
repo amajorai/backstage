@@ -3,6 +3,7 @@
 // harness public folder; writes stay in memory and are listed on
 // `window.__harness.writes` for checks.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { hfCommand, installHfMocks } from "./hf-mocks";
 
 interface InvokeOptions {
   headers?: Record<string, string>;
@@ -151,7 +152,8 @@ const handle = async (
 ): Promise<unknown> => {
   state.calls.push({ cmd, at: Date.now() });
   const record = (args ?? {}) as Record<string, unknown>;
-  const extra = await extraHandler?.(cmd, record);
+  const extra =
+    (await hfCommand(cmd, record)) ?? (await extraHandler?.(cmd, record));
   if (extra) {
     return extra.value;
   }
@@ -216,6 +218,7 @@ const handle = async (
 
 export const installTauriMocks = (extra?: ExtraHandler): void => {
   extraHandler = extra;
+  installHfMocks();
   mockWindows("main");
   mockIPC(() => null, { shouldMockEvents: true });
   const internals = (

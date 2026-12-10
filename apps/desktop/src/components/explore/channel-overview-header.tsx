@@ -1,4 +1,5 @@
 import { Tv2 } from "lucide-react";
+import { ExperimentalPill } from "@/components/shared/experimental-pill";
 import { formatCount } from "@/lib/youtube-api";
 import type { MyChannelOverview } from "@/lib/youtube-my-channel-api";
 
@@ -39,9 +40,12 @@ export function ChannelOverviewHeader({
         </div>
       )}
       <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-0.5">
-        <p className="truncate font-semibold text-base" title={channel.title}>
-          {channel.title}
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate font-semibold text-base" title={channel.title}>
+            {channel.title}
+          </p>
+          <ExperimentalPill page="my-channel" />
+        </div>
         {channel.handle && (
           <p className="truncate text-muted-foreground text-xs">
             {channel.handle}

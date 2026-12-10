@@ -82,7 +82,8 @@ import {
   DATA_SCHEMA_VERSIONS,
 } from "@/lib/data-versions";
 import { closeDb, getDb, getSqliteSchemaVersion } from "@/lib/db";
-import { getHfToken, removeHfToken, setHfToken } from "@/lib/hf-store";
+import { HfError } from "@/lib/hf-download";
+import { hasHfToken, removeHfToken, setHfToken } from "@/lib/hf-store";
 import { POLAR_CONFIG } from "@/lib/polar-config";
 import { RELEASE_FEATURES } from "@/lib/release-features";
 import type { SettingsTabId } from "@/lib/settings-tabs";
@@ -774,8 +775,8 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
   const [hfTokenSaved, setHfTokenSaved] = useState(false);
 
   useEffect(() => {
-    getHfToken().then((t) => {
-      if (t) {
+    hasHfToken().then((saved) => {
+      if (saved) {
         setHfTokenSaved(true);
       }
     });
@@ -787,8 +788,11 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
       setHfTokenSaved(true);
       setHfTokenState("");
       sileo.success({ title: "HuggingFace token saved" });
-    } catch {
-      sileo.error({ title: "Failed to save token" });
+    } catch (error) {
+      sileo.error({
+        title: "Failed to save token",
+        description: error instanceof HfError ? error.message : undefined,
+      });
     }
   }, [hfToken]);
 

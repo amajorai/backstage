@@ -1,5 +1,5 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the studio components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { Button } from "@repo/ui/button";
-import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   Download,
   FolderOpen,
@@ -10,12 +10,16 @@ import {
 import { useEffect, useState } from "react";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
-import * as sounds from "@/lib/sounds";
+import {
+  click as playClick,
+  error as playError,
+  success as playSuccess,
+} from "@/lib/sounds";
 import {
   type FfmpegProgress,
   type FfmpegStatus,
+  ffmpegChooseCustom,
   ffmpegInstall,
-  ffmpegSetCustomPath,
   ffmpegStatus,
   onFfmpegProgress,
 } from "@/studio/lib/native";
@@ -50,6 +54,7 @@ const progressFraction = (progress: FfmpegProgress | null): number | null => {
  * First-use screen: the recorder needs ffmpeg. Says what is downloaded, from
  * where and why, and offers to use an ffmpeg the user already has.
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one setup panel with its install, pick and poll states; splitting it is not part of this fix
 export const FfmpegSetup = ({ status, onStatusChange }: FfmpegSetupProps) => {
   const [progress, setProgress] = useState<FfmpegProgress | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,21 +97,21 @@ export const FfmpegSetup = ({ status, onStatusChange }: FfmpegSetupProps) => {
   }, [status.state, busy, onStatusChange]);
 
   const install = async (): Promise<void> => {
-    sounds.click();
+    playClick();
     setBusy(true);
     setError(null);
     setProgress(null);
     try {
       const next = await ffmpegInstall();
       if (next.state === "ready") {
-        sounds.success();
+        playSuccess();
       } else {
         setError(next.message ?? "ffmpeg could not be installed.");
       }
       onStatusChange(next);
     } catch (installError) {
       logger.error({ err: installError }, "[Recorder] ffmpeg install failed");
-      sounds.error();
+      playError();
       setError(`The download did not finish. ${messageOf(installError)}`);
     } finally {
       setBusy(false);
@@ -114,18 +119,13 @@ export const FfmpegSetup = ({ status, onStatusChange }: FfmpegSetupProps) => {
   };
 
   const chooseCustom = async (): Promise<void> => {
-    sounds.click();
+    playClick();
     setError(null);
-    const picked = await openFileDialog({
-      multiple: false,
-      directory: false,
-      title: "Choose your ffmpeg program",
-    });
-    if (typeof picked !== "string") {
-      return;
-    }
     try {
-      const next = await ffmpegSetCustomPath(picked);
+      const next = await ffmpegChooseCustom();
+      if (!next) {
+        return;
+      }
       if (next.state !== "ready") {
         setError(next.message ?? "This file is not a working ffmpeg.");
       }

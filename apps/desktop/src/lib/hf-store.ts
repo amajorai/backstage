@@ -1,44 +1,39 @@
+// The user's Hugging Face token (for the gated BRIA RMBG-2.0 model).
+//
+// It is kept in the OS key store by Rust (`src-tauri/src/hf/token.rs`). The
+// window can save a new one, remove it and ask whether one is saved; it can
+// never read it back. Rust sends it to Hugging Face for its own downloads.
+
 import { invoke } from "@tauri-apps/api/core";
+import { toHfError } from "@/lib/hf-download";
 import { logger } from "@/lib/logger";
 
-const HF_TOKEN_KEY = "huggingface_token";
-
-export async function getHfToken(): Promise<string | null> {
-  try {
-    return await invoke<string | null>("secure_storage_retrieve", {
-      key: HF_TOKEN_KEY,
-    });
-  } catch (error) {
-    logger.error({ err: error }, "Failed to load HuggingFace token");
-    return null;
-  }
-}
-
 export async function setHfToken(token: string): Promise<void> {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    await removeHfToken();
+    return;
+  }
   try {
-    if (!token) {
-      await removeHfToken();
-      return;
-    }
-    await invoke("secure_storage_store", { key: HF_TOKEN_KEY, value: token });
+    await invoke("hf_token_save", { token: trimmed });
   } catch (error) {
     logger.error({ err: error }, "Failed to save HuggingFace token");
-    throw error;
+    throw toHfError(error);
   }
 }
 
 export async function removeHfToken(): Promise<void> {
   try {
-    await invoke("secure_storage_remove_encrypted", { key: HF_TOKEN_KEY });
+    await invoke("hf_token_remove");
   } catch (error) {
     logger.error({ err: error }, "Failed to remove HuggingFace token");
-    throw error;
+    throw toHfError(error);
   }
 }
 
 export async function hasHfToken(): Promise<boolean> {
   try {
-    return await invoke("secure_storage_exists", { key: HF_TOKEN_KEY });
+    return await invoke<boolean>("hf_token_status");
   } catch (error) {
     logger.error({ err: error }, "Failed to check HuggingFace token");
     return false;

@@ -23,7 +23,7 @@
     },
     "apps/desktop": {
       "name": "desktop",
-      "version": "2.0.10",
+      "version": "2.0.11",
       "dependencies": {
         "@ai-sdk/amazon-bedrock": "4.0.217",
         "@ai-sdk/anthropic": "3.0.143",
@@ -40,8 +40,6 @@
         "@ai-sdk/perplexity": "3.1.13",
         "@ai-sdk/togetherai": "2.0.101",
         "@ai-sdk/xai": "3.0.153",
-        "@axiomhq/js": "^1.6.1",
-        "@axiomhq/logging": "^0.2.1",
         "@base-ui/react": "^1.5.0",
         "@desert-ant-labs/core": "5.0.0",
         "@desert-ant-labs/uhm": "5.0.0",

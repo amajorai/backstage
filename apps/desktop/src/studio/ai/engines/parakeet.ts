@@ -1,18 +1,17 @@
 // Transcription with NVIDIA Parakeet TDT 0.6B v3 (open weights, CC BY 4.0)
-// through parakeet.js (MIT) on onnxruntime-web. Everything that loads or
-// stores the model is in this file.
+// through parakeet.js (MIT) on onnxruntime-web: the pinned model and the
+// code that runs it in the worker (`parakeet.worker.ts`).
 //
 // Model files: the ONNX conversion by ysdede on Hugging Face, PINNED to one
 // revision in every URL (never `main`), so the same app always runs the same
-// weights. Every download is checked against the size and SHA-256 of the file
-// at that revision (`PARAKEET_FILE_INFO`) before it is cached or loaded. The license allows self hosting: `PARAKEET_BASE_URL` is the one
-// place to change for an on-prem build.
+// weights. Rust downloads them into the app's model cache and checks each one
+// against the size and SHA-256 of the file at that revision
+// (`PARAKEET_FILE_INFO`) before it is kept; `parakeet-files.ts` does that on
+// the main thread and hands the files to the worker.
 //
 // Per machine: WebGPU with `shader-f16` runs the fp16 encoder (1,182 MB) on the
 // GPU; anything else runs the int8 encoder (622 MB) on the CPU (WASM). Both
 // use the int8 decoder (17 MB), the `nemo128` preprocessor and the vocabulary.
-// Files are downloaded once and kept in the browser Cache API under
-// `PARAKEET_CACHE_NAME`; "Delete" in Settings removes that cache.
 //
 // Transcripts never leave the PC and are never logged.
 
@@ -23,8 +22,11 @@ export const PARAKEET_MODEL_NAME = "NVIDIA Parakeet TDT 0.6B v3";
 export const PARAKEET_REPO = "ysdede/parakeet-tdt-0.6b-v3-onnx";
 export const PARAKEET_REVISION = "e5356bf6e24bdb7a269536b0e9e7869bc034b893";
 export const PARAKEET_BASE_URL = `https://huggingface.co/${PARAKEET_REPO}/resolve/${PARAKEET_REVISION}/`;
-/** Cache API name; the revision is part of it, so a new pin never reads old files. */
-export const PARAKEET_CACHE_NAME = `parakeet-tdt-0.6b-v3-${PARAKEET_REVISION}`;
+/**
+ * Start of the browser Cache API names versions before 2.0.11 kept the files
+ * under. They are only deleted now (Settings > Local AI > Delete).
+ */
+export const PARAKEET_LEGACY_CACHE_PREFIX = "parakeet-tdt-0.6b-v3-";
 
 export type ParakeetBackend = "webgpu" | "wasm";
 
@@ -58,8 +60,8 @@ export interface ParakeetFileInfo {
 
 /**
  * Size and SHA-256 of every file the app can download, at the pinned
- * revision (from the file list Hugging Face gives for that revision). A
- * download that does not match is thrown away, never cached and never loaded.
+ * revision (from the file list Hugging Face gives for that revision). Rust
+ * throws away a download that does not match: it is never cached or loaded.
  */
 export const PARAKEET_FILE_INFO: Record<string, ParakeetFileInfo> = {
   "encoder-model.fp16.onnx": {
@@ -82,59 +84,6 @@ export const PARAKEET_FILE_INFO: Record<string, ParakeetFileInfo> = {
     bytes: 102_132,
     sha256: "ba8e4007c65f4bb4358ffe2ecc13d9ccc7a10351151065242b5c3a943e685742",
   },
-};
-
-const HEX = 16;
-
-const sha256Hex = async (blob: Blob): Promise<string> => {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    await blob.arrayBuffer()
-  );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(HEX).padStart(2, "0")
-  ).join("");
-};
-
-/** True when a file could not be read into memory to be hashed. */
-const isOutOfMemory = (error: unknown): boolean =>
-  error instanceof RangeError ||
-  (error instanceof DOMException && error.name === "NotReadableError");
-
-/**
- * Checks a downloaded file against the pinned model: the exact size, then
- * the SHA-256. Throws when either differs. The hash needs the whole file in
- * memory once; on a PC that cannot hold the largest file that way the size
- * check stands alone (`hashed` is false).
- */
-export const verifyModelFile = async (
-  name: string,
-  blob: Blob,
-  info: ParakeetFileInfo | undefined = PARAKEET_FILE_INFO[name]
-): Promise<{ hashed: boolean }> => {
-  if (!info) {
-    throw new Error(`The model file ${name} is not part of the pinned model`);
-  }
-  if (blob.size !== info.bytes) {
-    throw new Error(
-      `The model file ${name} is incomplete or damaged (${blob.size} of ${info.bytes} bytes). Try the download again.`
-    );
-  }
-  let actual: string;
-  try {
-    actual = await sha256Hex(blob);
-  } catch (error) {
-    if (isOutOfMemory(error)) {
-      return { hashed: false };
-    }
-    throw error;
-  }
-  if (actual !== info.sha256) {
-    throw new Error(
-      `The model file ${name} does not match the pinned model. Try the download again.`
-    );
-  }
-  return { hashed: true };
 };
 
 /** Download size per backend, for Settings. */
@@ -166,139 +115,43 @@ export const pickParakeetBackend = async (): Promise<ParakeetBackend> => {
   return adapter?.features.has("shader-f16") ? "webgpu" : "wasm";
 };
 
-const fileUrl = (name: string): string => `${PARAKEET_BASE_URL}${name}`;
+/** The pinned URL of one model file. */
+export const parakeetFileUrl = (name: string): string =>
+  `${PARAKEET_BASE_URL}${name}`;
 
-const filesOf = (backend: ParakeetBackend): string[] => {
+/** The files one backend loads. */
+export const parakeetFileNames = (backend: ParakeetBackend): string[] => {
   const files = PARAKEET_FILES[backend];
   return [files.encoder, files.decoder, files.preprocessor, files.tokenizer];
-};
-
-/**
- * Downloads one file with progress in bytes. A connection that fails or
- * breaks off (the browser only says "Failed to fetch") becomes a message the
- * model manager can show.
- */
-export const downloadModelFile = async (
-  name: string,
-  url: string,
-  onBytes: (loaded: number, total: number) => void,
-  fetcher: typeof fetch = fetch
-): Promise<Blob> => {
-  const parts: Uint8Array[] = [];
-  try {
-    const response = await fetcher(url);
-    if (!(response.ok && response.body)) {
-      throw new Error(
-        `The model file ${name} could not be downloaded (HTTP ${response.status})`
-      );
-    }
-    const total = Number(response.headers.get("content-length")) || 0;
-    const reader = response.body.getReader();
-    let loaded = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      parts.push(value);
-      loaded += value.byteLength;
-      onBytes(loaded, total);
-    }
-  } catch (error) {
-    // `fetch` and the stream reject with a TypeError when the network fails.
-    if (error instanceof TypeError) {
-      throw new Error(
-        `The model file ${name} could not be downloaded. Check the internet connection and try again.`
-      );
-    }
-    throw error;
-  }
-  return new Blob(parts as BlobPart[]);
-};
-
-/**
- * Bytes of one model file: from the cache, else downloaded (with progress in
- * bytes) and put in the cache. A failed cache write only costs a download
- * next time.
- */
-const fetchModelFile = async (
-  cache: Cache | null,
-  name: string,
-  onBytes: (loaded: number, total: number) => void
-): Promise<Blob> => {
-  const url = fileUrl(name);
-  const cached = cache ? await cache.match(url) : undefined;
-  if (cached) {
-    const blob = await cached.blob();
-    // A cached file was verified when it was downloaded. Its size is checked
-    // again; a wrong one is dropped and downloaded anew.
-    if (blob.size === PARAKEET_FILE_INFO[name]?.bytes) {
-      onBytes(blob.size, blob.size);
-      return blob;
-    }
-    await cache?.delete(url);
-  }
-  const blob = await downloadModelFile(name, url, onBytes);
-  await verifyModelFile(name, blob);
-  if (cache) {
-    await cache.put(url, new Response(blob)).catch(() => undefined);
-  }
-  return blob;
-};
-
-/** Downloads (or reads from the cache) every file of a backend. */
-const loadFiles = async (
-  backend: ParakeetBackend,
-  onProgress?: (fraction: number) => void
-): Promise<Record<string, Blob>> => {
-  const cache =
-    typeof caches === "undefined"
-      ? null
-      : await caches.open(PARAKEET_CACHE_NAME).catch(() => null);
-  const names = filesOf(backend);
-  const progress = new Map<string, { loaded: number; total: number }>();
-  const report = () => {
-    let loaded = 0;
-    let total = 0;
-    for (const entry of progress.values()) {
-      loaded += entry.loaded;
-      total += entry.total;
-    }
-    if (total > 0 && progress.size === names.length) {
-      onProgress?.(Math.min(1, loaded / total));
-    }
-  };
-  const blobs: Record<string, Blob> = {};
-  // One after the other: the encoder alone is over 600 MB.
-  for (const name of names) {
-    progress.set(name, { loaded: 0, total: 0 });
-  }
-  for (const name of names) {
-    blobs[name] = await fetchModelFile(cache, name, (loaded, total) => {
-      progress.set(name, { loaded, total: Math.max(total, loaded) });
-      report();
-    });
-  }
-  return blobs;
 };
 
 type ParakeetModule = typeof import("parakeet.js");
 type ParakeetModel = Awaited<ReturnType<ParakeetModule["fromUrls"]>>;
 
-let model: Promise<{ model: ParakeetModel; backend: ParakeetBackend }> | null =
-  null;
+interface LoadedParakeet {
+  model: ParakeetModel;
+  backend: ParakeetBackend;
+}
+
+let model: Promise<LoadedParakeet> | null = null;
+
+/** The backend of the model loaded in this worker, or null. */
+export const loadedParakeetBackend =
+  async (): Promise<ParakeetBackend | null> => {
+    const loaded = await model?.catch(() => null);
+    return loaded?.backend ?? null;
+  };
 
 /**
- * Loads Parakeet once per worker: downloads the files of the backend this
- * machine supports, then compiles the graphs.
+ * Compiles Parakeet once per worker from the files of `backend` (read from
+ * the model cache on the main thread, `parakeet-files.ts`).
  */
 export const loadParakeet = (
-  onProgress?: (fraction: number) => void
-): Promise<{ model: ParakeetModel; backend: ParakeetBackend }> => {
+  backend: ParakeetBackend,
+  blobs: Record<string, Blob>
+): Promise<LoadedParakeet> => {
   if (!model) {
     model = (async () => {
-      const backend = await pickParakeetBackend();
-      const blobs = await loadFiles(backend, onProgress);
       const [{ fromUrls }, ort, { default: ortWasmUrl }] = await Promise.all([
         import("parakeet.js"),
         import("onnxruntime-web"),
@@ -309,10 +162,13 @@ export const loadParakeet = (
       ort.env.wasm.wasmPaths = { wasm: ortWasmUrl };
       const files = PARAKEET_FILES[backend];
       const urls = Object.fromEntries(
-        Object.entries(blobs).map(([name, blob]) => [
-          name,
-          URL.createObjectURL(blob),
-        ])
+        parakeetFileNames(backend).map((name) => {
+          const blob = blobs[name];
+          if (!blob) {
+            throw new Error(`The model file ${name} was not loaded`);
+          }
+          return [name, URL.createObjectURL(blob)];
+        })
       );
       try {
         const loaded = await fromUrls({
@@ -349,13 +205,18 @@ export interface ParakeetTranscription {
   ms: number;
 }
 
-/** Transcribes 16 kHz mono samples with word times (long audio is windowed). */
+/**
+ * Transcribes 16 kHz mono samples with word times (long audio is windowed).
+ * The model must be loaded first (`loadParakeet`).
+ */
 export const transcribeWithParakeet = async (
   samples: Float32Array,
-  sampleRate: number,
-  onLoadProgress?: (fraction: number) => void
+  sampleRate: number
 ): Promise<ParakeetTranscription> => {
-  const { model: loaded, backend } = await loadParakeet(onLoadProgress);
+  if (!model) {
+    throw new Error("The transcription model is not loaded");
+  }
+  const { model: loaded, backend } = await model;
   const started = performance.now();
   const result = await loaded.transcribeLongAudio(samples, sampleRate, {
     returnTimestamps: "word",
@@ -372,38 +233,4 @@ export const transcribeWithParakeet = async (
     realtimeFactor: ms > 0 ? seconds / (ms / 1000) : 0,
     ms,
   };
-};
-
-// ---------------------------------------------------------------------------
-// Cached files (main thread, Settings > Local AI)
-// ---------------------------------------------------------------------------
-
-/** True when every file of this machine's backend is in the cache. */
-export const isParakeetCached = async (): Promise<boolean> => {
-  if (typeof caches === "undefined") {
-    return false;
-  }
-  if (!(await caches.has(PARAKEET_CACHE_NAME))) {
-    return false;
-  }
-  const cache = await caches.open(PARAKEET_CACHE_NAME);
-  const backend = await pickParakeetBackend();
-  for (const name of filesOf(backend)) {
-    if (!(await cache.match(fileUrl(name)))) {
-      return false;
-    }
-  }
-  return true;
-};
-
-/** Deletes every cached Parakeet file (any revision). */
-export const deleteParakeetCache = async (): Promise<void> => {
-  if (typeof caches === "undefined") {
-    return;
-  }
-  for (const name of await caches.keys()) {
-    if (name.startsWith("parakeet-tdt-0.6b-v3-")) {
-      await caches.delete(name);
-    }
-  }
 };

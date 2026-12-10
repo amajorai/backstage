@@ -421,3 +421,18 @@ fn gif_passes_read_the_work_file_and_never_take_the_palette_name_as_a_pattern() 
     assert!(second.windows(2).any(|pair| pair == ["-loop", "0"]));
     assert_eq!(PathBuf::from(second.last().unwrap()), part);
 }
+
+#[test]
+fn the_save_dialog_name_counts_with_and_without_the_added_extension() {
+    assert_eq!(
+        save_dialog_names("/home/a/Videos/clip.mp4", ExportFormat::Mp4),
+        vec!["/home/a/Videos/clip.mp4", "/home/a/Videos/clip"]
+    );
+    assert_eq!(
+        save_dialog_names(r"C:\Videos\clip.GIF", ExportFormat::Gif),
+        vec![r"C:\Videos\clip.GIF", r"C:\Videos\clip"]
+    );
+    // Another format's extension is never cut off.
+    assert_eq!(save_dialog_names("/home/a/clip.webm", ExportFormat::Mp4), vec!["/home/a/clip.webm"]);
+    assert_eq!(save_dialog_names(".mp4", ExportFormat::Mp4), vec![".mp4"]);
+}

@@ -8,6 +8,7 @@ import {
 } from "@/components/ai-project/session-card";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { ExperimentalPill } from "@/components/shared/experimental-pill";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { NameInputDialog } from "@/components/shared/NameInputDialog";
 import { useCardsIntro } from "@/hooks/use-cards-intro";
@@ -37,6 +38,7 @@ function GalleryHeader({
         <span className="font-normal text-muted-foreground text-sm tabular-nums">
           {count}
         </span>
+        <ExperimentalPill className="self-center" page="ai-projects" />
       </h1>
       <Button
         disabled={creating}
@@ -137,6 +139,7 @@ export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
           label: "Try again",
           onClick: load,
         }}
+        badge={<ExperimentalPill page="ai-projects" />}
         description={loadError}
         icon={<TriangleAlert className="size-10" />}
         title="Your AI sessions could not be read"
@@ -174,6 +177,7 @@ export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
           label: "New session",
           onClick: handleNew,
         }}
+        badge={<ExperimentalPill page="ai-projects" />}
         description="Generate an image, then branch it into versions and keep the ones you like."
         icon={<GitBranch className="size-10" />}
         title="No AI sessions yet"

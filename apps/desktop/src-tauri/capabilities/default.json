@@ -20,38 +20,187 @@
     "dialog:default",
     "dialog:allow-open",
     "dialog:allow-save",
-    "fs:default",
-    "fs:allow-read-file",
-    "fs:allow-open",
-    "fs:allow-write",
     "core:resources:allow-close",
-    "fs:allow-write-file",
-    "fs:allow-remove",
-    "fs:allow-exists",
-    "fs:allow-mkdir",
-    "fs:allow-app-read",
-    "fs:allow-app-write",
-    "fs:allow-app-read-recursive",
-    "fs:allow-app-write-recursive",
-    "fs:allow-size",
+    "fs:deny-webview-data-windows",
+    {
+      "identifier": "fs:allow-write-file",
+      "allow": [
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/trash" },
+        { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$APPDATA/ai-projects" },
+        { "path": "$APPDATA/ai-projects/**" },
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" },
+        { "path": "$APPDATA/preset-images" },
+        { "path": "$APPDATA/preset-images/**" },
+        { "path": "$APPDATA/studio-import" },
+        { "path": "$APPDATA/studio-import/**" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-write-text-file",
+      "allow": [
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-mkdir",
+      "allow": [
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/trash" },
+        { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$APPDATA/ai-projects" },
+        { "path": "$APPDATA/ai-projects/**" },
+        { "path": "$APPDATA/preset-images" },
+        { "path": "$APPDATA/preset-images/**" },
+        { "path": "$APPDATA/studio-import" },
+        { "path": "$APPDATA/studio-import/**" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-rename",
+      "allow": [
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/trash" },
+        { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-remove",
+      "allow": [
+        { "path": "$APPDATA/gallery.db" },
+        { "path": "$APPDATA/embeddings.db" },
+        { "path": "$APPDATA/embeddings.db-wal" },
+        { "path": "$APPDATA/embeddings.db-shm" },
+        { "path": "$APPDATA/settings.json" },
+        { "path": "$APPDATA/license.json" },
+        { "path": "$APPDATA/gallery.db-wal" },
+        { "path": "$APPDATA/gallery.db-shm" },
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/trash" },
+        { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$APPDATA/ai-projects" },
+        { "path": "$APPDATA/ai-projects/**" },
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" },
+        { "path": "$APPDATA/preset-images" },
+        { "path": "$APPDATA/preset-images/**" },
+        { "path": "$APPDATA/studio-import" },
+        { "path": "$APPDATA/studio-import/**" },
+        { "path": "$APPCACHE/updates" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-read-file",
+      "allow": [
+        { "path": "$APPDATA/gallery.db" },
+        { "path": "$APPDATA/embeddings.db" },
+        { "path": "$APPDATA/embeddings.db-wal" },
+        { "path": "$APPDATA/embeddings.db-shm" },
+        { "path": "$APPDATA/settings.json" },
+        { "path": "$APPDATA/license.json" },
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/trash" },
+        { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$APPDATA/ai-projects" },
+        { "path": "$APPDATA/ai-projects/**" },
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" },
+        { "path": "$APPDATA/preset-images" },
+        { "path": "$APPDATA/preset-images/**" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-read-text-file",
+      "allow": [
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-read-dir",
+      "allow": [
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/trash" },
+        { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$APPDATA/ai-projects" },
+        { "path": "$APPDATA/ai-projects/**" },
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/trash" },
+        { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$APPDATA/ai-projects" },
+        { "path": "$APPDATA/ai-projects/**" },
+        { "path": "$APPDATA/recordings" },
+        { "path": "$APPDATA/recordings/**" },
+        { "path": "$APPDATA/preset-images" },
+        { "path": "$APPDATA/preset-images/**" },
+        { "path": "$APPCACHE/updates" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-size",
+      "allow": [
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" }
+      ]
+    },
     {
       "identifier": "fs:scope",
-      "allow": [
-        { "path": "$APPDATA/**" },
-        { "path": "$HOME/**" },
-        { "path": "$DOWNLOAD/**" },
-        { "path": "$DESKTOP/**" },
-        { "path": "$DOCUMENT/**" },
-        { "path": "$LOCALAPPDATA/**" }
-      ],
       "deny": [
         { "path": "$APPDATA/secure_storage" },
         { "path": "$APPDATA/secure_storage/**" },
+        { "path": "$APPDATA/private" },
+        { "path": "$APPDATA/private/**" },
         { "path": "$DATA/pub.youtube.desktop/secure_storage" },
         { "path": "$DATA/pub.youtube.desktop/secure_storage/**" }
       ]
     },
-    "sql:default",
     "sql:allow-load",
     "sql:allow-execute",
     "sql:allow-select",

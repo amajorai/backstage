@@ -1,20 +1,28 @@
 // Main-thread side of the Parakeet worker: the transcription engine behind
 // the `types.ts` interface. One worker for the app, so the model loads once
-// and every video tab shares it.
+// and every video tab shares it. The model files come from Rust's model
+// cache (`parakeet-files.ts`); the worker only compiles and runs them.
 
 import type { PcmAudio } from "@/studio/ai/audio-source";
 import {
+  overrideParakeetBackend,
   PARAKEET_ENGINE_ID,
   PARAKEET_MODEL_NAME,
   PARAKEET_REVISION,
+  type ParakeetBackend,
   type ParakeetTranscription,
+  pickParakeetBackend,
 } from "@/studio/ai/engines/parakeet";
+import { fetchParakeetFiles } from "@/studio/ai/engines/parakeet-files";
 import type {
   RunOptions,
   TranscriptionEngine,
   TranscriptionResult,
 } from "@/studio/ai/engines/types";
 import { WorkerRpc } from "@/studio/ai/worker-rpc";
+
+const DOWNLOAD = "Downloading the transcription model";
+const LOAD = "Loading the transcription model";
 
 const worker = new WorkerRpc(
   () =>
@@ -24,12 +32,55 @@ const worker = new WorkerRpc(
     })
 );
 
+interface Loading {
+  promise: Promise<ParakeetBackend>;
+  signal?: AbortSignal;
+}
+
+let loading: Loading | null = null;
+
+/**
+ * Makes sure the worker has the model: asks it first (a worker that was
+ * stopped or crashed starts empty), else downloads the files, reads them from
+ * the cache and hands them over. Callers at the same time share one load; it
+ * follows the options of the first. A cancelled load is not shared.
+ */
+const ensureLoaded = (options: RunOptions): Promise<ParakeetBackend> => {
+  if (loading && !loading.signal?.aborted) {
+    return loading.promise;
+  }
+  const promise = (async () => {
+    const current = await worker.call<ParakeetBackend | null>("status", {});
+    if (current) {
+      return current;
+    }
+    options.onProgress?.(null, DOWNLOAD);
+    const backend = await pickParakeetBackend();
+    const files = await fetchParakeetFiles(backend, {
+      onProgress: (fraction) => options.onProgress?.(fraction, DOWNLOAD),
+      signal: options.signal,
+    });
+    options.onProgress?.(null, LOAD);
+    await worker.call("load", { backend, files }, { signal: options.signal });
+    return backend;
+  })();
+  loading = { promise, signal: options.signal };
+  const settle = () => {
+    if (loading?.promise === promise) {
+      loading = null;
+    }
+  };
+  promise.then(settle, settle);
+  return promise;
+};
+
 export const parakeetEngine: TranscriptionEngine = {
   id: PARAKEET_ENGINE_ID,
   transcribe: async (
     audio: PcmAudio,
     options: RunOptions = {}
   ): Promise<TranscriptionResult> => {
+    await ensureLoaded(options);
     // The worker gets a copy: the caller keeps its samples for the next job.
     const samples = audio.samples.slice();
     const reply = await worker.call<ParakeetTranscription>(
@@ -55,19 +106,19 @@ export const parakeetEngine: TranscriptionEngine = {
 
 /** Downloads and loads the model now (Settings > Local AI). */
 export const downloadParakeet = async (
-  onProgress?: RunOptions["onProgress"]
-): Promise<{ backend: "webgpu" | "wasm" }> =>
-  await worker.call<{ backend: "webgpu" | "wasm" }>("load", {}, { onProgress });
+  onProgress?: RunOptions["onProgress"],
+  signal?: AbortSignal
+): Promise<{ backend: ParakeetBackend }> => ({
+  backend: await ensureLoaded({ onProgress, signal }),
+});
 
 /**
  * Measurements only (harness): unloads the model and makes the next load use
  * the given backend (null goes back to picking per machine).
  */
-export const forceParakeetBackend = async (
-  backend: "webgpu" | "wasm" | null
-): Promise<void> => {
+export const forceParakeetBackend = (backend: ParakeetBackend | null): void => {
   worker.terminate();
-  await worker.call("overrideBackend", { backend });
+  overrideParakeetBackend(backend);
 };
 
 /** Frees the model's memory (the next transcription loads it again). */

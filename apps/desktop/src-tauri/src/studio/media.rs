@@ -20,7 +20,7 @@ use super::capture::{self, CaptureInfo, EncoderCache, RectPx};
 use super::ffmpeg::{self, ffmpeg_command, ffprobe_command, ReadyBinary, StderrTail, StdinMode};
 use super::recorder::remove_project_dir;
 use super::{
-    create_project_dir, last_lines, project_dir_from_webview, require_absolute_file,
+    create_project_dir, last_lines, project_dir_from_webview, require_readable_file,
     validate_file_name, StudioError, StudioResult, StudioState,
 };
 
@@ -377,7 +377,7 @@ pub async fn studio_probe_media(
     state: State<'_, StudioState>,
     path: String,
 ) -> StudioResult<MediaProbe> {
-    let file = require_absolute_file(&path)?;
+    let file = require_readable_file(&app, &path)?;
     let binary = ffmpeg::require_ready(&app, &state.ffmpeg).await?;
     probe_file(&binary, &file).await
 }
@@ -642,7 +642,7 @@ pub async fn studio_import_video(
     state: State<'_, StudioState>,
     args: ImportVideoArgs,
 ) -> StudioResult<RecordingResult> {
-    let source = require_absolute_file(&args.source_path)?;
+    let source = require_readable_file(&app, &args.source_path)?;
     if args.project_name.len() > 512 || args.project_name.contains('\0') {
         return Err(StudioError::new("The project name is not valid."));
     }
@@ -804,7 +804,7 @@ pub async fn studio_audio_peaks(
     state: State<'_, StudioState>,
     args: AudioPeaksArgs,
 ) -> StudioResult<Vec<f32>> {
-    let file = require_absolute_file(&args.path)?;
+    let file = require_readable_file(&app, &args.path)?;
     if !args.buckets.is_finite() || args.buckets < 1.0 {
         return Err(StudioError::new("The number of waveform buckets is not valid."));
     }
