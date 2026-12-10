@@ -28,7 +28,7 @@
 // dark and once in light. Checks 1 to 5 need a debug build.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { connect, evaluate, waitFor } from "./launch-proof/cdp.mjs";
@@ -84,11 +84,13 @@ function seedPng(path) {
 function unpickedFolder() {
   const documents = join(home, "Documents");
   try {
-    if (statSync(documents).isDirectory()) {
-      return documents;
-    }
+    // statSync follows the link and says "folder", so probe by writing.
+    mkdirSync(documents, { recursive: true });
+    const probe = join(documents, "launch-proof.png");
+    writeFileSync(probe, PNG_1X1);
+    return documents;
   } catch {
-    // Not there, or a link to nowhere: use the stand-in.
+    // Not there, or a link Node cannot write through: use the stand-in.
   }
   return join(home, "LaunchProofDocuments");
 }
