@@ -39,11 +39,26 @@ const oldHome = {
   "mcp-tools-video": "agents",
 };
 
+/**
+ * Pages that moved on 10 Dec 2026, when the sidebar became task guides
+ * (record, edit, add zooms and captions, export and share, design, agents).
+ */
+const moved = [
+  ["/docs/edit/zooms", "/docs/zooms-and-captions/zooms"],
+  [
+    "/docs/edit/transcript-and-captions",
+    "/docs/zooms-and-captions/transcript-and-captions",
+  ],
+  ["/docs/edit/export", "/docs/export/video"],
+  ["/docs/design/export", "/docs/export/images"],
+];
+
 /** @type {ReadonlyArray<readonly [string, string]>} */
 export const removedPages = [
   ...cut.map(([name, to]) => [`/docs/${oldHome[name]}/${name}`, to]),
   ...cut.map(([name, to]) => [`/docs/developers/${name}`, to]),
   ["/docs/developers", "/docs"],
+  ...moved,
 ];
 
 /** The redirects for next.config.mjs: the page and its `.md` copy. */

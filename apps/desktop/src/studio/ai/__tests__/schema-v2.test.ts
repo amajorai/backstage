@@ -80,9 +80,9 @@ describe("project schema v2 (local AI)", () => {
       transcripts as unknown as typeof project.transcripts
     );
     expect(project.edit.captions).toEqual({
+      ...DEFAULT_CAPTION_SETTINGS,
       enabled: true,
       position: "top",
-      size: DEFAULT_CAPTION_SETTINGS.size,
       maxWordsPerLine: 4,
     });
   });

@@ -4,10 +4,10 @@ import {
   CAPTION_HOLD_MS,
   CAPTION_PAUSE_MS,
   type CaptionCue,
+  captionFrameAt,
   cueAt,
   MIN_CAPTION_MS,
 } from "@/studio/ai/captions";
-import { wrapCaptionText } from "@/studio/lib/compositor-caption";
 import type { Clip, TranscriptWord } from "@/studio/types";
 
 const word = (text: string, start: number, end: number): TranscriptWord => ({
@@ -63,6 +63,10 @@ describe("caption lines", () => {
       text: "a b",
       start: 0,
       end: 700 + CAPTION_HOLD_MS,
+      words: [
+        { text: "a", start: 0, end: 300 },
+        { text: "b", start: 400, end: 700 },
+      ],
     });
     expect(cues[1].end).toBe(5300 + CAPTION_HOLD_MS);
 
@@ -138,9 +142,9 @@ describe("captions after edits", () => {
 
 describe("cue at a time", () => {
   const cues: CaptionCue[] = [
-    { text: "a", start: 0, end: 1000 },
-    { text: "b", start: 1000, end: 1500 },
-    { text: "c", start: 4000, end: 5000 },
+    { text: "a", start: 0, end: 1000, words: [] },
+    { text: "b", start: 1000, end: 1500, words: [] },
+    { text: "c", start: 4000, end: 5000, words: [] },
   ];
 
   test("start inclusive, end exclusive, nothing in gaps", () => {
@@ -155,30 +159,10 @@ describe("cue at a time", () => {
   });
 });
 
-describe("caption wrapping in the compositor", () => {
-  // Every character is 10 px wide.
-  const measure = (line: string) => line.length * 10;
-
-  test("a line that fits stays one line", () => {
-    expect(wrapCaptionText("hello there", 200, measure)).toEqual([
-      "hello there",
-    ]);
-  });
-
-  test("a line too wide breaks between words, never inside one", () => {
-    expect(wrapCaptionText("one two three four", 100, measure)).toEqual([
-      "one two",
-      "three four",
-    ]);
-    // A single word wider than the line still shows, alone.
-    expect(wrapCaptionText("extraordinarily ok", 100, measure)).toEqual([
-      "extraordinarily",
-      "ok",
-    ]);
-  });
-
-  test("extra spaces are ignored and empty text gives no lines", () => {
-    expect(wrapCaptionText("  a   b  ", 100, measure)).toEqual(["a b"]);
-    expect(wrapCaptionText("   ", 100, measure)).toEqual([]);
+describe("the caption frame at a moment", () => {
+  test("the line showing and the time, or null between lines", () => {
+    const cue: CaptionCue = { text: "a", start: 100, end: 900, words: [] };
+    expect(captionFrameAt([cue], 400)).toEqual({ cue, timeMs: 400 });
+    expect(captionFrameAt([cue], 950)).toBeNull();
   });
 });

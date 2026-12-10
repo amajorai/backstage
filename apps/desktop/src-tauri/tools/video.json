@@ -95,7 +95,7 @@
     {
       "name": "backstage_add_captions",
       "title": "Add captions",
-      "description": "Turn captions on (or off) for the recording open in the active video tab and set their look. Captions come from the transcript, so run backstage_transcribe_recording first. They show in the preview and are burned into the export. One step the user can undo.",
+      "description": "Turn captions on (or off) for the recording open in the active video tab and set their look and animation (for example word by word with a karaoke highlight). Only the given fields change. Captions come from the transcript, so run backstage_transcribe_recording first. They show in the preview and are burned into the export. One step the user can undo.",
       "executor": "webview",
       "risk": "write",
       "timeoutMs": 30000,
@@ -122,6 +122,96 @@
             "minimum": 1,
             "maximum": 12,
             "description": "Most words on one caption line."
+          },
+          "reveal": {
+            "type": "string",
+            "enum": ["line", "build", "word"],
+            "description": "How words appear: line shows the whole line at once, build adds each word as it is said and keeps the earlier ones, word shows only the word being said."
+          },
+          "entrance": {
+            "type": "string",
+            "enum": ["none", "pop", "fade", "rise", "bounce"],
+            "description": "How each word (or the line, with reveal line) comes in."
+          },
+          "entranceMs": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 800,
+            "description": "Length of the entrance in milliseconds."
+          },
+          "highlight": {
+            "type": "string",
+            "enum": ["none", "color", "spoken", "box"],
+            "description": "How the word being said stands out: color recolours it, spoken recolours every word said so far (karaoke), box puts a coloured box behind it."
+          },
+          "highlightColor": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 9,
+            "description": "Colour of the highlight, as #rrggbb."
+          },
+          "activeScale": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1.5,
+            "description": "Size of the word being said against the others (1 is the same size)."
+          },
+          "upcomingOpacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Opacity of words not said yet, with reveal line (1 is fully shown)."
+          },
+          "font": {
+            "type": "string",
+            "enum": ["system", "inter", "montserrat", "nunito", "playfair", "bebas", "anton", "mono"],
+            "description": "Typeface."
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 900,
+            "description": "Font weight, in steps of 100."
+          },
+          "uppercase": {
+            "type": "boolean",
+            "description": "Show the words in capitals."
+          },
+          "textColor": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 9,
+            "description": "Colour of the words, as #rrggbb."
+          },
+          "strokeColor": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 9,
+            "description": "Colour of the outline around the words, as #rrggbb."
+          },
+          "strokeWidth": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.2,
+            "description": "Outline width as a fraction of the font size (0 for none)."
+          },
+          "shadow": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Strength of the drop shadow (0 for none)."
+          },
+          "plateColor": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 9,
+            "description": "Colour of the box behind the line, as #rrggbb."
+          },
+          "plateOpacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Opacity of the box behind the line (0 for none)."
           },
           "projectId": {
             "type": "string",

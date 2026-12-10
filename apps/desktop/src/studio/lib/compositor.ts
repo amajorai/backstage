@@ -7,6 +7,7 @@
 //   3. `drawFrame`    - paint background, video, cursor, camera, caption
 
 import { roundedRectPath } from "@/studio/lib/canvas-path";
+import type { CaptionFrame } from "@/studio/lib/caption-layout";
 import { drawCaption } from "@/studio/lib/compositor-caption";
 import { drawCover, drawStaticLayer } from "@/studio/lib/compositor-static";
 import type {
@@ -455,9 +456,10 @@ const drawTransitionLayers = (
  * Paints one frame. The context is expected to be `layout.outputWidth` by
  * `layout.outputHeight` pixels; for a preview at a smaller size, build the
  * layout for that smaller size (every measure in it scales with the output).
- * `caption` is the caption line showing at this moment, if any; it is drawn
- * only while captions are switched on. With `transition`, its two clips take
- * the place of the video and cursor of `sources` and `state`; the camera and
+ * `caption` is the caption line showing at this moment and the time to draw
+ * it at, if any; it is drawn only while captions are switched on. With
+ * `transition`, its two clips take the place of the video and cursor of
+ * `sources` and `state`; the camera and
  * caption still follow `sources` and `state` (the clip under the playhead).
  */
 export const drawFrame = (
@@ -466,7 +468,7 @@ export const drawFrame = (
   edit: VideoEdit,
   sources: FrameSources,
   state: FrameState,
-  caption: string | null = null,
+  caption: CaptionFrame | null = null,
   transition: TransitionLayers | null = null
 ): void => {
   ctx.save();

@@ -114,6 +114,34 @@ export interface ZoomSettings {
 
 export type CaptionPosition = "bottom" | "middle" | "top";
 
+/**
+ * How the words of a line come in: the whole line at once, one word at a
+ * time (each replaces the last), or word by word with the earlier words
+ * kept on screen.
+ */
+export type CaptionReveal = "line" | "word" | "build";
+
+/**
+ * How the words stand out as they are said: not at all, the word being said
+ * in its own colour, every word said so far in that colour (karaoke), or the
+ * word being said on a coloured box.
+ */
+export type CaptionHighlight = "none" | "color" | "spoken" | "box";
+
+/** The animation a word (or the whole line, for a "line" reveal) comes in with. */
+export type CaptionEntrance = "none" | "pop" | "fade" | "rise" | "bounce";
+
+/** Typefaces bundled with the app (`studio/lib/caption-fonts.ts`). */
+export type CaptionFont =
+  | "system"
+  | "inter"
+  | "montserrat"
+  | "nunito"
+  | "playfair"
+  | "bebas"
+  | "anton"
+  | "mono";
+
 export interface CaptionSettings {
   /** Draw captions from the transcript in the preview and the export. */
   enabled: boolean;
@@ -122,6 +150,31 @@ export interface CaptionSettings {
   size: number;
   /** Most words on one caption line, 1 to 12. */
   maxWordsPerLine: number;
+  reveal: CaptionReveal;
+  entrance: CaptionEntrance;
+  /** Length of the entrance animation (ms), 60 to 800. */
+  entranceMs: number;
+  highlight: CaptionHighlight;
+  /** Size of the word being spoken against the others, 1 to 1.5. */
+  activeScale: number;
+  /** Opacity of the words not spoken yet, for a "line" reveal, 0 to 1. */
+  upcomingOpacity: number;
+  font: CaptionFont;
+  /** CSS font weight, 100 to 900 (fonts with one weight ignore it). */
+  weight: number;
+  uppercase: boolean;
+  /** `#rrggbb` colours. */
+  textColor: string;
+  /** Text of the spoken word ("color") or its box ("box"). */
+  highlightColor: string;
+  strokeColor: string;
+  /** Outline width as a fraction of the text height, 0 to 0.2. 0 is none. */
+  strokeWidth: number;
+  /** Drop shadow strength, 0 to 1. */
+  shadow: number;
+  plateColor: string;
+  /** Opacity of the plate behind the text, 0 (no plate) to 1. */
+  plateOpacity: number;
   /**
    * Transcript words whose text was corrected by hand, shown in the
    * transcript and in the captions. Absent means none. Part of the edit, so

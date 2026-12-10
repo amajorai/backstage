@@ -2,6 +2,9 @@
 
 import type { CaptionCue } from "./captions";
 
+/** What a subtitle file needs of a caption line (word timings are not used). */
+export type SubtitleCue = Pick<CaptionCue, "text" | "start" | "end">;
+
 const pad = (value: number, length: number): string =>
   String(value).padStart(length, "0");
 
@@ -30,11 +33,11 @@ const cleanText = (text: string): string =>
 const escapeVtt = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const printable = (cues: readonly CaptionCue[]): CaptionCue[] =>
+const printable = (cues: readonly SubtitleCue[]): SubtitleCue[] =>
   cues.filter((cue) => cue.end > cue.start && cleanText(cue.text) !== "");
 
 /** SubRip (`.srt`): numbered cues, comma before the milliseconds, LF line ends. */
-export const formatSrt = (cues: readonly CaptionCue[]): string =>
+export const formatSrt = (cues: readonly SubtitleCue[]): string =>
   printable(cues)
     .map(
       (cue, index) =>
@@ -43,7 +46,7 @@ export const formatSrt = (cues: readonly CaptionCue[]): string =>
     .join("\n");
 
 /** WebVTT (`.vtt`): header, dot before the milliseconds, escaped text. */
-export const formatVtt = (cues: readonly CaptionCue[]): string => {
+export const formatVtt = (cues: readonly SubtitleCue[]): string => {
   const body = printable(cues)
     .map(
       (cue) =>

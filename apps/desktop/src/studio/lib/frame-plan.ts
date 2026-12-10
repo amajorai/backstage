@@ -3,6 +3,7 @@
 // cursor of each clip on screen, and the transition's look. The caller hands
 // in the decoded picture of each clip; `drawPlannedFrame` paints it all.
 
+import type { CaptionFrame } from "@/studio/lib/caption-layout";
 import {
   type Canvas2D,
   drawFrame,
@@ -130,7 +131,7 @@ export const drawPlannedFrame = (
   plan: FramePlan,
   base: BaseSources,
   pictureOf: (picture: PlannedPicture) => Picture | null,
-  caption: string | null
+  caption: CaptionFrame | null
 ): void => {
   const { transition } = plan;
   // In a transition the two sides take the place of the main picture.

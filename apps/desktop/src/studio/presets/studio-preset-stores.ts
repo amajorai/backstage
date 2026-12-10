@@ -3,6 +3,7 @@
 
 import { createPresetStore } from "@/lib/presets/create-preset-store";
 import {
+  addAnimatedCaptionStyles,
   builtInCaptionStylePresets,
   builtInLayoutPresets,
 } from "@/studio/presets/built-in-presets";
@@ -30,7 +31,7 @@ export const useCaptionStylePresetsStore = createPresetStore<CaptionStyle>({
   key: "captionStyles",
   label: "Caption style presets",
   schemaVersion: CAPTION_STYLE_PRESET_SCHEMA_VERSION,
-  migrations: {},
+  migrations: { 1: addAnimatedCaptionStyles },
   sanitize: sanitizeCaptionStyle,
   seed: builtInCaptionStylePresets,
 });

@@ -1,12 +1,30 @@
 ---
 title: Data and privacy
-description: Find where Backstage stores your projects, recordings, settings and keys on Windows, macOS and Linux.
+description: What stays on your computer, what Backstage sends out, how to turn analytics off, and how to back up or remove your data.
 icon: ShieldCheck
 ---
 
-Use this page to find your Backstage data on disk, back it up or remove it. What the app sends over the network is on [What Backstage sends over the network](/docs/reference/network).
+Your projects, recordings, edits and exports stay on your computer. Backstage has no account and no cloud storage, and it never uploads your videos.
 
-Your projects, recordings, edits and exports stay on your computer. Backstage has no account and no cloud storage.
+## Turn off analytics and logging
+
+1. Open **Settings**, then **Privacy**.
+2. Switch off **Product Analytics**. It tells us which screens of the app you open. It never sends your recordings or transcript text.
+3. Switch off **Diagnostic Logging**. It sends error reports, which can include folder names and file paths.
+
+Both are on until you switch them off. The setup tour shows the same two switches on its **Your data, your rules** step.
+
+## What leaves your computer
+
+Your recordings, edits and exports are never uploaded. These are the times Backstage goes online:
+
+- **License check.** With a license activated, each start sends your license key and activation ID to Polar.
+- **Update checks.** Backstage asks GitHub for the latest version. None of your data goes with it.
+- **Features you use.** AI images and edits send your prompt and the images you pick to Google Gemini, with your own key. **Discovery** sends your search words to YouTube. Uploading a thumbnail sends that image to your YouTube channel. **Logo Picker** sends your search words to svgl.
+- **One-time downloads.** The video tools (ffmpeg) and the AI models download the first time you need them. For the RMBG-2.0 background remover, your Hugging Face token is sent.
+- **Agents you add.** They run on your computer. What an agent sends to its own AI service is up to that agent.
+
+Every service, when it is contacted and what it is sent is listed on [What Backstage sends over the network](/docs/reference/network).
 
 ## Where your data is
 
@@ -33,52 +51,24 @@ Backstage keeps its data in one app folder.
 ~/.local/share/com.backstage.desktop
 ```
 
-The gallery database, `gallery.db`, is in `~/.config/com.backstage.desktop` instead.
+Your **Home** gallery list is in `~/.config/com.backstage.desktop` instead.
 
 </Tab>
 </Tabs>
 
-Exports are not kept here. Backstage asks where to save each export.
+Inside it, `recordings` holds one folder per recording, with its video, sound and edits. Exports are not kept here: Backstage asks where to save each one.
 
-## What is in the app folder
+## Your keys stay locked
 
-| Item | What it holds |
-| --- | --- |
-| `gallery.db` | The **Home** gallery. It lists your projects, folders, archive, Trash and recordings, and your saved **Discovery** items. |
-| `thumbnails` | Your image projects and their layers. |
-| `recordings` | One folder per recording or imported video, with the video, the sound, the pointer movements and the project file (including transcripts and captions). |
-| `settings.json` | Your settings. |
-| `license.json` | Your license key and the details from the last license check, including the email address and name on the purchase. |
-| `secure_storage` | Your API keys and tokens, encrypted. |
-| `trash` | Image projects in the Trash. They are deleted after 30 days. |
-| `revisions` and `recovery` | Revision checkpoints and auto-saved work, used to recover unsaved changes. |
-| `models`, `upscaler` and `bin` | Downloaded background removal and search models, the upscaler and ffmpeg. |
-| `embeddings.db` | The image search index, when **Image Embeddings** is on. |
-| `agent-exports` | Files that agents export. |
-| `logs` | `agent-tools.log`, a record of each tool an agent used, with its name and result but not its content. |
-
-The transcription model is kept in the app's own web storage, not in this folder. Delete it in **Settings**, **AI**, **Local AI**.
-
-## How your keys are protected
-
-Your Gemini key, YouTube key, Google sign-in tokens, Hugging Face token and agent bridge token are encrypted before they are written to disk. The key that unlocks them is kept in your system's keychain: Windows Credential Manager, the macOS Keychain, or the Secret Service on Linux.
-
-Two things are not encrypted:
-
-- `license.json`, with your license key, name and email address.
-- Environment variables you give an agent in **Settings**, **AI**, **Agents**. They are saved as plain text in `settings.json`.
+Your Gemini, YouTube and Hugging Face keys and your Google sign-in are encrypted on disk and unlocked by your system's keychain. Environment variables you give an agent are the exception: they are saved as plain text in your settings.
 
 ## Back up your data
 
-In **Settings**, **Storage**, press **Export** next to **Export Full Backup**. The ZIP file holds the gallery database, your image projects, the Trash, revision history, settings and `license.json`.
+In **Settings**, **Storage**, press **Export** next to **Export Full Backup**. The ZIP file holds your **Home** gallery, image projects, Trash, history and settings.
 
-A backup does not hold your recordings, your encrypted keys or downloaded models. To keep recordings, copy the `recordings` folder yourself. Keep the backup file private, because it contains your license key.
+A backup does not hold your recordings, keys or downloaded models. To keep recordings, copy the `recordings` folder yourself. Keep the backup file private, because it holds your license key.
 
 ## Remove your data
 
 - **Wipe** in **Settings**, **Storage**, under **Delete Workspace**, deletes your projects, images, settings, license file and revision history, then restarts. It leaves recordings, keys and downloaded models in place.
 - To remove everything, quit Backstage and delete the app folder for your system. On Linux, also delete `~/.config/com.backstage.desktop`.
-
-## Data from older versions
-
-Backstage used to keep its data in a folder named `pub.youtube.desktop`, next to the current one. When it starts, Backstage copies that older data into the new folder once. It does not delete the old folder.
