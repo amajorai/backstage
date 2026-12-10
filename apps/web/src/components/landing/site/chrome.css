@@ -96,16 +96,47 @@
   color: var(--fg);
   background: var(--bg-2);
 }
-.bh-nav-star-count {
+/* GitHub: a quiet filled pill with a star and the repo's real star count,
+   as on the Alchemy header. No mark. As tall and as round as the light
+   switch and the Download pill beside it. */
+.bh-nav-stars {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--fg-2);
+  font-size: 14px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+.bh-nav-stars:hover {
+  color: var(--fg);
+  background: var(--bg-3);
+}
+.bh-nav-stars:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .bh-nav-star {
-  transition: color 0.2s ease;
+  flex: none;
+  transition:
+    color 0.2s ease,
+    fill 0.2s ease;
 }
+/* Amber 400, the star's colour on Alchemy. */
 .bh-nav-stars:hover .bh-nav-star {
-  color: #f5b301;
+  color: #fbbf24;
+  fill: #fbbf24;
 }
 .bh-nav-cta {
   margin-left: 8px;

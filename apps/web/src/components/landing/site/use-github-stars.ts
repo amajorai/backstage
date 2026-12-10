@@ -11,8 +11,9 @@ export function formatStars(n: number): string {
 }
 
 /**
- * The repo's star count: undefined while loading, null when GitHub is
- * unreachable (the count is then left out).
+ * The repo's star count: undefined while loading, null when GitHub did not
+ * answer or there are no stars yet. The header then says "Star" and shows no
+ * number.
  */
 export function useGitHubStars(): string | null | undefined {
   const [stars, setStars] = useState<string | null | undefined>(undefined);
@@ -22,7 +23,7 @@ export function useGitHubStars(): string | null | undefined {
       .then((r) => r.json())
       .then((d) => {
         setStars(
-          typeof d.stargazers_count === "number"
+          typeof d.stargazers_count === "number" && d.stargazers_count > 0
             ? formatStars(d.stargazers_count)
             : null
         );
