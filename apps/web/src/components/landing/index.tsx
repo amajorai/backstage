@@ -1,7 +1,6 @@
 "use client";
 
-import { PolarEmbedCheckout } from "@polar-sh/checkout/embed";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { download as playDownload } from "@/lib/sounds";
 import { AgentsSection } from "./home/agents";
 import { Asks } from "./home/asks";
@@ -21,10 +20,6 @@ import { SiteFrame } from "./site/site-frame";
 /** The home page: the product in four chapters, then the price. */
 export default function LandingPage() {
   const [showDownload, setShowDownload] = useState(false);
-
-  useEffect(() => {
-    PolarEmbedCheckout.init();
-  }, []);
 
   const openDownload = () => {
     playDownload();
