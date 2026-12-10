@@ -1,10 +1,17 @@
-//! Keeps the sql and store plugins on the files the app really uses.
+//! Keeps the sql and store plugins on the files the app really uses, and the
+//! dialog plugin off folders.
 //!
-//! Both plugins take a path from the page and join it to an app folder, so an
-//! absolute path or `..` would let the page create or overwrite a file anywhere
-//! the user can write. The fs scope does not cover them. `Guarded` checks each
-//! call before the plugin sees it, and `block_attached_databases` stops SQL
-//! such as `ATTACH DATABASE` or `VACUUM INTO` from opening a second file.
+//! The sql and store plugins take a path from the page and join it to an app
+//! folder, so an absolute path or `..` would let the page create or overwrite
+//! a file anywhere the user can write. The fs scope does not cover them.
+//! `Guarded` checks each call before the plugin sees it, and
+//! `block_attached_databases` stops SQL such as `ATTACH DATABASE` or
+//! `VACUUM INTO` from opening a second file.
+//!
+//! The dialog plugin's `open` adds a picked folder to the fs and asset
+//! protocol scopes whatever the folder is. Folders are picked through
+//! `folder_picks::pick_folder`, which refuses one too broad to open to the
+//! page, so `dialog_check` refuses `open` for a folder.
 
 use rusqlite::ffi;
 use serde_json::Value;
@@ -58,6 +65,18 @@ pub(crate) fn store_check(command: &str, args: &Value) -> Result<(), String> {
     match command {
         "load" | "get_store" => one_of(named_arg(args, "path"), STORE_FILES, "This store file"),
         _ => Ok(()),
+    }
+}
+
+/// `open` picks files only: a call that asks for a folder (`directory` set
+/// to anything but `false`) is refused. `save` and the message dialogs pass.
+pub(crate) fn dialog_check(command: &str, args: &Value) -> Result<(), String> {
+    if command != "open" {
+        return Ok(());
+    }
+    match args.get("options").and_then(|options| options.get("directory")) {
+        None | Some(Value::Bool(false)) => Ok(()),
+        Some(_) => Err("Folders are picked in Backstage's own folder dialog".to_string()),
     }
 }
 
@@ -174,6 +193,27 @@ mod tests {
             assert!(store_check("get_store", &json!({ "path": path })).is_err(), "{path}");
         }
         assert!(store_check("set", &json!({ "rid": 1 })).is_ok());
+    }
+
+    #[test]
+    fn the_dialog_plugin_never_picks_a_folder() {
+        for options in [
+            json!({ "multiple": false, "filters": [] }),
+            json!({ "multiple": true, "directory": false }),
+            json!({ "title": "Import a video", "directory": false }),
+        ] {
+            assert!(dialog_check("open", &json!({ "options": options })).is_ok(), "{options}");
+        }
+        for options in [
+            json!({ "directory": true }),
+            json!({ "directory": true, "recursive": true, "multiple": true }),
+            json!({ "directory": "yes" }),
+            json!({ "directory": null }),
+        ] {
+            assert!(dialog_check("open", &json!({ "options": options })).is_err(), "{options}");
+        }
+        assert!(dialog_check("save", &json!({ "options": { "defaultPath": "a.png" } })).is_ok());
+        assert!(dialog_check("message", &json!({ "message": "hi" })).is_ok());
     }
 
     #[test]

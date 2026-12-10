@@ -1,7 +1,9 @@
 //! The main window's file access, with the home folder picked in a dialog:
-//! secrets, logins, login items and shell start files stay refused by the
-//! fs plugin and by the asset protocol, in any letter case, while the app's
-//! own folders and a picked export folder keep working.
+//! secrets, logins, login items, shell start files, PATH tools, shortcuts
+//! and `.env` files stay refused by the fs plugin and by the asset protocol,
+//! in any letter case, while the app's own folders and a picked export
+//! folder keep working. Also which folder picks `folder_picks` refuses as
+//! too broad.
 //!
 //! Mirrors tauri-plugin-fs `resolve_path` (2.4.4): a path is refused when a
 //! deny matches it, from the capability's global `fs:scope` (the static one
@@ -17,7 +19,10 @@ use std::path::{Path, PathBuf, MAIN_SEPARATOR};
 use tauri::scope::fs::Pattern;
 
 use crate::asset_scope_tests::{self as asset, file, forms, patterns, served};
-use crate::protected_paths::{asset_deny_entries, home_path};
+use crate::folder_picks::{too_broad, TooBroad};
+use crate::protected_paths::{
+    asset_deny_entries, denied_to_window, file_name_patterns, home_path, machine_start_menu_dir,
+};
 use crate::secret_folders::window_deny_patterns;
 
 const CAPABILITY: &str = include_str!("../capabilities/default.json");
@@ -38,7 +43,9 @@ struct Folders {
 
 impl Folders {
     fn new() -> Self {
-        let root = tempfile::tempdir().expect("temp dir");
+        // Not the default `.tmp` name: on macOS and Linux the fs plugin's `**`
+        // does not go through a folder whose name starts with a dot.
+        let root = tempfile::Builder::new().prefix("backstage").tempdir().expect("temp dir");
         let home = long_name(root.path()).join("home");
         let data = home.join("AppData").join("Roaming");
         let app_data = data.join("com.backstage.desktop");
@@ -193,14 +200,18 @@ impl Window {
     }
 }
 
-/// The asset scope at runtime: the config's, the protected home paths `run`
-/// adds (`protected_paths::deny_asset_access`), and `folder` picked in a
-/// dialog (always `allow_directory(folder, true)` on the asset scope).
+/// The asset scope at runtime: the config's, the protected home paths and
+/// file names `run` adds (`protected_paths::deny_asset_access`), and `folder`
+/// picked in a dialog (always `allow_directory(folder, true)` on the asset
+/// scope).
 fn assets_after_pick(folders: &Folders, folder: &Path) -> asset::Scope {
     let mut scope = asset::scope(&folders.app_data, &folders.data);
     for entry in asset_deny_entries() {
         let rest = entry.strip_prefix("$HOME").expect("entries start at the home folder");
         scope.deny.extend(patterns(&folders.home.join(rest)));
+    }
+    for pattern in file_name_patterns() {
+        scope.deny.extend(patterns(Path::new(&pattern)));
     }
     scope.allow.extend(picked_folder(folder, true));
     scope
@@ -278,6 +289,175 @@ fn a_picked_home_folder_never_lets_the_page_write_login_items_or_shell_files() {
             assert!(window.forbids(command, &path), "{command} {}", path.display());
             assert!(!window.allows(command, &path), "{command} {}", path.display());
         }
+    }
+}
+
+/// The folders tauri gives `folder_picks` as settings roots: its data, local
+/// data and config folders.
+fn settings_roots(folders: &Folders) -> Vec<PathBuf> {
+    vec![folders.data.clone(), home_path(&folders.home, "AppData/Local"), home_path(&folders.home, ".config")]
+}
+
+#[test]
+fn a_home_app_data_or_drive_pick_is_refused_as_too_broad() {
+    let folders = Folders::new();
+    let home = &folders.home;
+    let roots = settings_roots(&folders);
+    let refused = |path: &Path| too_broad(home, &roots, path);
+
+    assert_eq!(refused(home), Some(TooBroad::Home));
+    assert_eq!(refused(home.parent().expect("the folder of all homes")), Some(TooBroad::Home));
+    assert_eq!(refused(&home.join(".")), Some(TooBroad::Home));
+    assert_eq!(refused(&home.join("Documents").join("..")), Some(TooBroad::Home));
+    for tail in [
+        "AppData",
+        "AppData/Roaming",
+        "AppData/Local",
+        "AppData/LocalLow",
+        "Library",
+        "Library/Application Support",
+        ".config",
+        ".local",
+        ".local/share",
+    ] {
+        assert_eq!(refused(&home_path(home, tail)), Some(TooBroad::AppSettings), "{tail}");
+    }
+    std::fs::create_dir_all(home_path(home, "AppData/LocalLow")).expect("LocalLow");
+    assert_eq!(refused(&home_path(home, "AppData/LocalLow")), Some(TooBroad::AppSettings));
+    assert_eq!(refused(&folders.data), Some(TooBroad::AppSettings));
+    if cfg!(any(windows, target_os = "macos")) {
+        // These disks ignore letter case, and Windows drops trailing dots.
+        let text = home.to_string_lossy();
+        assert_eq!(refused(Path::new(&text.to_uppercase())), Some(TooBroad::Home));
+        assert_eq!(refused(&home_path(home, "APPDATA/roaming")), Some(TooBroad::AppSettings));
+    }
+    if cfg!(windows) {
+        assert_eq!(refused(&home_path(home, "AppData.")), Some(TooBroad::AppSettings));
+        for drive in [r"C:\", "C:", r"d:\", r"\\?\C:\", r"\\server\share", r"\\server\share\", r"\\?\UNC\server\share"] {
+            assert_eq!(refused(Path::new(drive)), Some(TooBroad::Drive), "{drive}");
+        }
+        let drive_root = home.ancestors().last().expect("the drive of the home folder");
+        assert_eq!(refused(drive_root), Some(TooBroad::Drive), "{}", drive_root.display());
+    } else {
+        for drive in ["/", "/Volumes", "/Volumes/Work", "/System/Volumes/Data", "/mnt", "/mnt/usb", "/media/me/usb", "/run/media/me/usb"] {
+            assert_eq!(refused(Path::new(drive)), Some(TooBroad::Drive), "{drive}");
+        }
+    }
+}
+
+#[test]
+fn a_project_folder_pick_still_works_but_not_its_env_or_shortcut_files() {
+    let folders = Folders::new();
+    let home = &folders.home;
+    let roots = settings_roots(&folders);
+    let project = home_path(home, "Documents/Projects/Launch video");
+    let clip = file(&project.join("clip.mp4"));
+    let env = file(&project.join(".env"));
+    let env_local = file(&project.join(".env.local"));
+    let shortcut = file(&project.join("Editor.lnk"));
+    let other_drive = if cfg!(windows) { r"D:\Videos\Launch" } else { "/Volumes/Work/Videos" };
+
+    for folder in [
+        project.clone(),
+        home_path(home, "Desktop/Export"),
+        home_path(home, "Videos"),
+        home_path(home, "AppData/Roaming/SomeApp/exports"),
+        PathBuf::from(other_drive),
+    ] {
+        assert_eq!(too_broad(home, &roots, &folder), None, "{}", folder.display());
+        assert!(!denied_to_window(home, &folders.app_data, &folder), "{}", folder.display());
+    }
+
+    let mut window = Window::new(&folders);
+    window.picked.extend(picked_folder(&project, false));
+    let assets = assets_after_pick(&folders, &project);
+    for command in ["read-file", "write-file"] {
+        assert!(window.allows(command, &clip), "{command} clip");
+        assert!(window.allows(command, &project.join("cut.mp4")), "{command} new file");
+    }
+    assert!(served(&assets, &clip));
+    for path in [
+        env.clone(),
+        env_local.clone(),
+        project.join(".ENV"),
+        project.join(".env.production"),
+        project.join(".Env."),
+        shortcut.clone(),
+        project.join("Site.URL"),
+        project.join("app.desktop"),
+    ] {
+        for command in ["read-file", "write-file", "write-text-file", "rename", "remove"] {
+            assert!(window.forbids(command, &path), "{command} {}", path.display());
+            assert!(!window.allows(command, &path), "{command} {}", path.display());
+        }
+        assert!(denied_to_window(home, &folders.app_data, &path), "{}", path.display());
+    }
+    for path in [&env, &env_local, &shortcut] {
+        assert!(!served(&assets, path), "asset {}", path.display());
+    }
+    // Names that only start like them stay usable.
+    for name in [".envrc", "env.ts", "links.txt"] {
+        assert!(window.allows("write-file", &project.join(name)), "{name}");
+    }
+}
+
+#[test]
+fn a_picked_home_folder_never_lets_the_page_write_path_tools_or_shortcuts() {
+    let tails = [
+        ".cargo/bin/cargo.exe",
+        ".bun/bin/bun.exe",
+        "AppData/Roaming/npm/npm.cmd",
+        "scoop/shims/git.shim",
+        ".local/bin/tool",
+        "AppData/Local/Microsoft/WindowsApps/python.exe",
+        "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Editor.lnk",
+        "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Tools/run.cmd",
+        "AppData/Roaming/Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar/Editor.lnk",
+        "Desktop/Editor.lnk",
+        "Desktop/Site.url",
+        "Documents/Projects/app/.env",
+        "Documents/Projects/app/.env.local",
+    ];
+    assert_closed_after_home_pick(&tails);
+
+    let folders = Folders::new();
+    let home = &folders.home;
+    let mut window = Window::new(&folders);
+    window.picked.extend(picked_folder(home, true));
+    for tail in tails {
+        for path in [home_path(home, tail), home_path(home, &tail.to_lowercase())] {
+            for command in ["write-file", "write-text-file", "mkdir", "rename", "remove"] {
+                assert!(window.forbids(command, &path), "{command} {}", path.display());
+                assert!(!window.allows(command, &path), "{command} {}", path.display());
+            }
+            assert!(denied_to_window(home, &folders.app_data, &path), "{}", path.display());
+        }
+    }
+    // A folder of the PATH or the Start menu cannot be picked either.
+    for tail in [".cargo/bin", "AppData/Roaming/npm", "AppData/Roaming/Microsoft/Windows/Start Menu/Programs"] {
+        assert!(denied_to_window(home, &folders.app_data, &home_path(home, tail)), "{tail}");
+    }
+    // What else is on the Desktop stays usable.
+    assert!(window.allows("write-file", &home_path(home, "Desktop/notes.txt")));
+}
+
+#[test]
+fn the_start_menu_of_all_users_is_denied() {
+    let Some(start_menu) = machine_start_menu_dir() else {
+        assert!(!cfg!(windows) || std::env::var_os("ProgramData").is_none());
+        return;
+    };
+    let folders = Folders::new();
+    let window = Window::new(&folders);
+    for path in [
+        start_menu.join("Programs").join("Editor.lnk"),
+        start_menu.join("Programs").join("StartUp").join("run.cmd"),
+        start_menu.join("PROGRAMS").join("tool.exe"),
+    ] {
+        for command in ["write-file", "rename", "remove", "mkdir"] {
+            assert!(window.forbids(command, &path), "{command} {}", path.display());
+        }
+        assert!(denied_to_window(&folders.home, &folders.app_data, &path), "{}", path.display());
     }
 }
 

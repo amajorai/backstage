@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@repo/ui/select";
 import { Slider } from "@repo/ui/slider";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
@@ -51,6 +51,7 @@ import {
 } from "@/lib/export-options";
 import { canvasToBytes, renderPageForExport } from "@/lib/export-render";
 import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
+import { pickFolder } from "@/lib/pick-folder";
 import * as sounds from "@/lib/sounds";
 import { useRunningJob } from "@/lib/updates/running-jobs";
 import { cn } from "@/lib/utils";
@@ -341,8 +342,7 @@ export function ExportDialog({
         }
         exportPath = saveResult;
       } else {
-        const dirResult = await open({
-          directory: true,
+        const dirResult = await pickFolder({
           title: "Select Export Directory",
         });
 
@@ -578,8 +578,7 @@ export function ExportDialog({
         }
         singleFilePath = saveResult;
       } else {
-        const dirResult = await open({
-          directory: true,
+        const dirResult = await pickFolder({
           title: "Select Export Directory",
         });
         if (!dirResult || typeof dirResult !== "string") {
@@ -747,8 +746,7 @@ export function ExportDialog({
   const handleMultiThumbnailExport = useCallback(async () => {
     if (!thumbnails || thumbnails.length === 0) return;
 
-    const dirResult = await open({
-      directory: true,
+    const dirResult = await pickFolder({
       title: "Select Export Directory",
     });
     if (!dirResult || typeof dirResult !== "string") return;

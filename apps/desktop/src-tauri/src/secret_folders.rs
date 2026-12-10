@@ -22,7 +22,9 @@
 //! protected folder, for the other folders here.
 //!
 //! The same capability also carries `protected_paths::startup_patterns`, the
-//! login, shell start and credential files below the home folder.
+//! login, shell start, PATH, shortcut and credential paths below the home
+//! folder, and `protected_paths::file_name_patterns`, `.env` and shortcut
+//! files on every drive.
 
 use std::path::{Component, Path, PathBuf, Prefix, MAIN_SEPARATOR};
 
@@ -173,8 +175,9 @@ pub(crate) fn deny_window_access(app: &tauri::AppHandle) -> tauri::Result<()> {
 
 /// Every fs deny pattern of the main window: the secret folders with their
 /// Windows aliases, the secret folders below the home folder, the login,
-/// shell start and credential files there, and on Windows the other names of
-/// any folder on the drives that hold them.
+/// shell start, PATH, shortcut and credential paths there, `.env` and
+/// shortcut files on every drive, and on Windows the other names of any
+/// folder on the drives that hold them.
 pub(crate) fn window_deny_patterns(home: &Path, app_data_dir: &Path) -> Vec<String> {
     let roots = [home.to_path_buf(), app_data_dir.to_path_buf()];
     let mut patterns: Vec<String> =
@@ -182,7 +185,8 @@ pub(crate) fn window_deny_patterns(home: &Path, app_data_dir: &Path) -> Vec<Stri
     push_unique(&mut patterns, alias_patterns(&roots));
     push_unique(&mut patterns, home_secret_patterns(home));
     push_unique(&mut patterns, crate::protected_paths::startup_patterns(home));
-    let machine_startup = crate::protected_paths::machine_startup_dir();
+    push_unique(&mut patterns, crate::protected_paths::file_name_patterns());
+    let machine_start_menu = crate::protected_paths::machine_start_menu_dir();
     let mut targets = protected_dirs(app_data_dir);
     targets.extend(
         HOME_SECRET_DIRS
@@ -191,10 +195,10 @@ pub(crate) fn window_deny_patterns(home: &Path, app_data_dir: &Path) -> Vec<Stri
             .filter(|tail| !below_any_depth_dir(tail))
             .map(|tail| crate::protected_paths::home_path(home, tail)),
     );
-    targets.extend(machine_startup.clone());
+    targets.extend(machine_start_menu.clone());
     push_unique(&mut patterns, parent_patterns(home, &targets));
     let mut drives = vec![home, app_data_dir];
-    drives.extend(machine_startup.as_deref());
+    drives.extend(machine_start_menu.as_deref());
     push_unique(&mut patterns, crate::windows_aliases::windows_alias_names(&drives));
     patterns
 }

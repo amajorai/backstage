@@ -4,10 +4,10 @@
 
 import { Button } from "@repo/ui/button";
 import { Switch } from "@repo/ui/switch";
-import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, RotateCcw } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { ShortcutField } from "@/components/settings/ShortcutField";
+import { pickFolder } from "@/lib/pick-folder";
 import { click as playClick, switchOff, switchOn } from "@/lib/sounds";
 import { useCaptureSettingsStore } from "@/studio/capture-bridge/capture-settings-store";
 import {
@@ -99,8 +99,7 @@ export function CaptureSettings() {
   };
 
   const chooseFolder = async (): Promise<void> => {
-    const folder = await open({
-      directory: true,
+    const folder = await pickFolder({
       defaultPath: report?.settings.saveFolder ?? report?.defaultFolder,
       title: "Save screenshots in",
     });
