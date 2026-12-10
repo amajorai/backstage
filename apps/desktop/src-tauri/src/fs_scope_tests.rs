@@ -39,7 +39,7 @@ struct Folders {
 impl Folders {
     fn new() -> Self {
         let root = tempfile::tempdir().expect("temp dir");
-        let home = root.path().join("home");
+        let home = long_name(root.path()).join("home");
         let data = home.join("AppData").join("Roaming");
         let app_data = data.join("com.backstage.desktop");
         let app_cache = home.join("AppData").join("Local").join("com.backstage.desktop");
@@ -57,6 +57,18 @@ impl Folders {
             _ => panic!("unexpected capability path {raw}: only the app's folders belong here"),
         };
         rest.split('/').filter(|part| !part.is_empty()).fold(base.clone(), |path, part| path.join(part))
+    }
+}
+
+/// `path` with every folder in its long name, as tauri gives the home and
+/// app data folders. A Windows runner's temp folder can be an 8.3 short name
+/// (`C:\Users\RUNNER~1\...`), which `windows_aliases` denies as typed.
+fn long_name(path: &Path) -> PathBuf {
+    let canonical = std::fs::canonicalize(path).expect("canonical temp dir");
+    let text = canonical.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => canonical,
     }
 }
 

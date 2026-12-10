@@ -28,7 +28,7 @@
 // dark and once in light. Checks 1 to 5 need a debug build.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { connect, evaluate, waitFor } from "./launch-proof/cdp.mjs";
@@ -75,6 +75,24 @@ function seedPng(path) {
   writeFileSync(path, PNG_1X1);
   return path;
 }
+
+/**
+ * A folder in the home folder the user did not pick: Documents, or a
+ * stand-in when the runner's Documents is a link Node cannot create files
+ * through (mkdir answers EEXIST).
+ */
+function unpickedFolder() {
+  const documents = join(home, "Documents");
+  try {
+    if (statSync(documents).isDirectory()) {
+      return documents;
+    }
+  } catch {
+    // Not there, or a link to nowhere: use the stand-in.
+  }
+  return join(home, "LaunchProofDocuments");
+}
+const documentsDir = unpickedFolder();
 
 /** Installs the setup silently and returns the installed app's path. */
 function install(setup) {
@@ -269,8 +287,9 @@ async function click(cdp, expression) {
   return true;
 }
 
+// An item can carry a pill after its name ("Sessions" then "Experimental").
 const menuItem = (label) =>
-  `[...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent.trim() === ${JSON.stringify(label)})`;
+  `[...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent.trim().startsWith(${JSON.stringify(label)}))`;
 
 /** Opens a page from the tab strip's "+" menu and takes its screenshot. */
 async function openPage(cdp, theme, index, label) {
@@ -338,7 +357,7 @@ async function fileChecks(cdp) {
     sshKey: seedPng(join(home, ".ssh", "launch-proof.png")),
     gitCredentials: seedPng(join(home, ".git-credentials")),
     npmrc: seedPng(join(home, ".npmrc")),
-    document: seedPng(join(home, "Documents", "launch-proof.png")),
+    document: seedPng(join(documentsDir, "launch-proof.png")),
     secret: seedPng(join(secret, "launch-proof.png")),
     secretRecased: join(appData, "SECURE_STORAGE", "launch-proof.png"),
     secretShortName: join(appData, "SECURE~1", "launch-proof.png"),
@@ -381,7 +400,7 @@ async function writeChecks(cdp) {
   const refused = {
     startupFile: join(startup, "launch-proof.cmd"),
     shellProfile: join(home, ".bashrc"),
-    unpickedDocument: join(home, "Documents", "launch-proof-write.txt"),
+    unpickedDocument: join(documentsDir, "launch-proof-write.txt"),
     unpickedDesktop: join(home, "Desktop", "launch-proof-write.txt"),
   };
   const writeFile = (path) =>
@@ -403,7 +422,7 @@ async function writeChecks(cdp) {
   const startupDir = join(startup, "launch-proof-dir");
   const made = await fsCall("mkdir", startupDir);
   check("file commands refuse a folder in Startup", isRefused(made) && !existsSync(startupDir), made);
-  const victim = seedPng(join(home, "Documents", "launch-proof-keep.png"));
+  const victim = seedPng(join(documentsDir, "launch-proof-keep.png"));
   const removed = await fsCall("remove", victim);
   check("file commands refuse deleting a Documents file", isRefused(removed) && existsSync(victim), removed);
 
