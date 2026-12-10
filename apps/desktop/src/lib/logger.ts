@@ -1,6 +1,12 @@
-import { Axiom } from "@axiomhq/js";
-import { AxiomJSTransport, Logger as AxiomLogger } from "@axiomhq/logging";
+import { invoke } from "@tauri-apps/api/core";
 import pino from "pino";
+import {
+  createLogRelay,
+  type LogLevel,
+  type RelayLogEntry,
+  serializeFields,
+} from "@/lib/log-relay";
+import { reportTelemetrySwitch, telemetryStatus } from "@/lib/telemetry-status";
 
 const isDev = import.meta.env.DEV;
 
@@ -18,49 +24,34 @@ const _pino = pino({
     : undefined,
 });
 
-const AXIOM_TOKEN = import.meta.env.VITE_AXIOM_TOKEN as string | undefined;
-const AXIOM_DATASET = import.meta.env.VITE_AXIOM_DATASET as string | undefined;
-
-let axiomLogger: AxiomLogger | null = null;
-
-if (AXIOM_TOKEN && AXIOM_DATASET) {
-  const axiom = new Axiom({ token: AXIOM_TOKEN });
-  axiomLogger = new AxiomLogger({
-    transports: [new AxiomJSTransport({ axiom, dataset: AXIOM_DATASET })],
-  });
+// Axiom is reached only through Rust, which holds the token and the dataset
+// (`log_ingest`). Builds without them, and the page outside the app, send
+// nothing.
+async function sendToAxiom(entries: RelayLogEntry[]): Promise<void> {
+  if (!(await telemetryStatus()).logging) {
+    return;
+  }
+  await invoke("log_ingest", { entries });
 }
+
+const relay = createLogRelay({ send: sendToAxiom });
 
 let _loggingEnabled = true;
 
 export function setAxiomLoggingEnabled(enabled: boolean) {
   _loggingEnabled = enabled;
+  reportTelemetrySwitch("logging", enabled);
 }
 
 export function logToAxiom(
-  level: "debug" | "info" | "warn" | "error",
+  level: LogLevel,
   message: string,
   data?: Record<string, unknown>
 ) {
-  if (!(axiomLogger && _loggingEnabled)) return;
-  axiomLogger[level](message, data ?? {});
-}
-
-type LogLevel = "debug" | "info" | "warn" | "error";
-
-function serializeForAxiom(
-  data: Record<string, unknown>
-): Record<string, unknown> {
-  if (data.err instanceof Error) {
-    return {
-      ...data,
-      err: {
-        message: data.err.message,
-        stack: data.err.stack,
-        name: data.err.name,
-      },
-    };
+  if (!_loggingEnabled) {
+    return;
   }
-  return data;
+  relay.add(level, message, data ?? {});
 }
 
 function makeMethod(level: LogLevel) {
@@ -73,7 +64,7 @@ function makeMethod(level: LogLevel) {
       logToAxiom(
         level,
         message,
-        serializeForAxiom(args[0] as Record<string, unknown>)
+        serializeFields(args[0] as Record<string, unknown>)
       );
     }
   };

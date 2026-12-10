@@ -363,10 +363,14 @@ async fn finish(app: &AppHandle, frame: Arc<BgraImage>, rect: Option<RectPx>, gr
     let result = tauri::async_runtime::spawn_blocking(move || pipeline(&frame, rect, &settings, &folder, grab_ms, started))
         .await
         .map_err(|e| StudioError::new(format!("The screenshot could not be made: {e}")))??;
-    // The save folder can be anywhere; the asset protocol serves only listed
-    // folders, so the preview card may load just this file.
+    // The save folder can be anywhere, and the asset protocol and the fs
+    // plugin reach only listed folders. The preview card may load just this
+    // file, and "Edit in Backstage" may read it.
     if !result.path.is_empty() {
         let _ = app.asset_protocol_scope().allow_file(&result.path);
+        if let Some(scope) = tauri_plugin_fs::FsExt::try_fs_scope(app) {
+            let _ = scope.allow_file(&result.path);
+        }
     }
     let _ = app.emit(SCREENSHOT_TAKEN_EVENT, &result);
     Ok(result)

@@ -46,10 +46,13 @@ export const ffmpegStatus = (): Promise<FfmpegStatus> =>
 export const ffmpegInstall = (): Promise<FfmpegStatus> =>
   invoke("studio_ffmpeg_install");
 
-/** Uses an ffmpeg the user already has. Pass null to go back to the managed one. */
-export const ffmpegSetCustomPath = (
-  path: string | null
-): Promise<FfmpegStatus> => invoke("studio_ffmpeg_set_custom_path", { path });
+/**
+ * Lets the user pick an ffmpeg they already have, in a file dialog Rust
+ * opens, so the page never names the program Rust runs. Null when the user
+ * closed the dialog.
+ */
+export const ffmpegChooseCustom = (): Promise<FfmpegStatus | null> =>
+  invoke("studio_ffmpeg_choose_custom");
 
 export const onFfmpegProgress = (
   handler: (progress: FfmpegProgress) => void
@@ -419,3 +422,16 @@ export const appendChunk = (
 
 export const closeChunkFile = (handleId: string): Promise<void> =>
   invoke("studio_chunk_close", { handleId });
+
+/**
+ * Copies a background image a project saved as an absolute path (2.0.9 or
+ * earlier) into the project folder as `name`. Rust reads the source, so the
+ * page needs no read access outside the folders it was given. A copy that is
+ * already there is kept; throws when the source is gone, protected or not an
+ * image.
+ */
+export const adoptBackgroundImageFile = (args: {
+  projectDir: string;
+  sourcePath: string;
+  name: string;
+}): Promise<void> => invoke("studio_adopt_background_image", { args });

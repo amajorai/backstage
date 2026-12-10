@@ -1,6 +1,7 @@
 //! Capture toolbar settings: the four system-wide shortcuts, hide from
-//! capture, copy, preview and the save folder. Kept in the store
-//! `settings.json` under the key `capture`.
+//! capture, copy, preview and the save folder. Kept under the key `capture`
+//! of the settings only Rust reads (`private_settings`), so the page cannot
+//! set the save folder without the folder picker.
 //!
 //! Every shortcut is checked with the global-shortcut plugin's own parser.
 //! A string that does not parse, a duplicate, a bare letter that would eat
@@ -9,13 +10,12 @@
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
+
+use crate::private_settings;
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 
 use super::global_hotkeys::{shortcut_text, HotkeyKey};
 use super::{capture_shortcuts, capture_windows, screenshot_files, StudioError, StudioResult};
-
-const STORE_FILE: &str = "settings.json";
-const STORE_KEY: &str = "capture";
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -255,26 +255,47 @@ pub fn plan(settings: &CaptureSettings) -> [Result<Option<Shortcut>, String>; 4]
 /// The saved settings, or the defaults when none are saved or they are
 /// unreadable. Fields missing from an older save take their defaults.
 pub fn load(app: &AppHandle) -> CaptureSettings {
-    use tauri_plugin_store::StoreExt;
-    let saved = app
-        .store(STORE_FILE)
+    let saved = super::app_data_dir(app)
         .ok()
-        .and_then(|store| store.get(STORE_KEY))
+        .and_then(|dir| private_settings::get(&dir, private_settings::CAPTURE_KEY))
         .and_then(|value| serde_json::from_value::<CaptureSettings>(value).ok())
         .unwrap_or_default();
     normalize(saved)
 }
 
 fn save(app: &AppHandle, settings: &CaptureSettings) -> StudioResult<()> {
-    use tauri_plugin_store::StoreExt;
-    let store = app
-        .store(STORE_FILE)
-        .map_err(|e| StudioError::new(format!("Cannot open the settings: {e}")))?;
     let value = serde_json::to_value(settings).map_err(|e| StudioError::new(e.to_string()))?;
-    store.set(STORE_KEY, value);
-    store
-        .save()
-        .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))
+    let dir = super::app_data_dir(app)?;
+    private_settings::update(&dir, |values| {
+        values.insert(private_settings::CAPTURE_KEY.to_string(), value);
+    })
+    .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))
+}
+
+/// The capture settings an older version saved in `settings.json`, held to
+/// the checks a new save gets: normalized, and without a save folder that is
+/// not a full path or is in a folder the window is denied. `None` when the
+/// value is not capture settings at all.
+pub(crate) fn migrated(app: &AppHandle, value: serde_json::Value) -> Option<serde_json::Value> {
+    let mut settings = normalize(serde_json::from_value::<CaptureSettings>(value).ok()?);
+    let folder_ok = settings.save_folder.as_deref().is_none_or(|folder| {
+        screenshot_files::checked_folder_setting(folder)
+            .and_then(|path| screenshot_files::refuse_protected_folder(app, &path))
+            .is_ok()
+    });
+    if !folder_ok {
+        settings.save_folder = None;
+    }
+    serde_json::to_value(settings).ok()
+}
+
+/// Whether the user picked `folder` in a folder dialog this run (the dialog
+/// adds it to the fs plugin's runtime scope, which starts empty), or it is
+/// inside the app's own folders. A folder the page only typed is neither.
+fn chosen_by_user(app: &AppHandle, folder: &std::path::Path) -> bool {
+    use tauri_plugin_fs::FsExt;
+    app.try_fs_scope().is_some_and(|scope| scope.is_allowed(folder))
+        || super::app_folders::is_inside_app_folders(app, folder)
 }
 
 fn report(app: &AppHandle, settings: CaptureSettings, availability: [ShortcutAvailability; 4]) -> StudioResult<CaptureSettingsReport> {
@@ -300,7 +321,12 @@ pub async fn studio_capture_settings_get(app: AppHandle) -> StudioResult<Capture
 #[tauri::command]
 pub async fn studio_capture_settings_set(app: AppHandle, settings: CaptureSettings) -> StudioResult<CaptureSettingsReport> {
     if let Some(folder) = settings.save_folder.as_deref() {
-        screenshot_files::checked_folder_setting(folder)?;
+        let path = screenshot_files::checked_folder_setting(folder)?;
+        let unchanged = load(&app).save_folder.as_deref() == Some(folder);
+        if !unchanged && !chosen_by_user(&app, &path) {
+            return Err(StudioError::new("Choose the screenshot folder with the folder picker."));
+        }
+        screenshot_files::refuse_protected_folder(&app, &path)?;
     }
     let settings = normalize(settings);
     save(&app, &settings)?;

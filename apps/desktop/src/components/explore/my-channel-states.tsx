@@ -1,6 +1,7 @@
 import { Button } from "@repo/ui/button";
 import { AlertTriangle, ExternalLink, Globe, Tv2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { ExperimentalPill } from "@/components/shared/experimental-pill";
 import { click } from "@/lib/sounds";
 import type { SignInFailure } from "@/lib/youtube-sign-in";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
@@ -23,6 +24,7 @@ function StateCard({
     <div className="flex h-full flex-col items-center justify-center p-8">
       <div className="flex max-w-md flex-col items-center gap-4 rounded-xl border border-border bg-muted/30 p-8 text-center">
         <div className="text-muted-foreground opacity-50">{icon}</div>
+        <ExperimentalPill page="my-channel" />
         <div className="flex flex-col gap-1.5">
           <p className="font-medium text-base">{title}</p>
           <p className="text-muted-foreground text-sm leading-relaxed">

@@ -1,6 +1,9 @@
 use rand::{rngs::OsRng, RngCore};
 use sha2::{Digest, Sha256};
-use std::{fs, path::Path};
+use std::{fs, path::Path, sync::Once};
+
+/// The old app's key file is checked once per run, not on every key load.
+static OLD_APP_KEY_CHECK: Once = Once::new();
 
 pub(crate) fn master_key(app_name: &str, directory: &Path) -> Result<Vec<u8>, String> {
     let identity = format!(
@@ -18,7 +21,7 @@ pub(crate) fn master_key(app_name: &str, directory: &Path) -> Result<Vec<u8>, St
         },
         |bytes| entry.set_secret(bytes).map_err(|e| e.to_string()),
     )
-    .inspect(|key| remove_old_app_key(directory, key))
+    .inspect(|key| OLD_APP_KEY_CHECK.call_once(|| remove_old_app_key(directory, key)))
 }
 
 /// The old app's copy of the key file (`<data>/pub.youtube.desktop/

@@ -7,9 +7,17 @@
 // - Uhm is loaded ONLY through its published SDK package, unmodified. We
 //   never load its weights with our own runtime code, never patch or
 //   rebundle the SDK, and never copy its model files: the SDK downloads them
-//   itself (from Desert Ant's repository on Hugging Face).
+//   itself (from Desert Ant's repository on Hugging Face) and keeps them in
+//   memory only.
 // - The SDK's own license and telemetry requests (no audio, no text) are
-//   never blocked, proxied or faked.
+//   never blocked, proxied or faked: they go straight from the page to Desert
+//   Ant (the window's CSP lists their host).
+//
+// Hugging Face: the window's CSP has no Hugging Face host (only Rust talks to
+// it, `src-tauri/src/hf`). Before the SDK loads, `installHfFetchRoute` makes
+// the page's `fetch` send its GET requests for Hugging Face files through
+// Rust, which streams each answer back unchanged and stores nothing. The SDK
+// still asks for the same files from the same place and gets the same bytes.
 // - Nothing the model returns (filler spans) goes to a log or to analytics;
 //   it is returned to the caller and shown only in the editor.
 //
@@ -33,6 +41,7 @@
 // the app itself. The SDK is imported dynamically, so nothing of it loads
 // until filler words are used; `desert-ant-client.ts` is the only caller.
 
+import { installHfFetchRoute } from "@/lib/hf-fetch-route";
 import type { FillerSpan } from "@/studio/ai/engines/types";
 import { identifier as tauriIdentifier } from "../../../../src-tauri/tauri.conf.json";
 
@@ -106,6 +115,7 @@ export const loadUhm = (
         globalThis,
         desertAntKey(import.meta.env.VITE_DESERT_ANT_KEY)
       );
+      installHfFetchRoute(globalThis);
       const { Uhm } = await import("@desert-ant-labs/uhm");
       return await Uhm.load({
         onProgress,

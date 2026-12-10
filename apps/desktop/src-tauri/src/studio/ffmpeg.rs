@@ -5,8 +5,9 @@
 //!   `ffprobe(.exe)`, downloaded by `studio_ffmpeg_install` from the pinned
 //!   URLs and checked against the pinned SHA-256 before they are unpacked or
 //!   made executable.
-//! - "custom": the path in settings store key `studio_ffmpeg_path`, set
-//!   through `studio_ffmpeg_set_custom_path`.
+//! - "custom": the program the user picked in the Rust file dialog of
+//!   `studio_ffmpeg_choose_custom`, kept in the settings only Rust reads
+//!   (`private_settings`).
 //!
 //! A system ffmpeg on PATH is never looked up or run. ffprobe is only ever
 //! run from the managed folder; with a custom ffmpeg and no managed install,
@@ -22,15 +23,13 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, State};
-use tauri_plugin_store::StoreExt;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 
 use super::{app_data_dir, lock, uuid_v4, StudioError, StudioResult, StudioState};
+use crate::private_settings;
 
 pub const FFMPEG_PROGRESS_EVENT: &str = "studio-ffmpeg-progress";
 
-const SETTINGS_STORE: &str = "settings.json";
-const CUSTOM_PATH_KEY: &str = "studio_ffmpeg_path";
 
 /// Largest download that is accepted, whatever the pin table says.
 const MAX_DOWNLOAD_BYTES: u64 = 300 * 1024 * 1024;
@@ -313,14 +312,43 @@ fn emit_progress(app: &AppHandle, downloaded_bytes: u64, total_bytes: Option<u64
 }
 
 fn read_custom_path(app: &AppHandle) -> Option<PathBuf> {
-    let store = app.store(SETTINGS_STORE).ok()?;
-    let value = store.get(CUSTOM_PATH_KEY)?;
+    let value = private_settings::get(&app_data_dir(app).ok()?, private_settings::FFMPEG_PATH_KEY)?;
     let text = value.as_str()?.trim().to_string();
     if text.is_empty() {
         None
     } else {
         Some(PathBuf::from(text))
     }
+}
+
+/// The SHA-256 the custom program had when the user picked it.
+fn read_custom_sha256(app: &AppHandle) -> Option<String> {
+    let value = private_settings::get(&app_data_dir(app).ok()?, private_settings::FFMPEG_SHA256_KEY)?;
+    value.as_str().map(str::to_string)
+}
+
+/// The SHA-256 of the file at `path`, as lower case hex.
+fn file_sha256(path: &Path) -> Result<String, String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|_| "the file cannot be read".to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1 << 16];
+    loop {
+        let read = file.read(&mut buffer).map_err(|_| "the file cannot be read".to_string())?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(to_hex(hasher.finalize().as_slice()))
+}
+
+/// `file_sha256` off the async runtime: ffmpeg is a large file.
+async fn file_sha256_blocking(path: &Path) -> Result<String, String> {
+    let path = path.to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || file_sha256(&path))
+        .await
+        .map_err(|_| "the file cannot be read".to_string())?
 }
 
 /// The managed ffprobe when it is in place. It got there only through the
@@ -411,11 +439,13 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 /// Checks one candidate binary and runs `-version` on it unless the same file
-/// (path, size, modification time) already passed.
+/// (path, size, modification time) already passed. With `pinned_sha256`, a
+/// file whose SHA-256 differs is refused before it runs.
 async fn check_binary(
     state: &FfmpegState,
     path: &Path,
     source: BinarySource,
+    pinned_sha256: Option<&str>,
 ) -> Result<(PathBuf, String), String> {
     if !path.is_absolute() {
         return Err("its path is not absolute".to_string());
@@ -450,6 +480,11 @@ async fn check_binary(
             }
         }
     }
+    if let Some(pinned) = pinned_sha256 {
+        if !file_sha256_blocking(path).await?.eq_ignore_ascii_case(pinned) {
+            return Err("the file changed after it was chosen. Choose it again in Settings".to_string());
+        }
+    }
     let version = run_version(path).await?;
     if let Some(found) = parse_major_minor(&version) {
         if found < MIN_VERSION {
@@ -469,12 +504,32 @@ async fn check_binary(
     Ok((path.to_path_buf(), version))
 }
 
+/// `check_binary` for the custom path, which may not be inside the app's
+/// own folders: the window can write files there. A folder the user picked
+/// for the window can hold it too, so after the pick it runs only while its
+/// SHA-256 is the one saved then.
+async fn check_custom(
+    app: &AppHandle,
+    state: &FfmpegState,
+    path: &Path,
+    pinned_sha256: Option<&str>,
+) -> Result<(PathBuf, String), String> {
+    if super::app_folders::is_inside_app_folders(app, path) {
+        return Err("it is inside Backstage's own folders".to_string());
+    }
+    check_binary(state, path, BinarySource::Custom, pinned_sha256).await
+}
+
 /// The binary to use, and a note for the user when the custom path was set
 /// but could not be used.
 async fn resolve(app: &AppHandle, state: &FfmpegState) -> (Option<ReadyBinary>, Option<String>) {
     let mut message: Option<String> = None;
     if let Some(custom) = read_custom_path(app) {
-        match check_binary(state, &custom, BinarySource::Custom).await {
+        let checked = match read_custom_sha256(app) {
+            Some(pinned) => check_custom(app, state, &custom, Some(&pinned)).await,
+            None => Err("its fingerprint was not saved. Choose it again in Settings".to_string()),
+        };
+        match checked {
             Ok((path, version)) => {
                 return (
                     Some(ReadyBinary {
@@ -498,7 +553,7 @@ async fn resolve(app: &AppHandle, state: &FfmpegState) -> (Option<ReadyBinary>, 
         let managed = dir.join(FFMPEG_NAME);
         // The managed install is complete only when ffprobe is there too.
         if managed.is_file() && managed_ffprobe(app).is_some() {
-            match check_binary(state, &managed, BinarySource::Managed).await {
+            match check_binary(state, &managed, BinarySource::Managed, None).await {
                 Ok((path, version)) => {
                     return (
                         Some(ReadyBinary {
@@ -637,49 +692,45 @@ pub async fn studio_ffmpeg_install(
     Ok(status)
 }
 
+/// Lets the user pick an ffmpeg program they already have, in a file dialog
+/// Rust opens, so the page never names the program Rust runs. `None` when
+/// the user closed the dialog.
+///
+/// The dialog is the Rust one: unlike the dialog command, it does not add
+/// the file to the window's fs scope.
 #[tauri::command]
-pub async fn studio_ffmpeg_set_custom_path(
+pub async fn studio_ffmpeg_choose_custom(
     app: AppHandle,
     state: State<'_, StudioState>,
-    path: Option<String>,
-) -> StudioResult<FfmpegStatus> {
+) -> StudioResult<Option<FfmpegStatus>> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = app.dialog().file().set_title("Choose your ffmpeg program");
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file())
+        .await
+        .map_err(|e| StudioError::new(format!("The file dialog could not open: {e}")))?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let candidate = picked
+        .into_path()
+        .map_err(|_| StudioError::new("That file is not on this computer."))?;
     let ffmpeg = &state.ffmpeg;
-    let wanted = path
-        .map(|text| text.trim().to_string())
-        .filter(|text| !text.is_empty());
-    match wanted {
-        None => {
-            let store = app
-                .store(SETTINGS_STORE)
-                .map_err(|e| StudioError::new(format!("Cannot open the settings: {e}")))?;
-            store.delete(CUSTOM_PATH_KEY);
-            store
-                .save()
-                .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))?;
-            *lock(&ffmpeg.cache) = None;
-        }
-        Some(text) => {
-            if text.contains('\0') {
-                return Err(StudioError::new("That path is not valid."));
-            }
-            let candidate = PathBuf::from(&text);
-            // The file is checked and run once BEFORE the setting is written,
-            // so a path that is not ffmpeg never reaches the settings.
-            check_binary(ffmpeg, &candidate, BinarySource::Custom)
-                .await
-                .map_err(|reason| {
-                    StudioError::new(format!("\"{text}\" cannot be used as ffmpeg: {reason}."))
-                })?;
-            let store = app
-                .store(SETTINGS_STORE)
-                .map_err(|e| StudioError::new(format!("Cannot open the settings: {e}")))?;
-            store.set(CUSTOM_PATH_KEY, serde_json::Value::String(text));
-            store
-                .save()
-                .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))?;
-        }
-    }
-    Ok(current_status(&app, ffmpeg).await)
+    // The file is checked and run once BEFORE the setting is written, so a
+    // path that is not ffmpeg never reaches the settings.
+    // The hash is taken first, so the file that is checked and run is the
+    // one whose fingerprint is saved, or the next check refuses it.
+    let unusable = |reason: String| {
+        StudioError::new(format!("\"{}\" cannot be used as ffmpeg: {reason}.", candidate.display()))
+    };
+    let sha256 = file_sha256_blocking(&candidate).await.map_err(unusable)?;
+    check_custom(&app, ffmpeg, &candidate, Some(&sha256)).await.map_err(unusable)?;
+    let text = candidate.to_string_lossy().into_owned();
+    private_settings::update(&app_data_dir(&app)?, |values| {
+        values.insert(private_settings::FFMPEG_PATH_KEY.to_string(), serde_json::Value::String(text));
+        values.insert(private_settings::FFMPEG_SHA256_KEY.to_string(), serde_json::Value::String(sha256));
+    })
+    .map_err(|e| StudioError::new(format!("Cannot save the settings: {e}")))?;
+    Ok(Some(current_status(&app, ffmpeg).await))
 }
 
 // ---------------------------------------------------------------------------

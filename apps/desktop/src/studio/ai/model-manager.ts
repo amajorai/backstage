@@ -1,15 +1,20 @@
 // State of the local models for the whole app (Settings > Local AI and the
 // editor sections): not downloaded, downloading with progress, ready, or
-// failed with a readable reason. Download and Delete go through here.
+// failed with a readable reason. Download, Cancel and Delete go through here.
 
 import { create } from "zustand";
+import { HfError } from "@/lib/hf-download";
 import { downloadUhm, unloadUhm } from "@/studio/ai/engines/desert-ant-client";
 import type { ParakeetBackend } from "@/studio/ai/engines/parakeet";
 import {
   downloadParakeet,
   unloadParakeet,
 } from "@/studio/ai/engines/parakeet-client";
-import { LicenseCheckError, type ProgressFn } from "@/studio/ai/engines/types";
+import {
+  CancelledError,
+  LicenseCheckError,
+  type ProgressFn,
+} from "@/studio/ai/engines/types";
 import type {
   DownloadableModelId,
   LocalModelId,
@@ -23,7 +28,7 @@ export type ModelStatus =
   | { state: "failed"; reason: string; license: boolean };
 
 interface ModelOps {
-  download: (onProgress: ProgressFn) => Promise<unknown>;
+  download: (onProgress: ProgressFn, signal: AbortSignal) => Promise<unknown>;
   /** Frees the loaded model (it holds its files open and its memory). */
   unload: () => void;
   isCached: () => Promise<boolean>;
@@ -34,15 +39,17 @@ interface ModelOps {
 // loads each model.
 const MODEL_OPS: Record<DownloadableModelId, ModelOps> = {
   parakeet: {
-    download: (onProgress) => downloadParakeet(onProgress),
+    download: (onProgress, signal) => downloadParakeet(onProgress, signal),
     unload: unloadParakeet,
     isCached: async () =>
-      (await import("@/studio/ai/engines/parakeet")).isParakeetCached(),
+      (await import("@/studio/ai/engines/parakeet-files")).isParakeetCached(),
     removeFiles: async () =>
-      (await import("@/studio/ai/engines/parakeet")).deleteParakeetCache(),
+      (
+        await import("@/studio/ai/engines/parakeet-files")
+      ).deleteParakeetCache(),
   },
   uhm: {
-    download: (onProgress) => downloadUhm(onProgress),
+    download: (onProgress, signal) => downloadUhm(onProgress, signal),
     unload: unloadUhm,
     isCached: async () =>
       (await import("@/studio/ai/engines/desert-ant")).isUhmCached(),
@@ -58,6 +65,8 @@ interface ModelManagerState {
   /** Reads which models are already on this PC. */
   refresh: () => Promise<void>;
   download: (model: DownloadableModelId) => Promise<void>;
+  /** Stops a download; the model reads as not downloaded. */
+  cancel: (model: DownloadableModelId) => void;
   remove: (model: DownloadableModelId) => Promise<void>;
   /** A job in the editor loaded or failed to load a model. */
   report: (model: DownloadableModelId, status: ModelStatus) => void;
@@ -68,6 +77,12 @@ const NETWORK_FAILURE = /fetch|network|HTTP/i;
 export const modelStatusFromError = (error: unknown): ModelStatus => {
   if (error instanceof LicenseCheckError) {
     return { state: "failed", reason: error.message, license: true };
+  }
+  if (error instanceof CancelledError) {
+    return { state: "not-downloaded" };
+  }
+  if (error instanceof HfError) {
+    return { state: "failed", reason: error.message, license: false };
   }
   const message = error instanceof Error ? error.message : String(error);
   return {
@@ -82,6 +97,7 @@ export const modelStatusFromError = (error: unknown): ModelStatus => {
 export const useModelManager = create<ModelManagerState>()((set, get) => {
   const setStatus = (model: LocalModelId, status: ModelStatus): void =>
     set({ status: { ...get().status, [model]: status } });
+  const downloads = new Map<DownloadableModelId, AbortController>();
 
   return {
     status: {
@@ -111,14 +127,40 @@ export const useModelManager = create<ModelManagerState>()((set, get) => {
         return;
       }
       setStatus(model, { state: "downloading", progress: null });
+      const controller = new AbortController();
+      downloads.set(model, controller);
+      // A cancelled download has already set its state (`cancel`); whatever
+      // it ends with later changes nothing.
+      const current = () => downloads.get(model) === controller;
       try {
-        await MODEL_OPS[model].download((fraction) =>
-          setStatus(model, { state: "downloading", progress: fraction })
-        );
-        setStatus(model, { state: "ready" });
+        await MODEL_OPS[model].download((fraction) => {
+          if (current()) {
+            setStatus(model, { state: "downloading", progress: fraction });
+          }
+        }, controller.signal);
+        if (current()) {
+          setStatus(model, { state: "ready" });
+        }
       } catch (error) {
-        setStatus(model, modelStatusFromError(error));
+        if (current()) {
+          setStatus(model, modelStatusFromError(error));
+        }
+      } finally {
+        if (current()) {
+          downloads.delete(model);
+        }
       }
+    },
+    cancel: (model) => {
+      const controller = downloads.get(model);
+      if (!controller) {
+        return;
+      }
+      downloads.delete(model);
+      controller.abort();
+      // A load that was past its download is dropped with its memory.
+      MODEL_OPS[model].unload();
+      setStatus(model, { state: "not-downloaded" });
     },
     remove: async (model) => {
       MODEL_OPS[model].unload();

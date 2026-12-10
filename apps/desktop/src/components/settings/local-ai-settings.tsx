@@ -3,7 +3,7 @@ import { Button } from "@repo/ui/button";
 import { Frame, FrameHeader, FramePanel } from "@repo/ui/frame";
 import { Spinner } from "@repo/ui/spinner";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Download, ShieldCheck, Trash2 } from "lucide-react";
+import { Download, ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect } from "react";
 import { delete_ as playDelete, download as playDownload } from "@/lib/sounds";
 import { PARAKEET_SIZE_LABEL } from "@/studio/ai/engines/parakeet";
@@ -96,7 +96,18 @@ const ModelRow = ({ model, status, sizeLabel }: ModelRowProps) => {
               <Trash2 />
               Delete
             </Button>
-          ) : (
+          ) : null}
+          {status.state === "downloading" ? (
+            <Button
+              onClick={() => manager.cancel(id)}
+              size="sm"
+              variant="ghost"
+            >
+              <X />
+              Cancel
+            </Button>
+          ) : null}
+          {status.state === "ready" ? null : (
             <Button
               disabled={
                 status.state === "downloading" || status.state === "unknown"

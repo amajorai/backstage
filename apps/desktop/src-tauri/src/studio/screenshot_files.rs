@@ -135,7 +135,11 @@ pub(crate) fn default_folder(app: &AppHandle) -> StudioResult<PathBuf> {
 /// created when missing.
 pub(crate) fn save_folder(app: &AppHandle, setting: Option<&str>) -> StudioResult<PathBuf> {
     let folder = match setting {
-        Some(path) => checked_folder_setting(path)?,
+        Some(path) => {
+            let folder = checked_folder_setting(path)?;
+            refuse_protected_folder(app, &folder)?;
+            folder
+        }
         None => default_folder(app)?,
     };
     std::fs::create_dir_all(&folder)
@@ -150,6 +154,15 @@ pub(crate) fn checked_folder_setting(path: &str) -> StudioResult<PathBuf> {
         return Err(StudioError::new("The screenshot folder must be a full folder path."));
     }
     Ok(folder)
+}
+
+/// Refuses a save folder in a secret, startup or login folder, the folders
+/// the window's own fs access is denied. Checked as typed and with links
+/// resolved, at the time of each write too, so an older saved setting is
+/// held to it as well.
+pub(crate) fn refuse_protected_folder(app: &AppHandle, folder: &Path) -> StudioResult<()> {
+    crate::protected_paths::refuse_denied_path(app, folder, "Backstage does not save screenshots in that folder.")?;
+    Ok(())
 }
 
 /// Checks a path the webview sent for delete, reveal or copy: a regular

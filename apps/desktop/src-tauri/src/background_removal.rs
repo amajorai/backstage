@@ -1,15 +1,15 @@
 #![cfg(feature = "bria")]
 
 use base64::Engine;
-use futures_util::StreamExt;
 use image::{DynamicImage, GenericImageView, ImageBuffer, Rgba};
 use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::value::Tensor;
 use serde::Serialize;
-use std::io::Write;
-use std::path::PathBuf;
-use tauri::{AppHandle, Emitter, Manager};
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::hf::{Auth, HfError, HfState, Progress};
 
 // RMBG-1.4
 const BRIA_MODEL_URL: &str =
@@ -64,38 +64,82 @@ pub async fn bria_model_status(app: AppHandle) -> Result<BriaModelStatus, String
     })
 }
 
-#[tauri::command]
-pub async fn download_bria_model(app: AppHandle) -> Result<(), String> {
-    let path = model_path(&app)?;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BriaDownload {
+    V1,
+    V2,
+}
 
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+impl BriaDownload {
+    fn job_id(self) -> &'static str {
+        match self {
+            Self::V1 => "bria-v1",
+            Self::V2 => "bria-v2",
+        }
     }
 
-    let client = reqwest::Client::new();
-    let response = client
-        .get(BRIA_MODEL_URL)
-        .send()
+    fn url(self) -> &'static str {
+        match self {
+            Self::V1 => BRIA_MODEL_URL,
+            Self::V2 => BRIA_V2_MODEL_URL,
+        }
+    }
+
+    fn progress_event(self) -> &'static str {
+        match self {
+            Self::V1 => "bria-download-progress",
+            Self::V2 => "bria-v2-download-progress",
+        }
+    }
+
+    /// RMBG-2.0 is gated: it needs the user's Hugging Face token.
+    fn auth(self) -> Auth {
+        match self {
+            Self::V1 => Auth::None,
+            Self::V2 => Auth::SavedToken,
+        }
+    }
+}
+
+fn download_message(model: BriaDownload, error: HfError) -> String {
+    match error {
+        HfError::Unauthorized if model == BriaDownload::V2 => {
+            "Access denied (401/403). RMBG-2.0 is a gated model: agree to the license on \
+             Hugging Face and save your HF token in Settings > Processing."
+                .to_string()
+        }
+        HfError::Http(status) => format!("Download failed: HTTP {status}"),
+        other => format!("Download failed ({})", other.code()),
+    }
+}
+
+/// Downloads a model through the Hugging Face module (fixed hosts, part file
+/// renamed into place when complete), emitting progress events.
+async fn download_model(
+    app: &AppHandle,
+    state: &HfState,
+    model: BriaDownload,
+    path: &Path,
+) -> Result<(), String> {
+    let emit_progress = |progress: Progress| {
+        let _ = app.emit(
+            model.progress_event(),
+            DownloadProgress {
+                downloaded: progress.received,
+                total: progress.total.unwrap_or(0),
+            },
+        );
+    };
+    crate::hf::download_for_rust(state, model.job_id(), model.url(), path, model.auth(), emit_progress)
         .await
-        .map_err(|e| e.to_string())?;
+        .map(|_| ())
+        .map_err(|error| download_message(model, error))
+}
 
-    if !response.status().is_success() {
-        return Err(format!("Download failed: HTTP {}", response.status()));
-    }
-
-    let total = response.content_length().unwrap_or(0);
-    let mut file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
-    let mut downloaded = 0u64;
-    let mut stream = response.bytes_stream();
-
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| e.to_string())?;
-        file.write_all(&chunk).map_err(|e| e.to_string())?;
-        downloaded += chunk.len() as u64;
-        let _ = app.emit("bria-download-progress", DownloadProgress { downloaded, total });
-    }
-
-    Ok(())
+#[tauri::command]
+pub async fn download_bria_model(app: AppHandle, state: State<'_, HfState>) -> Result<(), String> {
+    let path = model_path(&app)?;
+    download_model(&app, &state, BriaDownload::V1, &path).await
 }
 
 /// Resize to INPUT_SIZE×INPUT_SIZE and return flat NCHW f32 data normalized to [-0.5, 0.5].
@@ -265,55 +309,15 @@ pub async fn bria_v2_model_status(app: AppHandle) -> Result<BriaModelStatus, Str
     })
 }
 
+/// Downloads RMBG-2.0, a gated model, with the token the user saved in
+/// Settings. The token stays in Rust (`hf::token`).
 #[tauri::command]
 pub async fn download_bria_v2_model(
     app: AppHandle,
-    hf_token: Option<String>,
+    state: State<'_, HfState>,
 ) -> Result<(), String> {
     let path = model_v2_path(&app)?;
-
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-
-    let client = reqwest::Client::new();
-    let mut request = client.get(BRIA_V2_MODEL_URL);
-    if let Some(token) = hf_token {
-        if !token.is_empty() {
-            request = request.header("Authorization", format!("Bearer {}", token));
-        }
-    }
-    let response = request.send().await.map_err(|e| e.to_string())?;
-
-    let status = response.status();
-    if status == reqwest::StatusCode::UNAUTHORIZED
-        || status == reqwest::StatusCode::FORBIDDEN
-    {
-        return Err(
-            "Access denied (401/403). RMBG-2.0 is a gated model — agree to the license on HuggingFace and enter your HF token in Settings → Processing."
-                .to_string(),
-        );
-    }
-    if !status.is_success() {
-        return Err(format!("Download failed: HTTP {}", status));
-    }
-
-    let total = response.content_length().unwrap_or(0);
-    let mut file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
-    let mut downloaded = 0u64;
-    let mut stream = response.bytes_stream();
-
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| e.to_string())?;
-        file.write_all(&chunk).map_err(|e| e.to_string())?;
-        downloaded += chunk.len() as u64;
-        let _ = app.emit(
-            "bria-v2-download-progress",
-            DownloadProgress { downloaded, total },
-        );
-    }
-
-    Ok(())
+    download_model(&app, &state, BriaDownload::V2, &path).await
 }
 
 #[tauri::command]

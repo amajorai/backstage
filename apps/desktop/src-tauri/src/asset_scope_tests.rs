@@ -6,6 +6,7 @@
 //! Reads the real config and matches as tauri's scope does (tauri
 //! `scope/fs.rs`): an existing path is canonicalized, a missing one is
 //! matched as typed, deny wins, case sensitive, `*` never crosses a folder.
+//! `fs_scope_tests` uses the same helpers.
 
 use std::path::{Path, PathBuf};
 
@@ -13,13 +14,13 @@ use tauri::scope::fs::Pattern;
 
 const CONFIG: &str = include_str!("../tauri.conf.json");
 
-struct Scope {
-    allow: Vec<Pattern>,
-    deny: Vec<Pattern>,
+pub(crate) struct Scope {
+    pub(crate) allow: Vec<Pattern>,
+    pub(crate) deny: Vec<Pattern>,
 }
 
 /// The config's asset scope with `$APPDATA` and `$DATA` set to test folders.
-fn scope(app_data: &Path, data: &Path) -> Scope {
+pub(crate) fn scope(app_data: &Path, data: &Path) -> Scope {
     let config: serde_json::Value = serde_json::from_str(CONFIG).expect("config parses");
     let scope = &config["app"]["security"]["assetProtocol"]["scope"];
     assert_eq!(scope["requireLiteralLeadingDot"], false, "dot files must match `**`");
@@ -43,11 +44,12 @@ fn scope(app_data: &Path, data: &Path) -> Scope {
     Scope { allow: list("allow"), deny: list("deny") }
 }
 
-/// A scope entry as tauri pushes it (`push_pattern` in tauri `scope/fs.rs`):
-/// as given, on Windows also without a `\\?\` prefix, and with its nearest
-/// existing folder in canonical form. The last one is what matches a served
-/// file, whose path is canonical (on Windows `\\?\C:\...` with long names).
-fn patterns(path: &Path) -> Vec<Pattern> {
+/// The forms tauri pushes a scope entry in (`push_pattern` in tauri
+/// `scope/fs.rs`): as given, on Windows also without a `\\?\` prefix, and
+/// with its nearest existing folder in canonical form. The last one is what
+/// matches a served file, whose path is canonical (on Windows `\\?\C:\...`
+/// with long names).
+pub(crate) fn forms(path: &Path) -> Vec<PathBuf> {
     let path: PathBuf = path.components().collect();
     let mut forms = vec![path.clone()];
     #[cfg(windows)]
@@ -62,6 +64,12 @@ fn patterns(path: &Path) -> Vec<Pattern> {
         forms.push(canonical);
     }
     forms
+}
+
+/// A scope entry from a config or capability (not escaped), compiled in
+/// every form of `forms`.
+pub(crate) fn patterns(path: &Path) -> Vec<Pattern> {
+    forms(path)
         .iter()
         .map(|form| Pattern::new(&form.to_string_lossy()).expect("valid glob"))
         .collect()
@@ -89,7 +97,7 @@ fn canonicalize_parent(mut path: PathBuf) -> Option<PathBuf> {
     }
 }
 
-fn served(scope: &Scope, path: &Path) -> bool {
+pub(crate) fn served(scope: &Scope, path: &Path) -> bool {
     let options = glob::MatchOptions {
         case_sensitive: true,
         require_literal_separator: true,
@@ -106,7 +114,7 @@ fn served(scope: &Scope, path: &Path) -> bool {
     !hit(&scope.deny) && hit(&scope.allow)
 }
 
-fn file(path: &Path) -> PathBuf {
+pub(crate) fn file(path: &Path) -> PathBuf {
     std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
     std::fs::write(path, b"x").expect("file");
     path.to_path_buf()

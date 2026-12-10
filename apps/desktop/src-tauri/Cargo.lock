@@ -493,7 +493,7 @@ dependencies = [
 
 [[package]]
 name = "backstage"
-version = "2.0.10"
+version = "2.0.11"
 dependencies = [
  "aes-gcm",
  "axum",
@@ -503,7 +503,6 @@ dependencies = [
  "fastembed",
  "flate2",
  "fontdb",
- "futures-util",
  "glob",
  "image",
  "keyring",
@@ -531,6 +530,7 @@ dependencies = [
  "tauri-plugin-sql",
  "tauri-plugin-store",
  "tauri-plugin-updater",
+ "tauri-runtime",
  "tempfile",
  "tokio",
  "tower",

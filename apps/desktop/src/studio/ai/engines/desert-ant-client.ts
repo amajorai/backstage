@@ -53,14 +53,32 @@ export const uhmEngine: FillerEngine = {
   },
 };
 
-/** Downloads Uhm now (Settings > Local AI) and keeps it loaded. */
+/**
+ * Downloads Uhm now (Settings > Local AI) and keeps it loaded. The SDK cannot
+ * stop a load halfway: a cancel only stops waiting for it (the caller drops
+ * the model with `unloadUhm`).
+ */
 export const downloadUhm = async (
-  onProgress?: RunOptions["onProgress"]
+  onProgress?: RunOptions["onProgress"],
+  signal?: AbortSignal
 ): Promise<void> => {
+  if (signal?.aborted) {
+    throw new CancelledError();
+  }
   onProgress?.(0, DOWNLOAD_UHM);
-  await withUhm((uhm) =>
-    uhm.loadUhm((fraction) => onProgress?.(fraction, DOWNLOAD_UHM))
+  const cancelled = new Promise<never>((_resolve, reject) =>
+    signal?.addEventListener("abort", () => reject(new CancelledError()), {
+      once: true,
+    })
   );
+  // An abort after the load ended rejects with nobody waiting.
+  cancelled.catch(() => undefined);
+  await Promise.race([
+    withUhm((uhm) =>
+      uhm.loadUhm((fraction) => onProgress?.(fraction, DOWNLOAD_UHM))
+    ),
+    cancelled,
+  ]);
 };
 
 /** Frees the memory of the loaded model. */

@@ -360,7 +360,7 @@ const fileCommand = async (cmd: string, record: Row): Promise<Answer> => {
 const nativeCommand = (cmd: string, record: Row): Answer => {
   switch (cmd) {
     case "plugin:app|version":
-      return value("2.0.10");
+      return value("2.0.11");
     case "plugin:app|name":
       return value("Backstage");
     case "plugin:app|tauri_version":

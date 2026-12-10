@@ -50,12 +50,33 @@ const backgroundPath = (p: RecordingProject): string | null =>
     ? p.edit.frame.background.path
     : null;
 
+// What Rust's `studio_adopt_background_image` does: an existing copy is
+// kept, a missing source fails, anything else is copied in.
+const adoptInRust = (args: Record<string, unknown>): null => {
+  const { projectDir, sourcePath, name } = args.args as {
+    projectDir: string;
+    sourcePath: string;
+    name: string;
+  };
+  const target = `${projectDir}/${name}`;
+  if (fake.files.has(target)) {
+    return null;
+  }
+  const bytes = fake.files.get(sourcePath);
+  if (!bytes) {
+    throw new Error("The background image is no longer there.");
+  }
+  fake.files.set(target, bytes);
+  return null;
+};
+
 beforeEach(() => {
   fake.reset();
   fake.dirs.add("/app-data/recordings");
   fake.dirs.add(PROJECT_DIR);
   fake.dirs.add("/home/me/Pictures");
   fake.files.set(PICTURE, BYTES);
+  fake.commands.set("studio_adopt_background_image", adoptInRust);
 });
 
 describe("background images", () => {

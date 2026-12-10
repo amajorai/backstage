@@ -2,10 +2,13 @@
 // protocol only serves the app's recordings and preset images folders
 // (`app.security.assetProtocol` in `tauri.conf.json`). So a picked image is
 // copied into the project folder, and a project saved by 2.0.9 or earlier,
-// which kept the image's absolute path, gets its copy when it opens.
+// which kept the image's absolute path, gets its copy when it opens. That
+// old path was not picked in this run, so the page may not read it; Rust
+// copies it (`adoptBackgroundImageFile`).
 
 import { isAbsolute, join } from "@tauri-apps/api/path";
-import { exists, readFile, writeFile } from "@tauri-apps/plugin-fs";
+import { readFile, writeFile } from "@tauri-apps/plugin-fs";
+import { adoptBackgroundImageFile } from "@/studio/lib/native";
 import {
   fileNameOf,
   imageExtensionOf,
@@ -46,20 +49,15 @@ export const backgroundImageName = async (
 };
 
 /**
- * Copies an image into the project folder and returns the copy's file name
- * there. A copy made before is replaced, unless `keepExisting` (then it is
- * used as it is, even when the source is gone).
+ * Copies an image the user just picked into the project folder and returns
+ * the copy's file name there. A copy made before is replaced.
  */
 export const copyBackgroundImage = async (
   projectDir: string,
-  sourcePath: string,
-  keepExisting = false
+  sourcePath: string
 ): Promise<string> => {
   const name = await backgroundImageName(sourcePath);
-  const target = await join(projectDir, name);
-  if (!(keepExisting && (await exists(target)))) {
-    await writeFile(target, await readFile(sourcePath));
-  }
+  await writeFile(await join(projectDir, name), await readFile(sourcePath));
   return name;
 };
 
@@ -82,7 +80,12 @@ export const adoptBackgroundImage = async <T extends StudioProject>(
     return project;
   }
   try {
-    const path = await copyBackgroundImage(projectDir, background.path, true);
+    const path = await backgroundImageName(background.path);
+    await adoptBackgroundImageFile({
+      projectDir,
+      sourcePath: background.path,
+      name: path,
+    });
     return {
       ...project,
       edit: {

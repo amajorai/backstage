@@ -7,7 +7,7 @@
 //! `MatchOptions` keep `case_sensitive: true`), and a path that does not
 //! exist yet is matched as typed, not canonicalized. On Windows and macOS the
 //! disk is case blind, so `.../SECURE_STORAGE/x.enc` would pass that deny
-//! while `$HOME/**` allows it. At startup `deny_window_access` adds the same
+//! while a folder the user picked above it allows it. At startup `deny_window_access` adds the same
 //! folders again as patterns in which every letter matches either case,
 //! through a capability added at runtime: the fs plugin builds its deny list
 //! from those patterns without escaping them, so the classes hold.
@@ -16,8 +16,13 @@
 //! (`SECURE~1`), the name with trailing dots or spaces (dropped by the OS), a
 //! `::$INDEX_ALLOCATION` stream suffix, and short names of any parent
 //! (`COMBAC~1.DES`). A path that does not exist yet is matched as typed, so
-//! `alias_patterns` denies those leaf names under any folder below the fs
-//! allow roots, whatever the parents are called.
+//! `alias_patterns` denies those leaf names under any folder below the home
+//! and app data folders, whatever the parents are called, and
+//! `windows_aliases` denies such names at any depth on the drives that hold a
+//! protected folder, for the other folders here.
+//!
+//! The same capability also carries `protected_paths::startup_patterns`, the
+//! login, shell start and credential files below the home folder.
 
 use std::path::{Component, Path, PathBuf, Prefix, MAIN_SEPARATOR};
 
@@ -33,56 +38,130 @@ const LEGACY_APP_DIR: &str = "pub.youtube.desktop";
 /// The runtime capability that carries the deny.
 const CAPABILITY_ID: &str = "secret-folders-deny";
 /// Folders below the home folder that hold other programs' secrets: SSH and
-/// GPG keys, cloud logins, and browser profiles on macOS and Firefox. The fs
-/// allow list has `$HOME/**` for files the user picks, so these are denied
-/// on top of it.
-const HOME_SECRET_DIRS: &[&str] = &[
+/// GPG keys, cloud and registry logins (`.docker/config.json`), the GitHub
+/// CLI token, editor token stores, password stores, and browser profiles. A
+/// folder the user picks in a dialog is added to the fs and asset protocol
+/// scopes, so these are denied on top of any pick.
+pub(crate) const HOME_SECRET_DIRS: &[&str] = &[
     ".ssh",
     ".gnupg",
     ".aws",
     ".azure",
     ".kube",
     ".docker",
+    // GitHub CLI and gcloud logins, on Linux and macOS and on Windows.
     ".config/gh",
     ".config/gcloud",
+    "AppData/Roaming/GitHub CLI",
+    "AppData/Roaming/gcloud",
+    // Registry, database, vault and sync logins, and password stores.
+    ".cargo/credentials",
+    ".cargo/credentials.toml",
+    ".m2/settings.xml",
+    ".pgpass",
+    ".vault-token",
+    ".terraform.d",
+    ".config/rclone",
+    ".password-store",
+    ".local/share/keyrings",
+    // Browser profiles. Chromium browsers on Windows keep theirs in a
+    // `User Data` folder, denied at any depth (`ANY_DEPTH_DIRS`).
     "AppData/Roaming/Mozilla",
+    "AppData/Roaming/Opera Software",
+    ".mozilla",
+    ".config/google-chrome",
+    ".config/chromium",
+    ".config/BraveSoftware",
+    ".config/microsoft-edge",
+    ".config/vivaldi",
+    ".var/app",
+    "snap/firefox",
+    "snap/chromium",
     "Library/Keychains",
     "Library/Cookies",
+    "Library/Safari",
     "Library/Application Support/Google/Chrome",
     "Library/Application Support/Microsoft Edge",
     "Library/Application Support/Firefox",
+    "Library/Application Support/BraveSoftware",
+    "Library/Application Support/Arc",
+    "Library/Application Support/Vivaldi",
+    "Library/Application Support/com.operasoftware.Opera",
+    // VS Code keeps its secret storage (`User/globalStorage/state.vscdb`)
+    // and the key for it (`Local State`) in its settings folder.
+    "AppData/Roaming/Code",
+    "Library/Application Support/Code",
+    ".config/Code",
+    // JetBrains IDEs keep tokens and the password store in these.
+    "AppData/Roaming/JetBrains",
+    "AppData/Local/JetBrains",
+    "Library/Application Support/JetBrains",
+    ".config/JetBrains",
+    ".local/share/JetBrains",
+    // Windows keeps the keys that unlock saved passwords (DPAPI) and the
+    // Credential Manager files here.
+    "AppData/Roaming/Microsoft/Protect",
+    "AppData/Roaming/Microsoft/Credentials",
+    "AppData/Local/Microsoft/Credentials",
+    "AppData/Roaming/Microsoft/Vault",
+    "AppData/Local/Microsoft/Vault",
+    // Chat apps keep their login tokens in these.
+    "AppData/Roaming/discord",
+    "AppData/Roaming/Slack",
+    "AppData/Roaming/Telegram Desktop",
+    ".config/discord",
+    ".config/Slack",
+    ".local/share/TelegramDesktop",
+    "Library/Application Support/discord",
+    "Library/Application Support/Slack",
+    "Library/Application Support/Telegram Desktop",
+    // Shell and tool histories, which often hold typed tokens.
+    ".bash_history",
+    ".zsh_history",
+    ".python_history",
+    ".node_repl_history",
+    ".psql_history",
+    ".mysql_history",
 ];
-/// The profile folder of Chromium browsers on Windows
-/// (`AppData/Local/<vendor>/<browser>/User Data`), denied at any depth.
-const BROWSER_PROFILE_DIR: &str = "User Data";
+/// Folder names denied at any depth below the home folder: the profile
+/// folder of Chromium browsers on Windows (`AppData/Local/<vendor>/<browser>/User Data`),
+/// and the PowerShell profile folders, which sit in `Documents` or, when
+/// OneDrive backs Documents up, in `OneDrive/Documents` or a business
+/// `OneDrive - <org>/Documents`.
+pub(crate) const ANY_DEPTH_DIRS: &[&str] = &["User Data", "PowerShell", "WindowsPowerShell"];
 
 /// The old app's data folder: a sibling of the current one.
 pub(crate) fn legacy_data_dir(app_data_dir: &Path) -> Option<PathBuf> {
     app_data_dir.parent().map(|data_dir| data_dir.join(LEGACY_APP_DIR))
 }
 
-/// Every folder the window must never read or write, with what is in it.
+/// Folders in the app data folder that hold programs and models Rust runs
+/// or loads: the managed ffmpeg (`bin/ffmpeg/<version>`), the upscaler and
+/// the background removal and embedding models. The window never uses them.
+pub(crate) const RUST_ONLY_DIRS: &[&str] = &["bin", "upscaler", "models"];
+
+/// Every folder the window must never read or write, with what is in it:
+/// the secure storage folders, the settings only Rust reads, and the
+/// programs and models Rust runs.
 pub(crate) fn protected_dirs(app_data_dir: &Path) -> Vec<PathBuf> {
-    let mut dirs = vec![app_data_dir.join(SECURE_STORAGE_DIR)];
+    let mut dirs = vec![
+        app_data_dir.join(SECURE_STORAGE_DIR),
+        app_data_dir.join(crate::private_settings::PRIVATE_DIR),
+    ];
+    dirs.extend(RUST_ONLY_DIRS.iter().map(|dir| app_data_dir.join(dir)));
     if let Some(legacy) = legacy_data_dir(app_data_dir) {
         dirs.push(legacy.join(SECURE_STORAGE_DIR));
     }
     dirs
 }
 
-/// Adds the case blind deny for `protected_dirs` to the fs scope of every
-/// window. Runs first in `setup`, before the page can call the fs plugin.
+/// Adds the case blind deny of `window_deny_patterns` to the fs scope of the
+/// main window. Runs first in `setup`, before the page can call the fs plugin.
 pub(crate) fn deny_window_access(app: &tauri::AppHandle) -> tauri::Result<()> {
     let app_data_dir = app.path().app_data_dir()?;
-    // The roots of the fs allow list that hold the protected folders
-    // (`$HOME/**`, `$APPDATA/**` in `capabilities/default.json`).
     let home = app.path().home_dir()?;
-    let roots = [home.clone(), app_data_dir.clone()];
-    let deny: Vec<serde_json::Value> = protected_dirs(&app_data_dir)
-        .iter()
-        .flat_map(|dir| deny_patterns(dir))
-        .chain(alias_patterns(&roots))
-        .chain(home_secret_patterns(&home))
+    let deny: Vec<serde_json::Value> = window_deny_patterns(&home, &app_data_dir)
+        .into_iter()
         .map(|path| serde_json::json!({ "path": path }))
         .collect();
     app.add_capability(
@@ -90,6 +169,71 @@ pub(crate) fn deny_window_access(app: &tauri::AppHandle) -> tauri::Result<()> {
             .window(crate::security::MAIN_WINDOW_LABEL)
             .permission_scoped("fs:scope", Vec::<serde_json::Value>::new(), deny),
     )
+}
+
+/// Every fs deny pattern of the main window: the secret folders with their
+/// Windows aliases, the secret folders below the home folder, the login,
+/// shell start and credential files there, and on Windows the other names of
+/// any folder on the drives that hold them.
+pub(crate) fn window_deny_patterns(home: &Path, app_data_dir: &Path) -> Vec<String> {
+    let roots = [home.to_path_buf(), app_data_dir.to_path_buf()];
+    let mut patterns: Vec<String> =
+        protected_dirs(app_data_dir).iter().flat_map(|dir| deny_patterns(dir)).collect();
+    push_unique(&mut patterns, alias_patterns(&roots));
+    push_unique(&mut patterns, home_secret_patterns(home));
+    push_unique(&mut patterns, crate::protected_paths::startup_patterns(home));
+    let machine_startup = crate::protected_paths::machine_startup_dir();
+    let mut targets = protected_dirs(app_data_dir);
+    targets.extend(
+        HOME_SECRET_DIRS
+            .iter()
+            .chain(crate::protected_paths::HOME_STARTUP_AND_LOGIN_PATHS)
+            .filter(|tail| !below_any_depth_dir(tail))
+            .map(|tail| crate::protected_paths::home_path(home, tail)),
+    );
+    targets.extend(machine_startup.clone());
+    push_unique(&mut patterns, parent_patterns(home, &targets));
+    let mut drives = vec![home, app_data_dir];
+    drives.extend(machine_startup.as_deref());
+    push_unique(&mut patterns, crate::windows_aliases::windows_alias_names(&drives));
+    patterns
+}
+
+/// Exact, case blind patterns for every folder above each of `targets`, up
+/// to the home folder or the root of the drive, neither included. `fs:rename`
+/// checks only the two ends of a move, so without these the window could
+/// move a folder that holds a protected one (the app data folder, the old
+/// app's folder, `AppData/Roaming`), read or plant files below it under the
+/// new name, and move it back. Only the folders themselves are denied; what
+/// else is in them stays reachable through a folder the user picked. A move
+/// to a name with a trailing dot or space is denied by `windows_aliases`.
+pub(crate) fn parent_patterns(home: &Path, targets: &[PathBuf]) -> Vec<String> {
+    let mut parents: Vec<&Path> = Vec::new();
+    for target in targets {
+        let mut folder = target.parent();
+        while let Some(dir) = folder {
+            if home.starts_with(dir) || dir.parent().is_none() {
+                break;
+            }
+            if !parents.contains(&dir) {
+                parents.push(dir);
+            }
+            folder = dir.parent();
+        }
+    }
+    let mut patterns = Vec::new();
+    for dir in parents {
+        push_unique(&mut patterns, blind_forms(dir));
+    }
+    patterns
+}
+
+/// Whether `tail` (`/` separated, below the home folder) passes through an
+/// `ANY_DEPTH_DIRS` folder. Such a folder is denied under any name of its
+/// parents, so moving a parent exposes nothing, and its parents (such as
+/// `Documents`) stay usable as picked folders.
+fn below_any_depth_dir(tail: &str) -> bool {
+    tail.split('/').any(|part| ANY_DEPTH_DIRS.iter().any(|name| name.eq_ignore_ascii_case(part)))
 }
 
 /// Glob patterns that match `dir` and everything in it, in any letter case,
@@ -125,37 +269,37 @@ pub(crate) fn alias_patterns(roots: &[PathBuf]) -> Vec<String> {
 }
 
 /// Case blind patterns for `HOME_SECRET_DIRS` below `home` and for every
-/// `User Data` folder at any depth below it, with what is in them. An
+/// `ANY_DEPTH_DIRS` folder at any depth below it, with what is in them. An
 /// existing file is canonicalized before the match, so its short name or a
 /// trailing dot leads back to these patterns.
 pub(crate) fn home_secret_patterns(home: &Path) -> Vec<String> {
     let mut patterns = Vec::new();
     for dir in HOME_SECRET_DIRS {
-        let path = dir.split('/').fold(home.to_path_buf(), |path, part| path.join(part));
-        push_unique(&mut patterns, deny_patterns(&path));
-    }
-    let mut leaf = String::new();
-    for c in BROWSER_PROFILE_DIR.chars() {
-        push_either_case(&mut leaf, c);
+        push_unique(&mut patterns, deny_patterns(&crate::protected_paths::home_path(home, dir)));
     }
     for base in blind_forms(home) {
-        let folder = format!("{base}{MAIN_SEPARATOR}**{MAIN_SEPARATOR}{leaf}");
-        let all_inside = format!("{folder}{MAIN_SEPARATOR}**");
-        push_unique(&mut patterns, [folder, all_inside]);
+        for name in ANY_DEPTH_DIRS {
+            let folder = format!("{base}{MAIN_SEPARATOR}**{MAIN_SEPARATOR}{}", blind(name));
+            let all_inside = format!("{folder}{MAIN_SEPARATOR}**");
+            push_unique(&mut patterns, [folder, all_inside]);
+        }
     }
     patterns
+}
+
+/// `name`, one path component, as a glob in which every letter matches
+/// either case and every other glob character matches only itself.
+pub(crate) fn blind(name: &str) -> String {
+    let mut pattern = String::new();
+    for c in name.chars() {
+        push_either_case(&mut pattern, c);
+    }
+    pattern
 }
 
 /// Every name Windows accepts for a folder called `name`, as case blind
 /// glob patterns for one path component.
 fn leaf_aliases(name: &str) -> Vec<String> {
-    let blind = |text: &str| {
-        let mut pattern = String::new();
-        for c in text.chars() {
-            push_either_case(&mut pattern, c);
-        }
-        pattern
-    };
     // An 8.3 short name starts with the first six letters or digits of the
     // long name (`SECURE~1`), or after many clashes with two of them and
     // four hex digits (`SE1F2A~1`).
@@ -186,7 +330,8 @@ fn blind_forms(path: &Path) -> Vec<String> {
     patterns
 }
 
-fn push_unique(patterns: &mut Vec<String>, more: impl IntoIterator<Item = String>) {
+/// Adds each of `more` to `patterns` unless it is there already.
+pub(crate) fn push_unique(patterns: &mut Vec<String>, more: impl IntoIterator<Item = String>) {
     for pattern in more {
         if !patterns.contains(&pattern) {
             patterns.push(pattern);
@@ -196,7 +341,7 @@ fn push_unique(patterns: &mut Vec<String>, more: impl IntoIterator<Item = String
 
 /// `path` with its longest existing part canonicalized and the rest added
 /// back unchanged (the folder may not exist yet).
-fn canonical_form(path: &Path) -> Option<PathBuf> {
+pub(crate) fn canonical_form(path: &Path) -> Option<PathBuf> {
     let mut existing = path;
     let mut missing = Vec::new();
     loop {
@@ -212,7 +357,7 @@ fn canonical_form(path: &Path) -> Option<PathBuf> {
 /// every other glob character matches only itself. The prefix (drive or
 /// share) stays as it is, since a glob class there would stop it being read
 /// as one; a drive letter gives one pattern per case instead.
-fn case_blind(path: &Path) -> Vec<String> {
+pub(crate) fn case_blind(path: &Path) -> Vec<String> {
     let mut prefixes = vec![String::new()];
     let mut rest = String::new();
     for component in path.components() {
@@ -279,180 +424,5 @@ fn push_either_case(pattern: &mut String, c: char) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tauri::scope::fs::Pattern;
-
-    /// Every pattern for every protected folder, compiled as the fs plugin
-    /// compiles a scope entry (`Pattern::new`, no escaping).
-    fn deny_list(app_data_dir: &Path) -> Vec<Pattern> {
-        protected_dirs(app_data_dir)
-            .iter()
-            .flat_map(|dir| deny_patterns(dir))
-            .map(|pattern| Pattern::new(&pattern).expect("valid glob"))
-            .collect()
-    }
-
-    /// Matched as tauri's fs scope matches (tauri `scope/fs.rs`): case
-    /// sensitive, a `*` never crosses a separator. A leading dot is taken
-    /// literally, the stricter of the two settings tauri can use.
-    fn denied(list: &[Pattern], path: &Path) -> bool {
-        let options = glob::MatchOptions {
-            case_sensitive: true,
-            require_literal_separator: true,
-            require_literal_leading_dot: true,
-        };
-        let path: PathBuf = path.components().collect();
-        list.iter().any(|pattern| pattern.matches_path_with(&path, options))
-    }
-
-    /// `path` with every folder and file name upper cased and a drive letter
-    /// lower cased, as a page could type it.
-    fn recased(path: &Path) -> PathBuf {
-        path.components()
-            .map(|component| match component {
-                Component::Normal(name) => name.to_string_lossy().to_uppercase().into(),
-                Component::Prefix(prefix) => prefix.as_os_str().to_string_lossy().to_lowercase().into(),
-                other => other.as_os_str().to_os_string(),
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_secret_folders_are_denied_in_any_letter_case() {
-        let root = tempfile::tempdir().expect("temp dir");
-        let app_data = root.path().join("Roaming").join("backstage.desktop");
-        std::fs::create_dir_all(app_data.join(SECURE_STORAGE_DIR)).expect("folder");
-        let list = deny_list(&app_data);
-
-        let current = app_data.join(SECURE_STORAGE_DIR);
-        let legacy = root.path().join("Roaming").join(LEGACY_APP_DIR).join(SECURE_STORAGE_DIR);
-        for dir in [&current, &legacy] {
-            assert!(denied(&list, dir), "{}", dir.display());
-            assert!(denied(&list, &dir.join("token.enc")));
-            // Upper cased base folders and a file that does not exist yet:
-            // matched as typed at runtime, so the classes must catch it.
-            assert!(denied(&list, &recased(dir)));
-            assert!(denied(&list, &recased(&dir.join("new.enc"))));
-        }
-        // The canonical form (on Windows `\\?\C:\...`) is covered too.
-        let canonical = current.canonicalize().expect("canonical");
-        assert!(denied(&list, &recased(&canonical.join("new.enc"))));
-    }
-
-    #[test]
-    fn other_app_data_stays_reachable() {
-        let root = tempfile::tempdir().expect("temp dir");
-        let app_data = root.path().join("Roaming").join("backstage.desktop");
-        let list = deny_list(&app_data);
-
-        assert!(!denied(&list, &app_data.join("projects").join("thumb.png")));
-        assert!(!denied(&list, &app_data.join("secure_storage_old").join("x.enc")));
-        assert!(!denied(&list, &app_data.join("settings.json")));
-        assert!(!denied(&list, &root.path().join("Roaming").join(LEGACY_APP_DIR).join("db.sqlite")));
-    }
-
-    #[test]
-    fn windows_aliases_of_the_folder_are_denied_under_any_parent() {
-        let root = tempfile::tempdir().expect("temp dir");
-        let home = root.path().join("home");
-        let roaming = home.join("AppData").join("Roaming");
-        let app_data = roaming.join("com.backstage.desktop");
-        let list: Vec<Pattern> = alias_patterns(&[home.clone(), app_data.clone()])
-            .iter()
-            .map(|pattern| Pattern::new(pattern).expect("valid glob"))
-            .collect();
-
-        for path in [
-            // Short names of a parent, with the real folder name below.
-            roaming.join("COMBAC~1.DES").join(SECURE_STORAGE_DIR).join("new.enc"),
-            roaming.join("PUBYOU~1.DES").join("SECURE_STORAGE").join("new.enc"),
-            // Names Windows maps to the folder itself.
-            app_data.join("secure_storage.").join("new.enc"),
-            app_data.join("Secure_Storage . .").join("new.enc"),
-            app_data.join("secure_storage::$INDEX_ALLOCATION").join("new.enc"),
-            app_data.join("SECURE~1").join("new.enc"),
-            app_data.join("secure~2").join("token.enc"),
-            app_data.join("SE1F2A~1").join("new.enc"),
-            app_data.join("SECURE~1"),
-            recased(&app_data.join("secure~1").join("new.enc")),
-        ] {
-            assert!(denied(&list, &path), "{}", path.display());
-        }
-        for path in [
-            app_data.join("recordings").join("p1").join("display.mp4"),
-            app_data.join("preset-images").join("a.png"),
-            app_data.join("settings.json"),
-            home.join("Documents").join("secure.png"),
-            home.join("Pictures").join("Backstage").join("shot.png"),
-        ] {
-            assert!(!denied(&list, &path), "{}", path.display());
-        }
-    }
-
-    #[test]
-    fn keys_cloud_logins_and_browser_profiles_in_home_are_denied() {
-        let root = tempfile::tempdir().expect("temp dir");
-        let home = root.path().join("home");
-        std::fs::create_dir_all(home.join(".ssh")).expect("folder");
-        let list: Vec<Pattern> = home_secret_patterns(&home)
-            .iter()
-            .map(|pattern| Pattern::new(pattern).expect("valid glob"))
-            .collect();
-
-        let local = home.join("AppData").join("Local");
-        for path in [
-            home.join(".ssh").join("id_ed25519"),
-            home.join(".ssh"),
-            recased(&home.join(".ssh").join("id_rsa")),
-            home.join(".ssh").canonicalize().expect("canonical").join("config"),
-            home.join(".gnupg").join("private-keys-v1.d").join("a.key"),
-            home.join(".aws").join("credentials"),
-            home.join(".config").join("gh").join("hosts.yml"),
-            local.join("Google").join("Chrome").join("User Data").join("Default").join("Cookies"),
-            local.join("Microsoft").join("Edge").join("USER DATA").join("Local State"),
-            home.join("AppData").join("Roaming").join("Mozilla").join("Firefox").join("profiles.ini"),
-            home.join("Library").join("Application Support").join("Google").join("Chrome").join("Default"),
-            home.join("Library").join("Keychains").join("login.keychain-db"),
-        ] {
-            assert!(denied(&list, &path), "{}", path.display());
-        }
-        for path in [
-            home.join("Videos").join("take1.mp4"),
-            home.join("Documents").join("ssh notes.txt"),
-            home.join("Pictures").join("User Data.png"),
-            home.join(".config").join("other").join("a.json"),
-            local.join("Temp").join("clip.mov"),
-        ] {
-            assert!(!denied(&list, &path), "{}", path.display());
-        }
-    }
-
-    #[test]
-    fn glob_characters_in_a_folder_name_match_only_themselves() {
-        let base = Path::new("x").join("a[b]*?");
-        let patterns = case_blind(&base);
-        assert_eq!(patterns.len(), 1);
-        let pattern = Pattern::new(&patterns[0]).expect("valid glob");
-        assert!(pattern.matches_path(&Path::new("X").join("A[B]*?")));
-        assert!(!pattern.matches_path(&Path::new("x").join("ab")));
-        assert!(!pattern.matches_path(&Path::new("x").join("a[b]zz")));
-    }
-
-    #[test]
-    fn a_drive_letter_gives_one_pattern_per_case() {
-        assert_eq!(prefix_cases(Prefix::Disk(b'C'), "C:"), vec!["C:".to_string(), "c:".to_string()]);
-        assert_eq!(
-            prefix_cases(Prefix::VerbatimDisk(b'd'), r"\\?\d:"),
-            vec![r"\\?\D:".to_string(), r"\\?\d:".to_string()]
-        );
-        let share = Prefix::UNC(std::ffi::OsStr::new("server"), std::ffi::OsStr::new("share"));
-        assert_eq!(prefix_cases(share, r"\\server\share"), vec![r"\\server\share".to_string()]);
-    }
-
-    #[test]
-    fn the_old_app_folder_is_next_to_the_current_one() {
-        let app_data = Path::new("data").join("backstage.desktop");
-        assert_eq!(legacy_data_dir(&app_data), Some(Path::new("data").join(LEGACY_APP_DIR)));
-    }
-}
+#[path = "secret_folders_tests.rs"]
+mod tests;

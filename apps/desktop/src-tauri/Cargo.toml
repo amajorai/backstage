@@ -1,6 +1,6 @@
 [package]
 name = "backstage"
-version = "2.0.10"
+version = "2.0.11"
 description = "YouTube Thumbnail Studio"
 authors = ["you"]
 edition = "2021"
@@ -14,6 +14,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset", "macos-private-api"] }
+# Only for `InitializationScript`, which tauri does not re-export
+# (`plugin_guard` forwards `initialization_script_2`).
+tauri-runtime = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }
@@ -41,9 +44,8 @@ tempfile = "3"
 # Studio: the pinned ffmpeg downloads are single gzip-compressed executables.
 # Already in Cargo.lock through `zip`, so nothing new is downloaded.
 flate2 = "1"
-futures-util = { version = "0.3", optional = true }
 # Local embedding engine. Gated behind the `local-embeddings` feature (on by
-# default) so it can be excluded on targets with no ort prebuilt — notably
+# default) so it can be excluded on targets with no ort prebuilt, notably
 # x86_64-apple-darwin, where pyke/Microsoft ship no ONNX Runtime binary. When
 # excluded, the app falls back to Gemini embeddings at runtime.
 # `fastembed` pulls `ort` transitively, so both must be optional under the
@@ -86,7 +88,7 @@ local-embeddings = ["dep:fastembed", "dep:ort"]
 # Bria background removal ships its own DirectML.dll (tauri.bria.windows.conf.json
 # bundles target/release/DirectML.dll), which `copy-dylibs` puts there. Needs
 # Rust below 1.100 until ort moves past rc.12 (see the `ort` line above).
-bria = ["dep:futures-util", "dep:image", "ort?/copy-dylibs"]
+bria = ["dep:image", "ort?/copy-dylibs"]
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }

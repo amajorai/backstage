@@ -6,7 +6,7 @@
 //! follows that file (serde `rename_all = "camelCase"`).
 //!
 //! Commands (all registered in `lib.rs` `generate_handler!`):
-//! - `ffmpeg::studio_ffmpeg_status`, `studio_ffmpeg_install`, `studio_ffmpeg_set_custom_path`
+//! - `ffmpeg::studio_ffmpeg_status`, `studio_ffmpeg_install`, `studio_ffmpeg_choose_custom`
 //! - `capture::studio_capture_capabilities`, `studio_list_displays`, `studio_list_windows`,
 //!   `studio_open_capture_permission_settings`
 //! - `recorder::studio_start_recording`, `studio_pause_recording`, `studio_resume_recording`,
@@ -16,6 +16,7 @@
 //! - `chunks::studio_chunk_open`, `studio_chunk_append`, `studio_chunk_close`
 //! - `export::studio_export_start`, `studio_export_write`, `studio_export_finish`,
 //!   `studio_export_cancel`, `studio_reveal_export`
+//! - `background_image::studio_adopt_background_image`
 //!
 //! Capture toolbar, screenshots and capture shortcuts (contract in
 //! `apps/desktop/src/studio/lib/capture-native.ts`):
@@ -38,6 +39,8 @@
 //! None of these commands is reachable from the HTTP MCP bridge
 //! (`http_bridge.rs`). The bridge only forwards tool calls to the webview.
 
+pub(crate) mod app_folders;
+pub mod background_image;
 pub mod capture;
 pub mod capture_image;
 pub mod capture_protocol;
@@ -56,6 +59,7 @@ pub mod recorder;
 pub mod screen_grab;
 pub mod screenshot;
 pub mod screenshot_files;
+pub(crate) mod settings_migration;
 pub mod system_audio;
 
 use std::path::{Path, PathBuf};
@@ -327,6 +331,16 @@ pub(crate) fn require_absolute_file(path: &str) -> StudioResult<PathBuf> {
         return Err(StudioError::new(format!("\"{path}\" is not a file.")));
     }
     Ok(candidate)
+}
+
+/// `require_absolute_file` for a file Rust reads on the window's behalf: also
+/// refused when the window's fs deny covers it, as typed or canonicalized
+/// (`protected_paths::denied_to_window`), so a media tool cannot copy or
+/// transcode a file out of a secret folder into a folder the page reads.
+pub(crate) fn require_readable_file(app: &AppHandle, path: &str) -> StudioResult<PathBuf> {
+    let file = require_absolute_file(path)?;
+    crate::protected_paths::refuse_denied_path(app, &file, "Backstage does not read files in that folder.")?;
+    Ok(file)
 }
 
 /// The bytes of a raw IPC call (`invoke(cmd, Uint8Array, { headers })`).

@@ -6,9 +6,10 @@
 //!   caller-chosen folder, no overwrite.
 //! - Reading a local image (`backstage_add_image_layer` with `source.path`):
 //!   an absolute path of a regular file with an image extension, at most
-//!   `MAX_IMAGE_BYTES`, whose first bytes are those of a PNG, JPEG, GIF or
-//!   WebP. Anything else is refused, so the tool cannot be used to read
-//!   documents or keys.
+//!   `MAX_IMAGE_BYTES`, whose header is that of a PNG, JPEG, GIF or WebP
+//!   (`image_header`), outside every folder the window's file access is
+//!   denied (`protected_paths::refuse_denied_path`). Anything else is
+//!   refused, so the tool cannot be used to read documents or keys.
 //! - Fetching an image (`source.url`): http or https, no credentials in the
 //!   URL, every address the host resolves to must be public (no loopback,
 //!   private, link-local, shared or reserved range), the connection is pinned
@@ -104,21 +105,11 @@ fn fresh_export_path(dir: &Path, hint: &str, extension: &str) -> PathBuf {
     candidate
 }
 
-/// The image kind the bytes start with, as a MIME type.
+/// The kind of PNG, JPEG, GIF or WebP image the bytes hold, as a MIME type.
 fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
-        return Some("image/png");
-    }
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        return Some("image/jpeg");
-    }
-    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-        return Some("image/gif");
-    }
-    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        return Some("image/webp");
-    }
-    None
+    crate::image_header::kind_of(bytes)
+        .filter(|kind| *kind != crate::image_header::ImageKind::Bmp)
+        .map(crate::image_header::ImageKind::mime)
 }
 
 fn mime_for_extension(extension: &str) -> Option<&'static str> {
@@ -221,7 +212,9 @@ fn read_image_file(path: &str) -> Result<ImageBytes, String> {
 
 /// Reads a local image file for `backstage_add_image_layer`.
 #[tauri::command]
-pub async fn agent_read_image_file(path: String) -> Result<ImageBytes, String> {
+pub async fn agent_read_image_file(app: AppHandle, path: String) -> Result<ImageBytes, String> {
+    let refusal = "Backstage does not read files in that folder.";
+    crate::protected_paths::refuse_denied_path(&app, Path::new(&path), refusal)?;
     tauri::async_runtime::spawn_blocking(move || read_image_file(&path))
         .await
         .map_err(|_| "Reading the file stopped unexpectedly".to_string())?
@@ -419,11 +412,19 @@ mod tests {
     }
 
     #[test]
-    fn images_are_recognized_by_their_first_bytes() {
-        assert_eq!(sniff_image(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0]), Some("image/png"));
+    fn images_are_recognized_by_their_header() {
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x01";
+        assert_eq!(sniff_image(png), Some("image/png"));
         assert_eq!(sniff_image(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
-        assert_eq!(sniff_image(b"GIF89a..."), Some("image/gif"));
-        assert_eq!(sniff_image(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
+        assert_eq!(sniff_image(b"GIF89a\x01\0\x01\0\0\0\0"), Some("image/gif"));
+        assert_eq!(sniff_image(b"RIFF\x0c\0\0\0WEBPVP8 \0\0\0\0"), Some("image/webp"));
+        // Only the first bytes of an image are not enough.
+        assert_eq!(sniff_image(b"GIF89a..."), None);
+        // A BMP is not one of the kinds an agent may add.
+        let mut bmp = b"BM\x1e\0\0\0\0\0\0\0\x1a\0\0\0\x0c\0\0\0".to_vec();
+        bmp.resize(30, 0);
+        assert_eq!(crate::image_header::kind_of(&bmp), Some(crate::image_header::ImageKind::Bmp));
+        assert_eq!(sniff_image(&bmp), None);
         assert_eq!(sniff_image(b"-----BEGIN OPENSSH PRIVATE KEY-----"), None);
         assert_eq!(sniff_image(b"<svg xmlns"), None);
         assert_eq!(sniff_image(b""), None);

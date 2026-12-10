@@ -4,7 +4,9 @@
 // absolute path. Applying copies it once more, into the target project's
 // folder, so the project keeps working after the preset is deleted and
 // travels with its folder. Copies use read and write (the fs permissions the
-// app already has).
+// app already has). The page may only touch the app's folders and what the
+// user picked in this run, so `exists` on any other path fails; that counts
+// as a missing image.
 
 import { appDataDir, isAbsolute, join } from "@tauri-apps/api/path";
 import {
@@ -58,6 +60,10 @@ export const isInsideDir = (path: string, dir: string): boolean =>
 export const projectImageName = (presetImagePath: string): string =>
   `${PROJECT_PRESET_IMAGE_PREFIX}${fileNameOf(presetImagePath)}`;
 
+/** True when `path` exists and the page may read it. */
+const existsHere = (path: string): Promise<boolean> =>
+  exists(path).catch(() => false);
+
 const presetImageDir = async (): Promise<string> =>
   await join(await appDataDir(), PRESET_IMAGE_DIR);
 
@@ -72,7 +78,7 @@ export const storePresetImage = async (
   id: string = crypto.randomUUID()
 ): Promise<string> => {
   const source = await projectPath(projectDir, imagePath);
-  if (!(await exists(source))) {
+  if (!(await existsHere(source))) {
     throw new PresetImageMissingError(source);
   }
   const dir = await presetImageDir();
@@ -97,7 +103,9 @@ export const importPresetImage = async (
     return name;
   }
   if (
-    !((await isAbsolute(presetImagePath)) && (await exists(presetImagePath)))
+    !(
+      (await isAbsolute(presetImagePath)) && (await existsHere(presetImagePath))
+    )
   ) {
     return null;
   }
