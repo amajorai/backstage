@@ -38,6 +38,52 @@ header.border-b.backdrop-blur-sm,
   }
 }
 
+/* The button that hides the sidebar sits at the foot of the sidebar, its
+   icon in line with the icons of the page tree. */
+.bs-side-toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--bs-fg-2);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.bs-side-toggle:hover {
+  color: var(--color-fd-foreground);
+  background: var(--bs-bg-2);
+}
+
+/* While the sidebar is hidden, the button that brings it back waits in the
+   same bottom corner, so the toggle never jumps. Search is already in the
+   bar, so only the toggle stays, and it carries no outline. */
+[data-sidebar-panel] {
+  top: auto;
+  bottom: 16px;
+  padding: 0;
+  border-width: 0;
+  border-radius: 10px;
+  background: var(--bs-bg-2);
+}
+
+[data-sidebar-panel] > button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+[data-sidebar-panel] > button:not([data-collapsed]) {
+  display: none;
+}
+
 /* The bar is fixed, so the page column starts below it and anchors land
    clear of it, in line with the sidebar and the table of contents. */
 #nd-page {
