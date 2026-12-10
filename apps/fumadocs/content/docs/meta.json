@@ -2,13 +2,16 @@
   "title": "Backstage",
   "pages": [
     "index",
-    "---User guide---",
+    "---Start here---",
     "get-started",
+    "---Guides---",
     "record",
     "edit",
+    "zooms-and-captions",
+    "export",
     "design",
     "agents",
-    "---Reference---",
+    "---Help---",
     "reference"
   ]
 }

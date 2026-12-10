@@ -1,5 +1,5 @@
 {
-  "title": "Design",
+  "title": "Design images",
   "pages": [
     "editor",
     "layers",
@@ -8,7 +8,6 @@
     "image-tools",
     "pages",
     "save-and-history",
-    "export",
     "background-removal",
     "ai-images",
     "ai-edits",
