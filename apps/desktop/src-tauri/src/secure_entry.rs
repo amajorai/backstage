@@ -7,10 +7,13 @@
 //!   files outside the storage folder.
 //! - A reserved entry belongs to Rust. The window's `secure_storage_*`
 //!   commands refuse its name, and its value is sealed: it starts with a
-//!   marker those commands refuse to store. The window may write files in the
-//!   app data folder (fs scope), so it could copy another entry's file over a
-//!   reserved one; such a copy does not open, because no value the window
-//!   stored can start with the marker.
+//!   marker those commands refuse to store. The window's fs scope denies the
+//!   secure storage folder (`capabilities/default.json`); should a file ever
+//!   be copied over a reserved entry anyway, it does not open, because no
+//!   value the window stored can start with the marker.
+//! - Names under a reserved prefix (the YouTube sign-in, `yt_oauth_`) belong
+//!   to Rust too. Their values are stored as 2.0.9 wrote them, unsealed, so
+//!   the window is kept out by name and by the fs deny.
 
 use crate::secure_storage::get_secure_storage;
 
@@ -20,6 +23,12 @@ pub const CUSTOM_ENDPOINT_ENTRY: &str = "ai_custom_endpoint_origin";
 
 /// Entries only Rust reads and writes.
 const RESERVED_ENTRIES: &[&str] = &[CUSTOM_ENDPOINT_ENTRY];
+
+/// Name prefixes of entries only Rust reads and writes. The YouTube sign-in
+/// (`youtube_oauth::vault`) keeps its tokens and OAuth client here; their
+/// values are stored unsealed, as releases up to 2.0.9 wrote them, so the
+/// window is kept out by name.
+const RESERVED_PREFIXES: &[&str] = &["yt_oauth_"];
 
 /// First bytes of every reserved value. Never accepted from the window.
 const SEAL_PREFIX: &str = "backstage-reserved:v1:";
@@ -46,6 +55,10 @@ fn is_reserved(name: &str) -> bool {
     RESERVED_ENTRIES
         .iter()
         .any(|reserved| reserved.eq_ignore_ascii_case(name))
+        || RESERVED_PREFIXES.iter().any(|prefix| {
+            name.len() >= prefix.len()
+                && name.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+        })
 }
 
 /// For the window's `secure_storage_*` commands: the name is well formed and
@@ -114,14 +127,6 @@ mod tests {
             "gemini_api_key",
             "huggingface_token",
             "youtube_api_key",
-            "yt_oauth_access_token",
-            "yt_oauth_refresh_token",
-            "yt_oauth_expires_at",
-            "yt_oauth_channel_id",
-            "yt_oauth_channel_name",
-            "yt_oauth_channel_thumbnail",
-            "yt_oauth_client_id",
-            "yt_oauth_client_secret",
             "mcp_bridge_token",
             // The AI provider keys (`src/lib/ai-providers/keys.ts`).
             "ai_provider_key_openai",
@@ -131,6 +136,33 @@ mod tests {
             assert!(check_window_name(name).is_ok(), "{name}");
         }
         assert!(is_valid_name(CUSTOM_ENDPOINT_ENTRY));
+    }
+
+    /// The YouTube sign-in entries keep their old names (stored tokens keep
+    /// working) but belong to Rust from 2.0.10 on.
+    const YOUTUBE_SIGN_IN_ENTRIES: [&str; 8] = [
+        "yt_oauth_access_token",
+        "yt_oauth_refresh_token",
+        "yt_oauth_expires_at",
+        "yt_oauth_channel_id",
+        "yt_oauth_channel_name",
+        "yt_oauth_channel_thumbnail",
+        "yt_oauth_client_id",
+        "yt_oauth_client_secret",
+    ];
+
+    #[test]
+    fn the_window_cannot_name_a_youtube_sign_in_entry_in_any_letter_case() {
+        for name in YOUTUBE_SIGN_IN_ENTRIES {
+            assert!(is_valid_name(name), "{name}");
+            assert!(check_window_name(name).is_err(), "{name}");
+            assert!(check_window_name(&name.to_ascii_uppercase()).is_err(), "{name}");
+        }
+        assert!(check_window_name("Yt_OAuth_anything_new").is_err());
+        // Only the prefix is reserved, not names that merely contain it.
+        assert!(check_window_name("yt_oauth").is_ok());
+        assert!(check_window_name("my_yt_oauth_note").is_ok());
+        assert!(check_window_name("youtube_api_key").is_ok());
     }
 
     #[test]

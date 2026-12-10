@@ -504,6 +504,7 @@ dependencies = [
  "flate2",
  "fontdb",
  "futures-util",
+ "glob",
  "image",
  "keyring",
  "once_cell",

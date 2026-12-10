@@ -114,14 +114,9 @@ const SETTERS: [keyof State, keyof State, string, unknown][] = [
     "onboarding_completed",
     true,
   ],
-  [
-    "setExperimentalFeaturesEnabled",
-    "experimentalFeaturesEnabled",
-    "experimental_features_enabled",
-    true,
-  ],
   ["setSoundsEnabled", "soundsEnabled", "sounds_enabled", false],
   ["setMcpPort", "mcpPort", "mcp_port", 40_000],
+  ["setMcpBridgeEnabled", "mcpBridgeEnabled", "mcp_bridge_enabled", true],
 ];
 
 const DEFAULTS: Partial<State> = {
@@ -146,9 +141,9 @@ const DEFAULTS: Partial<State> = {
   saveSearchHistory: true,
   showFolderBadges: true,
   onboardingCompleted: false,
-  experimentalFeaturesEnabled: false,
   soundsEnabled: true,
   mcpPort: 37_842,
+  mcpBridgeEnabled: false,
 };
 
 const callSetter = (name: keyof State, value: unknown) =>
@@ -275,24 +270,126 @@ describe("theme", () => {
   });
 });
 
-describe("settings with native side effects", () => {
-  test("turning experimental features on and off starts and stops the MCP bridge", async () => {
+describe("retired settings", () => {
+  const OLD_SWITCH = "experimental_features_enabled";
+
+  test("the old experimental switch is ignored and removed from disk on load", async () => {
+    fake.storeFiles.set(
+      SETTINGS,
+      new Map<string, unknown>([
+        [OLD_SWITCH, true],
+        ["sounds_enabled", false],
+      ])
+    );
+    await store().loadSettings();
+    expect(store()).toMatchObject({
+      soundsEnabled: false,
+      mcpBridgeEnabled: false,
+      isInitialLoadDone: true,
+    });
+    expect(OLD_SWITCH in store()).toBe(false);
+    expect("experimentalFeaturesEnabled" in store()).toBe(false);
+    expect(onDisk().has(OLD_SWITCH)).toBe(false);
+    expect(onDisk().get("sounds_enabled")).toBe(false);
+  });
+
+  test("an old install with the switch on does not get the bridge on", async () => {
+    fake.storeFiles.set(SETTINGS, new Map([[OLD_SWITCH, true]]));
+    await store().loadSettings();
+    expect(store().mcpBridgeEnabled).toBe(false);
+    expect(onDisk().has("mcp_bridge_enabled")).toBe(false);
+  });
+
+  test("a file without retired keys is not written on load", async () => {
+    fake.storeFiles.set(SETTINGS, new Map([["sounds_enabled", false]]));
+    fake.storeFault = (operation) => {
+      if (operation === "save" || operation === "delete") {
+        throw new Error("load must not write");
+      }
+    };
+    await store().loadSettings();
+    expect(store().soundsEnabled).toBe(false);
+  });
+
+  test("a failed clean-up still loads every setting and is tried again next start", async () => {
+    fake.storeFiles.set(
+      SETTINGS,
+      new Map<string, unknown>([
+        [OLD_SWITCH, true],
+        ["app_theme", "light"],
+      ])
+    );
+    fake.storeFault = (operation) => {
+      if (operation === "save") {
+        throw new Error("disk full");
+      }
+    };
+    await store().loadSettings();
+    expect(store()).toMatchObject({ theme: "light", isInitialLoadDone: true });
+    expect(onDisk().get(OLD_SWITCH)).toBe(true);
+
+    fake.storeFault = null;
+    fake.restart();
+    useAppSettingsStore.setState(initial, true);
+    await store().loadSettings();
+    expect(onDisk().has(OLD_SWITCH)).toBe(false);
+  });
+});
+
+describe("MCP bridge switch", () => {
+  const bridgeCalls = () =>
+    fake.calls
+      .filter((call) => call.command === "mcp_bridge_set_enabled")
+      .map((call) => call.args.enabled);
+
+  test("it is off on a first start and loading never starts the bridge", async () => {
+    await store().loadSettings();
+    expect(store().mcpBridgeEnabled).toBe(false);
+    expect(bridgeCalls()).toEqual([]);
+  });
+
+  test("only a saved true counts as on", async () => {
+    fake.storeFiles.set(SETTINGS, new Map([["mcp_bridge_enabled", "yes"]]));
+    await store().loadSettings();
+    expect(store().mcpBridgeEnabled).toBe(false);
+  });
+
+  test("turning it on and off saves first, then starts and stops the bridge", async () => {
     answerNativeCommands();
-    await store().setExperimentalFeaturesEnabled(true);
-    await store().setExperimentalFeaturesEnabled(false);
-    expect(
-      fake.calls
-        .filter((call) => call.command === "mcp_bridge_set_enabled")
-        .map((call) => call.args.enabled)
-    ).toEqual([true, false]);
+    const seenOnDisk: unknown[] = [];
+    fake.commands.set("mcp_bridge_set_enabled", (args) => {
+      seenOnDisk.push(onDisk().get("mcp_bridge_enabled"));
+      return {
+        state: args.enabled ? "running" : "stopped",
+        port: 37_842,
+        error: null,
+        tokenPersisted: true,
+      };
+    });
+    await store().setMcpBridgeEnabled(true);
+    await store().setMcpBridgeEnabled(false);
+    expect(bridgeCalls()).toEqual([true, false]);
+    expect(seenOnDisk).toEqual([true, false]);
+  });
+
+  test("a switch that cannot be saved does not start the bridge", async () => {
+    answerNativeCommands();
+    fake.storeFault = (operation) => {
+      if (operation === "save") {
+        throw new Error("disk full");
+      }
+    };
+    await store().setMcpBridgeEnabled(true);
+    expect(store().mcpBridgeEnabled).toBe(false);
+    expect(bridgeCalls()).toEqual([]);
   });
 
   test("a bridge that fails to stop does not undo the saved setting", async () => {
     fake.commands.set("mcp_bridge_set_enabled", () => {
       throw new Error("port in use");
     });
-    await store().setExperimentalFeaturesEnabled(true);
-    expect(store().experimentalFeaturesEnabled).toBe(true);
-    expect(onDisk().get("experimental_features_enabled")).toBe(true);
+    await store().setMcpBridgeEnabled(true);
+    expect(store().mcpBridgeEnabled).toBe(true);
+    expect(onDisk().get("mcp_bridge_enabled")).toBe(true);
   });
 });

@@ -16,12 +16,20 @@ export interface AiGenerationNode {
   model: string;
   imageCount: number;
   timestamp: number;
+  /**
+   * Which image of the parent this generation was made from. Generations
+   * from before branches used their parent's image have none.
+   */
+  parentImageIndex?: number;
 }
 
 export interface AiProjectGraph {
   schemaVersion: number;
   nodes: AiGenerationNode[];
+  /** The generation the next one branches from; null starts a new tree. */
   activeNodeId: string | null;
+  /** Which image of the active generation it branches from (0 when unset). */
+  activeImageIndex?: number;
 }
 
 export interface AiProjectRecord {
@@ -32,7 +40,7 @@ export interface AiProjectRecord {
 }
 
 const graphMigrations = {
-  // v0 had no schemaVersion — same shape, just stamp the version
+  // v0 had no schemaVersion. Same shape, so only stamp the version.
   0: (d: Record<string, unknown>) => ({ ...d, schemaVersion: 1 }),
 } as const;
 
@@ -75,6 +83,22 @@ export async function renameAiProject(id: string, name: string): Promise<void> {
   await db.execute(
     "UPDATE ai_projects SET name = ?, updatedAt = ? WHERE id = ?",
     [name, Date.now(), id]
+  );
+}
+
+/**
+ * Renames a session only while it still has the name `from`, so a name the
+ * user typed in the meantime is kept.
+ */
+export async function renameAiProjectIfNamed(
+  id: string,
+  from: string,
+  to: string
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE ai_projects SET name = ?, updatedAt = ? WHERE id = ? AND name = ?",
+    [to, Date.now(), id, from]
   );
 }
 
@@ -142,20 +166,48 @@ export async function saveNodeImage(
   await writeFile(path, dataUrlToBytes(dataUrl));
 }
 
+/** The type of an image file, read from its first bytes. */
+export const sniffImageType = (bytes: Uint8Array): string => {
+  const ascii = (from: number, to: number) =>
+    String.fromCharCode(...bytes.subarray(from, to));
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") {
+    return "image/webp";
+  }
+  if (ascii(0, 3) === "GIF") {
+    return "image/gif";
+  }
+  return "image/png";
+};
+
+/**
+ * The images of one generation, in order, as data URLs. An image whose file
+ * is gone or unreadable is null, so the others keep their index (a branch
+ * names its source image by index). Files are named `.webp` for history but
+ * hold whatever the provider returned, so the type is read from the bytes.
+ */
 export async function loadNodeImages(
   projectId: string,
   nodeId: string,
   imageCount: number
-): Promise<string[]> {
+): Promise<(string | null)[]> {
   const dir = await getProjectDir(projectId);
-  const images: string[] = [];
-  for (let i = 0; i < imageCount; i++) {
-    const path = await join(dir, `${nodeId}_${i}.webp`);
-    if (!(await exists(path))) continue;
-    const bytes = await readFile(path);
-    images.push(bytesToDataUrl(bytes, "image/webp"));
-  }
-  return images;
+  return Promise.all(
+    Array.from({ length: imageCount }, async (_, i) => {
+      try {
+        const path = await join(dir, `${nodeId}_${i}.webp`);
+        if (!(await exists(path))) {
+          return null;
+        }
+        const bytes = await readFile(path);
+        return bytesToDataUrl(bytes, sniffImageType(bytes));
+      } catch {
+        return null;
+      }
+    })
+  );
 }
 
 export function computeTreeLayout(
@@ -168,8 +220,10 @@ export function computeTreeLayout(
 
   const childrenMap = new Map<string | null, string[]>();
   for (const n of nodes) {
-    if (!childrenMap.has(n.parentId)) childrenMap.set(n.parentId, []);
-    childrenMap.get(n.parentId)!.push(n.id);
+    if (!childrenMap.has(n.parentId)) {
+      childrenMap.set(n.parentId, []);
+    }
+    childrenMap.get(n.parentId)?.push(n.id);
   }
 
   const positions = new Map<string, { x: number; y: number }>();

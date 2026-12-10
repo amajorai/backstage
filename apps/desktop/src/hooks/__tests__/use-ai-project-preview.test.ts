@@ -3,6 +3,7 @@ import {
   coverPosition,
   latestPrompt,
   pickPreviewNode,
+  previewImageIndex,
 } from "@/hooks/use-ai-project-preview";
 import type {
   AiGenerationNode,
@@ -55,6 +56,26 @@ describe("pickPreviewNode", () => {
 
   test("only generations without images give no preview", () => {
     expect(pickPreviewNode(graph([node("a", 1, 0)]))).toBeNull();
+  });
+});
+
+describe("previewImageIndex", () => {
+  test("the open generation shows the image picked in it", () => {
+    const g = { ...graph([node("a", 1, 3)], "a"), activeImageIndex: 2 };
+    expect(previewImageIndex(g, node("a", 1, 3))).toBe(2);
+  });
+
+  test("a pick past the generation's images falls back to its last", () => {
+    const g = { ...graph([node("a", 1, 2)], "a"), activeImageIndex: 4 };
+    expect(previewImageIndex(g, node("a", 1, 2))).toBe(1);
+  });
+
+  test("another generation shows its first image", () => {
+    const g = {
+      ...graph([node("a", 1, 3), node("b", 2)], "b"),
+      activeImageIndex: 1,
+    };
+    expect(previewImageIndex(g, node("a", 1, 3))).toBe(0);
   });
 });
 

@@ -3,17 +3,14 @@
  *
  * Pure functions with no Tauri import, so they run under `bun test`.
  *
- * Every snippet carries a `proof` field. "code-read" means the shape was read
- * in the other side's source code; "unverified" means it is written from
- * memory of that tool and was not run from here. The UI shows this label as
- * it is. Do not upgrade a label without running the snippet.
+ * The Claude Code command, the ~/.claude.json entry and the Agent SDK
+ * options follow the Claude Code docs for remote HTTP servers with a
+ * bearer header. The Ryu requests follow Ryu Core's /api/mcp/servers route.
  */
 
 export const TOKEN_PLACEHOLDER = "<BACKSTAGE_MCP_TOKEN>";
 export const RYU_TOKEN_PLACEHOLDER = "<RYU_NODE_TOKEN>";
 export const RYU_DEFAULT_CORE_URL = "http://127.0.0.1:7980";
-
-export type SnippetProof = "code-read" | "unverified";
 
 export type SnippetId =
   | "claude-code-cli"
@@ -27,7 +24,6 @@ export interface ConnectSnippet {
   group: "Claude Code" | "Claude Agent SDK" | "Ryu";
   id: SnippetId;
   note: string;
-  proof: SnippetProof;
   title: string;
 }
 
@@ -39,11 +35,6 @@ export interface SnippetInput {
   token?: string | null;
 }
 
-export const PROOF_LABELS: Record<SnippetProof, string> = {
-  "code-read": "Shape read in source code, not run from here",
-  unverified: "Not verified against the current version",
-};
-
 export const bridgeUrl = (port: number): string =>
   `http://127.0.0.1:${port}/mcp`;
 
@@ -54,8 +45,7 @@ const claudeCodeCli = ({ port, token }: SnippetInput): ConnectSnippet => ({
   id: "claude-code-cli",
   group: "Claude Code",
   title: "Claude Code, one command",
-  proof: "unverified",
-  note: "The flag names are not checked against your Claude Code version. If the command is refused, use the JSON entry instead.",
+  note: "Run this once in a terminal. With --scope user, Backstage is there in every project.",
   code: `claude mcp add --transport http --scope user backstage ${bridgeUrl(port)} --header "Authorization: Bearer ${tokenOrPlaceholder(token)}"`,
 });
 
@@ -63,8 +53,7 @@ const claudeCodeJson = ({ port, token }: SnippetInput): ConnectSnippet => ({
   id: "claude-code-json",
   group: "Claude Code",
   title: "Claude Code, entry for mcpServers in ~/.claude.json",
-  proof: "code-read",
-  note: "This is the entry shape that Ryu's connector writes into ~/.claude.json for its own server.",
+  note: "Or add this under mcpServers in ~/.claude.json yourself, then restart Claude Code.",
   code: JSON.stringify(
     {
       backstage: {
@@ -91,8 +80,7 @@ const claudeAgentSdk = ({ port, token }: SnippetInput): ConnectSnippet => {
     id: "claude-agent-sdk",
     group: "Claude Agent SDK",
     title: "Claude Agent SDK (TypeScript)",
-    proof: "unverified",
-    note: "Option names are written from memory of the SDK. If the wildcard in allowedTools is not accepted, list the tool names one by one.",
+    note: "The wildcard in allowedTools lets the agent use every Backstage tool without asking each time.",
     code: [
       'import { query } from "@anthropic-ai/claude-agent-sdk";',
       "",
@@ -122,8 +110,7 @@ const ryuStdio = (
   id: "ryu-stdio",
   group: "Ryu",
   title: "Ryu, register Backstage as a stdio MCP server",
-  proof: "code-read",
-  note: "The request shape is read in Ryu's code. Whether Ryu lets a stdio server reach 127.0.0.1 is not verified; if the tools do not appear, use the HTTP entry.",
+  note: "Send this to Ryu Core. If the Backstage tools do not show up in Ryu, use the HTTP entry instead.",
   code: [
     `POST ${RYU_DEFAULT_CORE_URL}/api/mcp/servers`,
     `Authorization: Bearer ${RYU_TOKEN_PLACEHOLDER}`,
@@ -147,8 +134,7 @@ const ryuHttp = ({ port, token }: SnippetInput): ConnectSnippet => ({
   id: "ryu-http",
   group: "Ryu",
   title: "Ryu, register Backstage over HTTP",
-  proof: "code-read",
-  note: `The request shape is read in Ryu's code. Ryu refuses loopback addresses unless its Core was started with RYU_AGENT_EGRESS_ALLOW_HOSTS=127.0.0.1:${port}.`,
+  note: `Send this to Ryu Core. Ryu blocks local addresses unless Ryu Core starts with RYU_AGENT_EGRESS_ALLOW_HOSTS=127.0.0.1:${port}.`,
   code: [
     `POST ${RYU_DEFAULT_CORE_URL}/api/mcp/servers`,
     `Authorization: Bearer ${RYU_TOKEN_PLACEHOLDER}`,

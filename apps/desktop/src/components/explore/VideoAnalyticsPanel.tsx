@@ -1,4 +1,12 @@
-import { format, subDays } from "date-fns";
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@repo/ui/drawer";
+import { format, parseISO, subDays } from "date-fns";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -9,45 +17,47 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { YoutubeProblemNotice } from "@/components/explore/youtube-problem-notice";
 import { Skeleton } from "@/components/shared/loading-skeleton";
-import { getDb } from "@/lib/db";
-import {
-  SAMPLE_DAILY_METRICS,
-  SAMPLE_THUMBNAIL_UPLOADS,
-  SAMPLE_VIDEO_ANALYTICS,
-} from "@/lib/skeleton-samples";
+import { logger } from "@/lib/logger";
+import { click } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
-import type { DailyMetrics, VideoAnalytics } from "@/lib/youtube-analytics-api";
 import {
-  getChannelDailyMetrics,
-  getVideoAnalytics,
+  type DailyViews,
+  getVideoDailyViews,
+  getVideoStats,
+  type VideoStats,
 } from "@/lib/youtube-analytics-api";
-import { getStoredTokens, getValidAccessToken } from "@/lib/youtube-oauth";
-
-interface ThumbnailHistoryEntry {
-  id: string;
-  videoId: string;
-  thumbnailUrl: string;
-  projectId: string | null;
-  note: string | null;
-  uploadedAt: number;
-}
+import { formatCount } from "@/lib/youtube-api";
+import {
+  SAMPLE_DAILY_VIEWS,
+  SAMPLE_THUMBNAIL_HISTORY,
+  SAMPLE_VIDEO_STATS,
+} from "@/lib/youtube-channel-samples";
+import { withAccessToken } from "@/lib/youtube-oauth";
+import {
+  listThumbnailHistory,
+  type ThumbnailHistoryEntry,
+} from "@/lib/youtube-thumbnail-history";
+import { useYtMyChannelStore } from "@/stores/use-yt-my-channel-store";
 
 interface VideoAnalyticsPanelProps {
   videoId: string | null;
   onClose: () => void;
+  onSettings: () => void;
 }
 
 interface AnalyticsViewData {
-  analytics: VideoAnalytics;
-  dailyMetrics: DailyMetrics[];
-  thumbnailHistory: ThumbnailHistoryEntry[];
+  stats: VideoStats;
+  daily: DailyViews[];
+  /** Null when the local upload history could not be read. */
+  history: ThumbnailHistoryEntry[] | null;
 }
 
 const SAMPLE_ANALYTICS_VIEW: AnalyticsViewData = {
-  analytics: SAMPLE_VIDEO_ANALYTICS,
-  dailyMetrics: SAMPLE_DAILY_METRICS,
-  thumbnailHistory: SAMPLE_THUMBNAIL_UPLOADS,
+  stats: SAMPLE_VIDEO_STATS,
+  daily: SAMPLE_DAILY_VIEWS,
+  history: SAMPLE_THUMBNAIL_HISTORY,
 };
 
 type DateRange = "7d" | "28d" | "90d";
@@ -59,118 +69,128 @@ const DATE_RANGE_OPTIONS: { value: DateRange; label: string; days: number }[] =
     { value: "90d", label: "90 days", days: 90 },
   ];
 
-function formatDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}m ${s}s`;
+const CHART_PRIMARY = "var(--primary)";
+const CHART_MUTED = "var(--muted-foreground)";
+
+/** "4m 05s" for a view duration in seconds. */
+export function formatDuration(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const m = Math.floor(whole / 60);
+  const s = whole % 60;
+  return `${m}m ${String(s).padStart(2, "0")}s`;
+}
+
+/** "8.1K h" style watch time from minutes. */
+function formatWatchTime(minutes: number): string {
+  const hours = minutes / 60;
+  return hours < 10 ? `${hours.toFixed(1)} h` : `${formatCount(hours)} h`;
+}
+
+function dayLabel(day: string, pattern: string): string {
+  const date = parseISO(day);
+  return Number.isNaN(date.getTime()) ? day : format(date, pattern);
+}
+
+async function loadHistory(
+  videoId: string
+): Promise<ThumbnailHistoryEntry[] | null> {
+  try {
+    return await listThumbnailHistory(videoId);
+  } catch {
+    logger.warn("[YtAnalytics] The thumbnail history could not be read");
+    return null;
+  }
 }
 
 export function VideoAnalyticsPanel({
   videoId,
   onClose,
+  onSettings,
 }: VideoAnalyticsPanelProps) {
   const [dateRange, setDateRange] = useState<DateRange>("28d");
-  const [analytics, setAnalytics] = useState<VideoAnalytics | null>(null);
-  const [dailyMetrics, setDailyMetrics] = useState<DailyMetrics[]>([]);
-  const [thumbnailHistory, setThumbnailHistory] = useState<
-    ThumbnailHistoryEntry[]
-  >([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<AnalyticsViewData | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const title = useYtMyChannelStore(
+    (s) => s.videos.find((video) => video.id === videoId)?.title ?? null
+  );
 
   useEffect(() => {
-    if (!videoId) return;
-
+    if (!videoId) {
+      return;
+    }
     let cancelled = false;
+    setView(null);
+    setError(null);
+
+    const days =
+      DATE_RANGE_OPTIONS.find((o) => o.value === dateRange)?.days ?? 28;
+    const today = new Date();
+    const endDate = format(today, "yyyy-MM-dd");
+    // Both ends count, so "7 days" is today and the six days before it.
+    const startDate = format(subDays(today, days - 1), "yyyy-MM-dd");
 
     const load = async () => {
-      setIsLoading(true);
-      setError(null);
-      setAnalytics(null);
-      setDailyMetrics([]);
-
       try {
-        const [token, storedTokens] = await Promise.all([
-          getValidAccessToken(),
-          getStoredTokens(),
+        const [[stats, daily], history] = await Promise.all([
+          withAccessToken((token) =>
+            Promise.all([
+              getVideoStats(token, videoId, startDate, endDate),
+              getVideoDailyViews(token, videoId, startDate, endDate),
+            ])
+          ),
+          loadHistory(videoId),
         ]);
-
-        if (!(token && storedTokens?.channelId)) {
-          if (!cancelled) setError("YouTube account not connected.");
-          return;
-        }
-
-        const days =
-          DATE_RANGE_OPTIONS.find((o) => o.value === dateRange)?.days ?? 28;
-        const today = new Date();
-        const endDate = format(today, "yyyy-MM-dd");
-        const startDate = format(subDays(today, days), "yyyy-MM-dd");
-        const { channelId } = storedTokens;
-
-        const [videoData, dailyData, db] = await Promise.all([
-          getVideoAnalytics(token, channelId, videoId, startDate, endDate),
-          getChannelDailyMetrics(token, channelId, startDate, endDate),
-          getDb(),
-        ]);
-
-        const historyRows = await db.select<ThumbnailHistoryEntry[]>(
-          "SELECT * FROM yt_thumbnail_history WHERE videoId = ? ORDER BY uploadedAt DESC",
-          [videoId]
-        );
-
         if (!cancelled) {
-          setAnalytics(videoData);
-          setDailyMetrics(dailyData);
-          setThumbnailHistory(historyRows);
+          setView({ stats, daily, history });
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "Failed to load analytics"
-          );
+          setError(err);
         }
-      } finally {
-        if (!cancelled) setIsLoading(false);
       }
     };
-
     load();
     return () => {
       cancelled = true;
     };
-  }, [videoId, dateRange]);
-
-  if (!videoId) return null;
+  }, [videoId, dateRange, attempt]);
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
-        onClick={onClose}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      />
+    <Drawer
+      direction="right"
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+      open={videoId !== null}
+    >
+      <DrawerContent className="overflow-x-hidden">
+        <DrawerHeader className="flex flex-row items-start justify-between gap-3 border-border border-b pb-4">
+          <div className="min-w-0">
+            <DrawerTitle>Analytics</DrawerTitle>
+            <DrawerDescription className="mt-0.5 line-clamp-2 break-words">
+              {title ?? "How this video did on YouTube"}
+            </DrawerDescription>
+          </div>
+          <DrawerClose asChild>
+            <button
+              aria-label="Close analytics"
+              className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              onClick={() => click()}
+              type="button"
+            >
+              <X className="size-4" />
+            </button>
+          </DrawerClose>
+        </DrawerHeader>
 
-      {/* Panel */}
-      <div className="fixed top-0 right-0 z-50 flex h-full w-[400px] flex-col border-border border-l bg-background shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-border border-b px-5 py-4">
-          <h2 className="font-semibold text-base text-foreground">Analytics</h2>
-          <button
-            aria-label="Close analytics panel"
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            onClick={onClose}
-            type="button"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
-          {/* Date range buttons */}
-          <div className="flex gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden p-4">
+          <div className="flex flex-wrap gap-2">
             {DATE_RANGE_OPTIONS.map((opt) => (
               <button
+                aria-pressed={dateRange === opt.value}
                 className={cn(
                   "rounded-full px-3.5 py-1.5 font-medium text-sm transition-colors",
                   dateRange === opt.value
@@ -178,7 +198,10 @@ export function VideoAnalyticsPanel({
                     : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                 )}
                 key={opt.value}
-                onClick={() => setDateRange(opt.value)}
+                onClick={() => {
+                  click();
+                  setDateRange(opt.value);
+                }}
                 type="button"
               >
                 {opt.label}
@@ -186,207 +209,190 @@ export function VideoAnalyticsPanel({
             ))}
           </div>
 
-          {error && !isLoading ? (
-            <div className="rounded-lg bg-destructive/10 px-4 py-3 text-destructive text-sm">
-              {error}
-            </div>
+          {error ? (
+            <YoutubeProblemNotice
+              compact
+              error={error}
+              onRetry={() => setAttempt((n) => n + 1)}
+              onSettings={onSettings}
+            />
           ) : (
             <Skeleton
-              data={
-                isLoading || !analytics
-                  ? null
-                  : { analytics, dailyMetrics, thumbnailHistory }
-              }
+              data={view}
               label="Loading analytics"
               sample={SAMPLE_ANALYTICS_VIEW}
             >
-              {(view) => <AnalyticsView {...view} />}
+              {(loaded) => <AnalyticsView {...loaded} />}
             </Skeleton>
           )}
         </div>
-      </div>
-    </>
+      </DrawerContent>
+    </Drawer>
   );
 }
 
-function AnalyticsView({
-  analytics,
-  dailyMetrics,
-  thumbnailHistory,
-}: AnalyticsViewData) {
+function AnalyticsView({ stats, daily, history }: AnalyticsViewData) {
   return (
-    <div className="flex flex-col gap-5">
-      {/* Stats grid */}
+    <div className="flex min-w-0 flex-col gap-5">
       <div className="grid grid-cols-2 gap-3">
-        <StatCard label="Views" value={analytics.views.toLocaleString()} />
+        <StatCard label="Views" value={formatCount(stats.views)} />
         <StatCard
-          label="Impressions"
-          value={analytics.impressions.toLocaleString()}
+          label="Watch time"
+          value={formatWatchTime(stats.estimatedMinutesWatched)}
         />
         <StatCard
-          label="CTR"
-          value={`${(analytics.impressionsCtr * 100).toFixed(1)}%`}
+          label="Average view"
+          value={formatDuration(stats.averageViewDuration)}
         />
         <StatCard
-          label="Avg View Duration"
-          value={formatDuration(analytics.averageViewDuration)}
+          label="Watched on average"
+          value={`${stats.averageViewPercentage.toFixed(1)}%`}
+        />
+        <StatCard label="Likes" value={formatCount(stats.likes)} />
+        <StatCard
+          label="Subscribers gained"
+          value={formatCount(stats.subscribersGained)}
         />
       </div>
 
-      {/* Chart */}
-      {dailyMetrics.length > 0 && (
-        <div className="rounded-xl border border-border bg-muted/30 p-4">
-          <ResponsiveContainer height={160} width="100%">
-            <AreaChart
-              data={dailyMetrics}
-              margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
-            >
-              <defs>
-                <linearGradient id="colorViews" x1="0" x2="0" y1="0" y2="1">
-                  <stop
-                    offset="5%"
-                    stopColor="hsl(var(--primary))"
-                    stopOpacity={0.3}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="hsl(var(--primary))"
-                    stopOpacity={0}
-                  />
-                </linearGradient>
-                <linearGradient
-                  id="colorImpressions"
-                  x1="0"
-                  x2="0"
-                  y1="0"
-                  y2="1"
-                >
-                  <stop
-                    offset="5%"
-                    stopColor="hsl(var(--muted-foreground))"
-                    stopOpacity={0.2}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="hsl(var(--muted-foreground))"
-                    stopOpacity={0}
-                  />
-                </linearGradient>
-              </defs>
-              <XAxis
-                axisLine={false}
-                dataKey="day"
-                interval="preserveStartEnd"
-                tick={{
-                  fontSize: 10,
-                  fill: "hsl(var(--muted-foreground))",
-                }}
-                tickFormatter={(v: string) => {
-                  const d = new Date(v);
-                  return format(d, "MMM d");
-                }}
-                tickLine={false}
-              />
-              <YAxis
-                axisLine={false}
-                tick={{
-                  fontSize: 10,
-                  fill: "hsl(var(--muted-foreground))",
-                }}
-                tickFormatter={(v: number) =>
-                  v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)
-                }
-                tickLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: "hsl(var(--popover))",
-                  border: "1px solid hsl(var(--border))",
-                  borderRadius: "8px",
-                  fontSize: "12px",
-                  color: "hsl(var(--foreground))",
-                }}
-                labelFormatter={(label: string) => {
-                  const d = new Date(label);
-                  return format(d, "MMM d, yyyy");
-                }}
-              />
-              <Area
-                dataKey="impressions"
-                fill="url(#colorImpressions)"
-                name="Impressions"
-                stroke="hsl(var(--muted-foreground))"
-                strokeOpacity={0.5}
-                strokeWidth={1.5}
-                type="monotone"
-              />
-              <Area
-                dataKey="views"
-                fill="url(#colorViews)"
-                name="Views"
-                stroke="hsl(var(--primary))"
-                strokeWidth={2}
-                type="monotone"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {/* Thumbnail History */}
-      <div className="flex flex-col gap-3">
-        <h3 className="font-medium text-foreground text-sm">
-          Thumbnail History
-        </h3>
-        {thumbnailHistory.length === 0 ? (
+      <section className="flex flex-col gap-2">
+        <h3 className="font-medium text-foreground text-sm">Daily views</h3>
+        {daily.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No thumbnail uploads tracked yet
+            No views in this period yet. YouTube adds a day&apos;s numbers two
+            or three days later.
           </p>
         ) : (
-          <div className="flex flex-col gap-3">
-            {thumbnailHistory.map((entry) => (
-              <div
-                className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-3"
-                key={entry.id}
-              >
-                {entry.thumbnailUrl ? (
-                  <img
-                    alt="Thumbnail"
-                    className="h-14 w-24 shrink-0 rounded-md object-cover"
-                    src={entry.thumbnailUrl}
-                  />
-                ) : (
-                  <div className="h-14 w-24 shrink-0 rounded-md bg-muted" />
-                )}
-                <div className="flex min-w-0 flex-col gap-1">
-                  <span className="text-muted-foreground text-xs">
-                    {format(new Date(entry.uploadedAt), "MMM d, yyyy")}
-                  </span>
-                  {entry.projectId && (
-                    <span className="text-primary text-xs">
-                      Uploaded from project
-                    </span>
-                  )}
-                  {entry.note && (
-                    <span className="line-clamp-2 text-foreground text-xs">
-                      {entry.note}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+          <DailyViewsChart daily={daily} />
         )}
-      </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="font-medium text-foreground text-sm">
+          Thumbnail history
+        </h3>
+        <ThumbnailHistory history={history} />
+      </section>
     </div>
+  );
+}
+
+function DailyViewsChart({ daily }: { daily: DailyViews[] }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-4">
+      <ResponsiveContainer height={160} width="100%">
+        <AreaChart
+          data={daily}
+          margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
+        >
+          <defs>
+            <linearGradient id="yt-daily-views" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="5%" stopColor={CHART_PRIMARY} stopOpacity={0.3} />
+              <stop offset="95%" stopColor={CHART_PRIMARY} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <XAxis
+            axisLine={false}
+            dataKey="day"
+            interval="preserveStartEnd"
+            tick={{ fontSize: 10, fill: CHART_MUTED }}
+            tickFormatter={(day: string) => dayLabel(day, "MMM d")}
+            tickLine={false}
+          />
+          <YAxis
+            allowDecimals={false}
+            axisLine={false}
+            tick={{ fontSize: 10, fill: CHART_MUTED }}
+            tickFormatter={(v: number) => formatCount(v)}
+            tickLine={false}
+          />
+          <Tooltip
+            contentStyle={{
+              background: "var(--popover)",
+              border: "1px solid var(--border)",
+              borderRadius: "8px",
+              fontSize: "12px",
+              color: "var(--foreground)",
+            }}
+            labelFormatter={(day) => dayLabel(String(day), "MMM d, yyyy")}
+          />
+          <Area
+            dataKey="views"
+            fill="url(#yt-daily-views)"
+            name="Views"
+            stroke={CHART_PRIMARY}
+            strokeWidth={2}
+            type="monotone"
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function ThumbnailHistory({
+  history,
+}: {
+  history: ThumbnailHistoryEntry[] | null;
+}) {
+  if (history === null) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        The upload history could not be read. The numbers above are not
+        affected.
+      </p>
+    );
+  }
+  if (history.length === 0) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        Thumbnails you upload from Backstage show up here.
+      </p>
+    );
+  }
+  return (
+    <ul className="flex flex-col gap-3">
+      {history.map((entry) => (
+        <li
+          className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3"
+          key={entry.id}
+        >
+          {entry.thumbnailUrl ? (
+            <img
+              alt=""
+              className="aspect-video w-24 shrink-0 rounded-md object-cover"
+              referrerPolicy="no-referrer"
+              src={entry.thumbnailUrl}
+            />
+          ) : (
+            <div className="aspect-video w-24 shrink-0 rounded-md bg-muted" />
+          )}
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-foreground text-xs">
+              {format(new Date(entry.uploadedAt), "MMM d, yyyy, HH:mm")}
+            </span>
+            <span className="text-muted-foreground text-xs">
+              {entry.projectId ? "From a project" : "From a file"}
+            </span>
+            {entry.note && (
+              <span className="line-clamp-2 break-words text-foreground text-xs">
+                {entry.note}
+              </span>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-border bg-muted/30 p-4">
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <span className="font-semibold text-foreground text-lg">{value}</span>
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-muted/30 p-4">
+      <span className="truncate text-muted-foreground text-xs">{label}</span>
+      <span className="truncate font-semibold text-foreground text-lg">
+        {value}
+      </span>
     </div>
   );
 }

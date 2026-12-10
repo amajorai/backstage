@@ -18,6 +18,7 @@ import { PageLayout } from "@/components/shared/PageLayout";
 import { PageNav } from "@/components/shared/PageNav";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
 import { GRID_COLUMNS } from "@/lib/grid-columns";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import { SAMPLE_VIDEOS } from "@/lib/skeleton-samples";
 import * as sounds from "@/lib/sounds";
 import type { YoutubeVideo } from "@/lib/youtube-api";
@@ -163,18 +164,22 @@ export function ExplorePage({
           value={searchInput}
         />
       </div>
-      <Button
-        aria-label="AI Analyst"
-        onClick={() => {
-          sounds.click();
-          setAnalystOpen(true);
-        }}
-        size="icon-sm"
-        title="AI Analyst"
-        variant="ghost"
-      >
-        <Bot className="size-4" />
-      </Button>
+      {/* The analyst answers through an assistant agent, so it ships only
+          with the assistant. */}
+      {RELEASE_FEATURES.assistant && (
+        <Button
+          aria-label="AI Analyst"
+          onClick={() => {
+            sounds.click();
+            setAnalystOpen(true);
+          }}
+          size="icon-sm"
+          title="AI Analyst"
+          variant="ghost"
+        >
+          <Bot className="size-4" />
+        </Button>
+      )}
     </>
   );
 
@@ -230,10 +235,12 @@ export function ExplorePage({
           </ScrollFadeEffect>
         </div>
       </PageLayout>
-      <YoutubeAnalystPanel
-        onClose={() => setAnalystOpen(false)}
-        open={analystOpen}
-      />
+      {RELEASE_FEATURES.assistant && (
+        <YoutubeAnalystPanel
+          onClose={() => setAnalystOpen(false)}
+          open={analystOpen}
+        />
+      )}
     </>
   );
 }

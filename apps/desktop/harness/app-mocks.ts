@@ -8,10 +8,13 @@
 //   ?data=empty       no images and no recordings
 //   ?ffmpeg=missing   the recorder asks to download ffmpeg first
 //   ?exportfail=1     the video export fails right after it starts
-//   ?experimental=1   experimental features (assistant launcher) on
 //   ?update=ready     an update downloads and asks to restart (update-mocks.ts)
+//   ?yt=...           YouTube sign-in and API states (channel-mocks.ts)
 
+import { channelCommand, installChannelFetch } from "./channel-mocks";
 import { updateCheckOn, updateCommand } from "./update-mocks";
+
+installChannelFetch();
 
 type Row = Record<string, unknown>;
 
@@ -111,7 +114,6 @@ const storeSeeds: Record<string, Row> = {
     onboarding_completed: params.get("onboarding") !== "0",
     app_theme: params.get("theme") ?? "dark",
     sounds_enabled: false,
-    experimental_features_enabled: params.get("experimental") === "1",
     persist_tabs: false,
     auto_check_for_updates: updateCheckOn,
     analytics_enabled: false,
@@ -430,6 +432,10 @@ const nativeCommand = (cmd: string, record: Row): Answer => {
 
 /** Commands the whole-app page answers; undefined means "not mine". */
 export const appCommand = async (cmd: string, record: Row): Promise<Answer> => {
+  const channel = channelCommand(cmd, record);
+  if (channel) {
+    return channel;
+  }
   if (cmd.startsWith("plugin:store|")) {
     return value(storeCommand(cmd.slice("plugin:store|".length), record));
   }

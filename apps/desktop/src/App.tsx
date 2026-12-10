@@ -41,6 +41,7 @@ import { useWindowBounds } from "@/hooks/use-window-bounds";
 import { setAxiomLoggingEnabled } from "@/lib/logger";
 import { runMigrations } from "@/lib/migration";
 import { initPostHog, trackPage } from "@/lib/posthog";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import * as sounds from "@/lib/sounds";
 import { peekEditorStore } from "@/stores/editor-store-registry";
 import { visibleTabIds } from "@/stores/tab-splits";
@@ -238,7 +239,6 @@ export default function App() {
     loggingEnabled,
     onboardingCompleted,
     setOnboardingCompleted,
-    experimentalFeaturesEnabled,
   } = useAppSettingsStore();
 
   useEffect(() => {
@@ -565,19 +565,21 @@ export default function App() {
       <SidebarProvider
         className="h-screen min-h-0 bg-(--bs-floor)"
         defaultOpen={false}
-        onOpenChange={setChatOpen}
+        // Without the assistant the panel has nothing to show, so the
+        // sidebar's own Ctrl+B shortcut must not open an empty one.
+        onOpenChange={RELEASE_FEATURES.assistant ? setChatOpen : undefined}
         open={chatOpen}
         style={{ "--sidebar-width": "29rem" } as CSSProperties}
       >
         <div className="relative flex h-screen min-w-0 flex-1 flex-col bg-(--bs-floor)">
           {/* The header floats: pages scroll under it and fade out there. */}
           <div aria-hidden="true" className="bs-header-veil" />
-          {/* The assistant launcher lives in the title bar (experimental
-            features only). It used to be a floating button that sat on top of
-            thumbnails and the editor's properties panel. */}
+          {/* The assistant launcher lives in the title bar. It used to be a
+            floating button that sat on top of thumbnails and the editor's
+            properties panel. */}
           <TabBar
             assistant={
-              experimentalFeaturesEnabled
+              RELEASE_FEATURES.assistant
                 ? {
                     open: chatOpen,
                     onToggle: () => setChatOpen((open) => !open),
@@ -757,19 +759,21 @@ export default function App() {
           <AgentPermissionPrompt />
           <StudioHost />
         </div>
-        <Sidebar
-          className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"
-          collapsible="offcanvas"
-          side="right"
-        >
-          <SidebarContent className="gap-0 overflow-hidden p-0">
-            {chatEverOpened && (
-              <Suspense fallback={<PageFallback bare />}>
-                <ChatPanel onClose={() => setChatOpen(false)} />
-              </Suspense>
-            )}
-          </SidebarContent>
-        </Sidebar>
+        {RELEASE_FEATURES.assistant && (
+          <Sidebar
+            className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"
+            collapsible="offcanvas"
+            side="right"
+          >
+            <SidebarContent className="gap-0 overflow-hidden p-0">
+              {chatEverOpened && (
+                <Suspense fallback={<PageFallback bare />}>
+                  <ChatPanel onClose={() => setChatOpen(false)} />
+                </Suspense>
+              )}
+            </SidebarContent>
+          </Sidebar>
+        )}
       </SidebarProvider>
     </TooltipProvider>
   );

@@ -1,14 +1,20 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { installFakeTauri } from "@/test-support/fake-tauri";
+import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 
 const fake = await installFakeTauri();
-const { useAiProjectStore } = await import("@/stores/use-ai-project-store");
+const { SessionDeletedError, useAiProjectStore } = await import(
+  "@/stores/use-ai-project-store"
+);
 const { closeDb } = await import("@/lib/db");
-const { loadProjectGraph } = await import("@/lib/ai-project-storage");
+const { loadNodeImages, loadProjectGraph } = await import(
+  "@/lib/ai-project-storage"
+);
 
 const initial = useAiProjectStore.getState();
+// A PNG signature, so the type read back from the bytes is image/png.
 const image = (byte: number) =>
-  `data:image/webp;base64,${btoa(String.fromCharCode(byte))}`;
+  `data:image/png;base64,${btoa(String.fromCharCode(0x89, 0x50, 0x4e, 0x47, byte))}`;
 
 afterEach(async () => {
   useAiProjectStore.setState(initial, true);
@@ -29,6 +35,26 @@ describe("useAiProjectStore", () => {
     expect(store().projects.map((p) => p.name)).toEqual(["One"]);
   });
 
+  test("a failed load keeps the error, and a retry clears it while it runs", async () => {
+    await store().createProject("One");
+    useAiProjectStore.setState({ projects: [], isLoaded: false });
+    fake.sqlFault = (query) => {
+      if (query.includes("SELECT * FROM ai_projects")) {
+        throw new Error("disk I/O error");
+      }
+    };
+    await store().load();
+    expect(store().isLoaded).toBe(false);
+    expect(store().loadError).toBeTruthy();
+
+    fake.sqlFault = null;
+    const retry = store().load();
+    expect(store().loadError).toBeNull();
+    await retry;
+    expect(store().isLoaded).toBe(true);
+    expect(store().projects.map((p) => p.name)).toEqual(["One"]);
+  });
+
   test("createProject uses a default name and returns the new id", async () => {
     const id = await store().createProject();
     expect(store().projects).toEqual([
@@ -36,16 +62,77 @@ describe("useAiProjectStore", () => {
     ]);
   });
 
-  test("addGeneration needs an open project", async () => {
+  test("addGeneration refuses a session that was deleted", async () => {
     await expect(
       store().addGeneration({
+        projectId: "gone",
         images: [image(1)],
         prompt: "p",
         autoPrompt: "",
         model: "m",
         parentNodeId: null,
       })
-    ).rejects.toThrow("No project open");
+    ).rejects.toBeInstanceOf(SessionDeletedError);
+    expect(fake.files.size).toBe(0);
+  });
+
+  test("a session deleted while its images are saved leaves no files behind", async () => {
+    const id = await store().createProject("P");
+    const adding = store().addGeneration({
+      projectId: id,
+      images: [image(1)],
+      prompt: "p",
+      autoPrompt: "",
+      model: "m",
+      parentNodeId: null,
+    });
+    const removing = store().removeProject(id);
+    await Promise.allSettled([adding, removing]);
+    await removing;
+    expect(store().projects).toEqual([]);
+    const left = [...fake.files.keys()].filter((p) =>
+      p.includes(`/ai-projects/${id}`)
+    );
+    expect(left).toEqual([]);
+  });
+
+  test("openProject waits for a generation that is being saved", async () => {
+    const id = await store().createProject("P");
+    const adding = store().addGeneration({
+      projectId: id,
+      images: [image(1)],
+      prompt: "p",
+      autoPrompt: "",
+      model: "m",
+      parentNodeId: null,
+    });
+    await store().openProject(id);
+    const node = await adding;
+    expect(store().openGraph?.nodes.map((n) => n.id)).toEqual([node]);
+  });
+
+  test("a rename typed while the first images are saved is kept", async () => {
+    const id = await store().createProject();
+    // The user renames the session after it was read for its name, while
+    // the tree is written.
+    fake.fsFault = (operation, path) => {
+      if (operation === "writeFile" && path.endsWith("graph.json")) {
+        fake
+          .sqlite("sqlite:gallery.db")
+          .query("UPDATE ai_projects SET name = ? WHERE id = ?")
+          .run("My launch", id);
+      }
+    };
+    await store().addGeneration({
+      projectId: id,
+      images: [image(1)],
+      prompt: "a robot",
+      autoPrompt: "",
+      model: "m",
+      parentNodeId: null,
+    });
+    fake.fsFault = null;
+    expect(store().projects[0]?.name).toBe("My launch");
   });
 
   test("addGeneration saves images and a laid out graph, and selects the new node", async () => {
@@ -54,6 +141,7 @@ describe("useAiProjectStore", () => {
     await store().openProject(id);
 
     const root = await store().addGeneration({
+      projectId: id,
       images: [image(1), image(2)],
       prompt: "a cat",
       autoPrompt: "auto",
@@ -61,11 +149,13 @@ describe("useAiProjectStore", () => {
       parentNodeId: null,
     });
     const child = await store().addGeneration({
+      projectId: id,
       images: [image(3)],
       prompt: "a dog",
       autoPrompt: "",
       model: "m",
       parentNodeId: root,
+      parentImageIndex: 1,
     });
 
     const graph = store().openGraph;
@@ -80,14 +170,98 @@ describe("useAiProjectStore", () => {
       graph?.nodes[0]?.position.y ?? 0
     );
     expect(await loadProjectGraph(id)).toEqual(graph as never);
-    expect(await store().loadNodeImages(root)).toEqual([image(1), image(2)]);
-    expect(await store().loadNodeImages("unknown")).toEqual([]);
+    expect(graph?.nodes[1]?.parentImageIndex).toBe(1);
+    expect(graph?.nodes[0]?.parentImageIndex).toBeUndefined();
+    expect(await loadNodeImages(id, root, 2)).toEqual([image(1), image(2)]);
+  });
+
+  test("a session on the default name is named after its first prompt", async () => {
+    const id = await store().createProject();
+    const add = (prompt: string) =>
+      store().addGeneration({
+        projectId: id,
+        images: [image(1)],
+        prompt,
+        autoPrompt: "",
+        model: "m",
+        parentNodeId: null,
+      });
+    await add("  a bold thumbnail of a robot cooking pancakes ");
+    expect(store().projects[0]?.name).toBe(
+      "A bold thumbnail of a robot cooking pancakes"
+    );
+    // Named once: later prompts keep it.
+    await add("something else");
+    expect(store().projects[0]?.name).toBe(
+      "A bold thumbnail of a robot cooking pancakes"
+    );
+  });
+
+  test("a session the user named keeps its name", async () => {
+    const id = await store().createProject();
+    await store().renameProject(id, "My launch");
+    await store().addGeneration({
+      projectId: id,
+      images: [image(1)],
+      prompt: "a robot",
+      autoPrompt: "",
+      model: "m",
+      parentNodeId: null,
+    });
+    expect(store().projects[0]?.name).toBe("My launch");
+  });
+
+  test("addGeneration saves into its own session when another one is open", async () => {
+    const a = await store().createProject("A");
+    const b = await store().createProject("B");
+    await store().openProject(a);
+    const node = await store().addGeneration({
+      projectId: b,
+      images: [image(5)],
+      prompt: "p",
+      autoPrompt: "",
+      model: "m",
+      parentNodeId: null,
+    });
+    expect(store().openGraph?.nodes).toEqual([]);
+    expect((await loadProjectGraph(b)).nodes.map((n) => n.id)).toEqual([node]);
+  });
+
+  test("two generations that finish together both stay in the tree", async () => {
+    const id = await store().createProject("P");
+    await store().openProject(id);
+    const add = (prompt: string) =>
+      store().addGeneration({
+        projectId: id,
+        images: [image(1)],
+        prompt,
+        autoPrompt: "",
+        model: "m",
+        parentNodeId: null,
+      });
+    await Promise.all([add("one"), add("two")]);
+    expect((await loadProjectGraph(id)).nodes.map((n) => n.prompt)).toEqual([
+      "one",
+      "two",
+    ]);
+  });
+
+  test("openProject keeps the error when the tree cannot be read", async () => {
+    const id = await store().createProject("P");
+    fake.files.set(
+      `${APP_DATA_DIR}/ai-projects/${id}/graph.json`,
+      new TextEncoder().encode("{ not json")
+    );
+    await store().openProject(id);
+    expect(store().openGraph).toBeNull();
+    expect(store().openError).toBeTruthy();
   });
 
   test("setActiveNode persists the selection", async () => {
     const id = await store().createProject("P");
     await store().openProject(id);
     const node = await store().addGeneration({
+      projectId: id,
       images: [],
       prompt: "p",
       autoPrompt: "",
@@ -96,13 +270,14 @@ describe("useAiProjectStore", () => {
     });
     await store().setActiveNode(null);
     expect((await loadProjectGraph(id)).activeNodeId).toBeNull();
-    await store().setActiveNode(node);
-    expect((await loadProjectGraph(id)).activeNodeId).toBe(node);
+    await store().setActiveNode(node, 2);
+    const saved = await loadProjectGraph(id);
+    expect(saved.activeNodeId).toBe(node);
+    expect(saved.activeImageIndex).toBe(2);
   });
 
-  test("without an open project, setActiveNode and loadNodeImages do nothing", async () => {
+  test("without an open project, setActiveNode does nothing", async () => {
     await store().setActiveNode("x");
-    expect(await store().loadNodeImages("x")).toEqual([]);
     expect(fake.files.size).toBe(0);
   });
 
@@ -131,6 +306,7 @@ describe("useAiProjectStore", () => {
     await store().openProject(id);
     const add = (parentNodeId: string | null) =>
       store().addGeneration({
+        projectId: id,
         images: [],
         prompt: "p",
         autoPrompt: "",

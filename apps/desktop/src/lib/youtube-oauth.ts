@@ -1,286 +1,166 @@
+// The web view's side of the YouTube sign-in. Every secret stays in Rust
+// (`src-tauri/src/youtube_oauth/`): the refresh token and the client secret
+// are never sent here, and this file reads and writes no secure storage
+// entry. What comes across is the channel's public details, whether an
+// OAuth client is saved (and its id, which Settings shows), and a
+// short-lived access token for the YouTube calls this side makes.
+//
+// A failed command rejects with a short code; `signInCode` turns anything
+// else into `internal`, so raw text never reaches the screen.
+
 import { invoke } from "@tauri-apps/api/core";
-import { logger } from "@/lib/logger";
+import {
+  problemFromSignInCode,
+  YoutubeApiError,
+} from "@/lib/youtube-api-error";
+import { signInCode } from "@/lib/youtube-sign-in";
 
-const KEY_ACCESS_TOKEN = "yt_oauth_access_token";
-const KEY_REFRESH_TOKEN = "yt_oauth_refresh_token";
-const KEY_EXPIRES_AT = "yt_oauth_expires_at";
-const KEY_CHANNEL_ID = "yt_oauth_channel_id";
-const KEY_CHANNEL_NAME = "yt_oauth_channel_name";
-const KEY_CHANNEL_THUMBNAIL = "yt_oauth_channel_thumbnail";
-const KEY_CLIENT_ID = "yt_oauth_client_id";
-const KEY_CLIENT_SECRET = "yt_oauth_client_secret";
-
-export interface OAuthTokens {
-  accessToken: string;
-  refreshToken: string;
-  expiresAt: number; // unix seconds
-  channelId: string;
-  channelName: string;
-  channelThumbnail: string;
+export interface SignedInChannel {
+  id: string;
+  name: string;
+  thumbnail: string;
 }
 
-export interface OAuthCredentials {
-  clientId: string;
-  clientSecret: string;
+export interface SignInStatus {
+  channel: SignedInChannel | null;
+  clientSaved: boolean;
+  clientId: string | null;
 }
 
-export async function getOAuthCredentials(): Promise<OAuthCredentials | null> {
-  try {
-    const clientId = await invoke<string | null>("secure_storage_retrieve", {
-      key: KEY_CLIENT_ID,
-    });
-    const clientSecret = await invoke<string | null>(
-      "secure_storage_retrieve",
-      {
-        key: KEY_CLIENT_SECRET,
-      }
-    );
-    if (!(clientId && clientSecret)) return null;
-    return { clientId, clientSecret };
-  } catch (error) {
-    logger.error(
-      { err: error },
-      "[YouTubeOAuth] Failed to get OAuth credentials"
-    );
-    return null;
+interface RawStatus {
+  signed_in: boolean;
+  channel_id: string | null;
+  channel_name: string | null;
+  channel_thumbnail: string | null;
+  client_saved: boolean;
+  client_id: string | null;
+}
+
+/** The `yt_oauth_complete` event: how a sign-in ended. Never a token. */
+export interface SignInOutcome {
+  success: boolean;
+  error: string | null;
+  channel_id: string | null;
+  channel_name: string | null;
+  channel_thumbnail: string | null;
+}
+
+export const SIGN_IN_COMPLETE_EVENT = "yt_oauth_complete";
+
+/** A failed sign-in command, carrying only its code. */
+export class SignInError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(`YouTube sign-in: ${code}`);
+    this.name = "SignInError";
+    this.code = code;
   }
 }
 
-export async function setOAuthCredentials(
+async function call<T>(
+  command: string,
+  args?: Record<string, unknown>
+): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw new SignInError(signInCode(error));
+  }
+}
+
+/** The channel's avatar URL, kept only when it is https. */
+const httpsOnly = (url: string | null | undefined): string =>
+  url?.startsWith("https://") ? url : "";
+
+export function channelFromOutcome(
+  outcome: Pick<
+    SignInOutcome,
+    "channel_id" | "channel_name" | "channel_thumbnail"
+  >
+): SignedInChannel | null {
+  if (!outcome.channel_id) {
+    return null;
+  }
+  return {
+    id: outcome.channel_id,
+    name: outcome.channel_name ?? "",
+    thumbnail: httpsOnly(outcome.channel_thumbnail),
+  };
+}
+
+export async function getSignInStatus(): Promise<SignInStatus> {
+  const raw = await call<RawStatus>("youtube_oauth_status");
+  return {
+    channel: raw.signed_in ? channelFromOutcome(raw) : null,
+    clientSaved: raw.client_saved,
+    clientId: raw.client_saved ? raw.client_id : null,
+  };
+}
+
+/** Saves the OAuth client from Settings. The secret goes one way only. */
+export async function saveOAuthClient(
   clientId: string,
   clientSecret: string
 ): Promise<void> {
+  await call("youtube_oauth_save_client", { clientId, clientSecret });
+}
+
+export async function forgetOAuthClient(): Promise<void> {
+  await call("youtube_oauth_forget_client");
+}
+
+/** Starts a sign-in; returns Google's consent page URL for the browser. */
+export async function startSignIn(): Promise<string> {
+  return await call<string>("youtube_oauth_initiate");
+}
+
+/**
+ * Ends the waiting sign-in. Resolves true when Rust had already stored it
+ * before the cancel landed: the channel is signed in after all.
+ */
+export async function cancelSignIn(): Promise<boolean> {
+  return (await call<boolean>("youtube_oauth_cancel")) === true;
+}
+
+/** Revokes the grant at Google and removes the sign-in. */
+export async function signOut(): Promise<void> {
+  await call("youtube_oauth_sign_out");
+}
+
+/**
+ * A current access token. A failure throws the `YoutubeApiError` the page
+ * explains (`signin` when the sign-in is gone).
+ */
+export async function getAccessToken(fresh = false): Promise<string> {
   try {
-    await invoke("secure_storage_store", {
-      key: KEY_CLIENT_ID,
-      value: clientId,
-    });
-    await invoke("secure_storage_store", {
-      key: KEY_CLIENT_SECRET,
-      value: clientSecret,
-    });
-  } catch (error) {
-    logger.error(
-      { err: error },
-      "[YouTubeOAuth] Failed to set OAuth credentials"
+    const token = await invoke<{ access_token: string }>(
+      "youtube_access_token",
+      { fresh }
     );
-    throw error;
+    return token.access_token;
+  } catch (error) {
+    throw problemFromSignInCode(signInCode(error));
   }
 }
 
-export async function removeOAuthCredentials(): Promise<void> {
+/**
+ * Runs a YouTube call with an access token. When YouTube refuses the token
+ * (it was cut short before its time), it asks Rust for a new one and tries
+ * once more.
+ */
+export async function withAccessToken<T>(
+  run: (accessToken: string) => Promise<T>
+): Promise<T> {
   try {
-    await invoke("secure_storage_remove_encrypted", { key: KEY_CLIENT_ID });
-    await invoke("secure_storage_remove_encrypted", { key: KEY_CLIENT_SECRET });
+    return await run(await getAccessToken());
   } catch (error) {
-    logger.error(
-      { err: error },
-      "[YouTubeOAuth] Failed to remove OAuth credentials"
-    );
-    throw error;
-  }
-}
-
-export async function getStoredTokens(): Promise<OAuthTokens | null> {
-  try {
-    const accessToken = await invoke<string | null>("secure_storage_retrieve", {
-      key: KEY_ACCESS_TOKEN,
-    });
-    const refreshToken = await invoke<string | null>(
-      "secure_storage_retrieve",
-      {
-        key: KEY_REFRESH_TOKEN,
-      }
-    );
-    const expiresAtStr = await invoke<string | null>(
-      "secure_storage_retrieve",
-      {
-        key: KEY_EXPIRES_AT,
-      }
-    );
-    const channelId = await invoke<string | null>("secure_storage_retrieve", {
-      key: KEY_CHANNEL_ID,
-    });
-    const channelName = await invoke<string | null>("secure_storage_retrieve", {
-      key: KEY_CHANNEL_NAME,
-    });
-    const channelThumbnail = await invoke<string | null>(
-      "secure_storage_retrieve",
-      {
-        key: KEY_CHANNEL_THUMBNAIL,
-      }
-    );
-
-    if (!(accessToken && channelId)) return null;
-
-    return {
-      accessToken,
-      refreshToken: refreshToken ?? "",
-      expiresAt: expiresAtStr ? Number(expiresAtStr) : 0,
-      channelId,
-      channelName: channelName ?? "",
-      channelThumbnail: channelThumbnail ?? "",
-    };
-  } catch (error) {
-    logger.error({ err: error }, "[YouTubeOAuth] Failed to get stored tokens");
-    return null;
-  }
-}
-
-export async function storeOAuthTokens(tokens: OAuthTokens): Promise<void> {
-  try {
-    await invoke("secure_storage_store", {
-      key: KEY_ACCESS_TOKEN,
-      value: tokens.accessToken,
-    });
-    await invoke("secure_storage_store", {
-      key: KEY_REFRESH_TOKEN,
-      value: tokens.refreshToken,
-    });
-    await invoke("secure_storage_store", {
-      key: KEY_EXPIRES_AT,
-      value: String(tokens.expiresAt),
-    });
-    await invoke("secure_storage_store", {
-      key: KEY_CHANNEL_ID,
-      value: tokens.channelId,
-    });
-    await invoke("secure_storage_store", {
-      key: KEY_CHANNEL_NAME,
-      value: tokens.channelName,
-    });
-    await invoke("secure_storage_store", {
-      key: KEY_CHANNEL_THUMBNAIL,
-      value: tokens.channelThumbnail,
-    });
-  } catch (error) {
-    logger.error({ err: error }, "[YouTubeOAuth] Failed to store OAuth tokens");
-    throw error;
-  }
-}
-
-export async function clearOAuthTokens(): Promise<void> {
-  const keys = [
-    KEY_ACCESS_TOKEN,
-    KEY_REFRESH_TOKEN,
-    KEY_EXPIRES_AT,
-    KEY_CHANNEL_ID,
-    KEY_CHANNEL_NAME,
-    KEY_CHANNEL_THUMBNAIL,
-  ];
-  try {
-    for (const key of keys) {
-      await invoke("secure_storage_remove_encrypted", { key });
+    const refused =
+      error instanceof YoutubeApiError &&
+      error.problem === "signin" &&
+      error.status === 401;
+    if (!refused) {
+      throw error;
     }
-  } catch (error) {
-    logger.error({ err: error }, "[YouTubeOAuth] Failed to clear OAuth tokens");
-    throw error;
+    return await run(await getAccessToken(true));
   }
-}
-
-export async function getValidAccessToken(): Promise<string | null> {
-  try {
-    const tokens = await getStoredTokens();
-    if (!tokens) return null;
-
-    const secondsUntilExpiry = tokens.expiresAt - Date.now() / 1000;
-    if (secondsUntilExpiry < 120) {
-      await refreshAccessToken();
-      const refreshed = await getStoredTokens();
-      return refreshed?.accessToken ?? null;
-    }
-
-    return tokens.accessToken;
-  } catch (error) {
-    logger.error(
-      { err: error },
-      "[YouTubeOAuth] Failed to get valid access token"
-    );
-    return null;
-  }
-}
-
-export async function initiateOAuth(
-  clientId: string,
-  clientSecret: string
-): Promise<string> {
-  try {
-    const authUrl = await invoke<string>("youtube_oauth_initiate", {
-      clientId,
-      clientSecret,
-    });
-    return authUrl;
-  } catch (error) {
-    logger.error({ err: error }, "[YouTubeOAuth] Failed to initiate OAuth");
-    throw error;
-  }
-}
-
-export async function refreshAccessToken(): Promise<void> {
-  try {
-    const refreshToken = await invoke<string | null>(
-      "secure_storage_retrieve",
-      {
-        key: KEY_REFRESH_TOKEN,
-      }
-    );
-    const clientId = await invoke<string | null>("secure_storage_retrieve", {
-      key: KEY_CLIENT_ID,
-    });
-    const clientSecret = await invoke<string | null>(
-      "secure_storage_retrieve",
-      {
-        key: KEY_CLIENT_SECRET,
-      }
-    );
-
-    if (!(refreshToken && clientId && clientSecret)) {
-      throw new Error("Missing credentials for token refresh");
-    }
-
-    const result = await invoke<{ access_token: string; expires_in: number }>(
-      "youtube_token_refresh",
-      { refreshToken, clientId, clientSecret }
-    );
-
-    const newExpiresAt = Math.floor(Date.now() / 1000) + result.expires_in;
-
-    await invoke("secure_storage_store", {
-      key: KEY_ACCESS_TOKEN,
-      value: result.access_token,
-    });
-    await invoke("secure_storage_store", {
-      key: KEY_EXPIRES_AT,
-      value: String(newExpiresAt),
-    });
-  } catch (error) {
-    logger.error(
-      { err: error },
-      "[YouTubeOAuth] Failed to refresh access token"
-    );
-    throw error;
-  }
-}
-
-export async function revokeOAuth(): Promise<void> {
-  try {
-    const refreshToken = await invoke<string | null>(
-      "secure_storage_retrieve",
-      {
-        key: KEY_REFRESH_TOKEN,
-      }
-    );
-    const accessToken = await invoke<string | null>("secure_storage_retrieve", {
-      key: KEY_ACCESS_TOKEN,
-    });
-
-    const token = refreshToken || accessToken;
-    if (token) {
-      await invoke("youtube_oauth_revoke", { accessToken: token });
-    }
-  } catch (error) {
-    logger.error({ err: error }, "[YouTubeOAuth] Failed to revoke OAuth token");
-    throw error;
-  }
-  await clearOAuthTokens();
 }

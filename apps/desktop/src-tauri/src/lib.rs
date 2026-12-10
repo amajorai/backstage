@@ -11,6 +11,7 @@ pub mod acp;
 pub mod embeddings;
 pub mod http_bridge;
 mod http_auth;
+mod secret_folders;
 mod secure_entry;
 pub mod secure_storage;
 mod secure_storage_status;
@@ -31,6 +32,8 @@ mod webview_args;
 #[cfg(target_os = "windows")]
 mod window_icon;
 pub mod youtube_oauth;
+#[cfg(test)]
+mod asset_scope_tests;
 
 #[tauri::command]
 async fn migrate_app_data(app: tauri::AppHandle) -> Result<bool, String> {
@@ -139,6 +142,10 @@ pub fn run() {
             });
         })
         .setup(|app| {
+            // First: keep the window's file access out of the secret folders
+            // in any letter case (`secret_folders`).
+            secret_folders::deny_window_access(app.handle())?;
+
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             {
                 let main_window = app.get_webview_window("main").unwrap();
@@ -282,9 +289,13 @@ pub fn run() {
             upscale::upscaler_status,
             upscale::download_upscaler,
             upscale::upscale_image,
-            youtube_oauth::youtube_oauth_initiate,
-            youtube_oauth::youtube_token_refresh,
-            youtube_oauth::youtube_oauth_revoke,
+            youtube_oauth::sign_in::youtube_oauth_initiate,
+            youtube_oauth::sign_in::youtube_oauth_cancel,
+            youtube_oauth::session::youtube_oauth_status,
+            youtube_oauth::session::youtube_access_token,
+            youtube_oauth::session::youtube_oauth_sign_out,
+            youtube_oauth::session::youtube_oauth_save_client,
+            youtube_oauth::session::youtube_oauth_forget_client,
             #[cfg(feature = "bria")]
             background_removal::bria_model_status,
             #[cfg(feature = "bria")]
