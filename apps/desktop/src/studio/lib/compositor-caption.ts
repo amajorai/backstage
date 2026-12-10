@@ -25,7 +25,7 @@ const easeOutCubic = (p: number) => 1 - (1 - p) ** 3;
 
 /** Overshoots a little past 1 before it settles (a "pop"). */
 const easeOutBack = (p: number) => {
-  const c = 1.70158;
+  const c = 1.701_58;
   return 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2;
 };
 
@@ -165,7 +165,10 @@ export const drawCaption = (
   const { outputWidth: width, outputHeight: height } = layout;
   ctx.save();
   // The font size depends only on the output, so it is set before measuring.
-  ctx.font = captionFont(settings, captionFontSize(settings.size, width, height));
+  ctx.font = captionFont(
+    settings,
+    captionFontSize(settings.size, width, height)
+  );
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const placed = layoutCaption(

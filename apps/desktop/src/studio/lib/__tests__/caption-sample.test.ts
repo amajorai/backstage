@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { activeWordIndex } from "@/studio/lib/caption-layout";
 import {
   SAMPLE_GAP_MS,
   sampleCue,
@@ -6,7 +7,6 @@ import {
   sampleLoopMs,
   stillSampleFrame,
 } from "@/studio/lib/caption-sample";
-import { activeWordIndex } from "@/studio/lib/caption-layout";
 
 const WORDS = ["Make", "every", "word", "pop"];
 

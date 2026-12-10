@@ -65,7 +65,11 @@ const limited = (
   key: LimitedKey
 ): number => {
   const { min, max } = CAPTION_LIMITS[key];
-  return clamp(finiteOr(settings[key], DEFAULT_CAPTION_SETTINGS[key]), min, max);
+  return clamp(
+    finiteOr(settings[key], DEFAULT_CAPTION_SETTINGS[key]),
+    min,
+    max
+  );
 };
 
 /** A `#rgb` colour written out as `#rrggbb`; other valid colours as they are. */
@@ -95,7 +99,11 @@ export const sanitizeCaptionSettings = (
       typeof settings.enabled === "boolean"
         ? settings.enabled
         : defaults.enabled,
-    position: readOneOf(settings.position, CAPTION_POSITIONS, defaults.position),
+    position: readOneOf(
+      settings.position,
+      CAPTION_POSITIONS,
+      defaults.position
+    ),
     size: clamp(
       finiteOr(settings.size, defaults.size),
       MIN_CAPTION_SIZE,
@@ -109,7 +117,11 @@ export const sanitizeCaptionSettings = (
       )
     ),
     reveal: readOneOf(settings.reveal, CAPTION_REVEALS, defaults.reveal),
-    entrance: readOneOf(settings.entrance, CAPTION_ENTRANCES, defaults.entrance),
+    entrance: readOneOf(
+      settings.entrance,
+      CAPTION_ENTRANCES,
+      defaults.entrance
+    ),
     entranceMs: Math.round(limited(settings, "entranceMs")),
     highlight: readOneOf(
       settings.highlight,

@@ -81,7 +81,11 @@ export const activeWordIndex = (
   return active;
 };
 
-const progressOf = (since: number, timeMs: number, style: CaptionLayoutStyle) =>
+const progressOf = (
+  since: number,
+  timeMs: number,
+  style: CaptionLayoutStyle
+) =>
   style.entrance === "none"
     ? 1
     : clamp((timeMs - since) / Math.max(1, style.entranceMs), 0, 1);
@@ -154,10 +158,8 @@ export const layoutCaption = (
     top = (height - blockHeight) / 2;
   }
 
-  const visible = (index: number) =>
-    style.reveal === "line" || index <= active;
-  const scaleOf = (index: number) =>
-    index === active ? style.activeScale : 1;
+  const visible = (index: number) => style.reveal === "line" || index <= active;
+  const scaleOf = (index: number) => (index === active ? style.activeScale : 1);
 
   const placed: PlacedWord[] = [];
   for (const [lineIndex, line] of lines.entries()) {
@@ -215,7 +217,9 @@ const plateAround = (
     return null;
   }
   const half = (fontSize * LINE_HEIGHT) / 2;
-  const left = Math.min(...words.map((w) => w.centerX - (w.width * w.scale) / 2));
+  const left = Math.min(
+    ...words.map((w) => w.centerX - (w.width * w.scale) / 2)
+  );
   const right = Math.max(
     ...words.map((w) => w.centerX + (w.width * w.scale) / 2)
   );

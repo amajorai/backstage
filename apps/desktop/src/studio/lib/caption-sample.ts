@@ -56,6 +56,7 @@ export const stillSampleFrame = (
 ): CaptionFrame => {
   const cue = sampleCue(words, SETTLED_GAP_MS);
   const last = Math.max(0, words.length - 1);
-  const active = reveal === "word" ? last : Math.min(last, words.length >> 1);
+  const active =
+    reveal === "word" ? last : Math.min(last, Math.floor(words.length / 2));
   return { cue, timeMs: active * SETTLED_GAP_MS + SETTLED_GAP_MS - 1 };
 };

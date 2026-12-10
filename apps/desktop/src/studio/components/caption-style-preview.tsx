@@ -14,10 +14,7 @@ import {
   sampleLoopMs,
   stillSampleFrame,
 } from "@/studio/lib/caption-sample";
-import {
-  type CaptionLook,
-  drawCaption,
-} from "@/studio/lib/compositor-caption";
+import { type CaptionLook, drawCaption } from "@/studio/lib/compositor-caption";
 
 /** Wait after the last change before the animation replays (ms). */
 const REPLAY_DELAY_MS = 300;
@@ -154,13 +151,15 @@ export const CaptionStylePreview = ({
 
   return (
     <canvas
-      aria-hidden="true"
       className={className}
       ref={canvasRef}
       style={
         cssWidth === undefined
           ? undefined
-          : { width: cssWidth, height: cssHeight ?? cssWidth * (height / width) }
+          : {
+              width: cssWidth,
+              height: cssHeight ?? cssWidth * (height / width),
+            }
       }
     />
   );

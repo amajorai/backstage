@@ -278,7 +278,11 @@ describe("caption style presets", () => {
       "Top big"
     );
     expect(saved.value).toEqual(
-      pickCaptionStyle({ ...DEFAULT_CAPTION_SETTINGS, position: "top", size: 0.08 })
+      pickCaptionStyle({
+        ...DEFAULT_CAPTION_SETTINGS,
+        position: "top",
+        size: 0.08,
+      })
     );
     await restart();
     const preset = useCaptionStylePresetsStore

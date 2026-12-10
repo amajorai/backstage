@@ -38,7 +38,10 @@ describe("wrapWords", () => {
   });
 
   test("a line too wide breaks between words; a long word stands alone", () => {
-    expect(wrapWords([30, 30, 50, 20], 10, 80)).toEqual([[0, 1], [2, 3]]);
+    expect(wrapWords([30, 30, 50, 20], 10, 80)).toEqual([
+      [0, 1],
+      [2, 3],
+    ]);
     expect(wrapWords([150, 20], 10, 100)).toEqual([[0], [1]]);
     expect(wrapWords([], 10, 100)).toEqual([]);
   });

@@ -14,8 +14,8 @@ import { ColorField } from "@/studio/components/ColorField";
 import { SegmentedField } from "@/studio/components/SegmentedField";
 import { SliderField } from "@/studio/components/SliderField";
 import { SwitchField } from "@/studio/components/SwitchField";
-import { CAPTION_FONTS } from "@/studio/lib/caption-settings";
 import { CAPTION_FONT_SPECS } from "@/studio/lib/caption-fonts";
+import { CAPTION_FONTS } from "@/studio/lib/caption-settings";
 import { formatPercent } from "@/studio/lib/format";
 import {
   ENTRANCE_WORDS,
@@ -202,7 +202,10 @@ export const CaptionTextFields = ({
           min={spec.minWeight}
           onChange={(weight) => onChange({ weight }, "Caption weight")}
           step={100}
-          value={Math.min(spec.maxWeight, Math.max(spec.minWeight, captions.weight))}
+          value={Math.min(
+            spec.maxWeight,
+            Math.max(spec.minWeight, captions.weight)
+          )}
         />
       )}
       <SwitchField
@@ -231,7 +234,9 @@ export const CaptionTextFields = ({
       </fieldset>
       <SliderField
         disabled={disabled}
-        format={(value) => formatPercent(value / CAPTION_LIMITS.strokeWidth.max)}
+        format={(value) =>
+          formatPercent(value / CAPTION_LIMITS.strokeWidth.max)
+        }
         historyLabel="Outline width"
         label="Outline width"
         max={CAPTION_LIMITS.strokeWidth.max}
