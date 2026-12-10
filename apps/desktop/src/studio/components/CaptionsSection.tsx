@@ -10,6 +10,12 @@ import {
   subtitleFile,
   updateCaptions,
 } from "@/studio/ai/actions";
+import {
+  CaptionAnimationFields,
+  type CaptionPatch,
+  CaptionTextFields,
+} from "@/studio/components/caption-style-fields";
+import { CaptionStylePreview } from "@/studio/components/caption-style-preview";
 import { InspectorSection } from "@/studio/components/InspectorSection";
 import { SegmentedField } from "@/studio/components/SegmentedField";
 import { SliderField } from "@/studio/components/SliderField";
@@ -45,6 +51,9 @@ const POSITION_OPTIONS = [
     icon: <ArrowUpToLine aria-hidden="true" className="size-3.5" />,
   },
 ];
+
+/** Sample words of the style preview. */
+const PREVIEW_WORDS = ["Make", "every", "word", "pop"] as const;
 
 const FORMAT_NAMES = { srt: "SubRip subtitles", vtt: "WebVTT subtitles" };
 
@@ -90,6 +99,9 @@ export const CaptionsSection = () => {
     (state) => (state.project.transcripts?.length ?? 0) > 0
   );
   const usable = hasTranscript && speechTranscript(store) !== null;
+  const off = !(usable && captions.enabled);
+  const change: CaptionPatch = (patch, label) =>
+    updateCaptions(store, patch, label);
 
   return (
     <InspectorSection title="Captions">
@@ -111,8 +123,16 @@ export const CaptionsSection = () => {
           )
         }
       />
+      <CaptionStylePreview
+        className="h-auto w-full rounded-md border border-foreground/10"
+        height={180}
+        look={captions}
+        replayOnChange
+        width={320}
+        words={PREVIEW_WORDS}
+      />
       <SegmentedField
-        disabled={!(usable && captions.enabled)}
+        disabled={off}
         label="Position"
         onChange={(position) =>
           updateCaptions(store, { position }, "Caption position")
@@ -121,7 +141,7 @@ export const CaptionsSection = () => {
         value={captions.position}
       />
       <SliderField
-        disabled={!(usable && captions.enabled)}
+        disabled={off}
         format={formatPercent}
         historyLabel="Caption size"
         label="Size"
@@ -132,7 +152,7 @@ export const CaptionsSection = () => {
         value={captions.size}
       />
       <SliderField
-        disabled={!(usable && captions.enabled)}
+        disabled={off}
         format={(value) => `${Math.round(value)}`}
         historyLabel="Words per line"
         label="Most words per line"
@@ -144,6 +164,12 @@ export const CaptionsSection = () => {
         step={1}
         value={captions.maxWordsPerLine}
       />
+      <CaptionAnimationFields
+        captions={captions}
+        disabled={off}
+        onChange={change}
+      />
+      <CaptionTextFields captions={captions} disabled={off} onChange={change} />
       <div className="flex gap-2">
         {(["srt", "vtt"] as const).map((format) => (
           <Button

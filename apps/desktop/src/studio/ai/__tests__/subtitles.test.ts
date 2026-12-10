@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { CaptionCue } from "@/studio/ai/captions";
-import { formatSrt, formatTimestamp, formatVtt } from "@/studio/ai/subtitles";
+import {
+  formatSrt,
+  formatTimestamp,
+  formatVtt,
+  type SubtitleCue,
+} from "@/studio/ai/subtitles";
 
 describe("timestamps", () => {
   test("hours, minutes, seconds and milliseconds, zero padded", () => {
@@ -24,7 +28,7 @@ describe("timestamps", () => {
   });
 });
 
-const CUES: CaptionCue[] = [
+const CUES: SubtitleCue[] = [
   { text: "Hello there", start: 500, end: 1800 },
   { text: "Tom & Jerry <3", start: 3_599_500, end: 3_601_250 },
 ];

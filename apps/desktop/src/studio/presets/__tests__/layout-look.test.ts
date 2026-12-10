@@ -5,8 +5,10 @@ import {
 } from "@/studio/presets/built-in-presets";
 import {
   applyCaptionStyle,
+  CAPTION_STYLE_KEYS,
   captureCaptionStyle,
   describeCaptionStyle,
+  pickCaptionStyle,
   sanitizeCaptionStyle,
 } from "@/studio/presets/caption-style";
 import {
@@ -21,7 +23,11 @@ import {
   layoutSwatchGeometry,
   swatchBackground,
 } from "@/studio/presets/layout-swatch";
-import { createDefaultEdit, type VideoEdit } from "@/studio/types";
+import {
+  createDefaultEdit,
+  DEFAULT_CAPTION_SETTINGS,
+  type VideoEdit,
+} from "@/studio/types";
 
 /** An edit with a look of its own and some content a preset must not touch. */
 const styledEdit = (): VideoEdit => {
@@ -197,9 +203,25 @@ describe("caption styles", () => {
       position: "top",
       size: 0.09,
       maxWordsPerLine: 3,
+      reveal: "build",
+      entrance: "pop",
+      highlight: "spoken",
+      font: "anton",
+      textColor: "#facc15",
     };
     const style = captureCaptionStyle(source);
-    expect(style).toEqual({ position: "top", size: 0.09, maxWordsPerLine: 3 });
+    expect(style).toEqual({
+      ...pickCaptionStyle(DEFAULT_CAPTION_SETTINGS),
+      position: "top",
+      size: 0.09,
+      maxWordsPerLine: 3,
+      reveal: "build",
+      entrance: "pop",
+      highlight: "spoken",
+      font: "anton",
+      textColor: "#facc15",
+    });
+    expect(Object.keys(style).sort()).toEqual([...CAPTION_STYLE_KEYS].sort());
 
     const target = createDefaultEdit(1000);
     target.captions = {
@@ -209,30 +231,66 @@ describe("caption styles", () => {
     };
     const applied = applyCaptionStyle(target, style);
     expect(applied.captions).toEqual({
+      ...style,
       enabled: true,
       wordFixes: { "0:100": "Backstage" },
-      position: "top",
-      size: 0.09,
-      maxWordsPerLine: 3,
     });
     expect(applied.clips).toBe(target.clips);
   });
 
   test("sanitize uses the Captions section limits", () => {
     expect(
-      sanitizeCaptionStyle({ position: "left", size: 5, maxWordsPerLine: 2.6 })
-    ).toEqual({ position: "bottom", size: 0.12, maxWordsPerLine: 3 });
+      sanitizeCaptionStyle({
+        position: "left",
+        size: 5,
+        maxWordsPerLine: 2.6,
+        reveal: "sideways",
+        activeScale: 3,
+        textColor: "red",
+      })
+    ).toEqual({
+      ...pickCaptionStyle(DEFAULT_CAPTION_SETTINGS),
+      position: "bottom",
+      size: 0.12,
+      maxWordsPerLine: 3,
+      activeScale: 1.5,
+    });
     expect(sanitizeCaptionStyle("big")).toBeNull();
   });
 
+  test("a version 1 style (three fields) reads the classic look for the rest", () => {
+    expect(
+      sanitizeCaptionStyle({ position: "top", size: 0.06, maxWordsPerLine: 4 })
+    ).toEqual({
+      ...pickCaptionStyle(DEFAULT_CAPTION_SETTINGS),
+      position: "top",
+      size: 0.06,
+      maxWordsPerLine: 4,
+    });
+  });
+
   test("describe reads like the Captions section", () => {
+    const classic = pickCaptionStyle(DEFAULT_CAPTION_SETTINGS);
     expect(
       describeCaptionStyle({
+        ...classic,
         position: "middle",
         size: 0.09,
         maxWordsPerLine: 1,
       })
-    ).toBe("Middle, size 9%, 1 word");
+    ).toBe("Whole line, middle, size 9%, 1 word");
+    expect(
+      describeCaptionStyle({
+        ...classic,
+        reveal: "build",
+        entrance: "rise",
+        highlight: "color",
+        maxWordsPerLine: 4,
+      })
+    ).toBe("Word by word, rise, word highlight, bottom, size 5%, 4 words");
+    expect(
+      describeCaptionStyle({ ...classic, reveal: "word", entrance: "pop" })
+    ).toBe("One word, pop, bottom, size 5%");
   });
 });
 

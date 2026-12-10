@@ -20,7 +20,7 @@ import {
 import { aiStoreFor } from "@/studio/ai/ai-editor-store";
 import { transcriptText } from "@/studio/ai/transcript";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
-import type { CaptionPosition, CaptionSettings } from "@/studio/types";
+import { captionPatchFromArgs } from "./caption-tool-args";
 import {
   bool,
   fail,
@@ -48,8 +48,6 @@ export const MAX_TRANSCRIPT_CHARS = 20_000;
 
 const NO_VIDEO =
   "No recording is open. Open one in a video tab, then call this again.";
-
-const POSITIONS = new Set<CaptionPosition>(["bottom", "middle", "top"]);
 
 const seconds = (ms: number): number => Math.round(ms / 10) / 100;
 
@@ -171,21 +169,7 @@ export const createVideoHandlers = (host: VideoToolHost): ToolHandlerTable => ({
         "This recording has no transcript yet. Call backstage_transcribe_recording first."
       );
     }
-    const patch: Partial<CaptionSettings> = {
-      enabled: bool(args, "enabled") ?? true,
-    };
-    const position = str(args, "position");
-    if (position && POSITIONS.has(position as CaptionPosition)) {
-      patch.position = position as CaptionPosition;
-    }
-    const size = num(args, "size");
-    if (size !== undefined) {
-      patch.size = size;
-    }
-    const maxWordsPerLine = num(args, "maxWordsPerLine");
-    if (maxWordsPerLine !== undefined) {
-      patch.maxWordsPerLine = maxWordsPerLine;
-    }
+    const patch = captionPatchFromArgs(args);
     updateCaptions(
       editor,
       patch,

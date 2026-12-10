@@ -195,6 +195,34 @@ describe("video tools", () => {
     expect(editor.getState().undoLabel).toBe("Captions on");
   });
 
+  test("add_captions sets the caption look and skips bad values", async () => {
+    const { editor, handlers } = setup();
+    await handlers.backstage_transcribe_recording({ includeText: false });
+    const outcome = await handlers.backstage_add_captions({
+      reveal: "build",
+      entrance: "pop",
+      highlight: "sideways",
+      highlightColor: "#22C55E",
+      textColor: "red",
+      font: "montserrat",
+      weight: 950,
+      uppercase: true,
+    });
+    expect(outcome.isError).toBe(false);
+    const captions = editor.getState().edit.captions;
+    expect(captions).toMatchObject({
+      enabled: true,
+      reveal: "build",
+      entrance: "pop",
+      highlightColor: "#22c55e",
+      font: "montserrat",
+      weight: 900,
+      uppercase: true,
+    });
+    expect(captions.highlight).toBe("none");
+    expect(captions.textColor).toBe("#ffffff");
+  });
+
   test("remove_filler_words cuts what Uhm found", async () => {
     const { editor, handlers } = setup();
     const outcome = await handlers.backstage_remove_filler_words({});

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { SkeletonBox } from "@/components/shared/loading-skeleton";
 import { AI_TEXT_CLASS } from "@/studio/ai/ai-text-class";
 import { projectCaptionCues } from "@/studio/ai/captions";
+import "@/studio/lib/caption-font-faces";
+import { loadCaptionFont } from "@/studio/lib/caption-fonts";
 import { VideoPlayer } from "@/studio/lib/player";
 import { mediaUrl } from "@/studio/lib/project-storage";
 import {
@@ -31,6 +33,8 @@ export const PreviewCanvas = () => {
       ? state.edit.frame.background.path
       : null
   );
+  const captionFont = useVideoEditor((state) => state.edit.captions.font);
+  const captionWeight = useVideoEditor((state) => state.edit.captions.weight);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -110,6 +114,19 @@ export const PreviewCanvas = () => {
       playerRef.current = null;
     };
   }, [store]);
+
+  // A caption face loads on first use: paint again once it can be drawn.
+  useEffect(() => {
+    let cancelled = false;
+    loadCaptionFont({ font: captionFont, weight: captionWeight }).then(() => {
+      if (!cancelled) {
+        playerRef.current?.redraw();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [captionFont, captionWeight]);
 
   useEffect(() => {
     if (!backgroundPath) {

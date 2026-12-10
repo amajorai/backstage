@@ -22,6 +22,7 @@ import { useWatermarkRequired } from "@/lib/watermark-entitlement";
 import { useLicenseStore } from "@/stores/use-license-store";
 import { SegmentedField } from "@/studio/components/SegmentedField";
 import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
+import "@/studio/lib/caption-font-faces";
 import { createDialogGuard } from "@/studio/lib/dialog-guard";
 import {
   ExportCancelledError,

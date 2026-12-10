@@ -12,7 +12,7 @@
 // frame is decoded (`requestVideoFrameCallback` when present, `seeked`
 // otherwise), so it never shows a stale frame.
 
-import { type CaptionCue, cueAt } from "@/studio/ai/captions";
+import { type CaptionCue, captionFrameAt } from "@/studio/ai/captions";
 import { layoutFrame, resolveOutputSize } from "@/studio/lib/compositor";
 import type { CursorSampler } from "@/studio/lib/cursor";
 import { timelineDuration } from "@/studio/lib/editing/frame";
@@ -175,6 +175,11 @@ export class VideoPlayer {
       return;
     }
     this.captions = cues;
+    this.requestDraw();
+  }
+
+  /** Paints the current frame again, as when a caption font has loaded. */
+  redraw(): void {
     this.requestDraw();
   }
 
@@ -470,7 +475,7 @@ export class VideoPlayer {
       this.media.capture
     );
     const caption = this.edit.captions?.enabled
-      ? (cueAt(this.captions, plan.frame.outputMs)?.text ?? null)
+      ? captionFrameAt(this.captions, plan.frame.outputMs)
       : null;
     drawPlannedFrame(
       context,

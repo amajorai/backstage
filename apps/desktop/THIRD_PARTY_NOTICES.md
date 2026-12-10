@@ -1,4 +1,4 @@
-# Third party notices: local AI models
+# Third party notices: local AI models and caption fonts
 
 Backstage's video editor runs these models on the user's PC. Audio, video,
 transcripts and captions are processed locally and never uploaded.
@@ -52,3 +52,23 @@ Filler-word detection (Uhm) by Desert Ant Labs: https://desertant.com
 
 - Package `onnxruntime-web`, https://github.com/microsoft/onnxruntime.
 - MIT License, Copyright (c) Microsoft Corporation.
+
+## Caption fonts
+
+The caption fonts are shipped with the app through the Fontsource packages
+(https://fontsource.org), used unmodified. Each font is licensed under the SIL
+Open Font License 1.1: https://openfontlicense.org
+
+- Inter (`@fontsource-variable/inter`), Copyright 2020 The Inter Project
+  Authors: https://github.com/rsms/inter
+- Montserrat (`@fontsource-variable/montserrat`), Copyright 2011 The Montserrat
+  Project Authors: https://github.com/JulietaUla/Montserrat
+- Nunito (`@fontsource-variable/nunito`), Copyright 2014 The Nunito Project
+  Authors: https://github.com/googlefonts/nunito
+- Playfair Display (`@fontsource-variable/playfair-display`), Copyright 2017
+  The Playfair Display Project Authors:
+  https://github.com/clauseggers/Playfair
+- Anton (`@fontsource/anton`), Copyright 2020 The Anton Project Authors:
+  https://github.com/googlefonts/AntonFont
+- Bebas Neue (`@fontsource/bebas-neue`), Copyright 2010 Dharma Type:
+  https://github.com/dharmatype/Bebas-Neue
