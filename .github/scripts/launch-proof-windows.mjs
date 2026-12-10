@@ -236,13 +236,22 @@ async function mainTarget(app) {
   throw new Error(`The app window did not show up on the DevTools port: ${last}`);
 }
 
+/** The hosts the proof itself calls to show the page cannot reach them. */
+const PROBE_URLS = ["https://us.i.posthog.com/e/", "https://huggingface.co/api/models?limit=1"];
+let probing = false;
+
 /** Collects script errors and policy blocks for the whole run. */
 function listen(cdp) {
   cdp.on((method, params) => {
     if (method === "Log.entryAdded") {
       const { level, text, url } = params.entry;
       if (/content security policy/i.test(text)) {
-        report.cspViolations.push({ from: "log", text, url });
+        // The proof's own probes are meant to be blocked: those are checked
+        // on their own, not counted as the app's violations.
+        const ownProbe = probing && PROBE_URLS.some((probe) => text.includes(probe));
+        if (!ownProbe) {
+          report.cspViolations.push({ from: "log", text, url });
+        }
       } else if (level === "error") {
         report.consoleErrors.push(`${text} ${url ?? ""}`.trim());
       }
@@ -432,13 +441,17 @@ async function writeChecks(cdp) {
   const written = await writeFile(own);
   check("file commands write in the app's own folder", written === "written" && existsSync(own), written);
 
-  for (const url of ["https://us.i.posthog.com/e/", "https://huggingface.co/api/models?limit=1"]) {
+  probing = true;
+  for (const url of PROBE_URLS) {
     const answer = await evaluate(
       cdp,
       `fetch(${JSON.stringify(url)}, { method: "POST", body: "proof" }).then((r) => "reached: " + r.status, (e) => "blocked: " + e)`
     );
     check(`the page cannot call ${new URL(url).host} itself`, answer.startsWith("blocked"), answer);
   }
+  // Let the probes' console messages arrive before counting again.
+  await sleep(1000);
+  probing = false;
 }
 
 async function main() {
