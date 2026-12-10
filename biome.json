@@ -58,6 +58,7 @@
       "includes": [
         "apps/desktop/src/components/GlobalChat.tsx",
         "apps/desktop/src/components/MyChannelPage.tsx",
+        "apps/desktop/src/components/gallery/GalleryEmptyState.tsx",
         "apps/desktop/src/components/gallery/GalleryFolderBar.tsx",
         "apps/desktop/src/components/gallery/GallerySearchBar.tsx",
         "apps/desktop/src/components/gallery/VirtuosoGridComponents.tsx",
@@ -95,7 +96,6 @@
     },
     {
       "includes": [
-        "apps/desktop/src/components/ApiKeyDialog.tsx",
         "apps/desktop/src/components/BottomToolbar.tsx",
         "apps/desktop/src/components/ExplorePage.tsx",
         "apps/desktop/src/components/editor/CarouselGeneratorDialog.tsx",

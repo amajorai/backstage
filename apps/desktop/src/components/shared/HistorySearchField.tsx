@@ -1,5 +1,5 @@
 // biome-ignore-all lint/style/useFilenamingConvention: the desktop components are PascalCase files; renaming this one pulls RestorableToolbar, RestorablePage, ArchivePage, TrashPage and App.tsx into an unrelated change
-import { Loader2, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { type RefObject, useRef, useState } from "react";
 import { SearchHistoryDropdown } from "@/components/search-history-dropdown";
 import { useSearchHistory } from "@/hooks/use-search-history";
@@ -26,8 +26,6 @@ interface HistorySearchFieldProps {
   count?: number;
   /** Draws the count as a round pill (the gallery) instead of a square tag. */
   pillCount?: boolean;
-  /** Swaps the search icon for a spinner. */
-  busy?: boolean;
   /** Escape clears the query, a second Escape leaves the field. */
   escapeClears?: boolean;
   className?: string;
@@ -44,7 +42,6 @@ export function HistorySearchField({
   onClear,
   count = 0,
   pillCount = false,
-  busy = false,
   escapeClears = false,
   className,
   inputRef: externalRef,
@@ -137,11 +134,7 @@ export function HistorySearchField({
           </span>
         </div>
       )}
-      {busy ? (
-        <Loader2 className="absolute top-1/2 left-3 size-4 -translate-y-1/2 animate-spin text-primary/60" />
-      ) : (
-        <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/50" />
-      )}
+      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/50" />
       <input
         className="absolute inset-0 h-full w-full rounded-md border-none bg-transparent pr-8 pl-9 text-foreground text-sm outline-none placeholder:text-muted-foreground/60"
         onBlur={() => {

@@ -1,17 +1,6 @@
 /* The account pages: the box office (sign in), the opening night (after
    checkout) and the dressing room (your account). */
 
-.ac-window-controls {
-  position: fixed;
-  top: 0;
-  right: 0;
-  z-index: 60;
-  height: 32px;
-}
-.ac-window-controls:empty {
-  display: none;
-}
-
 .ac-title {
   font-size: clamp(2.6rem, 5.6vw, 4.6rem);
 }

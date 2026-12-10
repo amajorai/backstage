@@ -26,6 +26,9 @@ ENV HOSTNAME=0.0.0.0
 # --chown on COPY instead of a later `chown -R`, which would store every file twice.
 COPY --from=builder --chown=node:node /app/apps/fumadocs/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/fumadocs/.next/static ./apps/fumadocs/.next/static
+# The standalone server does not carry public/ itself. Without this copy the
+# favicon, the touch icon and the pictures under /docs/anatomy answer 404.
+COPY --from=builder --chown=node:node /app/apps/fumadocs/public ./apps/fumadocs/public
 EXPOSE 3002
 USER node
 CMD ["node", "apps/fumadocs/server.js"]

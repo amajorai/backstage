@@ -2,7 +2,8 @@
 //! agents call Backstage tools.
 //!
 //! Security model (every request passes `guard` before any handler runs):
-//! 1. The bridge only listens while the user has the agent feature turned on.
+//! 1. The bridge only listens while the user has turned on its own setting
+//!    (`mcp_bridge_enabled`, off by default). Nothing else starts it.
 //! 2. `Host` must be `127.0.0.1:<port>` or `localhost:<port>` (defeats DNS
 //!    rebinding: a rebound hostname still sends its own name in `Host`).
 //! 3. `Origin`, when present, must be on `ALLOWED_ORIGINS` (browsers always
@@ -40,7 +41,9 @@ pub use crate::tools::Caller;
 
 pub const DEFAULT_PORT: u16 = 37842;
 const SETTINGS_STORE: &str = "settings.json";
-const FEATURE_FLAG_FIELD: &str = "experimental_features_enabled";
+/// The bridge's own switch in Settings > MCP bridge. Keep in sync with the
+/// `mcpBridgeEnabled` key in `FIELDS` of `use-app-settings-store.ts`.
+const FEATURE_FLAG_FIELD: &str = "mcp_bridge_enabled";
 const PORT_FIELD: &str = "mcp_port";
 const TOKEN_STORAGE_KEY: &str = "mcp_bridge_token";
 /// Length of 32 bytes in unpadded base64url (what `http_auth::valid_token`
@@ -354,13 +357,20 @@ pub fn configured_port(app: &AppHandle) -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
-/// Whether the user turned the agent feature on (today the experimental flag).
+/// Whether the user turned the bridge on in Settings.
 pub fn feature_enabled(app: &AppHandle) -> bool {
-    app.store(SETTINGS_STORE)
+    let stored = app
+        .store(SETTINGS_STORE)
         .ok()
-        .and_then(|store| store.get(FEATURE_FLAG_FIELD))
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
+        .and_then(|store| store.get(FEATURE_FLAG_FIELD));
+    switch_is_on(stored.as_ref())
+}
+
+/// Only a stored `true` turns the bridge on. A missing key (every install
+/// that never touched the switch), a damaged value or any other setting,
+/// such as the retired `experimental_features_enabled`, keeps it off.
+fn switch_is_on(stored: Option<&Value>) -> bool {
+    matches!(stored, Some(Value::Bool(true)))
 }
 
 fn host_allowed(host: &str, port: u16) -> bool {
@@ -650,6 +660,11 @@ async fn wait_for_stop(stop: Arc<AtomicBool>) {
     }
 }
 
+/// Loopback only. Never bind 0.0.0.0 or `::` here.
+fn listen_addr(port: u16) -> SocketAddr {
+    SocketAddr::from(([127, 0, 0, 1], port))
+}
+
 async fn serve(
     manager: BridgeManager,
     app: AppHandle,
@@ -658,8 +673,7 @@ async fn serve(
     stop: Arc<AtomicBool>,
     enabled: Arc<AtomicBool>,
 ) {
-    // Loopback only. Never bind 0.0.0.0 here.
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let addr = listen_addr(port);
     let mut attempt = 0u32;
     let listener = loop {
         match tokio::net::TcpListener::bind(addr).await {
@@ -727,7 +741,9 @@ pub fn mcp_bridge_status(manager: TauriState<'_, BridgeManager>) -> BridgeStatus
 }
 
 /// Turns the listener on or off. The settings page calls this right after it
-/// saves the feature flag, so the port closes the moment the user opts out.
+/// saves the bridge switch, so the port closes the moment the user opts out.
+/// A start request while the saved switch is off is treated as a stop: the
+/// webview cannot open the port without the user's setting.
 #[tauri::command]
 pub fn mcp_bridge_set_enabled(
     app: AppHandle,
@@ -735,7 +751,7 @@ pub fn mcp_bridge_set_enabled(
     tools: TauriState<'_, ToolsState>,
     enabled: bool,
 ) -> BridgeStatus {
-    if enabled {
+    if enabled && feature_enabled(&app) {
         manager.start(&app)
     } else {
         // Every "always allow" the user gave ends with the feature.
@@ -790,6 +806,32 @@ pub fn mcp_bridge_configuration(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_stored_true_turns_the_bridge_on() {
+        assert!(switch_is_on(Some(&json!(true))));
+        assert!(!switch_is_on(None));
+        assert!(!switch_is_on(Some(&json!(false))));
+        assert!(!switch_is_on(Some(&json!("true"))));
+        assert!(!switch_is_on(Some(&json!(1))));
+        assert!(!switch_is_on(Some(&Value::Null)));
+    }
+
+    #[test]
+    fn the_bridge_has_its_own_switch() {
+        // The retired "experimental features" switch must never open the port.
+        assert_eq!(FEATURE_FLAG_FIELD, "mcp_bridge_enabled");
+        assert_ne!(FEATURE_FLAG_FIELD, "experimental_features_enabled");
+    }
+
+    #[test]
+    fn the_listener_binds_127_0_0_1_only() {
+        for port in [DEFAULT_PORT, 1024, 65535] {
+            let addr = listen_addr(port);
+            assert_eq!(addr.ip().to_string(), "127.0.0.1");
+            assert_eq!(addr.port(), port);
+        }
+    }
 
     #[test]
     fn host_must_be_loopback_name_with_the_port() {

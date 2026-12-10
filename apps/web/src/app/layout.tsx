@@ -48,11 +48,12 @@ export const metadata: Metadata = {
   creator: "A Major",
   publisher: "A Major",
   category: "multimedia",
-  alternates: { canonical: "/" },
   formatDetection: { telephone: false, email: false, address: false },
+  // Each public page sets its own canonical address and share card
+  // (lib/page-metadata.ts), so no page inherits the home page's. These
+  // defaults reach only pages without them, such as a 404.
   openGraph: {
     type: "website",
-    url: "/",
     siteName: SITE_NAME,
     title: SEO_TITLE,
     description: SEO_DESCRIPTION,

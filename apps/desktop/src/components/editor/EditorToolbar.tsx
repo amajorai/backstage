@@ -30,12 +30,12 @@ import {
   Zap,
 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import * as sounds from "@/lib/sounds";
 import {
   useEditorStore,
   useEditorStoreApi,
 } from "@/stores/editor-store-context";
-import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { LogoPicker } from "./LogoPicker";
 
 // The polygon entries of the Add Shape menu, in menu order
@@ -109,10 +109,6 @@ export function EditorToolbar({
     undo,
     redo,
   } = useEditorStore();
-
-  const experimentalFeaturesEnabled = useAppSettingsStore(
-    (s) => s.experimentalFeaturesEnabled
-  );
 
   const activeLayer = layers.find((l) => activeLayerIds.includes(l.id));
   const canRemoveBg = activeLayer?.type === "image" && !isProcessing;
@@ -375,7 +371,7 @@ export function EditorToolbar({
         </TooltipTrigger>
         <TooltipContent side="right">
           {canCrop
-            ? "Smart Crop — trim invisible borders (Q)"
+            ? "Smart Crop: trim invisible borders (Q)"
             : "Select an image layer to smart crop (Q)"}
         </TooltipContent>
       </Tooltip>
@@ -448,7 +444,7 @@ export function EditorToolbar({
         </TooltipContent>
       </Tooltip>
 
-      {experimentalFeaturesEnabled && (
+      {RELEASE_FEATURES.carouselGenerator && (
         <>
           <div className="h-2 w-8 shrink-0" />
 

@@ -1,7 +1,6 @@
 import {
   BellIcon,
   DownloadIcon,
-  FlaskConicalIcon,
   HistoryIcon,
   Loader2Icon,
   RefreshCwIcon,
@@ -48,14 +47,6 @@ const SETTING_TOGGLES: SettingToggle[] = [
     keywords: ["auto", "automatic", "updates", "notify"],
     read: (s) => s.autoCheckForUpdates,
     write: (s) => s.setAutoCheckForUpdates,
-  },
-  {
-    value: "toggle-experimental",
-    label: "Experimental Features",
-    icon: <FlaskConicalIcon />,
-    keywords: ["experimental", "beta", "features", "labs", "preview"],
-    read: (s) => s.experimentalFeaturesEnabled,
-    write: (s) => s.setExperimentalFeaturesEnabled,
   },
   {
     value: "toggle-search-history",

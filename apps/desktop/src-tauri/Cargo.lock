@@ -493,7 +493,7 @@ dependencies = [
 
 [[package]]
 name = "backstage"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "aes-gcm",
  "axum",
@@ -504,6 +504,7 @@ dependencies = [
  "flate2",
  "fontdb",
  "futures-util",
+ "glob",
  "image",
  "keyring",
  "once_cell",

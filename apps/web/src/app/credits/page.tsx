@@ -1,17 +1,17 @@
 import type { CSSProperties } from "react";
+import { JsonLd } from "@/components/json-ld";
 import { GITHUB_URL } from "@/components/landing/content";
 import { BillingList, HouseHead } from "@/components/landing/site/house-notes";
 import { SiteFrame } from "@/components/landing/site/site-frame";
+import { pageJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/page-metadata";
+import { sitePage } from "@/lib/site-pages";
 import { APP_LIBRARIES, LEADS, SITE_LIBRARIES, TOOLS, TYPEFACES } from "./cast";
 import "./credits.css";
 
-export const metadata = pageMetadata({
-  title: "Credits",
-  description:
-    "The open models, open-source libraries and typefaces Backstage is built on, with their makers and licenses.",
-  path: "/credits",
-});
+const PAGE = sitePage("/credits");
+
+export const metadata = pageMetadata(PAGE);
 
 const outside = { rel: "noopener", target: "_blank" } as const;
 
@@ -39,6 +39,7 @@ function CurtainCall() {
 export default function CreditsPage() {
   return (
     <SiteFrame cta={{ href: "/download", label: "Download" }}>
+      <JsonLd data={pageJsonLd(PAGE)} />
       <HouseHead
         eyebrow="Curtain call"
         lead={

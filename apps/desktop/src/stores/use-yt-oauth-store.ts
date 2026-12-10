@@ -1,168 +1,231 @@
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { sileo } from "sileo";
 import { create } from "zustand";
 import { logger } from "@/lib/logger";
-import type { OAuthTokens } from "@/lib/youtube-oauth";
 import {
-  getStoredTokens,
-  initiateOAuth,
-  removeOAuthCredentials,
-  revokeOAuth,
-  setOAuthCredentials,
-  storeOAuthTokens,
+  cancelSignIn,
+  channelFromOutcome,
+  forgetOAuthClient,
+  getSignInStatus,
+  SIGN_IN_COMPLETE_EVENT,
+  SignInError,
+  type SignInOutcome,
+  saveOAuthClient,
+  signOut,
+  startSignIn,
 } from "@/lib/youtube-oauth";
+import {
+  describeSignInFailure,
+  type SignInFailure,
+  signInCode,
+} from "@/lib/youtube-sign-in";
+import { useYtMyChannelStore } from "@/stores/use-yt-my-channel-store";
 
-interface OAuthCompletePayload {
-  success: boolean;
-  error?: string;
-  access_token?: string;
-  refresh_token?: string;
-  expires_at?: number; // absolute unix seconds, computed in Rust
-  channel_id?: string;
-  channel_name?: string;
-  channel_thumbnail?: string;
-}
+// The YouTube sign-in as the web view sees it: which channel is signed in,
+// whether an OAuth client is saved, and how the last sign-in command went.
+// Tokens and the client secret are never here (see lib/youtube-oauth.ts).
 
 interface YtOAuthState {
+  /** False until the first status read finished. */
+  isLoaded: boolean;
   isConnected: boolean;
+  /** Waiting for Google's redirect after the consent page opened. */
   isConnecting: boolean;
+  isSigningOut: boolean;
   channelId: string | null;
   channelName: string | null;
   channelThumbnail: string | null;
+  clientSaved: boolean;
+  /** The saved client id (public). The secret never comes back. */
+  clientId: string | null;
+  /** The consent page of the waiting sign-in, to open it again. */
+  authUrl: string | null;
+  /** Why the last sign-in, sign out or client change failed. */
+  failure: SignInFailure | null;
   load: () => Promise<void>;
-  connect: (clientId: string, clientSecret: string) => Promise<void>;
-  cancel: () => void;
-  disconnect: () => Promise<void>;
+  connect: () => Promise<void>;
+  reopenConsentPage: () => Promise<void>;
+  cancel: () => Promise<void>;
+  disconnect: () => Promise<boolean>;
+  saveClient: (clientId: string, clientSecret: string) => Promise<boolean>;
+  forgetClient: () => Promise<boolean>;
+  clearFailure: () => void;
 }
 
-let listenerRegistered = false;
-
-export const useYtOAuthStore = create<YtOAuthState>()((set) => ({
+const SIGNED_OUT = {
   isConnected: false,
-  isConnecting: false,
   channelId: null,
   channelName: null,
   channelThumbnail: null,
+} as const;
 
-  load: async () => {
-    try {
-      const tokens = await getStoredTokens();
-      if (tokens) {
+const failureOf = (error: unknown): SignInFailure =>
+  describeSignInFailure(error instanceof SignInError ? error.code : "internal");
+
+let listening: Promise<unknown> | null = null;
+
+export const useYtOAuthStore = create<YtOAuthState>()((set, get) => {
+  const onOutcome = (outcome: SignInOutcome) => {
+    if (!get().isConnecting) {
+      // Cancelled here already: a late answer changes nothing.
+      return;
+    }
+    const channel = outcome.success ? channelFromOutcome(outcome) : null;
+    if (!channel) {
+      set({
+        isConnecting: false,
+        authUrl: null,
+        // Only a code this build knows is kept, never other text.
+        failure: describeSignInFailure(signInCode(outcome.error)),
+      });
+      return;
+    }
+    useYtMyChannelStore.getState().reset();
+    set({
+      isConnecting: false,
+      authUrl: null,
+      failure: null,
+      isConnected: true,
+      channelId: channel.id,
+      channelName: channel.name,
+      channelThumbnail: channel.thumbnail,
+    });
+  };
+
+  return {
+    isLoaded: false,
+    ...SIGNED_OUT,
+    isConnecting: false,
+    isSigningOut: false,
+    clientSaved: false,
+    clientId: null,
+    authUrl: null,
+    failure: null,
+
+    load: async () => {
+      listening ??= listen<SignInOutcome>(SIGN_IN_COMPLETE_EVENT, (event) =>
+        onOutcome(event.payload)
+      ).catch((error) => {
+        listening = null;
+        logger.error({ err: error }, "[YtOAuthStore] No sign-in listener");
+      });
+      try {
+        const status = await getSignInStatus();
         set({
-          isConnected: true,
-          channelId: tokens.channelId,
-          channelName: tokens.channelName,
-          channelThumbnail: tokens.channelThumbnail,
+          isLoaded: true,
+          clientSaved: status.clientSaved,
+          clientId: status.clientId,
+          ...(status.channel
+            ? {
+                isConnected: true,
+                channelId: status.channel.id,
+                channelName: status.channel.name,
+                channelThumbnail: status.channel.thumbnail,
+              }
+            : SIGNED_OUT),
+        });
+      } catch (error) {
+        logger.error({ err: error }, "[YtOAuthStore] Status read failed");
+        set({ isLoaded: true, failure: failureOf(error) });
+      }
+    },
+
+    connect: async () => {
+      if (get().isConnecting) {
+        return;
+      }
+      set({ isConnecting: true, failure: null, authUrl: null });
+      await listening;
+      let authUrl: string;
+      try {
+        authUrl = await startSignIn();
+      } catch (error) {
+        set({ isConnecting: false, failure: failureOf(error) });
+        return;
+      }
+      set({ authUrl });
+      try {
+        await openUrl(authUrl);
+      } catch (error) {
+        logger.error({ err: error }, "[YtOAuthStore] Browser did not open");
+        await cancelSignIn().catch(() => undefined);
+        set({
+          isConnecting: false,
+          authUrl: null,
+          failure: describeSignInFailure("browser_failed"),
         });
       }
-    } catch (error) {
-      logger.error(
-        { err: error },
-        "[YtOAuthStore] Failed to load stored tokens"
-      );
-    }
+    },
 
-    if (listenerRegistered) return;
-    listenerRegistered = true;
+    reopenConsentPage: async () => {
+      const { authUrl } = get();
+      if (!authUrl) {
+        return;
+      }
+      try {
+        await openUrl(authUrl);
+      } catch {
+        set({ failure: describeSignInFailure("browser_failed") });
+      }
+    },
 
-    try {
-      await listen<OAuthCompletePayload>("yt_oauth_complete", async (event) => {
-        const payload = event.payload;
-        if (!payload.success) {
-          set({ isConnecting: false });
-          sileo.error({
-            title: "OAuth failed",
-            description: payload.error ?? "Unknown error",
-          });
-          return;
+    cancel: async () => {
+      set({ isConnecting: false, authUrl: null });
+      try {
+        if (await cancelSignIn()) {
+          // Rust stored the sign-in before the cancel landed, and its
+          // success event is dropped above: a new channel is signed in.
+          useYtMyChannelStore.getState().reset();
         }
+      } catch (error) {
+        logger.error({ err: error }, "[YtOAuthStore] Cancel failed");
+      }
+      // Read the sign-in back either way, so the screen shows what Rust
+      // holds.
+      await get().load();
+    },
 
-        try {
-          const tokens: OAuthTokens = {
-            accessToken: payload.access_token ?? "",
-            refreshToken: payload.refresh_token ?? "",
-            expiresAt:
-              payload.expires_at ?? Math.floor(Date.now() / 1000) + 3600,
-            channelId: payload.channel_id ?? "",
-            channelName: payload.channel_name ?? "",
-            channelThumbnail: payload.channel_thumbnail ?? "",
-          };
-          await storeOAuthTokens(tokens);
-          set({
-            isConnected: true,
-            isConnecting: false,
-            channelId: tokens.channelId,
-            channelName: tokens.channelName,
-            channelThumbnail: tokens.channelThumbnail,
-          });
-        } catch (error) {
-          logger.error(
-            { err: error },
-            "[YtOAuthStore] Failed to store tokens after OAuth complete"
-          );
-          set({ isConnecting: false });
-          sileo.error({
-            title: "OAuth failed",
-            description: "Failed to save authentication tokens",
-          });
-        }
-      });
-    } catch (error) {
-      logger.error(
-        { err: error },
-        "[YtOAuthStore] Failed to register OAuth complete listener"
-      );
-    }
-  },
+    disconnect: async () => {
+      set({ isSigningOut: true, failure: null });
+      try {
+        await signOut();
+      } catch (error) {
+        // The sign-in stays: Google still has the grant, so it can be
+        // revoked on a later try.
+        set({ isSigningOut: false, failure: failureOf(error) });
+        return false;
+      }
+      useYtMyChannelStore.getState().reset();
+      set({ ...SIGNED_OUT, isSigningOut: false });
+      return true;
+    },
 
-  cancel: () => {
-    set({ isConnecting: false });
-  },
+    saveClient: async (clientId, clientSecret) => {
+      set({ failure: null });
+      try {
+        await saveOAuthClient(clientId, clientSecret);
+      } catch (error) {
+        set({ failure: failureOf(error) });
+        return false;
+      }
+      set({ clientSaved: true, clientId: clientId.trim() });
+      return true;
+    },
 
-  connect: async (clientId, clientSecret) => {
-    set({ isConnecting: true });
-    try {
-      await setOAuthCredentials(clientId, clientSecret);
-      const authUrl = await initiateOAuth(clientId, clientSecret);
-      await openUrl(authUrl);
-    } catch (error) {
-      logger.error(
-        { err: error },
-        "[YtOAuthStore] Failed to initiate OAuth connect"
-      );
-      set({ isConnecting: false });
-      sileo.error({
-        title: "Connection failed",
-        description:
-          error instanceof Error ? error.message : "Failed to start OAuth flow",
-      });
-    }
-  },
+    forgetClient: async () => {
+      set({ failure: null });
+      try {
+        await forgetOAuthClient();
+      } catch (error) {
+        set({ failure: failureOf(error) });
+        return false;
+      }
+      set({ clientSaved: false, clientId: null });
+      return true;
+    },
 
-  disconnect: async () => {
-    try {
-      await revokeOAuth();
-      await removeOAuthCredentials();
-      set({
-        isConnected: false,
-        isConnecting: false,
-        channelId: null,
-        channelName: null,
-        channelThumbnail: null,
-      });
-    } catch (error) {
-      logger.error(
-        { err: error },
-        "[YtOAuthStore] Failed to revoke OAuth token"
-      );
-      sileo.error({
-        title: "Disconnect failed",
-        description:
-          "YouTube access could not be revoked. Your credentials were retained so you can retry.",
-      });
-    }
-  },
-}));
+    clearFailure: () => set({ failure: null }),
+  };
+});
 
 useYtOAuthStore.getState().load();

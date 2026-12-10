@@ -8,6 +8,7 @@ import { ColorField } from "@/studio/components/ColorField";
 import { InspectorSection } from "@/studio/components/InspectorSection";
 import { SegmentedField } from "@/studio/components/SegmentedField";
 import { SliderField } from "@/studio/components/SliderField";
+import { copyBackgroundImage } from "@/studio/lib/background-image";
 import {
   useVideoEditor,
   useVideoEditorStore,
@@ -63,10 +64,15 @@ export const BackgroundSection = () => {
 
   const chooseImage = async () => {
     try {
-      const path = await pickImage();
-      if (!path) {
+      const picked = await pickImage();
+      if (!picked) {
         return;
       }
+      // Into the project folder: the asset protocol serves only app folders.
+      const path = await copyBackgroundImage(
+        store.getState().projectDir,
+        picked
+      );
       const blur = background.type === "image" ? background.blur : 0;
       setBackground({ type: "image", path, blur }, "Background image");
     } catch {

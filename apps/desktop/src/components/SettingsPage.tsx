@@ -1,4 +1,3 @@
-import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
   Dialog,
@@ -56,8 +55,10 @@ import { AiProvidersSettings } from "@/components/settings/ai-providers-settings
 import { CaptureSettings } from "@/components/settings/capture-settings";
 import { LocalAiSettings } from "@/components/settings/local-ai-settings";
 import { McpBridgeSettings } from "@/components/settings/mcp-bridge-settings";
+import { SemanticSearchSettings } from "@/components/settings/semantic-search-settings";
 import { SettingRow } from "@/components/settings/setting-row";
 import { UpdateSettings } from "@/components/settings/update-settings";
+import { YoutubeAccountSettings } from "@/components/settings/youtube-account-settings";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   getSeasonDisplayEmoji,
@@ -81,27 +82,14 @@ import {
   DATA_SCHEMA_VERSIONS,
 } from "@/lib/data-versions";
 import { closeDb, getDb, getSqliteSchemaVersion } from "@/lib/db";
-import {
-  ensureEmbeddingModelsReady,
-  getActiveEmbeddingModelVersion,
-  getEmbeddingProviderStatus,
-} from "@/lib/embedding-provider";
 import { getHfToken, removeHfToken, setHfToken } from "@/lib/hf-store";
 import { POLAR_CONFIG } from "@/lib/polar-config";
-import {
-  clearEmbeddingsOtherModel,
-  deleteEmbeddingsBatch,
-  getEmbeddedProjectIds,
-  getEmbeddingStats,
-  getFailureReasons,
-  resetFailedEmbeddings,
-} from "@/lib/semantic-search";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import type { SettingsTabId } from "@/lib/settings-tabs";
 import { isComposing } from "@/lib/shortcut-match";
 import { sampleList } from "@/lib/skeleton-samples";
 import * as sounds from "@/lib/sounds";
 import { useRunningJob } from "@/lib/updates/running-jobs";
-import { getOAuthCredentials } from "@/lib/youtube-oauth";
 import {
   getYoutubeApiKey,
   removeYoutubeApiKey,
@@ -115,9 +103,7 @@ import {
   type BgRemovalQuality,
   useAppSettingsStore,
 } from "@/stores/use-app-settings-store";
-import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useLicenseStore } from "@/stores/use-license-store";
-import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
 
 interface SettingsSectionProps {
   tab: SettingsTabId;
@@ -146,9 +132,11 @@ export function SettingsSection({ tab, onBusyChange }: SettingsSectionProps) {
     case "local-ai":
       return <LocalAiSettings />;
     case "mcp-bridge":
-      return <McpBridgeSettings />;
+      return RELEASE_FEATURES.mcpBridge ? <McpBridgeSettings /> : null;
     case "agent-policy":
-      return <AgentPolicySettings />;
+      return RELEASE_FEATURES.assistant || RELEASE_FEATURES.mcpBridge ? (
+        <AgentPolicySettings />
+      ) : null;
     case "storage":
       return <StorageSettings onTransferChange={onBusyChange} />;
     case "privacy":
@@ -165,30 +153,6 @@ function ExploreSettings() {
   const [hasYoutubeKey, setHasYoutubeKey] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const {
-    isConnected,
-    isConnecting,
-    channelName,
-    channelThumbnail,
-    connect,
-    cancel,
-    disconnect,
-    load,
-  } = useYtOAuthStore();
-
-  const [oauthClientId, setOauthClientId] = useState("");
-  const [oauthClientSecret, setOauthClientSecret] = useState("");
-  const [showCancelAuth, setShowCancelAuth] = useState(false);
-
-  useEffect(() => {
-    if (!isConnecting) {
-      setShowCancelAuth(false);
-      return;
-    }
-    const timer = setTimeout(() => setShowCancelAuth(true), 3000);
-    return () => clearTimeout(timer);
-  }, [isConnecting]);
-
   useEffect(() => {
     getYoutubeApiKey()
       .then((key) => {
@@ -196,14 +160,7 @@ function ExploreSettings() {
         setYoutubeKey("");
       })
       .finally(() => setIsLoading(false));
-    getOAuthCredentials().then((creds) => {
-      if (creds) {
-        setOauthClientId(creds.clientId);
-        setOauthClientSecret(creds.clientSecret);
-      }
-    });
-    load();
-  }, [load]);
+  }, []);
 
   const handleSave = useCallback(async () => {
     if (!youtubeKey.trim()) {
@@ -232,113 +189,7 @@ function ExploreSettings() {
 
   const content = (
     <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="mb-3 flex items-center justify-between pr-2 pl-2">
-          <p className="font-medium text-muted-foreground text-xs">
-            YouTube Account
-          </p>
-          <Badge
-            className="font-normal text-muted-foreground"
-            variant="outline"
-          >
-            Experimental
-          </Badge>
-        </div>
-        <div>
-          <SettingRow
-            description={
-              isConnected
-                ? "Channel connected."
-                : "Required to upload thumbnails and view your channel analytics."
-            }
-            icon={<BrandLogo name="google" />}
-            title="Google OAuth"
-          >
-            {isConnecting ? (
-              <div className="flex flex-col items-end gap-1">
-                <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                  <Loader2 className="size-4 animate-spin" />
-                  Waiting for Google authorization…
-                </div>
-                <button
-                  className={`text-muted-foreground/50 text-xs transition-opacity duration-700 hover:text-muted-foreground ${showCancelAuth ? "opacity-100" : "opacity-0"}`}
-                  onClick={() => {
-                    sounds.click();
-                    cancel();
-                  }}
-                  type="button"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : isConnected ? (
-              <div className="flex items-center gap-3">
-                {channelThumbnail && (
-                  <img
-                    alt={channelName ?? "Channel"}
-                    className="size-7 rounded-full"
-                    src={channelThumbnail}
-                  />
-                )}
-                {channelName && <span className="text-sm">{channelName}</span>}
-                <Button
-                  onClick={() => {
-                    sounds.click();
-                    disconnect();
-                  }}
-                  size="sm"
-                  variant="destructive"
-                >
-                  Disconnect
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Input
-                  className="w-48"
-                  onChange={(e) => setOauthClientId(e.target.value)}
-                  placeholder="OAuth Client ID"
-                  type="password"
-                  value={oauthClientId}
-                />
-                <Input
-                  className="w-48"
-                  onChange={(e) => setOauthClientSecret(e.target.value)}
-                  placeholder="OAuth Client Secret"
-                  type="password"
-                  value={oauthClientSecret}
-                />
-                <Button
-                  disabled={
-                    !(oauthClientId.trim() && oauthClientSecret.trim()) ||
-                    isConnecting
-                  }
-                  onClick={() => {
-                    sounds.click();
-                    connect(oauthClientId.trim(), oauthClientSecret.trim());
-                  }}
-                  size="sm"
-                >
-                  Connect
-                </Button>
-              </div>
-            )}
-          </SettingRow>
-          {!(isConnected || isConnecting) && (
-            <button
-              className="mt-1.5 inline-flex items-center gap-1 pl-4 text-muted-foreground text-xs hover:text-foreground hover:underline"
-              onClick={() => {
-                sounds.click();
-                openUrl("https://console.cloud.google.com/apis/credentials");
-              }}
-              type="button"
-            >
-              <ExternalLink className="size-3" />
-              Create Desktop app credentials in Google Cloud Console
-            </button>
-          )}
-        </div>
-      </div>
+      <YoutubeAccountSettings />
       <div className="space-y-4">
         <p className="mb-3 pl-2 font-medium text-muted-foreground text-xs">
           API Keys
@@ -449,32 +300,6 @@ function OnboardingSettings() {
   );
 }
 
-function ExperimentalSettings() {
-  const { experimentalFeaturesEnabled, setExperimentalFeaturesEnabled } =
-    useAppSettingsStore();
-  return (
-    <div className="space-y-4">
-      <p className="mb-3 pl-2 font-medium text-muted-foreground text-xs">
-        Experimental
-      </p>
-      <div className="space-y-2">
-        <SettingRow
-          description="Enable early-access features that are still in development. Changes take effect immediately."
-          title="Experimental features"
-        >
-          <Switch
-            checked={experimentalFeaturesEnabled}
-            onCheckedChange={(v) => {
-              v ? sounds.switchOn() : sounds.switchOff();
-              setExperimentalFeaturesEnabled(v);
-            }}
-          />
-        </SettingRow>
-      </div>
-    </div>
-  );
-}
-
 function SoundsSettings() {
   const { soundsEnabled, setSoundsEnabled } = useAppSettingsStore();
   return (
@@ -505,293 +330,6 @@ function GeneralSettings() {
       <SoundsSettings />
       <OnboardingSettings />
       <BillingSettings />
-      <ExperimentalSettings />
-    </div>
-  );
-}
-
-const EMBEDDING_IDLE_OPTIONS = [
-  { value: "60", label: "After 1 minute" },
-  { value: "300", label: "After 5 minutes" },
-  { value: "900", label: "After 15 minutes" },
-  { value: "0", label: "Never (fastest)" },
-] as const;
-
-function EmbeddingSettings() {
-  const {
-    semanticSearchEnabled,
-    setSemanticSearchEnabled,
-    embeddingIdleTimeoutSecs,
-    setEmbeddingIdleTimeoutSecs,
-  } = useAppSettingsStore();
-  const [modelInstalled, setModelInstalled] = useState<boolean | null>(null);
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadPct, setDownloadPct] = useState<number | null>(null);
-  const [isBackfilling, setIsBackfilling] = useState(false);
-  const [backfillProgress, setBackfillProgress] = useState<{
-    current: number;
-    total: number;
-    failed: number;
-  } | null>(null);
-  const [showClearPrompt, setShowClearPrompt] = useState(false);
-  const [isClearing, setIsClearing] = useState(false);
-  const [embeddedCount, setEmbeddedCount] = useState<number | null>(null);
-  const [failedCount, setFailedCount] = useState<number | null>(null);
-  const [failureReasons, setFailureReasons] = useState<
-    { reason: string; count: number }[] | null
-  >(null);
-
-  const loadStats = useCallback(async () => {
-    const stats = await getEmbeddingStats();
-    setEmbeddedCount(stats.embedded);
-    setFailedCount(stats.failed);
-    if (stats.failed > 0) {
-      const reasons = await getFailureReasons();
-      setFailureReasons(reasons);
-    } else {
-      setFailureReasons(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    getEmbeddingProviderStatus()
-      .then((s) => setModelInstalled(s.ready))
-      .catch(() => setModelInstalled(false));
-  }, []);
-
-  useEffect(() => {
-    const p = listen<{ downloaded: number; total: number }>(
-      "embedding-download-progress",
-      (e) => {
-        if (e.payload.total > 0) {
-          setDownloadPct(
-            Math.round((e.payload.downloaded / e.payload.total) * 100)
-          );
-        }
-      }
-    );
-    return () => {
-      p.then((un) => un());
-    };
-  }, []);
-
-  useEffect(() => {
-    if (semanticSearchEnabled) {
-      loadStats().catch(() => {});
-    }
-  }, [semanticSearchEnabled, loadStats]);
-
-  const runBackfill = useCallback(async () => {
-    setIsBackfilling(true);
-    setBackfillProgress({ current: 0, total: 0, failed: 0 });
-    try {
-      const { useEmbeddingStore } = await import(
-        "@/stores/use-embedding-store"
-      );
-      const allIds = useGalleryStore.getState().thumbnails.map((t) => t.id);
-      await useEmbeddingStore
-        .getState()
-        .checkAndEmbedMissing(allIds, (p) => setBackfillProgress(p));
-      await loadStats();
-    } finally {
-      setIsBackfilling(false);
-      setBackfillProgress(null);
-    }
-  }, [loadStats]);
-
-  const handleToggle = useCallback(
-    async (enabled: boolean) => {
-      if (!enabled) {
-        await setSemanticSearchEnabled(false);
-        setShowClearPrompt(true);
-        return;
-      }
-
-      // Download the on-device model the first time it's enabled.
-      if (!modelInstalled) {
-        setIsDownloading(true);
-        try {
-          await ensureEmbeddingModelsReady();
-          setModelInstalled(true);
-        } catch {
-          sileo.error({ title: "Couldn't set up on-device search" });
-          setIsDownloading(false);
-          setDownloadPct(null);
-          return;
-        }
-        setIsDownloading(false);
-        setDownloadPct(null);
-      }
-
-      // Purge any vectors from a previous embedding model before indexing.
-      const modelVersion = await getActiveEmbeddingModelVersion();
-      await clearEmbeddingsOtherModel(modelVersion).catch(() => {});
-      await setSemanticSearchEnabled(true);
-      setShowClearPrompt(false);
-      await runBackfill();
-    },
-    [modelInstalled, setSemanticSearchEnabled, runBackfill]
-  );
-
-  const handleRetry = useCallback(async () => {
-    await resetFailedEmbeddings();
-    setFailedCount(0);
-    setFailureReasons(null);
-    await runBackfill();
-  }, [runBackfill]);
-
-  const handleClear = useCallback(async () => {
-    setIsClearing(true);
-    try {
-      const ids = await getEmbeddedProjectIds();
-      await deleteEmbeddingsBatch(ids);
-      setEmbeddedCount(0);
-      setFailedCount(0);
-      setFailureReasons(null);
-      setShowClearPrompt(false);
-      sileo.success({ title: "Embeddings cleared" });
-    } catch {
-      sileo.error({ title: "Failed to clear embeddings" });
-    } finally {
-      setIsClearing(false);
-    }
-  }, []);
-
-  const description =
-    semanticSearchEnabled && embeddedCount !== null
-      ? `${embeddedCount} project${embeddedCount !== 1 ? "s" : ""} indexed · runs on your device`
-      : modelInstalled
-        ? "Search your projects by what they look like, fully on your device"
-        : "Enabling downloads a one-time ~880 MB model, then works offline";
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between pr-2 pl-2">
-        <p className="font-medium text-muted-foreground text-xs">
-          Semantic Search
-        </p>
-        <Badge className="font-normal text-muted-foreground" variant="outline">
-          Experimental
-        </Badge>
-      </div>
-      <div className="space-y-2">
-        <SettingRow description={description} title="Image Embeddings">
-          {isDownloading ? (
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          ) : (
-            <Switch
-              checked={semanticSearchEnabled}
-              disabled={modelInstalled === null}
-              onCheckedChange={handleToggle}
-            />
-          )}
-        </SettingRow>
-        {isDownloading && (
-          <div className="flex items-center gap-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
-            <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-            <p className="text-muted-foreground text-xs">
-              {downloadPct !== null
-                ? `Downloading on-device search model… ${downloadPct}% (~880 MB, one time)`
-                : "Setting up on-device search (~880 MB, one time). This can take a few minutes…"}
-            </p>
-          </div>
-        )}
-        {semanticSearchEnabled && !isDownloading && (
-          <SettingRow
-            description="Frees memory when search sits unused. First search after reloads briefly."
-            title="Unload model when idle"
-          >
-            <Select
-              onValueChange={(v) => v && setEmbeddingIdleTimeoutSecs(Number(v))}
-              value={String(embeddingIdleTimeoutSecs)}
-            >
-              <SelectTrigger className="w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EMBEDDING_IDLE_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </SettingRow>
-        )}
-        {isBackfilling && (
-          <div className="flex items-center gap-2 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
-            <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-            <p className="text-muted-foreground text-xs">
-              {backfillProgress && backfillProgress.total > 0
-                ? `Indexing ${backfillProgress.current} / ${backfillProgress.total}…${backfillProgress.failed > 0 ? ` (${backfillProgress.failed} failed)` : ""}`
-                : "Indexing projects…"}
-            </p>
-          </div>
-        )}
-        {!isBackfilling &&
-          semanticSearchEnabled &&
-          failedCount !== null &&
-          failedCount > 0 && (
-            <div className="space-y-2 rounded-lg bg-destructive/10 px-4 py-3">
-              <p className="font-medium text-destructive text-xs">
-                {failedCount} project{failedCount !== 1 ? "s" : ""} failed to
-                index
-              </p>
-              {failureReasons && failureReasons.length > 0 && (
-                <p className="break-all text-muted-foreground text-xs">
-                  {failureReasons[0].reason}
-                </p>
-              )}
-              <Button
-                onClick={() => {
-                  sounds.click();
-                  handleRetry();
-                }}
-                size="sm"
-                variant="outline"
-              >
-                Retry failed
-              </Button>
-            </div>
-          )}
-        {showClearPrompt && (
-          <div className="space-y-3 rounded-xl bg-[var(--bs-glass-solid)] px-4 py-3">
-            <p className="font-medium text-sm">Clear embeddings?</p>
-            <p className="text-muted-foreground text-xs leading-snug">
-              Stored embeddings are kept on disk. Keep them so they're ready if
-              you re-enable later, or clear them to free up space.
-            </p>
-            <div className="flex gap-2">
-              <Button
-                onClick={() => {
-                  sounds.click();
-                  setShowClearPrompt(false);
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                Keep
-              </Button>
-              <Button
-                disabled={isClearing}
-                onClick={() => {
-                  sounds.delete_();
-                  handleClear();
-                }}
-                size="sm"
-                variant="destructive"
-              >
-                {isClearing ? (
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="mr-1.5 size-3.5" />
-                )}
-                Clear
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 }
@@ -848,18 +386,15 @@ function AiSettingsSample() {
 }
 
 function AiSettings() {
-  const experimentalFeaturesEnabled = useAppSettingsStore(
-    (s) => s.experimentalFeaturesEnabled
-  );
   // Gemini pre-processing for background removal runs on the Gemini key.
   const hasGeminiKey = useAiSettingsStore((s) => s.keyed.google === true);
 
   return (
     <div className="space-y-6">
       <AiProvidersSettings />
-      {experimentalFeaturesEnabled && <EmbeddingSettings />}
+      {RELEASE_FEATURES.semanticSearch && <SemanticSearchSettings />}
       <ProcessingSettings hasGeminiKey={hasGeminiKey} />
-      {experimentalFeaturesEnabled && <AgentSettings />}
+      {RELEASE_FEATURES.assistant && <AgentSettings />}
     </div>
   );
 }
@@ -1507,7 +1042,7 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
                 <p className="font-medium text-sm">Gemini Pre-processing</p>
                 <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
                   {hasGeminiKey
-                    ? "Replace the background with a solid color first — gives the remover cleaner subject edges, or use it on its own for a flat backdrop"
+                    ? "Replace the background with a solid color first. It gives the remover cleaner subject edges, or use it on its own for a flat backdrop"
                     : "Requires a Gemini API key"}
                 </p>
               </div>
@@ -1947,7 +1482,7 @@ function StorageSettings({
           setImporting(false);
           setImportProgress(0);
           sileo.error({
-            title: "Restart failed — please relaunch manually",
+            title: "Restart failed. Please relaunch manually",
             description: String(err),
             duration: null,
           });
@@ -2525,12 +2060,9 @@ function AgentSettings() {
 
   return (
     <div className="space-y-4">
-      <div className="mb-3 flex items-center justify-between pr-2 pl-2">
-        <p className="font-medium text-muted-foreground text-xs">Agents</p>
-        <Badge className="font-normal text-muted-foreground" variant="outline">
-          Experimental
-        </Badge>
-      </div>
+      <p className="mb-3 pl-2 font-medium text-muted-foreground text-xs">
+        Agents
+      </p>
 
       <Dialog
         onOpenChange={(open) => {

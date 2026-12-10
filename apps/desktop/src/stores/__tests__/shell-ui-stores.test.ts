@@ -108,6 +108,11 @@ describe("gallery UI store", () => {
       ["searchMode", "setSearchMode", "semantic"],
       ["semanticResultIds", "setSemanticResultIds", ["b"]],
       ["isSemanticSearching", "setIsSemanticSearching", true],
+      [
+        "semanticError",
+        "setSemanticError",
+        { message: "No connection", offline: true },
+      ],
     ];
     for (const [field, setter, value] of setters) {
       useGalleryUIStore.setState(blank.galleryUi, true);
@@ -117,5 +122,12 @@ describe("gallery UI store", () => {
       );
       expect({ ...ui() }).toEqual({ ...before, [field]: value });
     }
+  });
+
+  test("try again counts up so the same query is searched once more", () => {
+    expect(ui().semanticRetries).toBe(0);
+    ui().retrySemanticSearch();
+    ui().retrySemanticSearch();
+    expect(ui().semanticRetries).toBe(2);
   });
 });

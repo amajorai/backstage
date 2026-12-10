@@ -1,14 +1,26 @@
-import { BarChart2, Tv2, Upload, Wand2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
+import { Button } from "@repo/ui/button";
+import { BarChart2, Upload, Wand2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChannelOverviewHeader } from "@/components/explore/channel-overview-header";
+import {
+  ChannelSignedOut,
+  ChannelSigningIn,
+} from "@/components/explore/my-channel-states";
 import {
   type CardVideo,
   OverlayButton,
   VideoCardFrame,
 } from "@/components/explore/VideoCardFrame";
+import { YoutubeProblemNotice } from "@/components/explore/youtube-problem-notice";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { SAMPLE_MY_CHANNEL_VIDEOS } from "@/lib/skeleton-samples";
+import { click } from "@/lib/sounds";
+import { SAMPLE_CHANNEL_OVERVIEW } from "@/lib/youtube-channel-samples";
+import type {
+  MyChannelOverview,
+  MyChannelVideo,
+} from "@/lib/youtube-my-channel-api";
 import { useYtMyChannelStore } from "@/stores/use-yt-my-channel-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
 import { ThumbnailUploadModal } from "./ThumbnailUploadModal";
@@ -16,18 +28,28 @@ import { ThumbnailUploadModal } from "./ThumbnailUploadModal";
 interface MyChannelTabProps {
   onRemix: (thumbnailUrl: string, title: string) => void;
   onSelectVideo: (videoId: string) => void;
-  onSettings?: () => void;
+  onSettings: () => void;
 }
+
+/** As many columns of video cards as fit: one on a narrow window, more when wide. */
+const VIDEO_GRID = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4";
+
+const SAMPLE_VIEW = {
+  channel: SAMPLE_CHANNEL_OVERVIEW,
+  videos: SAMPLE_MY_CHANNEL_VIDEOS,
+};
 
 export function MyChannelTab({
   onRemix,
   onSelectVideo,
   onSettings,
 }: MyChannelTabProps) {
+  const isLoaded = useYtOAuthStore((s) => s.isLoaded);
   const isConnected = useYtOAuthStore((s) => s.isConnected);
   const isConnecting = useYtOAuthStore((s) => s.isConnecting);
-  const channelName = useYtOAuthStore((s) => s.channelName);
+  const channelId = useYtOAuthStore((s) => s.channelId);
 
+  const channel = useYtMyChannelStore((s) => s.channel);
   const videos = useYtMyChannelStore((s) => s.videos);
   const isLoading = useYtMyChannelStore((s) => s.isLoading);
   const isLoadingMore = useYtMyChannelStore((s) => s.isLoadingMore);
@@ -35,188 +57,140 @@ export function MyChannelTab({
   const loadMore = useYtMyChannelStore((s) => s.loadMore);
   const nextPageToken = useYtMyChannelStore((s) => s.nextPageToken);
   const error = useYtMyChannelStore((s) => s.error);
+  const moreError = useYtMyChannelStore((s) => s.moreError);
 
-  const [uploadTargetVideoId, setUploadTargetVideoId] = useState<string | null>(
-    null
-  );
-  const [uploadTargetTitle, setUploadTargetTitle] = useState<string>("");
+  const [uploadTarget, setUploadTarget] = useState<MyChannelVideo | null>(null);
 
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const isConnectedRef = useRef(isConnected);
-
+  // Load whenever a signed-in channel has nothing on screen: the first visit,
+  // and again after a new sign-in empties the store (even into the same
+  // channel). A failure stays on screen until the user retries.
+  const needsLoad =
+    isConnected && Boolean(channelId) && !channel && !isLoading && !error;
   useEffect(() => {
-    isConnectedRef.current = isConnected;
-  }, [isConnected]);
-
-  useEffect(() => {
-    if (isConnected) {
+    if (needsLoad) {
       loadVideos();
     }
-  }, [isConnected, loadVideos]);
+  }, [needsLoad, loadVideos]);
 
-  useEffect(() => {
-    if (!sentinelRef.current) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry?.isIntersecting && nextPageToken) {
-          loadMore();
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    observer.observe(sentinelRef.current);
-    return () => observer.disconnect();
-  }, [loadMore, nextPageToken]);
-
-  const handleUploadClick = useCallback(
-    (videoId: string, videoTitle: string) => {
-      setUploadTargetVideoId(videoId);
-      setUploadTargetTitle(videoTitle);
-    },
-    []
-  );
-
-  const handleCloseUpload = useCallback(() => {
-    setUploadTargetVideoId(null);
-    setUploadTargetTitle("");
-  }, []);
-
-  if (!(isConnected || isConnecting)) {
+  if (isConnecting) {
+    return <ChannelSigningIn />;
+  }
+  if (isLoaded && !isConnected) {
+    return <ChannelSignedOut onSettings={onSettings} />;
+  }
+  if (error && !isLoading) {
     return (
-      <div className="flex h-full flex-col items-center justify-center p-8">
-        <div className="flex max-w-sm flex-col items-center gap-4 rounded-xl border border-border bg-muted/30 p-8 text-center">
-          <div className="text-muted-foreground opacity-40">
-            <Tv2 className="size-12" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <p className="font-medium text-base">
-              Connect Your YouTube Channel
-            </p>
-            <p className="text-muted-foreground text-sm">
-              Link your account to view your videos, upload thumbnails, and
-              analyze performance.
-            </p>
-          </div>
-          <button
-            className="rounded-md bg-primary px-4 py-2 text-primary-foreground text-sm transition-colors hover:bg-primary/90"
-            onClick={() => {
-              if (onSettings) {
-                onSettings();
-              } else {
-                sileo.info({
-                  title:
-                    "Open Settings → Discovery tab to connect your channel",
-                });
-              }
-            }}
-            type="button"
-          >
-            Go to Settings
-          </button>
-        </div>
-      </div>
+      <YoutubeProblemNotice
+        error={error}
+        onRetry={loadVideos}
+        onSettings={onSettings}
+      />
     );
   }
 
-  if (!isLoading && error) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-4">
-        <div className="text-muted-foreground opacity-40">
-          <X className="size-10" />
-        </div>
-        <div className="text-center">
-          <p className="font-medium">Failed to load videos</p>
-          <p className="mt-1 max-w-sm text-muted-foreground text-sm">{error}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isLoading && videos.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-        <p className="font-medium text-muted-foreground">
-          No videos found on your channel.
-        </p>
-        {channelName && (
-          <p className="text-muted-foreground text-sm">{channelName}</p>
-        )}
-      </div>
-    );
-  }
+  const view: { channel: MyChannelOverview; videos: MyChannelVideo[] } | null =
+    channel && !isLoading ? { channel, videos } : null;
 
   return (
     <>
-      <ScrollFadeEffect className="bs-under-header h-full p-4 pt-2">
-        <Skeleton
-          data={isLoading ? null : videos}
-          label="Loading your videos"
-          sample={SAMPLE_MY_CHANNEL_VIDEOS}
-        >
-          {(items) => (
+      <ScrollFadeEffect className="bs-under-header h-full overflow-x-hidden p-4 pt-2">
+        <Skeleton data={view} label="Loading your channel" sample={SAMPLE_VIEW}>
+          {(loaded) => (
             <>
-              {channelName && (
-                <p className="mb-3 text-muted-foreground text-sm">
-                  {channelName} · {items.length} video
-                  {items.length !== 1 && "s"}
+              <ChannelOverviewHeader channel={loaded.channel} />
+              {loaded.videos.length === 0 ? (
+                <p className="py-12 text-center text-muted-foreground text-sm">
+                  No videos on your channel yet. Upload one on YouTube and
+                  refresh.
                 </p>
+              ) : (
+                <div className={VIDEO_GRID}>
+                  {loaded.videos.map((video) => (
+                    <MyChannelVideoCard
+                      key={video.id}
+                      onAnalytics={() => onSelectVideo(video.id)}
+                      onRemix={() => onRemix(video.thumbnailUrl, video.title)}
+                      onUpload={() => setUploadTarget(video)}
+                      video={video}
+                    />
+                  ))}
+                </div>
               )}
-              <div className="grid grid-cols-3 gap-4">
-                {items.map((video) => (
-                  <MyChannelVideoCard
-                    key={video.id}
-                    onAnalytics={() => onSelectVideo(video.id)}
-                    onRemix={() => onRemix(video.thumbnailUrl, video.title)}
-                    onUpload={() => handleUploadClick(video.id, video.title)}
-                    video={video}
-                  />
-                ))}
-              </div>
             </>
           )}
         </Skeleton>
 
-        {!isLoading && isLoadingMore && (
+        {view && isLoadingMore && (
           <Skeleton className="mt-4" label="Loading more videos" loading>
-            <div className="grid grid-cols-3 gap-4">
+            <div className={VIDEO_GRID}>
               {SAMPLE_MY_CHANNEL_VIDEOS.slice(0, 3).map((video) => (
-                <MyChannelVideoCard
-                  key={video.id}
-                  onAnalytics={() => undefined}
-                  onRemix={() => undefined}
-                  onUpload={() => undefined}
-                  video={video}
-                />
+                <MyChannelVideoCard key={video.id} video={video} />
               ))}
             </div>
           </Skeleton>
         )}
 
-        {!isLoading && nextPageToken && !isLoadingMore && (
-          <div className="h-4" ref={sentinelRef} />
+        {view && moreError && !isLoadingMore && (
+          <div className="mt-4 flex justify-center">
+            <Button
+              onClick={() => {
+                click();
+                loadMore();
+              }}
+              size="sm"
+              variant="outline"
+            >
+              Could not load more videos. Try again
+            </Button>
+          </div>
+        )}
+
+        {view && nextPageToken && !isLoadingMore && !moreError && (
+          <LoadMoreSentinel onVisible={loadMore} />
         )}
       </ScrollFadeEffect>
 
-      {uploadTargetVideoId && (
+      {uploadTarget && (
         <ThumbnailUploadModal
-          onClose={handleCloseUpload}
-          open={!!uploadTargetVideoId}
-          videoId={uploadTargetVideoId}
-          videoTitle={uploadTargetTitle}
+          onClose={() => setUploadTarget(null)}
+          onSettings={onSettings}
+          open
+          videoId={uploadTarget.id}
+          videoTitle={uploadTarget.title}
         />
       )}
     </>
   );
 }
 
+/** Loads the next page when scrolled into view; mounted only when one exists. */
+function LoadMoreSentinel({ onVisible }: { onVisible: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const sentinel = ref.current;
+    if (!sentinel) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          onVisible();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [onVisible]);
+  return <div className="h-4" ref={ref} />;
+}
+
 interface MyChannelVideoCardProps {
   video: CardVideo & { id: string };
-  onUpload: () => void;
-  onRemix: () => void;
-  onAnalytics: () => void;
+  /** Without handlers (a loading sample) the card has no buttons. */
+  onUpload?: () => void;
+  onRemix?: () => void;
+  onAnalytics?: () => void;
 }
 
 function MyChannelVideoCard({
@@ -228,10 +202,13 @@ function MyChannelVideoCard({
   return (
     <VideoCardFrame
       overlay={(hovered) =>
-        hovered && (
+        hovered &&
+        onUpload &&
+        onAnalytics &&
+        onRemix && (
           <>
             <div className="flex items-center gap-1">
-              <OverlayButton onClick={onUpload} title="Upload Thumbnail">
+              <OverlayButton onClick={onUpload} title="Upload thumbnail">
                 <Upload className="size-3.5" />
               </OverlayButton>
               <OverlayButton onClick={onAnalytics} title="Analytics">

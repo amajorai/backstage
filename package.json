@@ -22,7 +22,6 @@
     "prepare": "husky",
     "lines": "bun scripts/check-file-lines.ts --all",
     "lines:baseline": "bun scripts/check-file-lines.ts --update-baseline",
-    "ruler:apply": "bunx @intellectronica/ruler@latest apply --local-only",
     "dev": "turbo dev",
     "build": "turbo build",
     "check-types": "turbo check-types",

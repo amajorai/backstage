@@ -6,8 +6,8 @@ import Link from "next/link";
 import "./chrome.css";
 import { Skeleton } from "@/components/skeleton";
 import { click as playClick } from "@/lib/sounds";
-import { GITHUB_URL } from "../content";
-import { BackstageMark, GitHubIcon } from "./icons";
+import { DOCS_URL, GITHUB_URL } from "../content";
+import { BackstageMark } from "./icons";
 import type { HouseLights } from "./use-house-lights";
 
 /** The one button in the nav: a link to another page, or an action here. */
@@ -15,8 +15,6 @@ export type NavCta = { label: string } & (
   | { href: Route }
   | { onClick: () => void }
 );
-
-const DOCS_URL = "https://docs-backstage.amajor.ai";
 
 // Section links start with "/" so they work from every page of the site.
 const NAV_LINKS = [
@@ -88,6 +86,40 @@ function LightsButton({ lights }: { lights: HouseLights }) {
   );
 }
 
+/** What a screen reader says for the star pill. */
+function githubLabel(stars: string | null | undefined): string {
+  if (!stars) {
+    return "Backstage on GitHub";
+  }
+  return `Backstage on GitHub, ${stars} ${stars === "1" ? "star" : "stars"}`;
+}
+
+/**
+ * The star pill, as on the Alchemy header: a star and the repo's star count,
+ * with no GitHub mark. Without a count it reads "Star", never a zero.
+ */
+function StarsLink({ stars }: { stars: string | null | undefined }) {
+  return (
+    <a
+      aria-label={githubLabel(stars)}
+      className="bh-nav-stars"
+      href={GITHUB_URL}
+      onClick={playClick}
+      rel="noopener"
+      target="_blank"
+    >
+      <Star aria-hidden="true" className="bh-nav-star" size={14} />
+      <Skeleton
+        data={stars === undefined ? undefined : (stars ?? "Star")}
+        label="Loading star count"
+        sample="12"
+      >
+        {(label) => <span>{label}</span>}
+      </Skeleton>
+    </a>
+  );
+}
+
 function CtaButton({ cta }: { cta: NavCta }) {
   const look = {
     className: "bh-btn bh-nav-cta",
@@ -115,7 +147,7 @@ export function Nav({
 }: {
   cta: NavCta;
   lights: HouseLights;
-  /** undefined while loading, null when it could not be read. */
+  /** undefined while loading, null when there is no count to show. */
   stars: string | null | undefined;
 }) {
   return (
@@ -131,30 +163,7 @@ export function Nav({
         </nav>
         <span className="bh-nav-spacer" />
         <LightsButton lights={lights} />
-        <a
-          aria-label={
-            stars
-              ? `Backstage on GitHub, ${stars} stars`
-              : "Backstage on GitHub"
-          }
-          className="bh-nav-icon bh-nav-stars"
-          href={GITHUB_URL}
-          onClick={playClick}
-          rel="noopener"
-          target="_blank"
-        >
-          <GitHubIcon size={16} />
-          {stars === null ? null : (
-            <Skeleton data={stars} label="Loading star count" sample="1.2k">
-              {(count) => (
-                <span className="bh-nav-star-count">
-                  <Star aria-hidden="true" className="bh-nav-star" size={13} />
-                  {count}
-                </span>
-              )}
-            </Skeleton>
-          )}
-        </a>
+        <StarsLink stars={stars} />
         <CtaButton cta={cta} />
       </div>
     </header>

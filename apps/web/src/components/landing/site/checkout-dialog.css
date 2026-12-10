@@ -1,0 +1,130 @@
+/* The checkout: Polar's form as a dialog over the dimmed, blurred page.
+   Polar draws the card and its close button inside the frame. The frame is
+   see-through, so everything round the card is this page. */
+.bh-checkout {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+}
+/* The frame must have the colour scheme of Polar's page inside it. When the
+   two differ, the browser paints the frame solid and hides the page. */
+.bh-checkout[data-theme="light"] {
+  color-scheme: light;
+}
+.bh-checkout[data-theme="dark"] {
+  color-scheme: dark;
+}
+body.bh-checkout-open {
+  overflow: hidden;
+}
+
+.bh-checkout-veil {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: light-dark(rgb(21 20 20 / 0.32), rgb(0 0 0 / 0.56));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  cursor: default;
+  animation: bh-checkout-fade var(--modal-open-dur) var(--modal-ease) both;
+}
+
+/* Polar puts the form at the top of its page, so the frame is what gets
+   centred. On a screen with room for the whole form (1096px of card and 24px
+   round it) the frame shrinks to the form and sits in the middle. On a
+   shorter or narrower screen it fills the screen and the form scrolls. */
+.bh-checkout-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: bh-checkout-in var(--modal-open-dur) var(--modal-ease) both;
+}
+.bh-checkout-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+/* The form's own shape while Polar loads, where the form will land. */
+.bh-checkout-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+}
+.bh-checkout-card {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  width: min(100%, 512px);
+  padding: 32px;
+  border-radius: 24px;
+  background: light-dark(#ffffff, #111111);
+}
+.bh-checkout-field,
+.bh-checkout-sums {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bh-checkout-sums {
+  gap: 18px;
+}
+.bh-checkout-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .bh-checkout-loading {
+    padding: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .bh-checkout-card {
+    border-radius: 32px;
+  }
+}
+@media (min-width: 768px) and (min-height: 1148px) {
+  .bh-checkout-box {
+    width: 768px;
+    height: 1148px;
+  }
+  .bh-checkout-card {
+    border-radius: 24px;
+  }
+}
+
+.bh-checkout[data-closing] {
+  pointer-events: none;
+  animation: bh-checkout-fade var(--modal-close-dur) var(--modal-ease) reverse
+    both;
+}
+@keyframes bh-checkout-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bh-checkout-in {
+  from {
+    opacity: 0;
+    scale: var(--modal-scale);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bh-checkout,
+  .bh-checkout-veil,
+  .bh-checkout-box {
+    animation: none !important;
+  }
+}

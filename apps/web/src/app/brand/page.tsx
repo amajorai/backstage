@@ -1,21 +1,22 @@
+import { JsonLd } from "@/components/json-ld";
 import { Watching } from "@/components/landing/site/cast";
 import { HouseHead } from "@/components/landing/site/house-notes";
 import { SiteFrame } from "@/components/landing/site/site-frame";
+import { pageJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/page-metadata";
+import { sitePage } from "@/lib/site-pages";
 import { BrandKit, BrandStage, KitButton } from "./brand-kit";
 import "./brand.css";
 import "./brand-panels.css";
 
-export const metadata = pageMetadata({
-  title: "Brand kit",
-  description:
-    "Download the Backstage logo, the cast, the colours and the typefaces, with a few short rules for using them.",
-  path: "/brand",
-});
+const PAGE = sitePage("/brand");
+
+export const metadata = pageMetadata(PAGE);
 
 export default function BrandPage() {
   return (
     <SiteFrame cta={{ href: "/download", label: "Download" }}>
+      <JsonLd data={pageJsonLd(PAGE)} />
       <Watching>
         <HouseHead
           aside={<BrandStage />}

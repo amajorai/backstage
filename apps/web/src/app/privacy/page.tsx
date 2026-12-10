@@ -1,3 +1,4 @@
+import { JsonLd } from "@/components/json-ld";
 import {
   HouseHead,
   Ledger,
@@ -5,7 +6,9 @@ import {
   Scene,
 } from "@/components/landing/site/house-notes";
 import { SiteFrame } from "@/components/landing/site/site-frame";
+import { pageJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/page-metadata";
+import { sitePage } from "@/lib/site-pages";
 import { StagePlan } from "./stage-plan";
 
 // Every fact on this page was checked against the app's code on master
@@ -13,12 +16,9 @@ import { StagePlan } from "./stage-plan";
 // and the date below.
 const UPDATED = "5 December 2026";
 
-export const metadata = pageMetadata({
-  title: "Privacy",
-  description:
-    "What Backstage keeps on your machine, and every time the app or this site sends something out: model downloads, a license check, AI you ask for, cookieless visitor counts on this site, and analytics you can switch off.",
-  path: "/privacy",
-});
+const PAGE = sitePage("/privacy");
+
+export const metadata = pageMetadata(PAGE);
 
 const PARAKEET_FILES =
   "https://huggingface.co/ysdede/parakeet-tdt-0.6b-v3-onnx";
@@ -36,6 +36,7 @@ const SCENES = [
 export default function PrivacyPage() {
   return (
     <SiteFrame cta={{ href: "/download", label: "Download" }}>
+      <JsonLd data={pageJsonLd(PAGE)} />
       <HouseHead
         aside={<StagePlan />}
         eyebrow="House notes: privacy"

@@ -18,7 +18,9 @@ function loadClient(): Promise<PostHog> {
 }
 
 export function initPostHog(enabled: boolean) {
-  if (!KEY) return;
+  if (!KEY) {
+    return;
+  }
   wantEnabled = enabled;
 
   if (client) {
@@ -26,13 +28,15 @@ export function initPostHog(enabled: boolean) {
     return;
   }
 
-  void loadClient().then((posthog) => {
+  loadClient().then((posthog) => {
     if (!posthog.__loaded) {
       posthog.init(KEY, {
         api_host: HOST,
         capture_pageview: false,
         capture_pageleave: true,
         disable_session_recording: true,
+        // The CSP allows no remote scripts; PostHog must not try to load any.
+        disable_external_dependency_loading: true,
         persistence: "localStorage+cookie",
         opt_out_capturing_by_default: !wantEnabled,
       });
@@ -47,7 +51,9 @@ export function initPostHog(enabled: boolean) {
 
 export function setAnalyticsCaptureEnabled(enabled: boolean) {
   wantEnabled = enabled;
-  if (!(KEY && client?.__loaded)) return;
+  if (!(KEY && client?.__loaded)) {
+    return;
+  }
   if (enabled) {
     client.opt_in_capturing();
   } else {
@@ -56,7 +62,9 @@ export function setAnalyticsCaptureEnabled(enabled: boolean) {
 }
 
 export function trackPage(page: string) {
-  if (!client?.__loaded) return;
+  if (!client?.__loaded) {
+    return;
+  }
   client.capture("$pageview", { page });
 }
 
@@ -64,6 +72,8 @@ export function trackEvent(
   event: string,
   properties?: Record<string, unknown>
 ) {
-  if (!client?.__loaded) return;
+  if (!client?.__loaded) {
+    return;
+  }
   client.capture(event, properties);
 }

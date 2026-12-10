@@ -54,6 +54,7 @@ import {
   loadIconResolver,
 } from "@/lib/icon-resolver-lazy";
 import { getLayerBitmapMapping } from "@/lib/image-layer-mapping";
+import { RELEASE_FEATURES } from "@/lib/release-features";
 import {
   deleteRecovery,
   loadRecovery,
@@ -877,7 +878,7 @@ export function ImageEditor({
           finalH
         );
         sileo.success({
-          title: `Upscaled ${scale}× — new layer added`,
+          title: `Upscaled ${scale}×, new layer added`,
           id: toastId,
         } as any);
       } catch (error) {
@@ -1437,7 +1438,7 @@ export function ImageEditor({
           setShowLogoPicker(true);
           sileo.info({ title: "Logo Picker (L)" });
         } else if (e.key.toLowerCase() === "g") {
-          if (useAppSettingsStore.getState().experimentalFeaturesEnabled) {
+          if (RELEASE_FEATURES.carouselGenerator) {
             e.preventDefault();
             setShowCarouselGenerator(true);
             sileo.info({ title: "Generate Carousel (G)" });
@@ -2106,14 +2107,16 @@ export function ImageEditor({
         open={showBgRemovalPreprocessDialog}
       />
 
-      <CarouselGeneratorDialog
-        currentCanvasContext={
-          showCarouselGenerator ? getCanvasContext() : undefined
-        }
-        onGenerate={handleGenerateCarousel}
-        onOpenChange={setShowCarouselGenerator}
-        open={showCarouselGenerator}
-      />
+      {RELEASE_FEATURES.carouselGenerator && (
+        <CarouselGeneratorDialog
+          currentCanvasContext={
+            showCarouselGenerator ? getCanvasContext() : undefined
+          }
+          onGenerate={handleGenerateCarousel}
+          onOpenChange={setShowCarouselGenerator}
+          open={showCarouselGenerator}
+        />
+      )}
 
       {showGalleryPicker && (
         <GalleryPicker

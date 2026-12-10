@@ -1,6 +1,12 @@
-// The tabs of the Settings dialog: their ids, which ones need experimental
-// features, and the last one the user had open. No React and no Tauri, so it
-// is unit-tested (`__tests__/settings-tabs.test.ts`).
+// The tabs of the Settings dialog: their ids, which ones belong to a feature
+// of the release list, and the last one the user had open. No React and no
+// Tauri, so it is unit-tested (`__tests__/settings-tabs.test.ts`).
+
+import {
+  RELEASE_FEATURES,
+  type ReleaseFeature,
+  type ReleaseFeatureList,
+} from "@/lib/release-features";
 
 export const SETTINGS_TAB_IDS = [
   "discovery",
@@ -19,11 +25,17 @@ export type SettingsTabId = (typeof SETTINGS_TAB_IDS)[number];
 
 export const DEFAULT_SETTINGS_TAB: SettingsTabId = "general";
 
-/** Tabs whose whole content needs experimental features. */
-const EXPERIMENTAL_TABS: ReadonlySet<SettingsTabId> = new Set([
-  "mcp-bridge",
-  "agent-policy",
-]);
+/**
+ * Tabs that belong to features of `release-features.ts`. Such a tab is on
+ * offer while at least one of its features is in the release. The agent
+ * policy governs both the assistant and the agents that come in over the
+ * bridge, so it stays while either of them ships.
+ */
+const TAB_FEATURES: Partial<Record<SettingsTabId, readonly ReleaseFeature[]>> =
+  {
+    "mcp-bridge": ["mcpBridge"],
+    "agent-policy": ["assistant", "mcpBridge"],
+  };
 
 /**
  * Names the sections had while Settings was a page, and names other parts of
@@ -55,10 +67,6 @@ const LEADING_HASH = /^#/;
 const isTabId = (value: string): value is SettingsTabId =>
   (SETTINGS_TAB_IDS as readonly string[]).includes(value);
 
-/** True for a tab that is still marked as experimental. */
-export const isExperimentalSettingsTab = (tab: SettingsTabId): boolean =>
-  EXPERIMENTAL_TABS.has(tab);
-
 /** The tab a name stands for, or undefined when it names none. */
 export const settingsTabFor = (name: unknown): SettingsTabId | undefined => {
   if (typeof name !== "string") {
@@ -68,26 +76,24 @@ export const settingsTabFor = (name: unknown): SettingsTabId | undefined => {
   return isTabId(key) ? key : TAB_ALIASES[key];
 };
 
-/** The tabs on offer, in the order of the list. */
+const offered = (tab: SettingsTabId, features: ReleaseFeatureList): boolean => {
+  const needs = TAB_FEATURES[tab];
+  return !needs || needs.some((feature) => features[feature]);
+};
+
+/** The tabs on offer in this build, in the order of the list. */
 export const visibleSettingsTabs = (
-  experimentalFeaturesEnabled: boolean
-): SettingsTabId[] =>
-  SETTINGS_TAB_IDS.filter(
-    (tab) => experimentalFeaturesEnabled || !EXPERIMENTAL_TABS.has(tab)
-  );
+  features: ReleaseFeatureList = RELEASE_FEATURES
+): SettingsTabId[] => SETTINGS_TAB_IDS.filter((tab) => offered(tab, features));
 
 /**
  * The tab to show for a wanted one: itself while it is on offer, else
- * General. A remembered experimental tab falls back once the features are
- * switched off.
+ * General. A remembered tab of a feature this build leaves out falls back.
  */
 export const shownSettingsTab = (
   wanted: SettingsTabId,
-  experimentalFeaturesEnabled: boolean
-): SettingsTabId =>
-  visibleSettingsTabs(experimentalFeaturesEnabled).includes(wanted)
-    ? wanted
-    : DEFAULT_SETTINGS_TAB;
+  features: ReleaseFeatureList = RELEASE_FEATURES
+): SettingsTabId => (offered(wanted, features) ? wanted : DEFAULT_SETTINGS_TAB);
 
 /** The tab that was open when Settings was last used. */
 export const readLastSettingsTab = (): SettingsTabId => {

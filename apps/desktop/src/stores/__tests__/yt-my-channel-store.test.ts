@@ -2,9 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { installFakeFetch, jsonResponse } from "@/test-support/fake-fetch";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 
-// The My Channel tab lists the signed in channel's uploads: the access token
-// comes from secure storage (refreshed through the backend when it is about
-// to expire) and the pages from the YouTube Data API.
+// The My Channel page shows the signed-in channel and its uploads. The access
+// token comes from Rust (`youtube_access_token`, which refreshes it there);
+// the channel and the pages come from the YouTube Data API.
 const fake = await installFakeTauri();
 const http = installFakeFetch();
 const { useYtMyChannelStore } = await import(
@@ -12,16 +12,21 @@ const { useYtMyChannelStore } = await import(
 );
 const store = () => useYtMyChannelStore.getState();
 
-const IN_AN_HOUR = () => String(Math.floor(Date.now() / 1000) + 3600);
-
-/** A channel signed in with a token that is still good for an hour. */
-function signIn(accessToken = "access-1") {
-  fake.serveSecureStorage();
-  fake.secureStorage.set("yt_oauth_access_token", accessToken);
-  fake.secureStorage.set("yt_oauth_refresh_token", "refresh-1");
-  fake.secureStorage.set("yt_oauth_expires_at", IN_AN_HOUR());
-  fake.secureStorage.set("yt_oauth_channel_id", "UC1");
+/** Rust hands out `token` (or a fresh one when asked), or fails with `code`. */
+function signIn({ code }: { code?: string } = {}) {
+  fake.commands.set("youtube_access_token", (args) => {
+    if (code) {
+      throw code;
+    }
+    return {
+      access_token: args.fresh ? "fresh-token" : "token",
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    };
+  });
 }
+
+const tokenCalls = () =>
+  fake.calls.filter((call) => call.command === "youtube_access_token");
 
 const upload = (id: string) => ({
   snippet: {
@@ -33,22 +38,30 @@ const upload = (id: string) => ({
   },
 });
 
+const CHANNEL = {
+  id: "UC1",
+  snippet: { title: "Studio", customUrl: "@studio", thumbnails: {} },
+  statistics: { viewCount: "10", subscriberCount: "2", videoCount: "3" },
+  contentDetails: { relatedPlaylists: { uploads: "UU1" } },
+};
+
+const googleError = (status: number, reason: string) =>
+  jsonResponse({ error: { code: status, errors: [{ reason }] } }, status);
+
 /** The uploads playlist as pages: page token ("" for the first) to ids. */
 type Pages = Record<string, { ids: string[]; next?: string }>;
 
-/** Answers the three Data API calls a page of uploads takes. */
-function serveChannel(pages: Pages) {
+/** Answers the Data API calls the channel and a page of uploads take. */
+function serveChannel(pages: Pages, channel: unknown = CHANNEL) {
   http.respond = ({ url }) => {
     const route = url.pathname.split("/").pop();
     if (route === "channels") {
-      return jsonResponse({
-        items: [{ contentDetails: { relatedPlaylists: { uploads: "UU1" } } }],
-      });
+      return jsonResponse({ items: [channel] });
     }
     if (route === "playlistItems") {
       const page = pages[url.searchParams.get("pageToken") ?? ""];
       if (!page) {
-        return jsonResponse({ error: { message: "Bad page token" } }, 400);
+        return googleError(400, "invalidPageToken");
       }
       return jsonResponse({
         items: page.ids.map(upload),
@@ -68,7 +81,7 @@ afterEach(() => {
 });
 
 describe("loadVideos", () => {
-  test("lists the first page of uploads and keeps the next page token", async () => {
+  test("loads the channel and the first page of uploads", async () => {
     signIn();
     serveChannel({ "": { ids: ["a", "b"], next: "p2" } });
 
@@ -82,106 +95,121 @@ describe("loadVideos", () => {
       nextPageToken: "p2",
       error: null,
     });
-    expect(http.requests[0]?.headers.authorization).toBe("Bearer access-1");
+    expect(store().channel).toMatchObject({
+      id: "UC1",
+      title: "Studio",
+      uploadsPlaylistId: "UU1",
+    });
+    for (const request of http.requests) {
+      expect(request.headers.authorization).toBe("Bearer token");
+    }
   });
 
-  test("an expiring token is refreshed before the channel is read", async () => {
-    signIn("old");
-    fake.secureStorage.set("yt_oauth_expires_at", "0");
-    fake.secureStorage.set("yt_oauth_client_id", "client");
-    fake.secureStorage.set("yt_oauth_client_secret", "secret");
-    fake.commands.set("youtube_token_refresh", () => ({
-      access_token: "fresh",
-      expires_in: 3600,
-    }));
+  test("a channel that never uploaded shows an empty list", async () => {
+    signIn();
+    serveChannel({}, { ...CHANNEL, contentDetails: { relatedPlaylists: {} } });
+
+    await store().loadVideos();
+
+    expect(store().channel?.uploadsPlaylistId).toBeNull();
+    expect(ids()).toEqual([]);
+    expect(store().error).toBeNull();
+    expect(http.requests).toHaveLength(1);
+  });
+
+  test("a token YouTube refuses is swapped for a fresh one once", async () => {
+    signIn();
     serveChannel({ "": { ids: ["a"] } });
+    const answer = http.respond;
+    http.respond = (request) =>
+      request.headers.authorization === "Bearer token"
+        ? new Response("", { status: 401 })
+        : (answer?.(request) ?? jsonResponse({}));
 
     await store().loadVideos();
 
-    expect(http.requests[0]?.headers.authorization).toBe("Bearer fresh");
-    expect(fake.secureStorage.get("yt_oauth_access_token")).toBe("fresh");
     expect(ids()).toEqual(["a"]);
+    expect(tokenCalls().map((call) => call.args.fresh ?? false)).toEqual([
+      false,
+      true,
+    ]);
   });
 
-  test("a failed load says why and keeps nothing loading", async () => {
-    signIn();
-    http.respond = () =>
-      jsonResponse({ error: { message: "quotaExceeded" } }, 403);
+  test("a sign-in that ended is the signin problem, and nothing is fetched", async () => {
+    signIn({ code: "reauth" });
 
     await store().loadVideos();
 
-    expect(store()).toMatchObject({ isLoading: false, error: "quotaExceeded" });
+    expect(store().error?.problem).toBe("signin");
+    expect(store().channel).toBeNull();
+    expect(http.requests).toHaveLength(0);
   });
 
-  test("loading again clears the last error", async () => {
+  test("a used-up quota is kept as the quota problem", async () => {
     signIn();
-    useYtMyChannelStore.setState({ error: "quotaExceeded" });
+    http.respond = () => googleError(403, "quotaExceeded");
+
+    await store().loadVideos();
+
+    expect(store()).toMatchObject({
+      channel: null,
+      videos: [],
+      isLoading: false,
+    });
+    expect(store().error?.problem).toBe("quota");
+  });
+
+  test("an account without a channel is the noChannel problem", async () => {
+    signIn();
+    http.respond = () => jsonResponse({ items: [] });
+
+    await store().loadVideos();
+
+    expect(store().error?.problem).toBe("noChannel");
+  });
+
+  test("loading again clears the last problem", async () => {
+    signIn();
+    http.respond = () => googleError(403, "quotaExceeded");
+    await store().loadVideos();
     serveChannel({ "": { ids: ["a"] } });
 
     await store().loadVideos();
 
     expect(store().error).toBeNull();
-  });
-
-  test("regression: with no channel signed in, the videos of the last channel are not listed", async () => {
-    signIn();
-    serveChannel({ "": { ids: ["a"], next: "p2" } });
-    await store().loadVideos();
     expect(ids()).toEqual(["a"]);
-
-    fake.secureStorage.clear();
-    await store().loadVideos();
-
-    expect(store()).toMatchObject({
-      videos: [],
-      nextPageToken: undefined,
-      isLoading: false,
-    });
   });
 });
 
 describe("loadMore", () => {
   test("appends the next page and moves the token on", async () => {
     signIn();
-    serveChannel({
-      "": { ids: ["a"], next: "p2" },
-      p2: { ids: ["b"], next: "p3" },
-      p3: { ids: ["c"] },
-    });
-    await store().loadVideos();
-
-    await store().loadMore();
-    expect(ids()).toEqual(["a", "b"]);
-    expect(store().nextPageToken).toBe("p3");
-
-    await store().loadMore();
-    expect(ids()).toEqual(["a", "b", "c"]);
-    expect(store().nextPageToken).toBeUndefined();
-  });
-
-  test("does nothing on the last page", async () => {
-    signIn();
-    serveChannel({ "": { ids: ["a"] } });
-    await store().loadVideos();
-    const asked = http.requests.length;
-
-    await store().loadMore();
-
-    expect(http.requests).toHaveLength(asked);
-    expect(store().isLoadingMore).toBe(false);
-  });
-
-  test("asks for a page only once while it is on its way", async () => {
-    signIn();
     serveChannel({ "": { ids: ["a"], next: "p2" }, p2: { ids: ["b"] } });
     await store().loadVideos();
 
-    await Promise.all([store().loadMore(), store().loadMore()]);
+    await store().loadMore();
 
     expect(ids()).toEqual(["a", "b"]);
+    expect(store().nextPageToken).toBeUndefined();
+    const last = http.requests.filter((r) =>
+      r.url.pathname.endsWith("/playlistItems")
+    )[1];
+    expect(last?.url.searchParams.get("pageToken")).toBe("p2");
+    expect(last?.url.searchParams.get("playlistId")).toBe("UU1");
   });
 
-  test("a failed page keeps the list and the token, so scrolling retries it", async () => {
+  test("does nothing without a next page", async () => {
+    signIn();
+    serveChannel({ "": { ids: ["a"] } });
+    await store().loadVideos();
+    const before = http.requests.length;
+
+    await store().loadMore();
+
+    expect(http.requests).toHaveLength(before);
+  });
+
+  test("a failed page keeps the list and the token, with its own problem", async () => {
     signIn();
     serveChannel({ "": { ids: ["a"], next: "gone" } });
     await store().loadVideos();
@@ -194,6 +222,7 @@ describe("loadMore", () => {
       nextPageToken: "gone",
       error: null,
     });
+    expect(store().moreError?.problem).toBe("other");
   });
 
   test("regression: a page that arrives after the list started over is dropped", async () => {
@@ -201,7 +230,7 @@ describe("loadMore", () => {
     serveChannel({ "": { ids: ["a"], next: "p2" }, p2: { ids: ["old"] } });
     await store().loadVideos();
 
-    // The second page is slow; meanwhile the tab loads the list again.
+    // The second page is slow; meanwhile the page loads the list again.
     let release: () => void = () => undefined;
     const answer = http.respond;
     http.respond = async (request) => {
@@ -232,6 +261,7 @@ describe("loadMore", () => {
     await more;
 
     expect(store()).toMatchObject({
+      channel: null,
       videos: [],
       isLoadingMore: false,
       nextPageToken: undefined,

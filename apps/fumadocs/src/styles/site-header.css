@@ -38,6 +38,52 @@ header.border-b.backdrop-blur-sm,
   }
 }
 
+/* The button that hides the sidebar sits at the foot of the sidebar, its
+   icon in line with the icons of the page tree. */
+.bs-side-toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--bs-fg-2);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.bs-side-toggle:hover {
+  color: var(--color-fd-foreground);
+  background: var(--bs-bg-2);
+}
+
+/* While the sidebar is hidden, the button that brings it back waits in the
+   same bottom corner, so the toggle never jumps. Search is already in the
+   bar, so only the toggle stays, and it carries no outline. */
+[data-sidebar-panel] {
+  top: auto;
+  bottom: 16px;
+  padding: 0;
+  border-width: 0;
+  border-radius: 10px;
+  background: var(--bs-bg-2);
+}
+
+[data-sidebar-panel] > button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+[data-sidebar-panel] > button:not([data-collapsed]) {
+  display: none;
+}
+
 /* The bar is fixed, so the page column starts below it and anchors land
    clear of it, in line with the sidebar and the table of contents. */
 #nd-page {
@@ -222,25 +268,59 @@ html {
   height: 17px;
 }
 
-/* GitHub: the mark, a star and the real count, like the Alchemy header. */
-.bs-head-star-count {
+/* GitHub: a quiet filled pill with a star and the repo's real star count,
+   as on the website and the Alchemy header. No mark. As tall and as round
+   as the light switch and the Download pill beside it. */
+.bs-head-stars {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--bs-bg-2);
+  color: var(--bs-fg-2);
+  font-size: 14px;
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
 }
 
-.bs-head .bs-head-icon .bs-head-star {
-  width: 13px;
-  height: 13px;
+.bs-head-stars:hover {
+  color: var(--color-fd-foreground);
+  background: color-mix(
+    in oklab,
+    var(--bs-bg-2),
+    var(--color-fd-foreground) 6%
+  );
+}
+
+.bs-head-star {
+  flex: none;
   transition:
     color 0.2s ease,
     fill 0.2s ease;
 }
 
+/* Amber 400, the star's colour on Alchemy. */
 .bs-head-stars:hover .bs-head-star {
-  color: #f5b301;
-  fill: #f5b301;
+  color: #fbbf24;
+  fill: #fbbf24;
+}
+
+/* Holds the count's place until GitHub answers. */
+.bs-head-star-wait {
+  width: 1.1em;
+  height: 0.6em;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.18;
 }
 
 .bs-head-cta {

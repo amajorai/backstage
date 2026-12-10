@@ -43,6 +43,12 @@
         { "path": "$DESKTOP/**" },
         { "path": "$DOCUMENT/**" },
         { "path": "$LOCALAPPDATA/**" }
+      ],
+      "deny": [
+        { "path": "$APPDATA/secure_storage" },
+        { "path": "$APPDATA/secure_storage/**" },
+        { "path": "$DATA/pub.youtube.desktop/secure_storage" },
+        { "path": "$DATA/pub.youtube.desktop/secure_storage/**" }
       ]
     },
     "sql:default",

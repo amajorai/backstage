@@ -1,6 +1,6 @@
 [package]
 name = "backstage"
-version = "2.0.9"
+version = "2.0.10"
 description = "YouTube Thumbnail Studio"
 authors = ["you"]
 edition = "2021"
@@ -123,3 +123,6 @@ image = { version = "0.25", features = ["webp"] }
 # The bridge auth test drives the router with `ServiceExt::oneshot`. tower is
 # already in the tree through axum; it is named here so the test compiles.
 tower = { version = "0.5", features = ["util"] }
+# The secret folder tests match with the options tauri's fs scope uses
+# (MatchOptions). glob is already in the tree through tauri.
+glob = "0.3"

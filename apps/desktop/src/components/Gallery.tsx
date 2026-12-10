@@ -253,6 +253,7 @@ export function Gallery({
                     folder={
                       folders.find((f) => f.id === selectedFolderId) ?? null
                     }
+                    gridClassName={GRID_COLUMNS[viewMode]}
                     searching={searchQuery.trim() !== ""}
                   />
                 ) : (

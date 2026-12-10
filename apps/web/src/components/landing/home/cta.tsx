@@ -1,24 +1,47 @@
 "use client";
 
 import { ArrowDownToLine } from "lucide-react";
+import { type MouseEvent, useCallback, useState } from "react";
 import { click as playClick } from "@/lib/sounds";
 import { CHECKOUT_URL } from "../content";
 import { usePrice } from "../price-provider";
+import {
+  CheckoutDialog,
+  type CheckoutTheme,
+  siteTheme,
+} from "../site/checkout-dialog";
 
 /** Opens the Polar checkout over the page. Grey unless it is the main act. */
 export function BuyButton({ main }: { main?: boolean }) {
   const { price } = usePrice();
+  // The checkout is open while it has a theme: the one the site shows then.
+  const [theme, setTheme] = useState<CheckoutTheme | null>(null);
+  const close = useCallback(() => setTheme(null), []);
+
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    playClick();
+    // A click with a key held opens Polar's own page, as any link would.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    setTheme(siteTheme(event.currentTarget));
+  };
+
   return (
-    <a
-      className="bh-btn"
-      data-look={main ? "ink" : undefined}
-      data-polar-checkout
-      data-polar-checkout-theme="dark"
-      href={CHECKOUT_URL}
-      onClick={playClick}
-    >
-      Buy for ${price}
-    </a>
+    <>
+      <a
+        className="bh-btn"
+        data-look={main ? "ink" : undefined}
+        href={CHECKOUT_URL}
+        onClick={open}
+      >
+        Buy for ${price}
+      </a>
+      {theme ? (
+        <CheckoutDialog onClose={close} theme={theme} url={CHECKOUT_URL} />
+      ) : null}
+    </>
   );
 }
 

@@ -3,12 +3,12 @@ import {
   bridgeUrl,
   buildConnectSnippets,
   isValidBridgePort,
-  PROOF_LABELS,
   TOKEN_PLACEHOLDER,
 } from "@/lib/mcp-bridge-snippets";
 
 const PORT = 41_234;
 const TOKEN = "tok_abcdefghijklmnopqrstuvwxyz0123456789_-ABCD";
+const UNFINISHED_WORDS = /verified|from memory|experimental/i;
 
 describe("mcp bridge snippets", () => {
   test("the url is loopback by address with the given port", () => {
@@ -64,20 +64,24 @@ describe("mcp bridge snippets", () => {
     expect(parsed.backstage.headers.Authorization).toBe(`Bearer ${TOKEN}`);
   });
 
-  test("every snippet states how far it is proven, and nothing claims a run", () => {
+  test("every snippet has a plain note that says what to do", () => {
     const snippets = buildConnectSnippets({
       port: PORT,
       exePath: "/opt/backstage",
     });
     for (const snippet of snippets) {
-      expect(PROOF_LABELS[snippet.proof].length).toBeGreaterThan(0);
       expect(snippet.note.length).toBeGreaterThan(0);
+      expect(snippet.note).not.toMatch(UNFINISHED_WORDS);
     }
-    const unverified = snippets.filter((s) => s.proof === "unverified");
-    expect(unverified.map((s) => s.id).sort()).toEqual([
-      "claude-agent-sdk",
-      "claude-code-cli",
-    ]);
+  });
+
+  test("the Ryu HTTP entry names the host Ryu must allow", () => {
+    const http = buildConnectSnippets({ port: PORT }).find(
+      (s) => s.id === "ryu-http"
+    );
+    expect(http?.note).toContain(
+      `RYU_AGENT_EGRESS_ALLOW_HOSTS=127.0.0.1:${PORT}`
+    );
   });
 
   test("port validation", () => {
