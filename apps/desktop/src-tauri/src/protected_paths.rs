@@ -1,17 +1,23 @@
 //! Paths below the home folder that a folder pick must never open up: files
-//! that run code at sign-in or when a shell or tool starts, and files that
-//! hold credentials.
+//! that run code at sign-in or when a shell or tool starts, programs on the
+//! PATH, the shortcuts the user starts programs from, and files that hold
+//! credentials. Also, on every drive, the files a project keeps secrets in
+//! (`.env`) and shortcut files (`.lnk`, `.url`, `.desktop`).
 //!
 //! A folder the user picks in a dialog is added to the fs scope (the folder
 //! and the files in it) and to the asset protocol scope (everything below
 //! it). Picking the home folder, or a folder above it, would then let the
 //! page write a shell profile or into the Startup folder through the fs
-//! plugin, and read SSH keys through the asset protocol.
+//! plugin, and read SSH keys through the asset protocol. `folder_picks`
+//! refuses such broad picks; this list is the second line, for what a
+//! narrower pick or a save dialog still reaches.
 //!
-//! - `startup_patterns` goes into the fs deny of the main window, next to
-//!   the secret folders (`secret_folders::window_deny_patterns`).
-//! - `deny_asset_access` puts every protected home path in the asset protocol
-//!   deny of the config, before the app is built (`run` in `lib.rs`). The
+//! - `startup_patterns` and `file_name_patterns` go into the fs deny of the
+//!   main window, next to the secret folders
+//!   (`secret_folders::window_deny_patterns`).
+//! - `deny_asset_access` puts every protected home path and the file name
+//!   patterns in the asset protocol deny of the config, before the app is
+//!   built (`run` in `lib.rs`). The
 //!   asset scope is built from the config, and its runtime API escapes every
 //!   path, so a case blind pattern can only go in this way.
 //! - `refuse_denied_path` applies the window's fs deny to a path Rust reads
@@ -19,7 +25,7 @@
 //!   image, a video export, the screenshot folder, the ffmpeg program and an
 //!   old project's background image. It is the one check for all of them.
 
-use std::path::{Path, PathBuf};
+use std::path::{Path, PathBuf, MAIN_SEPARATOR};
 
 use tauri::utils::config::FsScope;
 use tauri::{AppHandle, Manager};
@@ -29,8 +35,30 @@ use crate::secret_folders::{blind, case_blind, deny_patterns, ANY_DEPTH_DIRS, HO
 /// Files and folders below the home folder, `/` separated, that start
 /// programs or hold logins. Denied on top of `HOME_SECRET_DIRS`.
 pub(crate) const HOME_STARTUP_AND_LOGIN_PATHS: &[&str] = &[
-    // Windows starts what is in this folder at sign-in.
-    "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+    // Windows starts what is in `Programs/Startup` at sign-in, and the user
+    // starts programs from the shortcuts in `Programs`.
+    "AppData/Roaming/Microsoft/Windows/Start Menu",
+    // The shortcuts pinned to the taskbar (`User Pinned/TaskBar`) and to
+    // Start.
+    "AppData/Roaming/Microsoft/Internet Explorer/Quick Launch",
+    // Launchers on Linux desktops, and the programs installed for this user
+    // on macOS.
+    ".local/share/applications",
+    "Applications",
+    // Folders on the PATH: a shell runs what is in them by name, so a dropped
+    // `npm.cmd` runs the next time the user types `npm`.
+    ".cargo/bin",
+    ".bun/bin",
+    ".deno/bin",
+    ".volta/bin",
+    "go/bin",
+    ".local/bin",
+    "scoop/shims",
+    "AppData/Roaming/npm",
+    "AppData/Local/pnpm",
+    "AppData/Local/Microsoft/WindowsApps",
+    "Library/pnpm",
+    ".local/share/pnpm",
     // Profile scripts PowerShell runs when it starts.
     "Documents/PowerShell",
     "Documents/WindowsPowerShell",
@@ -68,8 +96,17 @@ pub(crate) const HOME_STARTUP_AND_LOGIN_PATHS: &[&str] = &[
     "AppData/Local/Programs",
 ];
 
-/// The Startup folder of all users, below `%ProgramData%`.
-const MACHINE_STARTUP_DIR: &str = "Microsoft/Windows/Start Menu/Programs/StartUp";
+/// The Start menu of all users, below `%ProgramData%`: its `Programs`
+/// shortcuts and its `Programs/StartUp` folder.
+const MACHINE_START_MENU_DIR: &str = "Microsoft/Windows/Start Menu";
+
+/// File names denied at any depth on every drive, as case blind globs for one
+/// path component: the files projects keep secrets in, which tools load on
+/// their own (`.env`, `.env.local`, `.env.production`), and shortcut files,
+/// which run whatever they point at when the user opens them (`.lnk` and
+/// `.url` on Windows, `.desktop` on Linux). Each also with a trailing dot,
+/// space or stream suffix, which Windows drops.
+const DENIED_FILE_NAMES: &[&str] = &[".env", "*.lnk", "*.url", "*.desktop"];
 
 /// The base directory variable tauri resolves to the home folder.
 const HOME_VARIABLE: &str = "$HOME";
@@ -79,23 +116,43 @@ pub(crate) fn home_path(base: &Path, tail: &str) -> PathBuf {
     tail.split('/').fold(base.to_path_buf(), |path, part| path.join(part))
 }
 
-/// The Startup folder of all users, on Windows.
-pub(crate) fn machine_startup_dir() -> Option<PathBuf> {
+/// The Start menu of all users, on Windows.
+pub(crate) fn machine_start_menu_dir() -> Option<PathBuf> {
     if !cfg!(windows) {
         return None;
     }
-    std::env::var_os("ProgramData").map(|data| home_path(Path::new(&data), MACHINE_STARTUP_DIR))
+    std::env::var_os("ProgramData").map(|data| home_path(Path::new(&data), MACHINE_START_MENU_DIR))
 }
 
 /// Case blind fs deny patterns for `HOME_STARTUP_AND_LOGIN_PATHS` below
-/// `home` and for the Startup folder of all users, each with what is in it.
+/// `home` and for the Start menu of all users, each with what is in it.
 pub(crate) fn startup_patterns(home: &Path) -> Vec<String> {
     HOME_STARTUP_AND_LOGIN_PATHS
         .iter()
         .map(|tail| home_path(home, tail))
-        .chain(machine_startup_dir())
+        .chain(machine_start_menu_dir())
         .flat_map(|path| deny_patterns(&path))
         .collect()
+}
+
+/// Deny patterns for `DENIED_FILE_NAMES` at any depth on every drive, share
+/// and volume, mounted now or later. Each starts with `**`, which matches
+/// whatever comes before the name: the root, a drive letter, a `\\?\` prefix
+/// and the folders. Used by the fs deny of the window and by the asset
+/// protocol deny. On macOS and Linux the fs plugin's `**` does not go through
+/// a folder whose name starts with a dot, so a file below one is not covered
+/// there.
+pub(crate) fn file_name_patterns() -> Vec<String> {
+    let mut patterns = Vec::new();
+    for name in DENIED_FILE_NAMES {
+        let name = match name.strip_prefix('*') {
+            Some(rest) => format!("*{}", blind(rest)),
+            None => blind(name),
+        };
+        patterns.push(format!("**{MAIN_SEPARATOR}{name}"));
+        patterns.push(format!("**{MAIN_SEPARATOR}{name}[.: ]*"));
+    }
+    patterns
 }
 
 /// Whether the main window's fs deny covers `path`, an absolute path, as
@@ -154,9 +211,11 @@ pub(crate) fn asset_deny_entries() -> Vec<PathBuf> {
     entries
 }
 
-/// Adds `asset_deny_entries` to an asset protocol scope from the config.
+/// Adds `asset_deny_entries` and `file_name_patterns` to an asset protocol
+/// scope from the config.
 pub(crate) fn deny_asset_access(scope: &mut FsScope) {
-    let entries = asset_deny_entries();
+    let mut entries = asset_deny_entries();
+    entries.extend(file_name_patterns().into_iter().map(PathBuf::from));
     match scope {
         FsScope::Scope { deny, .. } => deny.extend(entries),
         FsScope::AllowedPaths(allow) => {
@@ -187,6 +246,57 @@ mod tests {
             panic!("the scope has a deny list");
         };
         assert_eq!(allow, vec![PathBuf::from("$APPDATA/recordings/**")]);
-        assert_eq!(deny, asset_deny_entries());
+        let mut expected = asset_deny_entries();
+        expected.extend(file_name_patterns().into_iter().map(PathBuf::from));
+        assert_eq!(deny, expected);
+    }
+
+    #[test]
+    fn env_and_shortcut_files_are_denied_on_every_drive() {
+        let patterns: Vec<tauri::scope::fs::Pattern> = file_name_patterns()
+            .iter()
+            .map(|pattern| tauri::scope::fs::Pattern::new(pattern).expect(pattern))
+            .collect();
+        // The options the fs plugin matches with.
+        let options = glob::MatchOptions {
+            require_literal_separator: true,
+            require_literal_leading_dot: !cfg!(windows),
+            ..Default::default()
+        };
+        let denied = |path: &str| patterns.iter().any(|pattern| pattern.matches_with(path, options));
+        let (denied_paths, allowed_paths): (&[&str], &[&str]) = if cfg!(windows) {
+            (
+                &[
+                    r"C:\Users\me\Code\app\.env",
+                    r"c:\users\me\code\app\.ENV",
+                    r"\\?\D:\work\app\.env.local",
+                    r"Z:\app\.env.production",
+                    r"E:\app\.env.",
+                    r"E:\app\.env::$DATA",
+                    r"\\server\share\app\.env",
+                    r"C:\Users\me\Desktop\Editor.lnk",
+                    r"C:\Users\me\Desktop\Site.URL",
+                    r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\App.lnk",
+                ],
+                &[r"C:\Users\me\Code\app\env.ts", r"C:\Users\me\Code\app\.envrc", r"C:\Users\me\Videos\clip.mp4"],
+            )
+        } else {
+            (
+                &[
+                    "/home/me/code/app/.env",
+                    "/Users/me/Code/app/.ENV.local",
+                    "/Volumes/Work/app/.env.production",
+                    "/home/me/Desktop/editor.desktop",
+                    "/home/me/Desktop/Site.url",
+                ],
+                &["/home/me/code/app/env.ts", "/home/me/code/app/.envrc", "/home/me/Videos/clip.mp4"],
+            )
+        };
+        for path in denied_paths {
+            assert!(denied(path), "{path} should be denied");
+        }
+        for path in allowed_paths {
+            assert!(!denied(path), "{path} should be allowed");
+        }
     }
 }

@@ -11,6 +11,7 @@ pub mod acp;
 pub mod embeddings;
 pub mod http_bridge;
 mod http_auth;
+mod folder_picks;
 mod plugin_guard;
 mod protected_paths;
 mod secret_folders;
@@ -120,7 +121,9 @@ pub fn run() {
     };
     tauri::Builder::default()
         .plugin(tauri_plugin_decorum::init())
-        .plugin(tauri_plugin_dialog::init())
+        // File and save dialogs only: folders are picked through
+        // `folder_picks::pick_folder`, which refuses one too broad.
+        .plugin(plugin_guard::guard(tauri_plugin_dialog::init(), plugin_guard::dialog_check))
         .plugin(tauri_plugin_fs::init())
         .plugin(plugin_guard::guard(tauri_plugin_sql::Builder::new().build(), plugin_guard::sql_check))
         .plugin(plugin_guard::guard(tauri_plugin_store::Builder::default().build(), plugin_guard::store_check))
@@ -312,6 +315,7 @@ pub fn run() {
             #[cfg(feature = "local-embeddings")]
             embeddings::unload_embedding_models,
             fetch_as_base64,
+            folder_picks::pick_folder,
             http_bridge::mcp_bridge_configuration,
             is_bria_available,
             local_embeddings_available,
