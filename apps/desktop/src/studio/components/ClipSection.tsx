@@ -4,6 +4,7 @@ import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { InspectorSection } from "@/studio/components/InspectorSection";
 import { SliderField } from "@/studio/components/SliderField";
+import { TransitionField } from "@/studio/components/TransitionField";
 import { formatSpeed, formatTime } from "@/studio/lib/format";
 import { clipOutputDuration } from "@/studio/lib/timeline";
 import {
@@ -14,7 +15,10 @@ import { MAX_CLIP_SPEED, MIN_CLIP_SPEED } from "@/studio/types";
 
 const SPEED_PRESETS = [0.5, 1, 1.5, 2, 4] as const;
 
-/** Speed and delete for the selected clip; split hint otherwise. */
+/**
+ * Speed, the transition in and delete for the selected clip; split hint
+ * otherwise.
+ */
 export const ClipSection = () => {
   const store = useVideoEditorStore();
   const clips = useVideoEditor((state) => state.edit.clips);
@@ -31,8 +35,8 @@ export const ClipSection = () => {
     return (
       <InspectorSection title="Clip">
         <p className="text-muted-foreground text-xs">
-          Select a clip on the timeline to change its speed or delete it. Press
-          S to split at the playhead.
+          Select a clip on the timeline to change its speed, add a transition or
+          delete it. Press S to split at the playhead.
         </p>
         <Button
           className="w-full"
@@ -115,6 +119,7 @@ export const ClipSection = () => {
           ))}
         </div>
       </fieldset>
+      {index > 0 ? <TransitionField clips={clips} index={index} /> : null}
     </InspectorSection>
   );
 };
