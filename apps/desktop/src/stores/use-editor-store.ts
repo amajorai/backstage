@@ -22,6 +22,8 @@ import {
 import { measureTextLayer } from "@/lib/text-measure";
 import {
   alignLabel,
+  defaultShapeName,
+  insertIntoGroup,
   keepExistingLayerIds,
   pagesWithMoves,
 } from "@/stores/editor-store-helpers";
@@ -643,23 +645,10 @@ export const createEditorStore = (): EditorStore =>
 
       addShapeLayer: (shapeType, options) => {
         get().pushHistory("Add Shape");
-        const getDefaultName = () => {
-          if (options?.name) return options.name;
-          if (shapeType === "rect") return "Rectangle";
-          if (shapeType === "ellipse") return "Ellipse";
-          if (shapeType === "star") return "Star";
-          const s = options?.sides ?? 6;
-          if (s === 3) return "Triangle";
-          if (s === 4) return "Diamond";
-          if (s === 5) return "Pentagon";
-          if (s === 6) return "Hexagon";
-          if (s === 8) return "Octagon";
-          return `Polygon ${s}`;
-        };
         const newLayer: ShapeLayer = {
           id: crypto.randomUUID(),
           type: "shape",
-          name: getDefaultName(),
+          name: defaultShapeName(shapeType, options),
           visible: true,
           locked: false,
           x: 100,
@@ -820,7 +809,9 @@ export const createEditorStore = (): EditorStore =>
       pasteLayers: () => {
         // The shared clipboard: a copy made in another image tab counts too
         const clipboard = currentClipboard();
-        if (clipboard.length === 0) return;
+        if (clipboard.length === 0) {
+          return;
+        }
 
         get().pushHistory("Paste");
         const { pages, activePageIndex } = get();
@@ -860,7 +851,9 @@ export const createEditorStore = (): EditorStore =>
           PASTE_OFFSET,
           () => crypto.randomUUID()
         );
-        if (!result || result.newIds.length === 0) return;
+        if (!result || result.newIds.length === 0) {
+          return;
+        }
         get().pushHistory(
           result.newIds.length > 1 ? "Duplicate Layers" : "Duplicate Layer"
         );
@@ -884,7 +877,9 @@ export const createEditorStore = (): EditorStore =>
           width: canvasWidth,
           height: canvasHeight,
         });
-        if (!newLayers) return;
+        if (!newLayers) {
+          return;
+        }
         get().pushHistory("Set Background");
         const newPages = [...pages];
         newPages[activePageIndex] = {
@@ -1057,7 +1052,11 @@ export const createEditorStore = (): EditorStore =>
           .filter((idx) => idx !== -1)
           .sort((a, b) => a - b);
 
-        if (selectedIndices.length === 0) return;
+        // Topmost (highest index) selected layer; none selected means no group
+        const originalMaxIdx = selectedIndices.at(-1);
+        if (originalMaxIdx === undefined) {
+          return;
+        }
         get().pushHistory("Group Layers");
 
         const groupId = crypto.randomUUID();
@@ -1086,8 +1085,7 @@ export const createEditorStore = (): EditorStore =>
         const toRemove = new Set(layerIds);
         const filtered = layers.filter((l) => !toRemove.has(l.id));
 
-        // Insertion point: where the topmost (highest index) selected layer maps to after removal
-        const originalMaxIdx = selectedIndices[selectedIndices.length - 1];
+        // Insertion point: where the topmost selected layer maps to after removal
         const removedBeforeMax = selectedIndices.filter(
           (i) => i < originalMaxIdx
         ).length;
@@ -1118,8 +1116,12 @@ export const createEditorStore = (): EditorStore =>
         const newLayers = layers
           .filter((l) => l.id !== groupId)
           .map((l) => {
-            if (l.groupId !== groupId) return l;
-            if (parentGroupId) return { ...l, groupId: parentGroupId } as Layer;
+            if (l.groupId !== groupId) {
+              return l;
+            }
+            if (parentGroupId) {
+              return { ...l, groupId: parentGroupId } as Layer;
+            }
             const { groupId: _g, ...rest } = l;
             return rest as Layer;
           });
@@ -1155,7 +1157,9 @@ export const createEditorStore = (): EditorStore =>
             pages[activePageIndex].layers,
             layerId
           );
-          if (!left) return;
+          if (!left) {
+            return;
+          }
           get().pushHistory("Remove from Group");
           const newPages = [...pages];
           newPages[activePageIndex] = {
@@ -1168,24 +1172,15 @@ export const createEditorStore = (): EditorStore =>
         const layers = [...pages[activePageIndex].layers];
 
         const layerIdx = layers.findIndex((l) => l.id === layerId);
-        if (layerIdx === -1) return;
+        if (layerIdx === -1) {
+          return;
+        }
         get().pushHistory("Move to Group");
 
         const [movedLayer] = layers.splice(layerIdx, 1);
         const updatedLayer = { ...movedLayer, groupId: targetGroupId } as Layer;
 
-        // Insert just after the last child of targetGroup (or after header if no children)
-        let insertAt = -1;
-        for (let i = 0; i < layers.length; i++) {
-          if (
-            layers[i].id === targetGroupId ||
-            layers[i].groupId === targetGroupId
-          ) {
-            insertAt = i + 1;
-          }
-        }
-        if (insertAt === -1) layers.push(updatedLayer);
-        else layers.splice(insertAt, 0, updatedLayer);
+        insertIntoGroup(layers, updatedLayer, targetGroupId);
 
         const newPages = [...pages];
         newPages[activePageIndex] = { ...newPages[activePageIndex], layers };
@@ -1442,9 +1437,10 @@ export const createEditorStore = (): EditorStore =>
           canvasWidth,
           canvasHeight,
         } = get();
-        if (historyPast.length === 0) return;
-
-        const prev = historyPast[historyPast.length - 1];
+        const prev = historyPast.at(-1);
+        if (!prev) {
+          return;
+        }
         const newPast = historyPast.slice(0, -1);
         const newFuture = [
           {
@@ -1486,7 +1482,9 @@ export const createEditorStore = (): EditorStore =>
           canvasWidth,
           canvasHeight,
         } = get();
-        if (historyFuture.length === 0) return;
+        if (historyFuture.length === 0) {
+          return;
+        }
 
         const [next, ...remainingFuture] = historyFuture;
         const validIndex = Math.min(activePageIndex, next.pages.length - 1);
@@ -1545,8 +1543,9 @@ export const createEditorStore = (): EditorStore =>
           panelIndex === currentPos ||
           panelIndex < 0 ||
           panelIndex >= allEntries.length
-        )
+        ) {
           return;
+        }
 
         const target = allEntries[panelIndex];
         // Labels follow the same rule as undo/redo: a past entry is labelled with
