@@ -9,7 +9,7 @@ checklist to tick before the tag goes out.
 | Workflow | Runs on | What it makes |
 | --- | --- | --- |
 | `checks.yml` (Checks) | every push to master, every pull request | type ratchet, lint of changed files, desktop unit tests, Rust `cargo check` and `cargo test` on Windows |
-| `build.yml` (Build) | every push to master (4 targets), every pull request (Windows only), by hand on any branch (4 targets) | unsigned installers as workflow artifacts, kept 14 days, named `backstage-<version>-<target>` |
+| `build.yml` (Build) | every push to master (4 targets), every pull request (Windows only), by hand on any branch (4 targets) | installers as workflow artifacts (no updater signature; the macOS app code signed as below), kept 14 days, named `backstage-<version>-<target>` |
 | `release.yml` (Release) | a `v*` tag, or a push to a `release/v*` branch | signed updater artifacts, the GitHub release with notes, `latest.json` for the in-app updater, sha256 files |
 | `e2e-tests.yml` (E2E Tests) | nightly, by hand, or called from another workflow | WebDriver specs against a debug build on Windows |
 | `update-release-notes.yml` | by hand | rewrites the notes of an existing release |
@@ -69,7 +69,29 @@ Release signing uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The public key in `tauri.conf.json`
 (`plugins.updater.pubkey`) must match it, or no installed copy accepts the
 update. Only `release.yml` uses these secrets; `build.yml` turns the updater
-artifacts off and builds unsigned.
+artifacts off.
+
+### macOS code signing (keeps the keychain from asking after updates)
+
+Every macOS build of `release.yml` and `build.yml` is code signed with one
+fixed, free, self-signed certificate, "Backstage Self-Signed" (SHA-1
+`BE8CF1FA5317836A7257D7D45E056414FC718334`, valid to 2051). No Apple
+certificate and no notarization. The keychain item with the storage key trusts
+the app by its designated requirement,
+`identifier "com.backstage.desktop" and certificate root = H"<sha1>"`, which is
+the same in every release; with an ad-hoc signature it was the build's cdhash,
+so macOS asked for the login password after every update.
+
+- `.github/actions/macos-signing` imports the p12 from the secrets
+  `MACOS_SIGNING_P12_BASE64` and `MACOS_SIGNING_P12_PASSWORD` and refuses any
+  other certificate. A release without them fails.
+- `.github/scripts/macos-signature-check.sh` fails a build whose app lacks the
+  requirement.
+- The p12 and its password are kept on the Mac mini in `~/.backstage-signing`
+  (owner only). Never commit them and never make a new certificate: a new one
+  changes the requirement and brings the prompt back for every Mac user.
+- Updating from 2.0.13 or older (ad-hoc signed) asks one last time; after
+  "Always Allow" the item trusts the certificate for good.
 
 ## Checklist before the tag
 
@@ -83,7 +105,8 @@ artifacts off and builds unsigned.
       released version and the app starts with the user's data in place
       (gallery, recordings, settings).
 - [ ] The macOS Apple Silicon `.dmg` from the master Build opens and the app
-      starts (it is unsigned, so open it with right click, Open).
+      starts (it is self-signed, not notarized, so open it with right click,
+      Open).
 - [ ] Saved logins (the credential vault) survive the upgrade from v1.5.3, on
       Windows AND on macOS (Security, 2 Dec): install v1.5.3, save at least
       one login, upgrade to the new build, and check that the saved logins are
