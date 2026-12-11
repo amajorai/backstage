@@ -53,7 +53,7 @@ const findLayer = (
   return undefined;
 };
 
-const valueOf = (layer: LayerLike, key: (typeof GEOMETRY_KEYS)[number]) => {
+const geometryOf = (layer: LayerLike, key: (typeof GEOMETRY_KEYS)[number]) => {
   const value = (layer as unknown as Record<string, unknown>)[key];
   return typeof value === "number" ? value : DEFAULTS[key];
 };
@@ -74,8 +74,8 @@ export const transformChanged = (
       return true;
     }
     return GEOMETRY_KEYS.some((key) => {
-      const a = valueOf(was, key);
-      const b = valueOf(now, key);
+      const a = geometryOf(was, key);
+      const b = geometryOf(now, key);
       if (a === undefined || b === undefined) {
         return a !== b;
       }

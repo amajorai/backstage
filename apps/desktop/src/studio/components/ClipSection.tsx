@@ -4,7 +4,7 @@ import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { InspectorSection } from "@/studio/components/InspectorSection";
 import { SliderField } from "@/studio/components/SliderField";
-import { TransitionField } from "@/studio/components/TransitionField";
+import { TransitionField } from "@/studio/components/transition-field";
 import { formatSpeed, formatTime } from "@/studio/lib/format";
 import { clipOutputDuration } from "@/studio/lib/timeline";
 import {

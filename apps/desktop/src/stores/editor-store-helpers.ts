@@ -1,5 +1,5 @@
 import type { AlignEdge, LayerMoves } from "@/lib/layer-geometry";
-import type { Layer, Page } from "@/stores/use-editor-store";
+import type { EditorState, Layer, Page } from "@/stores/use-editor-store";
 
 // Pure helpers of the editor store: no state, no store access.
 
@@ -48,3 +48,57 @@ export const pagesWithMoves = (
   };
   return newPages;
 };
+
+type ShapeLayerArgs = Parameters<EditorState["addShapeLayer"]>;
+
+const SHAPE_NAMES: Record<string, string> = {
+  rect: "Rectangle",
+  ellipse: "Ellipse",
+  star: "Star",
+};
+
+const POLYGON_NAMES: Record<number, string> = {
+  3: "Triangle",
+  4: "Diamond",
+  5: "Pentagon",
+  6: "Hexagon",
+  8: "Octagon",
+};
+
+/**
+ * Put a layer just after the last child of a group, or right after the group
+ * header when it has no children. Appends when the group is not found.
+ */
+export function insertIntoGroup(
+  layers: Layer[],
+  layer: Layer,
+  groupId: string
+) {
+  let insertAt = -1;
+  for (let i = 0; i < layers.length; i++) {
+    if (layers[i].id === groupId || layers[i].groupId === groupId) {
+      insertAt = i + 1;
+    }
+  }
+  if (insertAt === -1) {
+    layers.push(layer);
+  } else {
+    layers.splice(insertAt, 0, layer);
+  }
+}
+
+/** Layer name for a new shape: the caller's name, else one from its kind. */
+export function defaultShapeName(
+  shapeType: ShapeLayerArgs[0],
+  options: ShapeLayerArgs[1]
+): string {
+  if (options?.name) {
+    return options.name;
+  }
+  const named = SHAPE_NAMES[shapeType];
+  if (named) {
+    return named;
+  }
+  const sides = options?.sides ?? 6;
+  return POLYGON_NAMES[sides] ?? `Polygon ${sides}`;
+}
