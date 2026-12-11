@@ -21,6 +21,7 @@ import {
   renderTextLayer,
 } from "@/components/editor/layer-renderers";
 import { updateNewLayer } from "@/components/editor/new-layer-placement";
+import { useTransformCommit } from "@/components/editor/use-transform-commit";
 import {
   commitMove,
   dragEndPositions,
@@ -253,6 +254,7 @@ export function KonvaCanvas({
   });
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
+  const transformCommit = useTransformCommit(editorStore, transformerRef);
   const cornerHandlesGroupRef = useRef<Konva.Group>(null);
   const imageCache = useRef<Map<string, HTMLImageElement>>(new Map());
   // Prune decoded images no layer can show any more (B44): keep keys used by
@@ -2677,6 +2679,7 @@ export function KonvaCanvas({
 
   const onTransformerEnd = () => {
     setSnapGuides({ vertical: [], horizontal: [] });
+    transformCommit.end();
     const nodes = transformerRef.current?.nodes();
     if (nodes) {
       nodes.forEach((node) => {
@@ -2734,8 +2737,7 @@ export function KonvaCanvas({
           });
         }
       });
-      // History for the transform is pushed once in the Transformer's
-      // onTransformStart (before the change), not here after it.
+      // The undo step for the transform is added by transformCommit.end().
     }
   };
 
@@ -2765,8 +2767,8 @@ export function KonvaCanvas({
       onDragStart: handleDragStart,
       onDragMove: handleDragMove,
       onDragEnd: handleDragEnd,
-      // Konva fires transformstart on every attached node; history is pushed
-      // once by the Transformer itself (see onTransformStart on <Transformer>).
+      // Konva fires transformstart on every attached node; the Transformer
+      // itself takes the "before" once (see transformCommit.start).
       onTransformStart: noopTransformStart,
       onTransform: handleTextTransform,
       onTransformEnd: handleTransformEnd,
@@ -3399,7 +3401,7 @@ export function KonvaCanvas({
             }
             onTransform={handleTransformerTransform}
             onTransformEnd={onTransformerEnd}
-            onTransformStart={() => pushHistory("Transform")}
+            onTransformStart={transformCommit.start}
             ref={transformerRef}
             rotateAnchorOffset={28}
             rotateEnabled={true}
