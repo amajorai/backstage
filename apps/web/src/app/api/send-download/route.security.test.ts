@@ -10,10 +10,10 @@ mock.module("@/lib/download-email-budget", () => ({
 }));
 const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
   Object.assign(
-    async (url: string | URL | Request, init?: RequestInit) => {
+    (url: string | URL | Request, init?: RequestInit) => {
       providerUrls.push(String(url));
       providerBodies.push(JSON.parse(String(init?.body)));
-      return Response.json({ ok: true });
+      return Promise.resolve(Response.json({ ok: true }));
     },
     { preconnect: globalThis.fetch.preconnect }
   )
