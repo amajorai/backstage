@@ -169,12 +169,16 @@ function CredenzaDescription({
   return <Description className={className}>{children}</Description>;
 }
 
-/** The part between header and footer. On a phone it gets the sheet's side padding. */
+/**
+ * The part between header and footer. On a phone it gets the sheet's side
+ * padding and scrolls on its own, so a tall body never pushes the footer
+ * buttons out of the drawer.
+ */
 function CredenzaBody({ className, ...props }: React.ComponentProps<"div">) {
   const { isMobile } = useCredenza();
   return (
     <div
-      className={cn(isMobile && "px-4", className)}
+      className={cn(isMobile && "min-h-0 overflow-y-auto px-4", className)}
       data-slot="credenza-body"
       {...props}
     />
