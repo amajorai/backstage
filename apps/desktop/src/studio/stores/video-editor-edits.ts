@@ -3,6 +3,7 @@
 // through whichever edit engine the store runs on (solo or shared).
 
 import type { CursorSampler } from "@/studio/lib/cursor";
+import { setTransition } from "@/studio/lib/editing/main-track";
 import { clamp } from "@/studio/lib/math";
 import {
   outputToSource,
@@ -38,6 +39,7 @@ export type EditorEditActions = Pick<
   | "trimClipStart"
   | "trimClipEnd"
   | "setClipSpeed"
+  | "setClipTransition"
   | "addZoomAtPlayhead"
   | "updateZoom"
   | "setZoomRange"
@@ -132,6 +134,7 @@ const clipActions = ({
   | "trimClipStart"
   | "trimClipEnd"
   | "setClipSpeed"
+  | "setClipTransition"
 > => ({
   splitAtPlayhead: () => {
     const { playheadMs } = get();
@@ -165,6 +168,11 @@ const clipActions = ({
     applyEdit(
       (edit) => ({ ...edit, clips: setClipSpeed(edit.clips, clipId, speed) }),
       "Change speed"
+    ),
+  setClipTransition: (clipId, transition) =>
+    applyEdit(
+      (edit) => setTransition(edit, clipId, transition),
+      "Change transition"
     ),
 });
 

@@ -42,6 +42,7 @@ import type {
   RecordingProject,
   StudioProject,
   Transcript,
+  Transition,
   VideoEdit,
   ZoomSegment,
   ZoomSettings,
@@ -169,6 +170,8 @@ export interface VideoEditorState {
   trimClipStart: (clipId: string, sourceMs: number) => void;
   trimClipEnd: (clipId: string, sourceMs: number) => void;
   setClipSpeed: (clipId: string, speed: number) => void;
+  /** Sets or removes (null) the transition into a clip. */
+  setClipTransition: (clipId: string, transition: Transition | null) => void;
 
   // Zooms
   addZoomAtPlayhead: () => void;

@@ -90,9 +90,24 @@ export const insertIndexAt = (
 };
 
 /**
- * Transitions shortened to fit: at most `MAX_TRANSITION_MS` and as long as
- * the shorter of its two clips. The first clip has none; a transition that
- * cannot reach `MIN_TRANSITION_MS` is removed.
+ * The longest transition into clip `index`: at most `MAX_TRANSITION_MS` and
+ * as long as the shorter of its two clips. 0 for the first clip.
+ */
+export const transitionRoom = (
+  clips: readonly Clip[],
+  index: number
+): number =>
+  index <= 0 || index >= clips.length
+    ? 0
+    : Math.min(
+        MAX_TRANSITION_MS,
+        segmentDuration(clips[index - 1]),
+        segmentDuration(clips[index])
+      );
+
+/**
+ * Transitions shortened to fit their `transitionRoom`. The first clip has
+ * none; a transition that cannot reach `MIN_TRANSITION_MS` is removed.
  */
 export const fitTransitions = (clips: readonly Clip[]): Clip[] =>
   clips.map((clip, index) => {
@@ -100,14 +115,7 @@ export const fitTransitions = (clips: readonly Clip[]): Clip[] =>
     if (!transitionIn) {
       return clip;
     }
-    const room =
-      index === 0
-        ? 0
-        : Math.min(
-            MAX_TRANSITION_MS,
-            segmentDuration(clips[index - 1]),
-            segmentDuration(clip)
-          );
+    const room = transitionRoom(clips, index);
     if (room < MIN_TRANSITION_MS) {
       return rest;
     }
