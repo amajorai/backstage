@@ -249,11 +249,15 @@
   z-index: 1001;
 }
 
-/* While a dialog is open its backdrop (z-index 50) dims the whole window, so
-   the tab bar and the header controls drop under it, still above the page
-   and the header veil. Only the window buttons stay above the backdrop, so
-   the window can still be minimised and closed. */
-:root:has([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"])
+/* While a dialog or a drawer is open its backdrop (z-index 50) dims the whole
+   window, so the tab bar and the header controls drop under it, still above
+   the page and the header veil. Only the window buttons stay above the
+   backdrop, so the window can still be minimised and closed. */
+:root:has(
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="drawer-overlay"]
+  )
   :is(.bs-over-drag, .bs-tab-bar) {
   z-index: 40;
 }

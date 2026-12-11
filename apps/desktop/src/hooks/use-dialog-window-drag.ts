@@ -1,8 +1,15 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect } from "react";
 
-const BACKDROP =
-  '[data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]';
+/** The backdrops that dim the whole window; index.css lists the same ones. */
+export const BACKDROP_SLOTS = [
+  "dialog-overlay",
+  "alert-dialog-overlay",
+  "drawer-overlay",
+] as const;
+const BACKDROP = BACKDROP_SLOTS.map((slot) => `[data-slot="${slot}"]`).join(
+  ", "
+);
 /** The header row, when the tab bar is not there to measure. */
 const HEADER_FALLBACK_PX = 48;
 
