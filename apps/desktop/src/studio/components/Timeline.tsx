@@ -56,7 +56,21 @@ const SCROLL_STEP_PX = 320;
 const scrollWindowStart = (scrollLeft: number): number =>
   Math.floor(Math.max(0, scrollLeft) / SCROLL_STEP_PX) * SCROLL_STEP_PX;
 
-interface LaneRowProps {
+/**
+ * A lane left out of the preview and the export is drawn faded: a hidden
+ * picture lane, a muted sound lane. The zoom lane fades itself.
+ */
+const laneFaded = (lane: TimelineLane): boolean => {
+  if (lane.kind === "zoom") {
+    return false;
+  }
+  if (lane.kind === "sound" || lane.kind === "audio") {
+    return lane.muted;
+  }
+  return lane.hidden;
+};
+
+interface LaneContentProps {
   lane: TimelineLane;
   pxPerSecond: number;
   scrollLeft: number;
@@ -65,21 +79,16 @@ interface LaneRowProps {
 }
 
 /** The content of one lane, under its header. */
-const LaneRow = ({
+const LaneContent = ({
   lane,
   pxPerSecond,
   scrollLeft,
   viewportWidth,
   clipsDurationMs,
-}: LaneRowProps) => {
+}: LaneContentProps) => {
   switch (lane.kind) {
     case "video":
-      // A hidden video lane is drawn faded: the preview shows no clips.
-      return (
-        <div className={lane.hidden ? "opacity-40" : undefined}>
-          <ClipTrack pxPerSecond={pxPerSecond} />
-        </div>
-      );
+      return <ClipTrack pxPerSecond={pxPerSecond} />;
     case "zoom":
       return <ZoomTrack pxPerSecond={pxPerSecond} />;
     case "sound":
@@ -295,14 +304,18 @@ export const Timeline = () => {
               viewportWidth={windowWidth}
             />
             {lanes.map((lane) => (
-              <LaneRow
-                clipsDurationMs={clipsDurationMs}
+              <div
+                className={laneFaded(lane) ? "opacity-40" : undefined}
                 key={lane.key}
-                lane={lane}
-                pxPerSecond={pxPerSecond}
-                scrollLeft={windowStart}
-                viewportWidth={windowWidth}
-              />
+              >
+                <LaneContent
+                  clipsDurationMs={clipsDurationMs}
+                  lane={lane}
+                  pxPerSecond={pxPerSecond}
+                  scrollLeft={windowStart}
+                  viewportWidth={windowWidth}
+                />
+              </div>
             ))}
             <AiMarksOverlay
               pxPerSecond={pxPerSecond}
