@@ -266,11 +266,14 @@ describe("background removal queue", () => {
 
     expect(queue()[0]?.status).toBe("error");
     expect(queue()[0]?.error).toBe(
-      "Gemini API key not set. Add it in Settings → API Keys."
+      "Gemini API key not set. Add it in Settings > AI, under API keys, next to Google Gemini."
     );
     expect(added).toEqual([]);
     expect(toasts).toEqual([
-      { title: "Gemini API key not set. Add it in Settings → API Keys." },
+      {
+        title:
+          "Gemini API key not set. Add it in Settings > AI, under API keys, next to Google Gemini.",
+      },
     ]);
   });
 

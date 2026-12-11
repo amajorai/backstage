@@ -48,6 +48,7 @@ import {
   type KonvaLayerSpec,
 } from "@/lib/ai-providers/carousel";
 import { textNotReadyReason } from "@/lib/ai-providers/text";
+import { editImageWithGemini } from "@/lib/color-background";
 import { getGeminiApiKey } from "@/lib/gemini-store";
 import {
   getLoadedIconResolver,
@@ -1087,28 +1088,11 @@ export function ImageEditor({
       }) as string;
       activeToastIdsRef.current.add(toastId);
       try {
-        const apiKey = await getGeminiApiKey();
-        if (!apiKey) {
-          throw new Error(
-            "Gemini API key not set. Add it in Settings → API Keys."
-          );
-        }
-        const { generateImageWithGemini, base64ToDataUrl } = await import(
-          "@/lib/gemini-image"
-        );
-        const { useAppSettingsStore } = await import(
-          "@/stores/use-app-settings-store"
-        );
-        const model = useAppSettingsStore.getState()
-          .bgRemovalGeminiModel as import("@/lib/gemini-image").GeminiImageModel;
         const extra = extraPrompt.trim();
         const prompt = `Replace the background of this image with a solid flat ${color} color. Keep the subject (person, object, or foreground element) exactly as-is. Output the full image with the new solid color background.${extra ? ` Additional instructions: ${extra}` : ""}`;
-        const result = await generateImageWithGemini(apiKey, model, prompt, [
+        const resultDataUrl = await editImageWithGemini(
           (activeLayer as ImageLayer).dataUrl,
-        ]);
-        const resultDataUrl = base64ToDataUrl(
-          result.imageBase64,
-          result.mimeType
+          prompt
         );
         const img = new window.Image();
         img.onload = () => {
@@ -1151,26 +1135,9 @@ export function ImageEditor({
       }) as string;
       activeToastIdsRef.current.add(toastId);
       try {
-        const apiKey = await getGeminiApiKey();
-        if (!apiKey) {
-          throw new Error(
-            "Gemini API key not set. Add it in Settings → API Keys."
-          );
-        }
-        const { generateImageWithGemini, base64ToDataUrl } = await import(
-          "@/lib/gemini-image"
-        );
-        const { useAppSettingsStore } = await import(
-          "@/stores/use-app-settings-store"
-        );
-        const model = useAppSettingsStore.getState()
-          .bgRemovalGeminiModel as import("@/lib/gemini-image").GeminiImageModel;
-        const result = await generateImageWithGemini(apiKey, model, prompt, [
+        const resultDataUrl = await editImageWithGemini(
           (activeLayer as ImageLayer).dataUrl,
-        ]);
-        const resultDataUrl = base64ToDataUrl(
-          result.imageBase64,
-          result.mimeType
+          prompt
         );
         const img = new window.Image();
         img.onload = () => {

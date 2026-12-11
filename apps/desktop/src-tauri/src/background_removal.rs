@@ -105,7 +105,7 @@ fn download_message(model: BriaDownload, error: HfError) -> String {
     match error {
         HfError::Unauthorized if model == BriaDownload::V2 => {
             "Access denied (401/403). RMBG-2.0 is a gated model: agree to the license on \
-             Hugging Face and save your HF token in Settings > Processing."
+             Hugging Face and save your HuggingFace Access Token in Settings > AI, under Background Removal."
                 .to_string()
         }
         HfError::Http(status) => format!("Download failed: HTTP {status}"),
@@ -207,7 +207,10 @@ pub async fn remove_background_bria(
     let path = model_path(&app)?;
 
     if !path.exists() {
-        return Err("BRIA model not found. Download it in Settings → Processing.".to_string());
+        return Err(
+            "BRIA model not found. Download it in Settings > AI, under Background Removal."
+                .to_string(),
+        );
     }
 
     let base64_data = if let Some(idx) = image_data.find(',') {
@@ -329,7 +332,8 @@ pub async fn remove_background_bria_v2(
 
     if !path.exists() {
         return Err(
-            "BRIA RMBG-2.0 model not found. Download it in Settings → Processing.".to_string(),
+            "BRIA RMBG-2.0 model not found. Download it in Settings > AI, under Background Removal."
+                .to_string(),
         );
     }
 

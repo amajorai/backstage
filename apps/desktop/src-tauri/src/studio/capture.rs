@@ -435,7 +435,7 @@ fn resolve_window_target(displays: &[CaptureDisplay], window_id: &str) -> Studio
 #[cfg(not(target_os = "windows"))]
 fn resolve_window_target(_displays: &[CaptureDisplay], _window_id: &str) -> StudioResult<LocalTarget> {
     Err(StudioError::new(
-        "Recording a single window is not available on this system yet. Record a display or a region.",
+        "Recording a single window works only on Windows. Record a display or a region.",
     ))
 }
 
