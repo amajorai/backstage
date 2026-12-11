@@ -37,7 +37,9 @@ test("verification delivery uses a server-generated link and fails clearly when 
     );
     expect(requested).toBe("https://send.amajor.ai/api/v1/emails");
     expect(body?.to).toEqual(["owner@example.com"]);
+    expect(body?.subject).toBe("Verify your email for Backstage");
     expect(body?.text).toContain("https://api.example/verify?token=test");
+    expect(body?.html).toContain("https://api.example/verify?token=test");
     status = 503;
     await expect(
       sendAccountVerification(

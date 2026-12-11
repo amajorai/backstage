@@ -15,6 +15,7 @@
     "@axiomhq/js": "^1.6.1",
     "@axiomhq/logging": "^0.2.1",
     "@axiomhq/react": "^0.2.1",
+    "@backstage/email": "workspace:*",
     "@backstage/env": "workspace:*",
     "@opentelemetry/exporter-trace-otlp-http": "^0.217.0",
     "@posthog/next": "^0.1.0",

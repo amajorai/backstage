@@ -4,13 +4,15 @@ process.env.USESEND_API_KEY = "test-only";
 process.env.USESEND_HOST = "https://mail.example";
 let admitted = false;
 const providerUrls: string[] = [];
+const providerBodies: Record<string, unknown>[] = [];
 mock.module("@/lib/download-email-budget", () => ({
   reserveDownloadEmail: async () => admitted,
 }));
 const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
   Object.assign(
-    async (url: string | URL | Request) => {
+    async (url: string | URL | Request, init?: RequestInit) => {
       providerUrls.push(String(url));
+      providerBodies.push(JSON.parse(String(init?.body)));
       return Response.json({ ok: true });
     },
     { preconnect: globalThis.fetch.preconnect }
@@ -43,4 +45,8 @@ test("rejected or oversized requests send nothing and delivery never subscribes 
     (await POST(request({ email: "user@example.com", name: "User" }))).status
   ).toBe(200);
   expect(providerUrls).toEqual(["https://mail.example/api/v1/emails"]);
+  const [sent] = providerBodies;
+  expect(sent?.to).toBe("user@example.com");
+  expect(String(sent?.html)).toContain("https://backstage.amajor.ai/download");
+  expect(String(sent?.text)).toContain("https://backstage.amajor.ai/download");
 });

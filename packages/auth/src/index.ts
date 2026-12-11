@@ -3,7 +3,10 @@ import { env } from "@backstage/env/server";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { captcha } from "better-auth/plugins";
-import { sendAccountVerification } from "./email-verification";
+import {
+  sendAccountVerification,
+  VERIFICATION_LINK_SECONDS,
+} from "./email-verification";
 import { requireOwnSession } from "./verification-session";
 
 // Sign-up sends mail and sign-in checks passwords, so both need the human check.
@@ -36,6 +39,7 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     sendOnSignIn: true,
+    expiresIn: VERIFICATION_LINK_SECONDS,
     sendVerificationEmail: ({ user, url }) =>
       sendAccountVerification(user, url),
     onEmailVerification: verifiedBySameAccount,

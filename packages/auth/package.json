@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@backstage/db": "workspace:*",
+    "@backstage/email": "workspace:*",
     "@backstage/env": "workspace:*",
     "@polar-sh/better-auth": "catalog:",
     "@polar-sh/sdk": "^0.34.16",
