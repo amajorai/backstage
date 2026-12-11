@@ -1,6 +1,5 @@
 import { createStore, type StoreApi } from "zustand";
 import { planSetAsBackground } from "@/lib/layer-background";
-import { planRemoveFromGroup } from "@/lib/layer-group-move";
 import {
   type AlignEdge,
   type DistributeAxis,
@@ -9,6 +8,7 @@ import {
   planDistribute,
   planTranslate,
 } from "@/lib/layer-geometry";
+import { planRemoveFromGroup } from "@/lib/layer-group-move";
 import {
   buildParentMap,
   cloneLayersWithNewIds,
@@ -360,6 +360,12 @@ export interface EditorState {
   reset: () => void;
   // History
   pushHistory: (label?: string) => void;
+  /**
+   * Like `pushHistory`, but the step goes back to `pages` instead of the
+   * current pages: for an edit whose "before" was taken earlier, such as a
+   * canvas transform that is only known to be a change when it ends.
+   */
+  pushHistoryFrom: (pages: Page[], label?: string) => void;
   undo: () => void;
   redo: () => void;
   canUndo: () => boolean;
@@ -1145,11 +1151,17 @@ export const createEditorStore = (): EditorStore =>
         const { pages, activePageIndex } = get();
         if (!targetGroupId) {
           // Right above the group it leaves, not on top of the page (B47)
-          const left = planRemoveFromGroup(pages[activePageIndex].layers, layerId);
+          const left = planRemoveFromGroup(
+            pages[activePageIndex].layers,
+            layerId
+          );
           if (!left) return;
           get().pushHistory("Remove from Group");
           const newPages = [...pages];
-          newPages[activePageIndex] = { ...newPages[activePageIndex], layers: left };
+          newPages[activePageIndex] = {
+            ...newPages[activePageIndex],
+            layers: left,
+          };
           set({ pages: newPages, layers: left });
           return;
         }
@@ -1391,8 +1403,11 @@ export const createEditorStore = (): EditorStore =>
       },
 
       pushHistory: (label = "Edit") => {
-        const { pages, historyPast, userGuides, canvasWidth, canvasHeight } =
-          get();
+        get().pushHistoryFrom(get().pages, label);
+      },
+
+      pushHistoryFrom: (pages, label = "Edit") => {
+        const { historyPast, userGuides, canvasWidth, canvasHeight } = get();
         // Pages are kept by reference (B3): every store action replaces pages,
         // page and layer objects instead of mutating them, so an old entry can
         // never change. Deep-cloning here copied every base64 image on each edit.
