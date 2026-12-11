@@ -1,6 +1,6 @@
 [package]
 name = "backstage"
-version = "2.0.12"
+version = "2.0.13"
 description = "YouTube Thumbnail Studio"
 authors = ["you"]
 edition = "2021"
