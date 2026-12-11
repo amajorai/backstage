@@ -23,6 +23,28 @@
   border-inline-end-width: 0;
 }
 
+/* The phone menu drawer floats as a card, like the app's drawers: a gap from
+   the window edges (8px on phones, 12px from 640px up), plus the home
+   indicator's safe area at the bottom, with all four corners rounded. The
+   offset Fumadocs slides it by also clears the gap. */
+#nd-sidebar-mobile {
+  --bs-drawer-gap: 8px;
+  inset-block: var(--bs-drawer-gap)
+    calc(var(--bs-drawer-gap) + env(safe-area-inset-bottom));
+  inset-inline-end: var(--bs-drawer-gap);
+  max-width: min(380px, calc(100vw - var(--bs-drawer-gap) * 2));
+  overflow: hidden;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 2rem;
+  --fd-sidebar-drawer-offset: calc(100% + var(--bs-drawer-gap));
+}
+
+@media (min-width: 640px) {
+  #nd-sidebar-mobile {
+    --bs-drawer-gap: 12px;
+  }
+}
+
 /* No dividing lines: the phone's "On this page" strip and the row of page
    actions under the title separate by space alone. */
 header.border-b.backdrop-blur-sm,
