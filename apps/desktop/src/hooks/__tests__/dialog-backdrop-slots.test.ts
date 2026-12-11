@@ -1,12 +1,7 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
-mock.module("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ startDragging: async () => undefined }),
-}));
-
-const { BACKDROP_SLOTS } = await import("../use-dialog-window-drag");
+import { BACKDROP_SLOTS } from "../use-dialog-window-drag";
 
 const css = readFileSync(
   join(import.meta.dir, "..", "..", "index.css"),
