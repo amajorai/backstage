@@ -25,7 +25,11 @@ import {
   type VideoEditorStore,
   type ZoomDragMode,
 } from "@/studio/stores/video-editor-store";
-import { DEFAULT_ZOOM_SCALE, type ZoomSegment } from "@/studio/types";
+import {
+  DEFAULT_ZOOM_SCALE,
+  type VideoEdit,
+  type ZoomSegment,
+} from "@/studio/types";
 
 export type EditorEditActions = Pick<
   VideoEditorState,
@@ -123,8 +127,14 @@ const settingsActions = ({
     applyEdit((edit) => ({ ...edit, zoom: { ...edit.zoom, ...patch } }), label),
 });
 
+/** A recipe that leaves the edit alone while `flag` of the main track is on. */
+const unlessLocked =
+  (flag: "locked" | "zoomsLocked", recipe: (edit: VideoEdit) => VideoEdit) =>
+  (edit: VideoEdit): VideoEdit =>
+    edit.mainTrack?.[flag] ? edit : recipe(edit);
+
 const clipActions = ({
-  applyEdit,
+  applyEdit: apply,
   get,
   sourceDurationMs,
 }: EditorEditContext): Pick<
@@ -135,49 +145,58 @@ const clipActions = ({
   | "trimClipEnd"
   | "setClipSpeed"
   | "setClipTransition"
-> => ({
-  splitAtPlayhead: () => {
-    const { playheadMs } = get();
-    applyEdit(
-      (edit) => ({ ...edit, clips: splitAtOutput(edit.clips, playheadMs) }),
-      "Split clip"
-    );
-  },
-  removeClip: (clipId) =>
-    applyEdit(
-      (edit) => ({ ...edit, clips: removeClip(edit.clips, clipId) }),
-      "Delete clip"
-    ),
-  trimClipStart: (clipId, sourceMs) =>
-    applyEdit(
-      (edit) => ({
-        ...edit,
-        clips: trimClipStart(edit.clips, clipId, sourceMs),
-      }),
-      "Trim clip"
-    ),
-  trimClipEnd: (clipId, sourceMs) =>
-    applyEdit(
-      (edit) => ({
-        ...edit,
-        clips: trimClipEnd(edit.clips, clipId, sourceMs, sourceDurationMs),
-      }),
-      "Trim clip"
-    ),
-  setClipSpeed: (clipId, speed) =>
-    applyEdit(
-      (edit) => ({ ...edit, clips: setClipSpeed(edit.clips, clipId, speed) }),
-      "Change speed"
-    ),
-  setClipTransition: (clipId, transition) =>
-    applyEdit(
-      (edit) => setTransition(edit, clipId, transition),
-      "Change transition"
-    ),
-});
+> => {
+  // The video lane's lock: clips are not split, trimmed, deleted or retimed.
+  const applyEdit = (recipe: (edit: VideoEdit) => VideoEdit, label: string) =>
+    apply(unlessLocked("locked", recipe), label);
+  return {
+    splitAtPlayhead: () => {
+      const { playheadMs, selection } = get();
+      if (selection?.kind === "item") {
+        get().splitTrackItem(selection.id);
+        return;
+      }
+      applyEdit(
+        (edit) => ({ ...edit, clips: splitAtOutput(edit.clips, playheadMs) }),
+        "Split clip"
+      );
+    },
+    removeClip: (clipId) =>
+      applyEdit(
+        (edit) => ({ ...edit, clips: removeClip(edit.clips, clipId) }),
+        "Delete clip"
+      ),
+    trimClipStart: (clipId, sourceMs) =>
+      applyEdit(
+        (edit) => ({
+          ...edit,
+          clips: trimClipStart(edit.clips, clipId, sourceMs),
+        }),
+        "Trim clip"
+      ),
+    trimClipEnd: (clipId, sourceMs) =>
+      applyEdit(
+        (edit) => ({
+          ...edit,
+          clips: trimClipEnd(edit.clips, clipId, sourceMs, sourceDurationMs),
+        }),
+        "Trim clip"
+      ),
+    setClipSpeed: (clipId, speed) =>
+      applyEdit(
+        (edit) => ({ ...edit, clips: setClipSpeed(edit.clips, clipId, speed) }),
+        "Change speed"
+      ),
+    setClipTransition: (clipId, transition) =>
+      applyEdit(
+        (edit) => setTransition(edit, clipId, transition),
+        "Change transition"
+      ),
+  };
+};
 
 const zoomActions = ({
-  applyEdit,
+  applyEdit: apply,
   get,
   set,
   sampler,
@@ -189,100 +208,108 @@ const zoomActions = ({
   | "setZoomRange"
   | "removeZoom"
   | "regenerateAutoZooms"
-> => ({
-  addZoomAtPlayhead: () => {
-    const { edit, playheadMs } = get();
-    const position = outputToSource(edit.clips, playheadMs);
-    if (!position) {
-      return;
-    }
-    const at = position.sourceMs;
-    const existing = edit.zooms.find(
-      (zoom) => at >= zoom.start && at <= zoom.end
-    );
-    if (existing) {
-      set({ selection: { kind: "zoom", id: existing.id } });
-      return;
-    }
-    const next = [...edit.zooms]
-      .sort((a, b) => a.start - b.start)
-      .find((zoom) => zoom.start > at);
-    const end = Math.min(
-      at + NEW_ZOOM_LENGTH_MS,
-      next ? next.start : sourceDurationMs
-    );
-    if (end - at < MIN_ZOOM_SEGMENT_MS) {
-      return;
-    }
-    const zoom: ZoomSegment = {
-      id: crypto.randomUUID(),
-      start: at,
-      end,
-      scale: DEFAULT_ZOOM_SCALE,
-      focus: sampler.hasData
-        ? { mode: "cursor" }
-        : { mode: "fixed", x: 0.5, y: 0.5 },
-      origin: "manual",
-    };
-    applyEdit(
-      (current) => ({
-        ...current,
-        zooms: normalizeZooms([...current.zooms, zoom], sourceDurationMs),
-      }),
-      "Add zoom"
-    );
-    set({ selection: { kind: "zoom", id: zoom.id } });
-  },
-  updateZoom: (zoomId, patch, label = "Change zoom") =>
-    applyEdit(
-      (edit) => ({
-        ...edit,
-        // A zoom the user touched is theirs: regenerating keeps it.
-        zooms: edit.zooms.map((zoom) =>
-          zoom.id === zoomId
-            ? { ...zoom, ...patch, origin: "manual" as const }
-            : zoom
-        ),
-      }),
-      label
-    ),
-  setZoomRange: (zoomId, mode, start, end) => {
-    const range = clampZoomRange(
-      get().edit.zooms,
-      zoomId,
-      mode,
-      start,
-      end,
-      sourceDurationMs
-    );
-    if (!range) {
-      return;
-    }
-    get().updateZoom(
-      zoomId,
-      range,
-      mode === "move" ? "Move zoom" : "Resize zoom"
-    );
-  },
-  removeZoom: (zoomId) =>
-    applyEdit(
-      (edit) => ({
-        ...edit,
-        zooms: edit.zooms.filter((zoom) => zoom.id !== zoomId),
-      }),
-      "Delete zoom"
-    ),
-  regenerateAutoZooms: () => {
-    const generated = generateAutoZooms(sampler.presses, sourceDurationMs);
-    applyEdit(
-      (edit) => ({
-        ...edit,
-        zooms: replaceAutoZooms(edit.zooms, generated, sourceDurationMs),
-      }),
-      "Generate zooms"
-    );
-  },
-});
+> => {
+  // The zoom lane's lock.
+  const applyEdit = (recipe: (edit: VideoEdit) => VideoEdit, label: string) =>
+    apply(unlessLocked("zoomsLocked", recipe), label);
+  return {
+    addZoomAtPlayhead: () => {
+      const { edit, playheadMs } = get();
+      if (edit.mainTrack?.zoomsLocked) {
+        return;
+      }
+      const position = outputToSource(edit.clips, playheadMs);
+      if (!position) {
+        return;
+      }
+      const at = position.sourceMs;
+      const existing = edit.zooms.find(
+        (zoom) => at >= zoom.start && at <= zoom.end
+      );
+      if (existing) {
+        set({ selection: { kind: "zoom", id: existing.id } });
+        return;
+      }
+      const next = [...edit.zooms]
+        .sort((a, b) => a.start - b.start)
+        .find((zoom) => zoom.start > at);
+      const end = Math.min(
+        at + NEW_ZOOM_LENGTH_MS,
+        next ? next.start : sourceDurationMs
+      );
+      if (end - at < MIN_ZOOM_SEGMENT_MS) {
+        return;
+      }
+      const zoom: ZoomSegment = {
+        id: crypto.randomUUID(),
+        start: at,
+        end,
+        scale: DEFAULT_ZOOM_SCALE,
+        focus: sampler.hasData
+          ? { mode: "cursor" }
+          : { mode: "fixed", x: 0.5, y: 0.5 },
+        origin: "manual",
+      };
+      applyEdit(
+        (current) => ({
+          ...current,
+          zooms: normalizeZooms([...current.zooms, zoom], sourceDurationMs),
+        }),
+        "Add zoom"
+      );
+      set({ selection: { kind: "zoom", id: zoom.id } });
+    },
+    updateZoom: (zoomId, patch, label = "Change zoom") =>
+      applyEdit(
+        (edit) => ({
+          ...edit,
+          // A zoom the user touched is theirs: regenerating keeps it.
+          zooms: edit.zooms.map((zoom) =>
+            zoom.id === zoomId
+              ? { ...zoom, ...patch, origin: "manual" as const }
+              : zoom
+          ),
+        }),
+        label
+      ),
+    setZoomRange: (zoomId, mode, start, end) => {
+      const range = clampZoomRange(
+        get().edit.zooms,
+        zoomId,
+        mode,
+        start,
+        end,
+        sourceDurationMs
+      );
+      if (!range) {
+        return;
+      }
+      get().updateZoom(
+        zoomId,
+        range,
+        mode === "move" ? "Move zoom" : "Resize zoom"
+      );
+    },
+    removeZoom: (zoomId) =>
+      applyEdit(
+        (edit) => ({
+          ...edit,
+          zooms: edit.zooms.filter((zoom) => zoom.id !== zoomId),
+        }),
+        "Delete zoom"
+      ),
+    regenerateAutoZooms: () => {
+      const generated = generateAutoZooms(sampler.presses, sourceDurationMs);
+      applyEdit(
+        (edit) => ({
+          ...edit,
+          zooms: replaceAutoZooms(edit.zooms, generated, sourceDurationMs),
+        }),
+        "Generate zooms"
+      );
+    },
+  };
+};
 
 export const createEditActions = (
   context: EditorEditContext

@@ -183,6 +183,25 @@ export interface TextBackground {
   radius: number;
 }
 
+/**
+ * How the lines after the first are drawn (a name over a role in a lower
+ * third). Absent: every line looks like the first.
+ */
+export interface TextSubline {
+  /** Size relative to the first line, 0.3 to 1. */
+  scale: number;
+  color: string;
+  /** 100 to 900. */
+  fontWeight: number;
+}
+
+/** A full-frame tint drawn under the text (an end card). */
+export interface TextBackdrop {
+  color: string;
+  /** 0 to 1. */
+  opacity: number;
+}
+
 export interface TextStyle {
   /** The text; `\n` starts a new line. */
   content: string;
@@ -205,6 +224,12 @@ export interface TextStyle {
   background: TextBackground | null;
   /** Soft drop shadow under the letters. */
   shadow: boolean;
+  /** Style of the lines after the first; absent or null: same as the first. */
+  subline?: TextSubline | null;
+  /** Colour of a bar along the start edge of the text; absent or null: none. */
+  accentColor?: string | null;
+  /** Full-frame tint under the text; absent or null: none. */
+  backdrop?: TextBackdrop | null;
 }
 
 export interface TextItem extends ItemTiming {
@@ -248,6 +273,17 @@ export interface TrackFlags {
   locked?: boolean;
   /** Draws nothing (overlay tracks). */
   hidden?: boolean;
+}
+
+/**
+ * Flags of the main track. Its sound and the zooms have lanes of their own
+ * on the timeline, each with its own lock.
+ */
+export interface MainTrackFlags extends TrackFlags {
+  /** The clips' sound (volume, mute, fades) cannot be edited. */
+  audioLocked?: boolean;
+  /** The zoom segments cannot be added, changed or deleted. */
+  zoomsLocked?: boolean;
 }
 
 /**

@@ -5,7 +5,7 @@ import type {
   StudioSources,
   VideoTrackSource,
 } from "@/studio/types/media";
-import type { Clip, Track, TrackFlags } from "@/studio/types/timeline";
+import type { Clip, MainTrackFlags, Track } from "@/studio/types/timeline";
 
 export type ZoomFocus =
   | { mode: "cursor" }
@@ -211,7 +211,7 @@ export interface VideoEdit {
    */
   tracks?: Track[];
   /** Mute, lock and hide of the main track (schema 3). */
-  mainTrack?: TrackFlags;
+  mainTrack?: MainTrackFlags;
 }
 
 // ---------------------------------------------------------------------------

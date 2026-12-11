@@ -7,7 +7,8 @@
 // shared document (`collab/`), set with `setEditEngine`. A drag wraps its
 // updates in `begin()` / `end(label)` so it is one undo step.
 //
-// Beside this file: the named edits (`video-editor-edits.ts`) and saving
+// Beside this file: the named edits (`video-editor-edits.ts`), the edits of
+// titles and lanes (`video-editor-tracks.ts`) and saving
 // (`video-editor-autosave.ts`).
 
 import {
@@ -27,12 +28,18 @@ import {
   createLocalEditEngine,
   type EditEngine,
 } from "@/studio/lib/edit-engine";
+import { timelineDuration } from "@/studio/lib/editing/frame";
 import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
 import { saveProject } from "@/studio/lib/project-storage";
-import { outputDuration } from "@/studio/lib/timeline";
 import { createEditorAutosave } from "@/studio/stores/video-editor-autosave";
 import { createEditActions } from "@/studio/stores/video-editor-edits";
+import {
+  createTrackActions,
+  type EditorSelection,
+  type EditorTrackActions,
+  validSelection,
+} from "@/studio/stores/video-editor-tracks";
 import type {
   AudioSettings,
   CameraSettings,
@@ -57,10 +64,7 @@ export const NEW_ZOOM_LENGTH_MS = 2500;
 /** Room left after the end of the video when the timeline is fitted. */
 const TIMELINE_FIT_MARGIN_PX = 32;
 
-export type EditorSelection =
-  | { kind: "clip"; id: string }
-  | { kind: "zoom"; id: string }
-  | null;
+export type { EditorSelection } from "@/studio/stores/video-editor-tracks";
 
 export type SaveState = "saved" | "pending" | "saving" | "error";
 
@@ -90,7 +94,7 @@ export interface EditorCollabView {
 /** Which part of a zoom segment a drag moves. */
 export type ZoomDragMode = "move" | "start" | "end";
 
-export interface VideoEditorState {
+export interface VideoEditorState extends EditorTrackActions {
   projectDir: string;
   /** Project metadata and sources. Its `edit` is NOT kept current: read `edit`. */
   project: RecordingProject;
@@ -165,6 +169,7 @@ export interface VideoEditorState {
   setTranscript: (transcript: Transcript) => void;
 
   // Clips
+  /** Splits the selected title or item at the playhead, else the clip there. */
   splitAtPlayhead: () => void;
   removeClip: (clipId: string) => void;
   trimClipStart: (clipId: string, sourceMs: number) => void;
@@ -189,7 +194,7 @@ export interface VideoEditorState {
   removeZoom: (zoomId: string) => void;
   regenerateAutoZooms: () => void;
 
-  /** Deletes the selected clip or zoom. */
+  /** Deletes the selected clip, zoom or item. */
   removeSelection: () => void;
 
   // Persistence
@@ -214,22 +219,6 @@ export interface CreateVideoEditorStoreOptions {
   ) => Promise<StudioProject>;
   autosaveDelayMs?: number;
 }
-
-/** Drops a selection whose clip or zoom no longer exists. */
-const validSelection = (
-  selection: EditorSelection,
-  edit: VideoEdit
-): EditorSelection => {
-  if (!selection) {
-    return null;
-  }
-  if (selection.kind === "clip") {
-    return edit.clips.some((clip) => clip.id === selection.id)
-      ? selection
-      : null;
-  }
-  return edit.zooms.some((zoom) => zoom.id === selection.id) ? selection : null;
-};
 
 export const createVideoEditorStore = (
   options: CreateVideoEditorStoreOptions
@@ -258,7 +247,7 @@ export const createVideoEditorStore = (
     /** Mirrors the engine into the state after any change of the present. */
     const syncFromEngine = (changed: boolean): void => {
       const edit = engine.present;
-      const duration = outputDuration(edit.clips);
+      const duration = timelineDuration(edit);
       const { playheadMs, selection } = get();
       set({
         edit,
@@ -313,7 +302,7 @@ export const createVideoEditorStore = (
       collab: null,
 
       setPlayhead: (outputMs) => {
-        const duration = outputDuration(get().edit.clips);
+        const duration = timelineDuration(get().edit);
         const next = clamp(
           Number.isFinite(outputMs) ? outputMs : 0,
           0,
@@ -329,7 +318,7 @@ export const createVideoEditorStore = (
         }
         if (playing) {
           // Play from the start again when the playhead sits at the end.
-          const duration = outputDuration(get().edit.clips);
+          const duration = timelineDuration(get().edit);
           if (get().playheadMs >= duration - 1) {
             set({ playheadMs: 0 });
           }
@@ -355,7 +344,7 @@ export const createVideoEditorStore = (
       },
       fitTimeline: () => {
         const { timelineWidth, edit } = get();
-        const seconds = outputDuration(edit.clips) / 1000;
+        const seconds = timelineDuration(edit) / 1000;
         if (timelineWidth <= 0 || seconds <= 0) {
           return;
         }
@@ -395,6 +384,11 @@ export const createVideoEditorStore = (
       setCollabView: (view) => set({ collab: view }),
 
       ...createEditActions({ applyEdit, get, set, sampler, sourceDurationMs }),
+      ...createTrackActions({
+        applyEdit,
+        get,
+        select: (selection) => set({ selection }),
+      }),
       rename: (name) => {
         const trimmed = name.trim();
         if (!trimmed || trimmed === get().project.name) {
@@ -421,8 +415,10 @@ export const createVideoEditorStore = (
         }
         if (selection.kind === "clip") {
           get().removeClip(selection.id);
-        } else {
+        } else if (selection.kind === "zoom") {
           get().removeZoom(selection.id);
+        } else if (selection.kind === "item") {
+          get().removeTrackItem(selection.id);
         }
       },
 

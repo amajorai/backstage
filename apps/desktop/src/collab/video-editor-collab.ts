@@ -64,7 +64,12 @@ const presenceOf = (
   cursor: PresenceState["cursor"]
 ): PresenceState => ({
   playheadMs: state.playheadMs,
-  selection: state.selection,
+  // The presence message knows clips and zooms only; the selection of a
+  // title or a clip's sound is not shared (older peers would not know it).
+  selection:
+    state.selection?.kind === "clip" || state.selection?.kind === "zoom"
+      ? { kind: state.selection.kind, id: state.selection.id }
+      : null,
   cursor,
 });
 
