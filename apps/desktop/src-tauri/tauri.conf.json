@@ -82,6 +82,7 @@
     ],
     "macOS": {
       "entitlements": "Entitlements.plist",
+      "hardenedRuntime": false,
       "dmg": {
         "background": "macos/dmg-background.tiff",
         "windowSize": {
