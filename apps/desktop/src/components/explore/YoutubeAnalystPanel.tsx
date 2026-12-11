@@ -52,7 +52,7 @@ export function YoutubeAnalystPanel({
       ? acpAgents.find((a) => a.id === acpTextGenAgentId)
       : null;
     if (!agent) {
-      return "No AI agent is set up yet. Choose one in Settings, under AI Agents.";
+      return "No AI agent is set up yet. Choose one in Settings > AI, under Agents.";
     }
 
     const topVideos = videos

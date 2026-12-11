@@ -3,6 +3,10 @@ import { logger } from "@/lib/logger";
 
 const GEMINI_API_KEY_KEY = "gemini_api_key";
 
+/** Shown when a Gemini tool runs without a key: where the key is added now. */
+export const GEMINI_KEY_MISSING =
+  "Gemini API key not set. Add it in Settings > AI, under API keys, next to Google Gemini.";
+
 export async function getGeminiApiKey(): Promise<string | null> {
   try {
     const key = await invoke<string | null>("secure_storage_retrieve", {

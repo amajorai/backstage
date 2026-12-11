@@ -1608,7 +1608,7 @@ function StorageSettings({
             </Button>
           </SettingRow>
           <SettingRow
-            description="Restore from a previously exported backup ZIP. ACP agent commands must be reconfigured after restoring."
+            description="Replaces your projects, images, revision history, trash, AI projects, settings and license with the ones in a backup ZIP. API keys saved on this computer stay as they are."
             title="Import Backup"
           >
             <Button
