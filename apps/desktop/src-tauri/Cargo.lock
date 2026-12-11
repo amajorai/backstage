@@ -493,7 +493,7 @@ dependencies = [
 
 [[package]]
 name = "backstage"
-version = "2.0.14"
+version = "2.0.15"
 dependencies = [
  "aes-gcm",
  "axum",

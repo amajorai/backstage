@@ -1,19 +1,36 @@
 ---
 title: Edit on the timeline
-description: Trim, split and cut your recording, change the speed of a clip and place zooms on the timeline of the video editor.
+description: Trim, split and cut your recording, change the speed of a clip, add titles and zooms, and hide, mute or lock the video and audio lanes of the video editor.
 icon: Scissors
 ---
 
 The timeline at the bottom of the video editor is where you shorten the video. You split it into clips, trim their ends, delete what you do not need and change the speed of a clip.
 
-## Rows of the timeline
+## Lanes of the timeline
+
+The picture and the sound sit in separate lanes, each named on the left:
 
 - **The ruler** at the top shows the time. Press and drag on it to scrub through the video.
-- **Clips** holds the parts of the recording that are in the video, named **Clip 1**, **Clip 2** and so on.
+- **Titles** holds the titles you added. It is there once the video has a title.
+- **Video** holds the parts of the recording that are in the video, named **Clip 1**, **Clip 2** and so on.
 - **Zoom** holds the zooms. See [Zoom in on the action](/docs/zooms-and-captions/zooms).
-- **Audio** shows the sound as a waveform. It is there when the recording has sound.
+- **Audio** shows the sound of each clip as a waveform, lined up with its clip. It is there when the recording has sound.
 
-Above the rows, a bar holds the play controls, the current time and the length of the video, and the tools **Split** and **Zoom**.
+Above the lanes, a bar holds the play controls, the current time and the length of the video, and the tools **Split**, **Zoom** and **Title**.
+
+### Hide, mute and lock a lane
+
+Each lane name has small switches next to it:
+
+- **Hide** (an eye) on a picture lane leaves it out of the preview and the export. On the **Zoom** lane it turns the zooms off.
+- **Mute** (a speaker) on a sound lane silences it in the preview and the export.
+- **Lock** (a padlock) stops changes to that lane, so you cannot move, trim or delete what is on it by accident. A locked lane still plays.
+
+A hidden or muted lane looks faded. Undo brings a switch back.
+
+### Change the sound of a clip
+
+Click a clip's waveform in the **Audio** lane. The **Clip sound** section of the panel changes only the sound and leaves the picture alone: turn on **Mute**, drag **Volume**, or set **Fade in** and **Fade out**.
 
 ## Move around
 
@@ -65,6 +82,23 @@ Select any clip after the first. In the **Clip** section, choose a look in **Tra
 
 The transition plays across the cut into the selected clip, and the video does not get shorter. It can last up to 3 seconds and no longer than the shorter of the two clips. When a clip is too short for one, the section says so. Choose **None (cut)** to remove it. The preview and the export show the same transition, and the sound crossfades with it.
 
+## Add a title
+
+Move the playhead to where the title should appear. Click **Title** in the bar and pick a design, or press <kbd>T</kbd>. The title appears in the **Titles** lane.
+
+The designs are **Headline** (big text in the middle), **Lower third** (a name with a role under it), **Subtitle bar** and **End card** (text over a tinted frame). With a title selected, picking a design in the **Titles** section of the panel restyles it.
+
+Select a title to change it in the **Title** section:
+
+- **Text**: press <kbd>Enter</kbd> to start a new line. In a lower third the second line is the role.
+- **Font**, **Size**, **Weight**, **Italic**, **Alignment**, **Colour**, **Outline**, **Shadow**, **Line spacing** and **Letter spacing**.
+- **Box behind the text**, **Second line style**, **Accent bar** and **Frame tint**.
+- Where it sits on the frame, and how it comes in and goes out (**Entry** and **Exit**).
+
+On the timeline, drag a title to move it, drag its edges to change how long it shows, press <kbd>S</kbd> to split it at the playhead, and press <kbd>Delete</kbd> to remove it. The preview and the export draw titles the same way.
+
+To reuse a look, click **Save current** under **Saved title presets**. Your saved presets sit there next to the designs, and you can rename or delete them.
+
 ## Zooms on the timeline
 
 Press <kbd>Z</kbd> or click **Zoom** in the bar to add a zoom at the playhead. Drag a zoom to move it and drag its edges to change its length. See [Zoom in on the action](/docs/zooms-and-captions/zooms).
@@ -76,7 +110,8 @@ Press <kbd>Z</kbd> or click **Zoom** in the bar to add a zoom at the playhead. D
 | <kbd>Space</kbd> | Play or pause |
 | <kbd>S</kbd> | Split at the playhead |
 | <kbd>Z</kbd> | Add a zoom at the playhead |
-| <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Delete the selected clip or zoom |
+| <kbd>T</kbd> | Add a title at the playhead |
+| <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Delete the selected clip, zoom or title |
 | <kbd>Esc</kbd> | Clear the selection |
 | <kbd>←</kbd> and <kbd>→</kbd> | Step one frame, with <kbd>Shift</kbd> one second |
 | <kbd>Home</kbd> and <kbd>End</kbd> | Go to the start or the end |
