@@ -1052,7 +1052,9 @@ export const createEditorStore = (): EditorStore =>
           .filter((idx) => idx !== -1)
           .sort((a, b) => a - b);
 
-        if (selectedIndices.length === 0) {
+        // Topmost (highest index) selected layer; none selected means no group
+        const originalMaxIdx = selectedIndices.at(-1);
+        if (originalMaxIdx === undefined) {
           return;
         }
         get().pushHistory("Group Layers");
@@ -1083,8 +1085,7 @@ export const createEditorStore = (): EditorStore =>
         const toRemove = new Set(layerIds);
         const filtered = layers.filter((l) => !toRemove.has(l.id));
 
-        // Insertion point: where the topmost (highest index) selected layer maps to after removal
-        const originalMaxIdx = selectedIndices.at(-1);
+        // Insertion point: where the topmost selected layer maps to after removal
         const removedBeforeMax = selectedIndices.filter(
           (i) => i < originalMaxIdx
         ).length;
@@ -1436,11 +1437,10 @@ export const createEditorStore = (): EditorStore =>
           canvasWidth,
           canvasHeight,
         } = get();
-        if (historyPast.length === 0) {
+        const prev = historyPast.at(-1);
+        if (!prev) {
           return;
         }
-
-        const prev = historyPast.at(-1);
         const newPast = historyPast.slice(0, -1);
         const newFuture = [
           {
