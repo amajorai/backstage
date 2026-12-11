@@ -13,7 +13,6 @@ import {
 } from "@/components/explore/VideoCardFrame";
 import { YoutubeProblemNotice } from "@/components/explore/youtube-problem-notice";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
-import { ExperimentalPill } from "@/components/shared/experimental-pill";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { SAMPLE_MY_CHANNEL_VIDEOS } from "@/lib/skeleton-samples";
 import { click } from "@/lib/sounds";
@@ -82,7 +81,6 @@ export function MyChannelTab({
   if (error && !isLoading) {
     return (
       <YoutubeProblemNotice
-        badge={<ExperimentalPill page="my-channel" />}
         error={error}
         onRetry={loadVideos}
         onSettings={onSettings}

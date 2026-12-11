@@ -113,7 +113,7 @@ export function describeSignInFailure(code: string | undefined): SignInFailure {
 /** Google Cloud Console pages the sign-in setup points to. */
 export const GOOGLE_CLOUD_LINKS = {
   credentials: "https://console.cloud.google.com/apis/credentials",
-  consentScreen: "https://console.cloud.google.com/auth/overview",
+  testUsers: "https://console.cloud.google.com/auth/audience",
   dataApi:
     "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
   analyticsApi:

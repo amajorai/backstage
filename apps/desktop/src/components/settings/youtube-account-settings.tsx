@@ -295,6 +295,10 @@ export function YoutubeAccountSettings() {
             label="Create a Desktop app OAuth client in Google Cloud"
           />
           <CloudLink
+            href={GOOGLE_CLOUD_LINKS.testUsers}
+            label="Add your Google account as a test user"
+          />
+          <CloudLink
             href={GOOGLE_CLOUD_LINKS.dataApi}
             label="Turn on the YouTube Data API v3"
           />
