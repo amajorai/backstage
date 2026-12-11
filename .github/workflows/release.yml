@@ -201,6 +201,17 @@ jobs:
           esac
           echo "extra=$EXTRA" >> "$GITHUB_OUTPUT"
 
+      # One fixed self-signed certificate for every macOS release, so the
+      # keychain keeps trusting the updated app (see the action). A release
+      # without it fails here instead of shipping an ad-hoc build.
+      - name: macOS signing identity
+        if: runner.os == 'macOS'
+        uses: ./.github/actions/macos-signing
+        with:
+          certificate: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          password: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          required: "true"
+
       - name: Build and release
         id: tauri
         # Pinned to a commit (v0.6.2, what @v0 pointed at on 6 Dec 2026): this
@@ -233,6 +244,13 @@ jobs:
           # busy runner; one more try costs minutes, the Rust build is cached.
           retryAttempts: 1
           args: ${{ matrix.args }}${{ steps.bundles.outputs.extra }}
+
+      - name: Check the macOS signature
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          BUNDLE_DIR: ${{ matrix.bundleDir }}
+        run: bash .github/scripts/macos-signature-check.sh "$BUNDLE_DIR" "$APPLE_SIGNING_IDENTITY"
 
       # Every job writes the same notes after its own build, so the release
       # ends up with them whichever job created it.
@@ -303,3 +321,11 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: ${{ runner.temp }}/dmg-window
+
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          if [ -n "${BACKSTAGE_SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$BACKSTAGE_SIGNING_KEYCHAIN" || true
+          fi

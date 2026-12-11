@@ -1,7 +1,8 @@
-# Unsigned desktop installers from every master push (all 4 targets), every
-# pull request (Windows only) and any manual run (all 4 targets, on the branch
-# picked), kept as workflow artifacts for 14 days. No
-# release, no tag, no signing: those stay in release.yml. The target list and
+# Desktop installers from every master push (all 4 targets), every pull
+# request (Windows only) and any manual run (all 4 targets, on the branch
+# picked), kept as workflow artifacts for 14 days. No release, no tag, no
+# updater signature: those stay in release.yml. The macOS app is code signed
+# with the same certificate as the release when the secret is there. The target list and
 # the setup steps are shared with release.yml through .github/actions.
 name: Build
 
@@ -60,6 +61,17 @@ jobs:
         with:
           rust-targets: ${{ matrix.rustTargets }}
 
+      # The same certificate as release.yml, so a master build is signed like
+      # the release (vault-upgrade-test.yml installs it). Pull requests build
+      # Windows only, and a fork's run gets no secrets: then the step leaves
+      # the build ad-hoc signed.
+      - name: macOS signing identity
+        if: runner.os == 'macOS'
+        uses: ./.github/actions/macos-signing
+        with:
+          certificate: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          password: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+
       - name: App version
         id: version
         shell: bash
@@ -68,8 +80,10 @@ jobs:
           echo "Building Backstage $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # Unsigned: the updater artifacts are off, otherwise tauri build asks for
-      # the updater private key. The Polar values are the same as release.yml's.
+      # No updater signature: the updater artifacts are off, otherwise tauri
+      # build asks for the updater private key. The macOS app is code signed
+      # when the step above set APPLE_SIGNING_IDENTITY. The Polar values are
+      # the same as release.yml's.
       - name: Build the installers
         shell: bash
         working-directory: apps/desktop
@@ -111,6 +125,13 @@ jobs:
             exit 1
           fi
 
+      - name: Check the macOS signature
+        if: runner.os == 'macOS' && env.APPLE_SIGNING_IDENTITY != ''
+        shell: bash
+        env:
+          BUNDLE_DIR: ${{ matrix.bundleDir }}
+        run: bash .github/scripts/macos-signature-check.sh "$BUNDLE_DIR" "$APPLE_SIGNING_IDENTITY"
+
       - name: Upload the installers
         uses: actions/upload-artifact@v4
         with:
@@ -143,3 +164,11 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
           path: ${{ runner.temp }}/dmg-window
+
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          if [ -n "${BACKSTAGE_SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$BACKSTAGE_SIGNING_KEYCHAIN" || true
+          fi
