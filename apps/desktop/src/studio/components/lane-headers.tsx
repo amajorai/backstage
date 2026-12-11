@@ -11,13 +11,16 @@ import { useVideoEditorStore } from "@/studio/stores/video-editor-store";
 import type { MainTrackFlags } from "@/studio/types";
 
 /** Width of the lane header column (CSS px). */
-export const LANE_HEADER_WIDTH_PX = 112;
+export const LANE_HEADER_WIDTH_PX = 140;
 
 interface SwitchLook {
   /** Shown while the switch is on. */
   on: ReactNode;
   off: ReactNode;
-  /** Accessible name while off and while on ("Hide Video", "Show Video"). */
+  /**
+   * Turning it on and off ("Hide", "Show"). The button's accessible name is
+   * always the "on" one, with `aria-pressed` telling whether it is on.
+   */
   turnOn: string;
   turnOff: string;
 }
@@ -111,10 +114,10 @@ const LaneHeader = ({ lane }: LaneHeaderProps) => {
       {lane.switches.map((which) => {
         const on = isOn(lane, which);
         const look = SWITCH_LOOKS[which];
-        const name = `${on ? look.turnOff : look.turnOn} ${lane.label}`;
+        const action = `${on ? look.turnOff : look.turnOn} ${lane.label}`;
         return (
           <button
-            aria-label={name}
+            aria-label={`${look.turnOn} ${lane.label}`}
             aria-pressed={on}
             className={cn(
               "flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5",
@@ -122,7 +125,7 @@ const LaneHeader = ({ lane }: LaneHeaderProps) => {
             )}
             key={which}
             onClick={() => toggle(which)}
-            title={name}
+            title={action}
             type="button"
           >
             {on ? look.on : look.off}

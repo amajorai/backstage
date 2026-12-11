@@ -34,7 +34,7 @@ export interface TimelineLane {
 const isTitleTrack = (track: Track): boolean =>
   track.items.length > 0 && track.items.every((item) => item.type === "text");
 
-/** "Titles", "Titles 2"... numbered when there is more than one. */
+/** "Titles 1", "Titles 2"... numbered when there is more than one. */
 const numbered = (base: string, index: number, count: number): string =>
   count > 1 ? `${base} ${index + 1}` : base;
 
@@ -50,9 +50,14 @@ const overlayLanes = (tracks: readonly Track[]): TimelineLane[] => {
       key: `track-${track.id}`,
       kind: "overlay",
       trackId: track.id,
-      label: numbered(base, group.indexOf(track), group.length),
+      label:
+        track.name?.trim() ||
+        numbered(base, group.indexOf(track), group.length),
       height: ITEM_TRACK_HEIGHT_PX,
-      switches: ["hide", "lock"],
+      // Titles have no sound; pictures on an overlay can (a video).
+      switches: isTitleTrack(track)
+        ? ["hide", "lock"]
+        : ["hide", "mute", "lock"],
       hidden: track.hidden === true,
       muted: track.muted === true,
       locked: track.locked === true,
@@ -109,7 +114,7 @@ export const timelineLanes = ({
       key: "sound",
       kind: "sound",
       trackId: null,
-      label: "Audio",
+      label: numbered("Audio", 0, audioTracks.length + 1),
       height: AUDIO_TRACK_HEIGHT_PX,
       switches: ["mute", "lock"],
       hidden: false,
@@ -122,11 +127,9 @@ export const timelineLanes = ({
       key: `track-${track.id}`,
       kind: "audio",
       trackId: track.id,
-      label: numbered(
-        "Audio",
-        index + soundLanes,
-        audioTracks.length + soundLanes
-      ),
+      label:
+        track.name?.trim() ||
+        numbered("Audio", index + soundLanes, audioTracks.length + soundLanes),
       height: AUDIO_TRACK_HEIGHT_PX,
       switches: ["mute", "lock"],
       hidden: false,

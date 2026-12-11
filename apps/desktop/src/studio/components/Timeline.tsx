@@ -74,7 +74,12 @@ const LaneRow = ({
 }: LaneRowProps) => {
   switch (lane.kind) {
     case "video":
-      return <ClipTrack pxPerSecond={pxPerSecond} />;
+      // A hidden video lane is drawn faded: the preview shows no clips.
+      return (
+        <div className={lane.hidden ? "opacity-40" : undefined}>
+          <ClipTrack pxPerSecond={pxPerSecond} />
+        </div>
+      );
     case "zoom":
       return <ZoomTrack pxPerSecond={pxPerSecond} />;
     case "sound":
