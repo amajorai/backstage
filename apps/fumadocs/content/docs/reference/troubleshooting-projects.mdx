@@ -71,9 +71,9 @@ Activation needs an internet connection.
 
 | Message | Fix |
 | --- | --- |
-| **Gemini API key required** | Add your key in **Settings**, **AI**. See [AI settings](/docs/reference/ai-settings). |
-| All generations failed | Check your key and your Gemini quota, then try again. |
-| The download failed. Check the internet connection and try again. | Shown under **Local AI**. Reconnect and press **Download** again. |
+| **AI image provider needed** | Press **Open Settings** and add a key for an image provider under **API keys**. See [AI settings](/docs/reference/ai-settings). |
+| All generations failed | Check your key and your quota with the provider, then try again. |
+| The download failed. Check the internet connection and try again. | Shown on the **Local AI** tab. Reconnect and press **Download** again. |
 | Filler word detection needs to connect once a month to check its license | Connect to the internet and try again. |
 | Access denied (401/403) for RMBG-2.0 | Accept the model license on Hugging Face and save your token under **HuggingFace Access Token**. |
 
@@ -85,6 +85,8 @@ Activation needs an internet connection.
 | This backup requires … schema | Update Backstage, then restore again. |
 | Restart failed | Quit and open Backstage yourself. |
 
-## Agent bridge
+## MCP bridge
 
-"Could not listen on 127.0.0.1" means another program uses the port. In **Settings**, **AI**, **Agent bridge (MCP)**, enter another **Port** between 1025 and 65534 and press **Apply**.
+"Could not listen on 127.0.0.1" means another program uses the port. In **Settings**, **MCP bridge**, enter another **Port** between 1025 and 65534 and press **Apply**.
+
+**Off. No port is open.** means **Allow agents to connect** is off. Turn it on to start the bridge.

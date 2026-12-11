@@ -14,14 +14,14 @@ flowchart LR
     L2["Image projects, the gallery and your settings"]
     L3["Transcripts, captions, silence and filler cuts, made by local models"]
     L4["API keys and tokens, encrypted, unlocked by your system keychain"]
-    L5["The agent bridge, on 127.0.0.1 only"]
+    L5["The MCP bridge, on 127.0.0.1 only"]
     L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5
   end
   pc -- "Product Analytics,<br/>until you switch it off" --> PH["PostHog"]
   pc -- "Diagnostic Logging,<br/>until you switch it off" --> AX["Axiom"]
   pc -- "License check at start,<br/>with a license" --> PO["Polar"]
   pc -- "Update check,<br/>none of your data" --> GH["GitHub"]
-  pc -- "AI images and edits,<br/>with your own key" --> GE["Google Gemini"]
+  pc -- "AI images, edits, rename and search,<br/>with your own key" --> GE["Your AI providers"]
   pc -- "Discovery, channel sign-in,<br/>thumbnail upload" --> YT["YouTube and Google"]
   pc -- "One-time downloads:<br/>ffmpeg and models" --> DL["GitHub and Hugging Face"]
   classDef here fill:#6fd9a5,stroke:#6fd9a5,color:#1c1a1a
@@ -50,8 +50,10 @@ Builds made without the PostHog or Axiom service keys send nothing to these serv
 
 | Feature | Goes to | What is sent |
 | --- | --- | --- |
-| AI image generation, **Quick AI Edit**, **Add Color Background**, **Gemini Pre-processing** | Google Gemini, with your own key | Your prompt and the images you use |
-| Auto-rename, when no agent is set | Google Gemini, with your own key | The image to be named |
+| AI image generation | The provider picked for **Images** in **Settings**, **AI**, with your own key | Your prompt and the images you use |
+| **Quick AI Edit**, **Add Color Background**, **Gemini Pre-processing** | Google Gemini, with your own key | Your prompt and the images you use |
+| Auto-rename | The provider picked for **Text**, with your own key | The image to be named |
+| **Search by description**, when it uses an AI provider | The provider picked for **Search**, with your own key | Previews of your projects to index, and your search words |
 | **Discovery** page | YouTube Data API, with your own key | Your search words or your region |
 | YouTube channel sign-in, thumbnail upload and analytics | Google | Your sign-in, and the thumbnail you upload |
 | **Logo Picker** search | `api.svgl.app` | Your search words |
@@ -70,11 +72,9 @@ These files are downloaded when you first need them. Nothing about you or your s
 | Filler word model (Uhm) | Downloaded again after each app start. It checks its license about once a month, without audio or text. |
 | BRIA background removal models | Hugging Face. For RMBG-2.0, your Hugging Face token is sent. |
 | ISNet background removal model | Downloaded on first use, then kept on your computer |
-| Image search model (experimental) | Downloaded once (about 880 MB) |
+| Image search model, when **Search by description** runs on this device | Downloaded once (about 880 MB) |
 | Video encoder for MP4 export from the image editor | `unpkg.com` |
 
 ## Agents
 
-Agents you add in **Settings**, **AI**, **Agents** run as programs on your computer. Backstage sends them your requests, and images for auto-rename. What an agent then sends to its own AI service is up to that agent.
-
-The agent bridge listens on `127.0.0.1` only, so other computers cannot reach it. Every request needs your access token. See [Connect agents with the MCP bridge](/docs/agents/mcp-bridge).
+The MCP bridge is off until you turn on **Allow agents to connect** in **Settings**, **MCP bridge**. It listens on `127.0.0.1` only, so other computers cannot reach it. Every request needs your access token. What a connected agent sends to its own AI service is up to that agent. See [Connect an agent over MCP](/docs/agents/mcp-bridge).

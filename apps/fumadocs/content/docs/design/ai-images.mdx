@@ -1,29 +1,39 @@
 ---
 title: Generate images with AI
-description: Add your Gemini API key and generate or remix images from a prompt, on their own page or next to the editor.
+description: Add a key for an image provider and generate or remix images from a prompt, on their own page or next to the editor.
 icon: Sparkles
 ---
 
-Backstage generates images with Google's Gemini image models. It uses your own Gemini API key, so Google bills you directly for what you generate. Your prompt and any input images go from your computer straight to Google.
+Backstage generates images with the provider you pick, such as Google Gemini or OpenAI. It uses your own API key, so the provider bills you directly for what you generate. Your prompt and any input images go from your computer straight to that provider.
 
-## Add your Gemini API key
+## Add a key for an image provider
 
 <Steps>
 <Step>
+### Open the AI tab
+
+Open **Settings** and choose the **AI** tab. Under **API keys**, find the provider and click **Add key**.
+</Step>
+<Step>
 ### Get a key
 
-Open **Settings** and choose the **AI** tab. Under **API Keys**, click **Get your key from Google AI Studio**. It opens `https://aistudio.google.com/apikey` in your browser, where you can create a key.
+In the dialog, click **Get a key**. It opens the provider's key page in your browser, where you can create a key.
 </Step>
 <Step>
 ### Paste it into Backstage
 
-Paste the key into the **Gemini** field (**Enter your API key**). Click the check mark or press <kbd>Enter</kbd>. Backstage confirms with **API key saved securely**.
+Paste the key into **API key** and click **Save**. Backstage confirms that the provider is connected, and its badge reads **Connected**.
+</Step>
+<Step>
+### Pick the provider for images
+
+Under **Features**, choose the provider and model in the **Images** row. Google Gemini is the default.
 </Step>
 </Steps>
 
-Backstage stores the key encrypted on your computer. To take it out, click **Remove** next to **Gemini** and confirm. Removing the key also turns off **Gemini Pre-processing** for background removal.
+Backstage keeps the key in your system's secure storage. To take it out, click the remove button next to the provider.
 
-Without a key, the Generate page shows **Gemini API key required** with an **Open Settings** button.
+Without a key for an image provider, the Generate page shows **AI image provider needed** with an **Open Settings** button.
 
 ## Generate on the Generate page
 
@@ -46,7 +56,7 @@ Type what you want under **Prompt**.
 <Step>
 ### Generate
 
-In the bottom bar, pick a model and how many images to make, from **1×** to **10×**. The estimated cost in US dollars shows next to it. Click **Generate**.
+In the bottom bar, pick a model and how many images to make, from **1×** to **10×**. The models are those of the provider picked for **Images**. For Gemini models, the estimated cost in US dollars shows next to it. Click **Generate**.
 </Step>
 <Step>
 ### Keep the ones you like
@@ -57,7 +67,7 @@ Click a thumbnail to view it large. To select it, click the circle in its top le
 
 ## Generate next to the editor
 
-In the editor, click **Generate Image** in the left toolbar or press <kbd>A</kbd>. The same panel opens beside your design. Under **Input Images**, choose what Gemini sees:
+In the editor, click **Generate Image** in the left toolbar or press <kbd>A</kbd>. The same panel opens beside your design. Under **Input Images**, choose what the model sees:
 
 - **None (generate from scratch)**
 - **Canvas composite**, the whole page as one image. This is the default.
@@ -65,15 +75,17 @@ In the editor, click **Generate Image** in the left toolbar or press <kbd>A</kbd
 
 Here **Save Selected** and **Save All** offer **Save as Layers**, which adds the images to your page, or **Save to Gallery**, which adds them to Home. Click the back arrow to close the panel.
 
-## Models
+## Gemini models
+
+With Google Gemini picked for **Images**, these models are offered.
 
 | Model | Note |
 | --- | --- |
-| **Gemini 3.1 Flash Image (Nano Banana 2)** | The default on the Generate page. |
+| **Gemini 3.1 Flash Image (Nano Banana 2)** | The default. |
 | **Gemini 3 Pro Image (Nano Banana Pro)** | The highest estimated cost per image. |
 | **Gemini 2.5 Flash Image (Nano Banana)** | The lowest estimated cost per image. |
 
-The cost shown is Backstage's estimate. Your Google bill is what counts.
+The cost shown is Backstage's estimate. Your provider's bill is what counts.
 
 ## Iterate on a result
 
@@ -81,10 +93,10 @@ After a run, select one or more results and tick **Use 1 selected as input** (th
 
 ## Keep a character the same
 
-Put reference photos of a person or mascot in a folder on Home. Right-click the folder and choose **Mark as Character Set**. On the Generate page, pick that folder under **Character Set**, and choose which of its images to include. Gemini is asked to keep the character's look.
+Put reference photos of a person or mascot in a folder on Home. Right-click the folder and choose **Mark as Character Set**. On the Generate page, pick that folder under **Character Set**, and choose which of its images to include. The model is asked to keep the character's look.
 
 ## Remix a thumbnail
 
-On the **Discovery** page, hover a video and click **Remix**. Generate opens with that thumbnail under **Remix Source**, and Gemini makes a new take on it.
+On the **Discovery** page, hover a video and click **Remix**. Generate opens with that thumbnail under **Remix Source**, and the model makes a new take on it.
 
 For quick changes to one image layer, see [AI edits](/docs/design/ai-edits).

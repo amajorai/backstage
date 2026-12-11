@@ -53,12 +53,19 @@ const moved = [
   ["/docs/design/export", "/docs/export/images"],
 ];
 
+/**
+ * Pages about features the release build does not have, cut on 11 Dec 2026:
+ * the in-app Assistant chat was never in a release.
+ */
+const dropped = [["/docs/agents/assistant", AGENTS]];
+
 /** @type {ReadonlyArray<readonly [string, string]>} */
 export const removedPages = [
   ...cut.map(([name, to]) => [`/docs/${oldHome[name]}/${name}`, to]),
   ...cut.map(([name, to]) => [`/docs/developers/${name}`, to]),
   ["/docs/developers", "/docs"],
   ...moved,
+  ...dropped,
 ];
 
 /** The redirects for next.config.mjs: the page and its `.md` copy. */
