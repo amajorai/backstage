@@ -72,6 +72,17 @@ export const titleCanvasFont = (
     fontWeight
   )} ${fontSize}px ${specOf(style.fontFamily).stack}`;
 
+/** The weights a family can draw (the inspector's weight slider). */
+export const titleWeightRange = (
+  family: string
+): { min: number; max: number } => {
+  const spec = specOf(family);
+  return { min: spec.minWeight, max: spec.maxWeight };
+};
+
+/** The CSS font-family list of a family (to show its name in its face). */
+export const titleFontStack = (family: string): string => specOf(family).stack;
+
 /** True for a family that ships with the app. */
 export const isBundledTitleFont = (family: string): boolean =>
   TITLE_FONT_SPECS[family]?.bundled === true;
@@ -109,13 +120,18 @@ export const titleFontsToLoad = (styles: readonly TextStyle[]): string[] => {
  * once without any). Never rejects: a face that fails to load draws with the
  * fallback.
  */
-export const loadTitleFonts = async (
+export const loadTitleFonts = (
   edit: Pick<VideoEdit, "tracks">
+): Promise<void> => loadTitleStyleFonts(textStylesOf(edit));
+
+/** `loadTitleFonts` for title styles (a preset's preview). Never rejects. */
+export const loadTitleStyleFonts = async (
+  styles: readonly TextStyle[]
 ): Promise<void> => {
   if (typeof document === "undefined" || !document.fonts) {
     return;
   }
-  const fonts = titleFontsToLoad(textStylesOf(edit));
+  const fonts = titleFontsToLoad(styles);
   await Promise.all(
     fonts.map(async (font) => {
       try {

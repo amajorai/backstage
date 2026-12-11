@@ -1,6 +1,6 @@
 import { useEffect } from "react";
+import { timelineDuration } from "@/studio/lib/editing/frame";
 import { frameMs } from "@/studio/lib/format";
-import { outputDuration } from "@/studio/lib/timeline";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
 
 const LARGE_STEP_MS = 1000;
@@ -130,6 +130,10 @@ const KEY_ACTIONS: Record<string, KeyAction | undefined> = {
     event.preventDefault();
     state.addZoomAtPlayhead();
   },
+  t: (event, state) => {
+    event.preventDefault();
+    state.addTitle();
+  },
   Delete: removeSelection,
   Backspace: removeSelection,
   ArrowLeft: (event, state) => stepPlayhead(event, state, -1),
@@ -141,7 +145,7 @@ const KEY_ACTIONS: Record<string, KeyAction | undefined> = {
   End: (event, state) => {
     event.preventDefault();
     state.setPlaying(false);
-    state.setPlayhead(outputDuration(state.edit.clips));
+    state.setPlayhead(timelineDuration(state.edit));
   },
   Escape: (_event, state) => {
     if (state.selection) {

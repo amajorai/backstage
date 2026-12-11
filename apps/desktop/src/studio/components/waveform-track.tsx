@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { ClipAudioBlocks } from "@/studio/components/clip-audio-blocks";
 import {
   AUDIO_TRACK_HEIGHT_PX,
   pxToMs,
@@ -51,8 +52,14 @@ interface WaveformPaint {
   sourceOffsetMs: number;
 }
 
-/** Index of the peak under a window x position, or null outside the audio. */
-const bucketAt = (paint: WaveformPaint, x: number): number | null => {
+interface Bucket {
+  index: number;
+  /** The clip's volume there: 0 when it is muted. */
+  gain: number;
+}
+
+/** The peak under a window x position, or null outside the audio. */
+const bucketAt = (paint: WaveformPaint, x: number): Bucket | null => {
   const outputMs = pxToMs(
     paint.scrollLeft + x - TIMELINE_START_PX,
     paint.pxPerSecond
@@ -68,10 +75,14 @@ const bucketAt = (paint: WaveformPaint, x: number): number | null => {
   if (mediaMs < 0 || mediaMs > paint.sourceDurationMs) {
     return null;
   }
-  return Math.min(
-    paint.peaks.length - 1,
-    Math.floor((mediaMs / paint.sourceDurationMs) * paint.peaks.length)
-  );
+  const { clip } = position;
+  return {
+    index: Math.min(
+      paint.peaks.length - 1,
+      Math.floor((mediaMs / paint.sourceDurationMs) * paint.peaks.length)
+    ),
+    gain: clip.muted ? 0 : (clip.volume ?? 1),
+  };
 };
 
 /** Draws the bars of the visible window. The context is in CSS pixels. */
@@ -100,21 +111,29 @@ const paintWaveform = (
       continue;
     }
     // One bar covers several peaks when zoomed out: show the loudest.
-    const to = Math.max(from, bucketAt(paint, x + BAR_STEP_PX) ?? from);
+    const to = Math.max(
+      from.index,
+      bucketAt(paint, x + BAR_STEP_PX)?.index ?? from.index
+    );
     let peak = 0;
-    for (let bucket = from; bucket <= to; bucket++) {
+    for (let bucket = from.index; bucket <= to; bucket++) {
       peak = Math.max(peak, peaks[bucket] ?? 0);
     }
-    const amplitude = Math.min(middle - 1, Math.max(1, peak * reach));
+    // The bars follow the clip's volume, so a quieter clip looks quieter.
+    const amplitude = Math.min(
+      middle - 1,
+      Math.max(1, peak * reach * from.gain)
+    );
     context.rect(x, middle - amplitude, BAR_WIDTH_PX, amplitude * 2);
   }
   context.fill();
 };
 
 /**
- * Waveform of the microphone (or system audio, or the video's own sound) on
- * the output timeline. The row keeps its height while the peaks load or when
- * they cannot be read, and shows a flat line then.
+ * The recording's sound lane: the waveform of the microphone (or system
+ * audio, or the video's own sound) on the output timeline, with one block
+ * per clip to select its sound. The row keeps its height while the peaks
+ * load or when they cannot be read, and shows a flat line then.
  */
 const WaveformTrackView = ({
   pxPerSecond,
@@ -126,6 +145,9 @@ const WaveformTrackView = ({
   const projectDir = useVideoEditor((state) => state.projectDir);
   const sources = useVideoEditor((state) => state.project.sources);
   const clips = useVideoEditor((state) => state.edit.clips);
+  const laneMuted = useVideoEditor(
+    (state) => state.edit.mainTrack?.muted === true
+  );
   const [peaks, setPeaks] = useState<number[] | null>(null);
 
   let source: WaveSource | null = null;
@@ -213,7 +235,7 @@ const WaveformTrackView = ({
 
   return (
     <div
-      className="relative w-full"
+      className={`relative w-full ${laneMuted ? "opacity-45" : ""}`}
       data-track="audio"
       style={{ height: TRACK_HEIGHT_PX }}
     >
@@ -239,6 +261,7 @@ const WaveformTrackView = ({
           height: TRACK_HEIGHT_PX,
         }}
       />
+      <ClipAudioBlocks clips={clips} pxPerSecond={pxPerSecond} />
     </div>
   );
 };

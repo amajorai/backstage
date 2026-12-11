@@ -3,7 +3,6 @@ import { useAiEditor } from "@/studio/ai/ai-editor-store";
 import {
   CLIP_TRACK_HEIGHT_PX,
   msToPx,
-  RULER_HEIGHT_PX,
   TIMELINE_START_PX,
 } from "@/studio/components/timeline-geometry";
 import {
@@ -15,6 +14,8 @@ import type { Clip } from "@/studio/types";
 
 interface AiMarksOverlayProps {
   pxPerSecond: number;
+  /** Top of the video lane in the timeline content (CSS px). */
+  top: number;
 }
 
 interface Mark {
@@ -52,7 +53,7 @@ const marksOf = (
  * stripes, filler words in amber. Source ranges are mapped to output time,
  * so the marks sit right after cuts and speed changes.
  */
-const AiMarksOverlayView = ({ pxPerSecond }: AiMarksOverlayProps) => {
+const AiMarksOverlayView = ({ pxPerSecond, top }: AiMarksOverlayProps) => {
   const clips = useVideoEditor((state) => state.edit.clips);
   const silences = useAiEditor((state) => state.silences);
   const fillers = useAiEditor((state) => state.fillers);
@@ -66,7 +67,7 @@ const AiMarksOverlayView = ({ pxPerSecond }: AiMarksOverlayProps) => {
       aria-hidden="true"
       className="pointer-events-none absolute right-0 left-0 z-[5]"
       data-testid="ai-marks"
-      style={{ top: RULER_HEIGHT_PX, height: CLIP_TRACK_HEIGHT_PX }}
+      style={{ top, height: CLIP_TRACK_HEIGHT_PX }}
     >
       {silenceMarks.map((mark) => (
         <div

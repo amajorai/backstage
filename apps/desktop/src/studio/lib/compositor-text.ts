@@ -144,3 +144,20 @@ export const drawTitles = (
   }
   ctx.restore();
 };
+
+/** Draws a title fully shown (no animation), as a preset's preview does. */
+export const drawTitleStill = (
+  ctx: Canvas2D,
+  item: TextItem,
+  output: Pick<FrameLayout, "outputWidth" | "outputHeight">
+): void => {
+  const layout = layoutTitle(
+    item,
+    output.outputWidth,
+    output.outputHeight,
+    measureWith(ctx)
+  );
+  ctx.save();
+  drawTitle(ctx, item, layout, output);
+  ctx.restore();
+};
