@@ -10,6 +10,7 @@ import {
   type VideoEditorStore,
 } from "@/studio/stores/video-editor-store";
 import {
+  newTitleDuration,
   selectedTitle,
   validSelection,
 } from "@/studio/stores/video-editor-tracks";
@@ -108,6 +109,25 @@ describe("titles", () => {
     expect(state().undoLabel).toBe("Add title");
     // The clips are untouched.
     expect(state().edit.clips.map((clip) => clip.id)).toEqual(["c1", "c2"]);
+  });
+
+  test("a title added near the end ends with the video", () => {
+    const { state } = setup();
+    state().setPlayhead(DURATION - 2000);
+    state().addTitle();
+    expect(titleAt(state, selectedId(state)).durationMs).toBe(2000);
+    expect(timelineDuration(state().edit)).toBe(DURATION);
+  });
+
+  test("newTitleDuration keeps the default length for an end card past the video", () => {
+    expect(newTitleDuration(0, DURATION)).toBe(DEFAULT_TITLE_DURATION_MS);
+    expect(newTitleDuration(DURATION - 1500, DURATION)).toBe(1500);
+    expect(newTitleDuration(DURATION - 500, DURATION)).toBe(
+      DEFAULT_TITLE_DURATION_MS
+    );
+    expect(newTitleDuration(DURATION, DURATION)).toBe(
+      DEFAULT_TITLE_DURATION_MS
+    );
   });
 
   test("a preset adds a title in its design, or restyles the selected one", () => {

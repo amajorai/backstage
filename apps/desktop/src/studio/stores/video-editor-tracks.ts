@@ -4,6 +4,7 @@
 // of `video-editor-edits.ts`, each one is a recipe handed to `applyEdit`, so
 // it is one undo step on whichever edit engine the store runs on.
 
+import { mainTrackDuration } from "@/studio/lib/editing/main-track";
 import { editingContextOf } from "@/studio/lib/editing/media";
 import {
   patchSegment,
@@ -92,6 +93,21 @@ export interface EditorTrackContext {
   select: (selection: EditorSelection) => void;
 }
 
+/** Shortest title that is still cut to end with the video. */
+const MIN_FITTED_TITLE_MS = 1000;
+
+/**
+ * Length of a new title at `start`: the default, cut short so it ends with
+ * the video. Within a second of the end (an end card after the video) it
+ * keeps the default length.
+ */
+export const newTitleDuration = (start: number, videoEnd: number): number => {
+  const room = videoEnd - start;
+  return room >= MIN_FITTED_TITLE_MS
+    ? Math.min(DEFAULT_TITLE_DURATION_MS, room)
+    : DEFAULT_TITLE_DURATION_MS;
+};
+
 /** Drops a selection whose clip, zoom or item no longer exists. */
 export const validSelection = (
   selection: EditorSelection,
@@ -146,13 +162,14 @@ export const createTrackActions = ({
   const context = () => editingContextOf(get().project);
 
   const addTitle = (look: TitleStyle = DEFAULT_TITLE_LOOK): void => {
-    const { playheadMs } = get();
+    const { playheadMs, edit: current } = get();
     const ids = context();
+    const start = Math.max(0, Math.round(playheadMs));
     const item = titleFromStyle(
       look,
       ids.createId(),
-      Math.max(0, Math.round(playheadMs)),
-      DEFAULT_TITLE_DURATION_MS
+      start,
+      newTitleDuration(start, mainTrackDuration(current.clips))
     );
     applyEdit(
       (edit) => placeItem(edit, ids, item, { kind: "overlay" }).edit,
