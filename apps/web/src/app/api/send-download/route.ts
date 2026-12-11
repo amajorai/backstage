@@ -1,10 +1,14 @@
+import { renderDownloadLinkEmail } from "@backstage/email";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { reserveDownloadEmail } from "@/lib/download-email-budget";
 
 const USESEND_API_KEY = process.env.USESEND_API_KEY;
 const USESEND_HOST = process.env.USESEND_HOST ?? "https://send.amajor.ai";
-const DOWNLOAD_URL = "https://github.com/amajorai/backstage/releases/latest";
+/** The download page hands each visitor the build for their own computer. */
+const DOWNLOAD_PAGE_URL = "https://backstage.amajor.ai/download";
+const RELEASES_URL = "https://github.com/amajorai/backstage/releases/latest";
+
 export async function POST(req: Request) {
   const reader = req.body?.getReader();
   const chunks: Uint8Array[] = [];
@@ -12,7 +16,9 @@ export async function POST(req: Request) {
   if (reader) {
     while (true) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       size += value.byteLength;
       if (size > 4096) {
         await reader.cancel();
@@ -40,12 +46,13 @@ export async function POST(req: Request) {
         .then(() => JSON.parse(new TextDecoder().decode(bytes)))
         .catch(() => null)
     );
-  if (!parsed.success)
+  if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid email or name" },
       { status: 400 }
     );
-  const { email } = parsed.data;
+  }
+  const { email, name } = parsed.data;
 
   if (!USESEND_API_KEY) {
     return NextResponse.json(
@@ -55,7 +62,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (!(await reserveDownloadEmail(email)))
+    if (!(await reserveDownloadEmail(email))) {
       return NextResponse.json(
         {
           error:
@@ -63,6 +70,7 @@ export async function POST(req: Request) {
         },
         { status: 429 }
       );
+    }
   } catch {
     return NextResponse.json(
       {
@@ -73,23 +81,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const html = `
-    <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#09090b;color:#fff;border-radius:12px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:24px">
-        <span style="font-weight:600;font-size:16px">Backstage</span>
-      </div>
-      <h1 style="font-size:22px;font-weight:500;margin:0 0 8px">Your download link</h1>
-      <p style="color:#a1a1aa;font-size:14px;margin:0 0 24px">
-        Click the button below to download the latest version of Backstage.
-      </p>
-      <a href="${DOWNLOAD_URL}" style="display:inline-block;background:#fff;color:#09090b;font-weight:600;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none">
-        Download Backstage
-      </a>
-      <p style="color:#52525b;font-size:12px;margin-top:32px">
-        Available for Windows, macOS, and Linux. Free and open source.
-      </p>
-    </div>
-  `;
+  const { html, subject, text } = await renderDownloadLinkEmail({
+    downloadUrl: DOWNLOAD_PAGE_URL,
+    name,
+    releasesUrl: RELEASES_URL,
+  });
 
   const res = await fetch(`${USESEND_HOST}/api/v1/emails`, {
     signal: AbortSignal.timeout(15_000),
@@ -101,8 +97,9 @@ export async function POST(req: Request) {
     body: JSON.stringify({
       from: "Backstage <no-reply@amajor.ai>",
       to: email,
-      subject: "Your Backstage download link",
+      subject,
       html,
+      text,
     }),
   });
 

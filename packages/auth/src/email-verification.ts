@@ -1,11 +1,14 @@
+import { renderVerifyEmail } from "@backstage/email";
 import { APIError } from "better-auth/api";
 
 /** useSend (the self-hosted mail service) is the default sender. */
 const DEFAULT_USESEND_URL = "https://send.amajor.ai";
 const TRAILING_SLASHES = /\/+$/;
+/** How long a verification link works. better-auth uses it, the email says it. */
+export const VERIFICATION_LINK_SECONDS = 3600;
 
 export async function sendAccountVerification(
-  user: { email: string },
+  user: { email: string; name?: string | null },
   url: string
 ): Promise<void> {
   const key = process.env.USESEND_API_KEY;
@@ -20,6 +23,11 @@ export async function sendAccountVerification(
     ""
   );
   const replyTo = process.env.EMAIL_REPLY_TO;
+  const { html, subject, text } = await renderVerifyEmail({
+    expiresInSeconds: VERIFICATION_LINK_SECONDS,
+    name: user.name,
+    url,
+  });
   const response = await fetch(`${host}/api/v1/emails`, {
     method: "POST",
     headers: {
@@ -30,8 +38,9 @@ export async function sendAccountVerification(
       from,
       to: [user.email],
       ...(replyTo ? { replyTo } : {}),
-      subject: "Verify your Backstage email",
-      text: `Verify your email to access your Backstage licenses and billing:\n\n${url}\n\nIf you did not request this, ignore this email.`,
+      subject,
+      html,
+      text,
     }),
     signal: AbortSignal.timeout(15_000),
   });

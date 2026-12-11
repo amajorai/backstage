@@ -1,0 +1,29 @@
+{
+  "name": "@backstage/email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/render.ts"
+    }
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "preview": "bun scripts/preview.ts",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@react-email/components": "^1.0.10",
+    "@react-email/render": "^2.0.4",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@backstage/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/react": "^19.2.7",
+    "playwright": "1.61.1",
+    "typescript": "^5"
+  }
+}
