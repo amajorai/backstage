@@ -42,6 +42,8 @@ export const DEFAULT_IMAGE_DURATION_MS = 5000;
 export const DEFAULT_FREEZE_DURATION_MS = 3000;
 /** Length of a new text or shape. */
 export const DEFAULT_TEXT_DURATION_MS = 3000;
+/** Length of a new title. */
+export const DEFAULT_TITLE_DURATION_MS = 4000;
 export const DEFAULT_TRANSITION_MS = 500;
 export const MIN_TRANSITION_MS = 100;
 export const MAX_TRANSITION_MS = 3000;
@@ -155,9 +157,18 @@ export const DEFAULT_COLOR_ADJUST: ColorAdjust = {
 
 export const DEFAULT_FILTER: FilterSetting = { preset: "none", intensity: 1 };
 
-/** Fonts every Backstage install can draw; the text inspector offers these. */
+/**
+ * Fonts every Backstage install can draw; the text inspector offers these.
+ * The first six ship with the app (`lib/title-fonts.ts`), the rest are
+ * fonts of the operating system.
+ */
 export const TEXT_FONT_FAMILIES = [
   "Inter",
+  "Montserrat",
+  "Nunito",
+  "Playfair Display",
+  "Bebas Neue",
+  "Anton",
   "Arial",
   "Georgia",
   "Times New Roman",

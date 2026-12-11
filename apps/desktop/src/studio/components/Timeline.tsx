@@ -6,24 +6,29 @@ import {
   useRef,
   useState,
 } from "react";
-import { AiMarksOverlay } from "@/studio/components/AiMarksOverlay";
+import { AiMarksOverlay } from "@/studio/components/ai-marks-overlay";
 import { ClipTrack } from "@/studio/components/ClipTrack";
+import { ItemTrack } from "@/studio/components/item-track";
+import { LaneHeaders } from "@/studio/components/lane-headers";
 import { Playhead } from "@/studio/components/Playhead";
 import { RemotePlayheads } from "@/studio/components/RemotePlayheads";
 import { TimeRuler } from "@/studio/components/TimeRuler";
 import { Transport } from "@/studio/components/Transport";
 import {
-  AUDIO_TRACK_HEIGHT_PX,
-  CLIP_TRACK_HEIGHT_PX,
   msToPx,
   pxToMs,
   RULER_HEIGHT_PX,
   TIMELINE_START_PX,
   timeAtClientX,
-  ZOOM_TRACK_HEIGHT_PX,
 } from "@/studio/components/timeline-geometry";
-import { WaveformTrack } from "@/studio/components/WaveformTrack";
+import {
+  laneTop,
+  type TimelineLane,
+  timelineLanes,
+} from "@/studio/components/timeline-lanes";
+import { WaveformTrack } from "@/studio/components/waveform-track";
 import { ZoomTrack } from "@/studio/components/ZoomTrack";
+import { timelineDuration } from "@/studio/lib/editing/frame";
 import { formatTime } from "@/studio/lib/format";
 import { outputDuration } from "@/studio/lib/timeline";
 import {
@@ -51,13 +56,71 @@ const SCROLL_STEP_PX = 320;
 const scrollWindowStart = (scrollLeft: number): number =>
   Math.floor(Math.max(0, scrollLeft) / SCROLL_STEP_PX) * SCROLL_STEP_PX;
 
+/**
+ * A lane left out of the preview and the export is drawn faded: a hidden
+ * picture lane, a muted sound lane. The zoom lane fades itself.
+ */
+const laneFaded = (lane: TimelineLane): boolean => {
+  if (lane.kind === "zoom") {
+    return false;
+  }
+  if (lane.kind === "sound" || lane.kind === "audio") {
+    return lane.muted;
+  }
+  return lane.hidden;
+};
+
+interface LaneContentProps {
+  lane: TimelineLane;
+  pxPerSecond: number;
+  scrollLeft: number;
+  viewportWidth: number;
+  clipsDurationMs: number;
+}
+
+/** The content of one lane, under its header. */
+const LaneContent = ({
+  lane,
+  pxPerSecond,
+  scrollLeft,
+  viewportWidth,
+  clipsDurationMs,
+}: LaneContentProps) => {
+  switch (lane.kind) {
+    case "video":
+      return <ClipTrack pxPerSecond={pxPerSecond} />;
+    case "zoom":
+      return <ZoomTrack pxPerSecond={pxPerSecond} />;
+    case "sound":
+      return (
+        <WaveformTrack
+          durationMs={clipsDurationMs}
+          pxPerSecond={pxPerSecond}
+          scrollLeft={scrollLeft}
+          viewportWidth={viewportWidth}
+        />
+      );
+    default:
+      return (
+        <ItemTrack
+          height={lane.height}
+          label={lane.label}
+          pxPerSecond={pxPerSecond}
+          trackId={lane.trackId ?? ""}
+        />
+      );
+  }
+};
+
 interface ZoomAnchor {
   timeMs: number;
   offsetPx: number;
 }
 
 /**
- * Transport bar and the timeline rows: ruler, clips, zooms, waveform.
+ * Transport bar and the timeline lanes: ruler, title and overlay lanes, the
+ * video, the zooms, the recording's sound and audio tracks, each with its
+ * header of switches.
  * Ctrl/Cmd + wheel zooms around the pointer, the wheel scrolls. Its height is
  * the height of its rows, so the preview gets the rest of the window.
  */
@@ -65,11 +128,16 @@ export const Timeline = () => {
   const store = useVideoEditorStore();
   const pxPerSecond = useVideoEditor((state) => state.pxPerSecond);
   const clips = useVideoEditor((state) => state.edit.clips);
-  const hasAudio = useVideoEditor((state) => {
+  const tracks = useVideoEditor((state) => state.edit.tracks);
+  const mainTrack = useVideoEditor((state) => state.edit.mainTrack);
+  const zoomEnabled = useVideoEditor((state) => state.edit.zoom.enabled);
+  const hasSound = useVideoEditor((state) => {
     const { microphone, systemAudio, display } = state.project.sources;
     return Boolean(microphone || systemAudio || display.hasAudio);
   });
-  const durationMs = outputDuration(clips);
+  const durationMs = useVideoEditor((state) => timelineDuration(state.edit));
+  const clipsDurationMs = outputDuration(clips);
+  const lanes = timelineLanes({ tracks, mainTrack, zoomEnabled, hasSound });
   const scrollRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef<HTMLDivElement>(null);
   const hoverLabelRef = useRef<HTMLSpanElement>(null);
@@ -82,10 +150,7 @@ export const Timeline = () => {
     TIMELINE_START_PX + msToPx(durationMs, pxPerSecond) + TRAILING_SPACE_PX
   );
   const tracksHeight =
-    RULER_HEIGHT_PX +
-    CLIP_TRACK_HEIGHT_PX +
-    ZOOM_TRACK_HEIGHT_PX +
-    (hasAudio ? AUDIO_TRACK_HEIGHT_PX : 0);
+    RULER_HEIGHT_PX + lanes.reduce((sum, lane) => sum + lane.height, 0);
   // Never past the end of the content: a wider row would add scroll range.
   const windowWidth = Math.max(
     0,
@@ -184,7 +249,7 @@ export const Timeline = () => {
       event.currentTarget,
       state.pxPerSecond
     );
-    if (timeMs < 0 || timeMs > outputDuration(state.edit.clips)) {
+    if (timeMs < 0 || timeMs > timelineDuration(state.edit)) {
       hideHover();
       return;
     }
@@ -214,32 +279,7 @@ export const Timeline = () => {
     <section aria-label="Timeline" className="flex flex-col">
       <Transport />
       <div className="flex">
-        <div
-          aria-hidden="true"
-          className="flex w-14 shrink-0 select-none flex-col bg-muted/20 text-[11px] text-muted-foreground"
-        >
-          <div className="bg-muted/30" style={{ height: RULER_HEIGHT_PX }} />
-          <div
-            className="flex items-center px-2"
-            style={{ height: CLIP_TRACK_HEIGHT_PX }}
-          >
-            Clips
-          </div>
-          <div
-            className="flex items-center px-2"
-            style={{ height: ZOOM_TRACK_HEIGHT_PX }}
-          >
-            Zoom
-          </div>
-          {hasAudio && (
-            <div
-              className="flex items-center px-2"
-              style={{ height: AUDIO_TRACK_HEIGHT_PX }}
-            >
-              Audio
-            </div>
-          )}
-        </div>
+        <LaneHeaders lanes={lanes} />
         <div
           className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
           onScroll={(event) =>
@@ -263,17 +303,24 @@ export const Timeline = () => {
               scrollLeft={windowStart}
               viewportWidth={windowWidth}
             />
-            <ClipTrack pxPerSecond={pxPerSecond} />
-            <AiMarksOverlay pxPerSecond={pxPerSecond} />
-            <ZoomTrack pxPerSecond={pxPerSecond} />
-            {hasAudio && (
-              <WaveformTrack
-                durationMs={durationMs}
-                pxPerSecond={pxPerSecond}
-                scrollLeft={windowStart}
-                viewportWidth={windowWidth}
-              />
-            )}
+            {lanes.map((lane) => (
+              <div
+                className={laneFaded(lane) ? "opacity-40" : undefined}
+                key={lane.key}
+              >
+                <LaneContent
+                  clipsDurationMs={clipsDurationMs}
+                  lane={lane}
+                  pxPerSecond={pxPerSecond}
+                  scrollLeft={windowStart}
+                  viewportWidth={windowWidth}
+                />
+              </div>
+            ))}
+            <AiMarksOverlay
+              pxPerSecond={pxPerSecond}
+              top={RULER_HEIGHT_PX + laneTop(lanes, "video")}
+            />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute top-0 bottom-0 left-0 z-10 w-px bg-foreground/35 opacity-0 transition-opacity duration-100 will-change-transform"

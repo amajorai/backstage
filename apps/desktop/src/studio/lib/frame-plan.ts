@@ -14,6 +14,8 @@ import {
   frameStateAt,
   type TransitionLayers,
 } from "@/studio/lib/compositor";
+import { drawCaption } from "@/studio/lib/compositor-caption";
+import { drawTitles } from "@/studio/lib/compositor-text";
 import type { CursorSampler } from "@/studio/lib/cursor";
 import {
   frameAt,
@@ -122,7 +124,8 @@ const withPicture = (
 
 /**
  * Paints a planned frame. `base` holds the camera and the background,
- * `pictureOf` the decoded picture of a clip (null shows black).
+ * `pictureOf` the decoded picture of a clip (null shows black). Titles of the
+ * overlay tracks are drawn over the video, the caption over everything.
  */
 export const drawPlannedFrame = (
   ctx: Canvas2D,
@@ -155,7 +158,15 @@ export const drawPlannedFrame = (
     edit,
     withPicture(base, main),
     plan.main?.state ?? EMPTY_FRAME_STATE,
-    caption,
+    null,
     layers
   );
+  // Titles sit over the video and the camera; captions stay on top of all.
+  drawTitles(ctx, layout, plan.frame.overlays);
+  if (caption && edit.captions?.enabled) {
+    ctx.save();
+    ctx.globalAlpha = 1;
+    drawCaption(ctx, layout, edit.captions, caption);
+    ctx.restore();
+  }
 };

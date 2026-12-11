@@ -30,6 +30,7 @@ import { openFrameReader } from "@/studio/lib/frame-reader";
 import type { FrameReader } from "@/studio/lib/frame-reader/types";
 import { loadImage } from "@/studio/lib/media-element";
 import { exportCancel, exportFinish, exportStart } from "@/studio/lib/native";
+import { loadTitleFonts } from "@/studio/lib/title-fonts";
 import type { CursorTrackFile, RecordingProject } from "@/studio/types";
 
 export interface ExportProgressInfo {
@@ -246,6 +247,8 @@ export const exportProject = async (
     // A face still loading would burn in the fallback font.
     await loadCaptionFont(edit.captions);
   }
+  // Titles too: a face still loading would be burned in as the fallback.
+  await loadTitleFonts(edit);
 
   const media = await loadMedia(project, projectDir, signal);
   let sink: FrameSink | null = null;

@@ -7,6 +7,7 @@ import "@/studio/lib/caption-font-faces";
 import { loadCaptionFont } from "@/studio/lib/caption-fonts";
 import { VideoPlayer } from "@/studio/lib/player";
 import { mediaUrl } from "@/studio/lib/project-storage";
+import { loadTitleFonts } from "@/studio/lib/title-fonts";
 import {
   useVideoEditor,
   useVideoEditorStore,
@@ -35,6 +36,7 @@ export const PreviewCanvas = () => {
   );
   const captionFont = useVideoEditor((state) => state.edit.captions.font);
   const captionWeight = useVideoEditor((state) => state.edit.captions.weight);
+  const tracks = useVideoEditor((state) => state.edit.tracks);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -127,6 +129,19 @@ export const PreviewCanvas = () => {
       cancelled = true;
     };
   }, [captionFont, captionWeight]);
+
+  // Title faces load on first use too (resolves at once when all are in).
+  useEffect(() => {
+    let cancelled = false;
+    loadTitleFonts({ tracks }).then(() => {
+      if (!cancelled) {
+        playerRef.current?.redraw();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tracks]);
 
   useEffect(() => {
     if (!backgroundPath) {

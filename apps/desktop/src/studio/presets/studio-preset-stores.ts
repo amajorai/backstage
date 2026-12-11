@@ -1,5 +1,7 @@
 // The video editor's saved presets, shared by every project and kept in the
-// user's `presets.json`: layouts (the look of a video) and caption styles.
+// user's `presets.json`: layouts (the look of a video), caption styles and
+// title styles. The built-in title designs are not stored: they are always
+// offered beside the saved ones (`built-in-titles.ts`).
 
 import { createPresetStore } from "@/lib/presets/create-preset-store";
 import {
@@ -17,6 +19,11 @@ import {
   type LayoutLook,
   sanitizeLayoutLook,
 } from "@/studio/presets/layout-look";
+import {
+  sanitizeTitleStyle,
+  TITLE_STYLE_PRESET_SCHEMA_VERSION,
+  type TitleStyle,
+} from "@/studio/presets/title-style";
 
 export const useLayoutPresetsStore = createPresetStore<LayoutLook>({
   key: "videoLayouts",
@@ -34,4 +41,13 @@ export const useCaptionStylePresetsStore = createPresetStore<CaptionStyle>({
   migrations: { 1: addAnimatedCaptionStyles },
   sanitize: sanitizeCaptionStyle,
   seed: builtInCaptionStylePresets,
+});
+
+export const useTitleStylePresetsStore = createPresetStore<TitleStyle>({
+  key: "titleStyles",
+  label: "Title presets",
+  schemaVersion: TITLE_STYLE_PRESET_SCHEMA_VERSION,
+  migrations: {},
+  sanitize: sanitizeTitleStyle,
+  seed: () => [],
 });

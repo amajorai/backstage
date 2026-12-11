@@ -1,4 +1,5 @@
 import { Button } from "@repo/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import {
   ChevronFirst,
   ChevronLast,
@@ -9,14 +10,17 @@ import {
   Scissors,
   StepBack,
   StepForward,
+  Type,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { memo, useRef } from "react";
+import { memo, useRef, useState } from "react";
 import * as sounds from "@/lib/sounds";
+import { TitlePresetGallery } from "@/studio/components/title-preset-gallery";
 import { usePlayheadEffect } from "@/studio/components/use-playhead-effect";
+import { timelineDuration } from "@/studio/lib/editing/frame";
 import { formatSpeed, formatTime, frameMs } from "@/studio/lib/format";
-import { outputDuration, outputToSource } from "@/studio/lib/timeline";
+import { outputToSource } from "@/studio/lib/timeline";
 import {
   useVideoEditor,
   useVideoEditorStore,
@@ -58,13 +62,44 @@ const SpeedBadge = () => {
   );
 };
 
+/** "Title": picks a title design and adds it at the playhead. */
+const AddTitleButton = () => {
+  const store = useVideoEditorStore();
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger asChild>
+        <Button
+          aria-label="Add title at playhead"
+          size="sm"
+          title="Add title at playhead (T)"
+          variant="ghost"
+        >
+          <Type />
+          <span className="text-xs">Title</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-96 gap-3 p-3" side="top">
+        <p className="font-medium text-sm">Add a title</p>
+        <TitlePresetGallery
+          onPick={(look) => {
+            sounds.click();
+            store.getState().addTitle(look);
+            setOpen(false);
+          }}
+          verb="Add"
+        />
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 /** Play controls, time readout and timeline tools, above the timeline. */
 export const Transport = memo(() => {
   const store = useVideoEditorStore();
   const playing = useVideoEditor((state) => state.playing);
-  const clips = useVideoEditor((state) => state.edit.clips);
+  const durationMs = useVideoEditor((state) => timelineDuration(state.edit));
   const fps = useVideoEditor((state) => state.project.sources.display.fps);
-  const durationMs = outputDuration(clips);
   const frame = frameMs(fps);
 
   const step = (deltaMs: number) => {
@@ -140,7 +175,7 @@ export const Transport = memo(() => {
 
       <div className="ml-auto flex items-center gap-1">
         <Button
-          aria-label="Split clip at playhead"
+          aria-label="Split at playhead"
           onClick={() => {
             sounds.click();
             store.getState().splitAtPlayhead();
@@ -165,6 +200,7 @@ export const Transport = memo(() => {
           <Plus />
           <span className="text-xs">Zoom</span>
         </Button>
+        <AddTitleButton />
         <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
         <Button
           aria-label="Zoom timeline out"

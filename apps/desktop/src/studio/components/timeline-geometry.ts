@@ -6,6 +6,8 @@ export const RULER_HEIGHT_PX = 24;
 export const CLIP_TRACK_HEIGHT_PX = 64;
 export const ZOOM_TRACK_HEIGHT_PX = 40;
 export const AUDIO_TRACK_HEIGHT_PX = 40;
+/** A lane of titles or other items on an overlay or audio track. */
+export const ITEM_TRACK_HEIGHT_PX = 36;
 
 export const msToPx = (ms: number, pxPerSecond: number): number =>
   (ms / 1000) * pxPerSecond;
