@@ -67,7 +67,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { BackstageMark } from "@/components/backstage-mark";
-import { ExperimentalPill } from "@/components/shared/experimental-pill";
 import {
   getCurrentSeason,
   SEASONS,
@@ -932,7 +931,6 @@ export function TabBar({
                 >
                   {PAGE_ICONS[p]}
                   {PAGE_LABELS[p]}
-                  <ExperimentalPill className="ml-auto" page={p} />
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

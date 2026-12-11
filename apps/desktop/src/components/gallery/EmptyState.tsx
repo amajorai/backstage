@@ -14,8 +14,6 @@ interface EmptyStateProps {
   icon: ReactNode;
   title: string;
   description: string;
-  /** A small pill above the title, such as the page's "Experimental" mark. */
-  badge?: ReactNode;
   /** A ghost button (with the click sound), or any node such as a menu. */
   action?: ReactNode | EmptyStateAction;
   /** Replaces the full-height layout, for example with a fixed height. */
@@ -32,7 +30,6 @@ export function EmptyState({
   icon,
   title,
   description,
-  badge,
   action,
   className,
   descriptionClassName,
@@ -45,7 +42,6 @@ export function EmptyState({
       )}
     >
       <div className="text-muted-foreground opacity-40">{icon}</div>
-      {badge}
       <div className="text-center">
         <p className="font-medium">{title}</p>
         <p
