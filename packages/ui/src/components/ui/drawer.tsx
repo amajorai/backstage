@@ -49,9 +49,11 @@ function DrawerOverlay({
 // from (8px on phones, 12px from the sm breakpoint up), plus the home
 // indicator's safe area at the bottom, with all four corners rounded. Side
 // drawers start below the desktop titlebar. `--initial-transform` is how far
-// Vaul moves a drawer to hide it, so it clears the gap as well.
+// Vaul moves a drawer to hide it, so it clears the gap as well. Vaul's own
+// ::after strip, which fills the screen edge under an edge-to-edge drawer,
+// would show in the gap, so it is hidden.
 const DRAWER_CARD =
-  "[--drawer-gap:0.5rem] sm:[--drawer-gap:0.75rem] [--drawer-bottom:calc(var(--drawer-gap)_+_env(safe-area-inset-bottom))] [--drawer-top:calc(var(--titlebar-height,0px)_+_var(--drawer-gap))]";
+  "after:hidden [--drawer-gap:0.5rem] sm:[--drawer-gap:0.75rem] [--drawer-bottom:calc(var(--drawer-gap)_+_env(safe-area-inset-bottom))] [--drawer-top:calc(var(--titlebar-height,0px)_+_var(--drawer-gap))]";
 
 const DRAWER_SIDES =
   "data-[vaul-drawer-direction=bottom]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=bottom]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=bottom]:[--initial-transform:calc(100%_+_var(--drawer-bottom))] data-[vaul-drawer-direction=top]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=top]:top-(--drawer-top) data-[vaul-drawer-direction=top]:[--initial-transform:calc(100%_+_var(--drawer-top))] data-[vaul-drawer-direction=left]:top-(--drawer-top) data-[vaul-drawer-direction=left]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=left]:left-(--drawer-gap) data-[vaul-drawer-direction=left]:[--initial-transform:calc(100%_+_var(--drawer-gap))] data-[vaul-drawer-direction=right]:top-(--drawer-top) data-[vaul-drawer-direction=right]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=right]:right-(--drawer-gap) data-[vaul-drawer-direction=right]:[--initial-transform:calc(100%_+_var(--drawer-gap))]";
@@ -66,7 +68,7 @@ function DrawerContent({
       <DrawerOverlay />
       <DrawerPrimitive.Content
         className={cn(
-          "group/drawer-content fixed z-50 flex h-auto flex-col rounded-4xl border border-border bg-popover bg-clip-padding p-2 text-sm shadow-xl data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=bottom]:max-h-[80vh] data-[vaul-drawer-direction=top]:max-h-[80vh] data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=left]:sm:max-w-sm data-[vaul-drawer-direction=right]:sm:max-w-sm",
+          "group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden rounded-4xl border border-border bg-popover bg-clip-padding p-2 text-sm shadow-xl data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=bottom]:max-h-[80vh] data-[vaul-drawer-direction=top]:max-h-[80vh] data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=left]:sm:max-w-sm data-[vaul-drawer-direction=right]:sm:max-w-sm",
           DRAWER_CARD,
           DRAWER_SIDES,
           className
