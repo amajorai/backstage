@@ -1,41 +1,36 @@
 ---
 title: Agents overview
-description: What AI agents can do in Backstage, and how to turn on the agent features and connect one.
+description: What AI agents can do in Backstage, how to connect one, and how to control what it may do.
 icon: Bot
 ---
 
-You can hand work in Backstage to an AI agent. An agent can list, open and create image projects, add and change layers, look at the canvas, and export a page as a PNG file. In the video editor it can transcribe a recording, add captions, and cut silences and filler words. By default, Backstage asks you before an agent from outside the app deletes or overwrites something.
+You can hand work in Backstage to an AI agent that runs on your computer, such as Claude Code, a script built on the Claude Agent SDK, Ryu or another MCP client. The agent connects to Backstage through the local MCP bridge. It can list, open and create image projects, add and change layers, look at the canvas, and export a page as a PNG file. In the video editor it can transcribe a recording, add captions, and cut silences and filler words.
 
-## Two ways to use an agent
+By default, Backstage asks you before an agent deletes or overwrites something or starts a recording.
 
-- **The Assistant inside Backstage.** You chat in a panel on the right of the window, and Backstage starts the agent for you. There are presets for Claude Code, Gemini CLI, OpenAI Codex and Cursor. See [Chat with the Assistant](/docs/agents/assistant).
-- **An agent you run yourself.** Claude Code, a script built on the Claude Agent SDK, Ryu or another MCP client connects to Backstage through the local MCP bridge. See [Connect an agent over MCP](/docs/agents/mcp-bridge).
+## Connect an agent
 
-Both ways use the same set of tools, listed under [What agents can do](#what-agents-can-do).
-
-## Turn on the agent features
-
-The agent features are experimental. They stay hidden until you turn them on.
+The MCP bridge is off until you turn it on.
 
 <Steps>
 <Step>
-### Turn on experimental features
+### Turn on the bridge
 
-Open **Settings** and choose the **General** tab. Under **Experimental**, turn on **Experimental features**. The change takes effect at once. You can also switch **Experimental Features** from the command palette.
+Open **Settings** and choose the **MCP bridge** tab. Turn on **Allow agents to connect**. The status line shows **Running on 127.0.0.1:37842**.
 </Step>
 <Step>
-### Open the AI tab
+### Copy a snippet
 
-In **Settings**, choose the **AI** tab. Two sections now appear at the bottom, **Agents** and **Agent bridge (MCP)**. Both carry an **Experimental** badge.
+Under **Connect an agent**, click **Copy with token** on the card for your agent.
 </Step>
 <Step>
-### Set up an agent
+### Add Backstage to your agent
 
-To chat inside Backstage, click **+ Add agent** under **Agents**. To connect an outside agent, copy a snippet under **Connect an agent**.
+Run the command or paste the entry into your agent's settings. See [Connect an agent over MCP](/docs/agents/mcp-bridge) for each agent.
 </Step>
 </Steps>
 
-Turning on experimental features also starts the MCP bridge, and an **Assistant** button appears at the right end of the tab bar. Turning them off closes the bridge port, hides the **Assistant** button, and forgets every **Allow until Backstage closes** answer you gave.
+Turning **Allow agents to connect** off closes the port and forgets every **Allow until Backstage closes** answer you gave.
 
 ## What agents can do
 
@@ -50,15 +45,18 @@ Turning on experimental features also starts the MCP bridge, and an **Assistant*
 
 The tool list has no tools for starting a recording, trimming clips, adding zooms or exporting a video.
 
+## Local AI
+
+Transcription, captions and the silence and filler-word cuts run on models on your computer. Nothing is sent to a server. See [Local AI models](/docs/agents/local-ai).
+
 <Callout type="info" title="You decide what runs">
 
-Under **What agents may do** you choose, for each kind of agent, which actions run at once, which ask you first, and which never run. See [Control what agents may do](/docs/agents/permissions).
+In **Settings**, on the **Agent policy** tab, you choose which actions run at once, which ask you first, and which never run. See [Control what agents may do](/docs/agents/permissions).
 </Callout>
 
 ## Next steps
 
 <Cards>
-<Card title="Chat with the Assistant" href="/docs/agents/assistant" description="Add Claude Code, Gemini CLI, OpenAI Codex or Cursor and chat with it in Backstage." />
 <Card title="Connect an agent over MCP" href="/docs/agents/mcp-bridge" description="Connect Claude Code, the Claude Agent SDK or Ryu to the local bridge." />
 <Card title="Control what agents may do" href="/docs/agents/permissions" description="Allow, ask or block each kind of action." />
 <Card title="Local AI models" href="/docs/agents/local-ai" description="The on-device models behind transcription, captions and cuts." />

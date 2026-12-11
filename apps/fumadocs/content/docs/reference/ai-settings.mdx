@@ -1,39 +1,47 @@
 ---
 title: AI settings
-description: Find every option in the AI tab of Settings, from the Gemini key and local models to background removal and agents.
+description: Find every option in the AI, Local AI, MCP bridge and Agent policy tabs of Settings, from provider keys and local models to background removal and agents.
 icon: Settings
 ---
 
-Use this page to find an option in **Settings**, **AI**. Some sections show only when **Experimental features** is on in the **General** tab. They are marked below.
+Use this page to find an option in the **AI**, **Local AI**, **MCP bridge** and **Agent policy** tabs of **Settings**.
 
-## API keys
+## AI providers
 
-| Setting | What it does |
-| --- | --- |
-| **Gemini** | Your Gemini API key. AI image generation needs it. Type it and press <kbd>Enter</kbd>. **Remove** deletes it. **Get your key from Google AI Studio** opens the key page. |
+The **AI** tab starts with **AI providers**. It has three parts.
 
-Removing the key also turns off **Gemini Pre-processing**. The key is saved in encrypted storage on your computer.
+### Features
 
-## Local AI
+Pick the provider and model each AI feature uses. A provider without a key shows **(no key)** after its name.
 
-The models that run on your computer for the video editor. Your audio, video and transcripts never leave it.
-
-| Model | Used for | Size |
+| Feature | What it covers | Default |
 | --- | --- | --- |
-| **Silero VAD** | Finds silences to cut. | 2 MB, built in |
-| **NVIDIA Parakeet TDT 0.6B v3** | Transcribes speech with a time on every word, in 25 languages. | 1.2 GB with a graphics card, 640 MB without |
-| **Uhm** | Finds filler words such as um, uh and hmm. | 24 MB, downloaded again after each app start |
+| **Text** | Auto rename and prompts. | Google Gemini |
+| **Images** | Image generation and AI edits. | Google Gemini |
+| **Search** | Search by description. **Automatic**, **On this device** or a provider. Changing it indexes your projects again. | Automatic |
 
-Each downloadable model shows its state: **Not downloaded**, **Downloading**, **Ready** or **Failed**. Press **Download** to get it and **Delete** to remove it. The filler word model connects about once a month to check its license, without any audio or text.
+### API keys
 
-## Semantic search (experimental)
+Keys stay in your system's secure storage and are sent only to their provider. Each provider shows a badge: **Connected**, **No key** or **Not set up**.
+
+- **Add key** opens a dialog. Paste the key in **API key**, then press **Save**. **Get a key** opens the provider's key page, and **Test** checks the key.
+- **Change** replaces a saved key. The remove button deletes it.
+- **Test** on the row checks a saved key.
+
+The providers are Anthropic, OpenAI, Google Gemini, OpenRouter, xAI, Groq, Mistral, DeepSeek, Together AI, Fireworks, Cerebras, Perplexity, Moonshot (Kimi), NVIDIA NIM, Azure OpenAI, Amazon Bedrock and **Custom endpoint**.
+
+### On this computer
+
+Models served by an app on this computer, such as Ollama or LM Studio. Nothing leaves your machine. These rows show the badge **On this computer**.
+
+## Semantic search
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Image Embeddings** | Lets you search your projects by what they look like. Turning it on downloads a one-time model of about 880 MB, then indexes your projects on your computer. Turning it off asks whether to **Keep** or **Clear** the stored data. | Off |
-| **Unload model when idle** | Frees memory when search is unused: **After 1 minute**, **After 5 minutes**, **After 15 minutes** or **Never (fastest)**. | After 5 minutes |
+| **Search by description** | Finds projects by describing what is in them. When search runs on this device, turning it on downloads an 880 MB model once. After that it works offline. Once on, the row shows how many projects are indexed. | Off |
+| **Unload model when idle** | Frees memory when search is not in use. The next search takes a moment longer. **After 1 minute**, **After 5 minutes**, **After 15 minutes** or **Never**. Shown only when search runs on this device. | After 5 minutes |
 
-If some projects fail to index, press **Retry failed**.
+If search cannot run yet, **Search is not ready** shows the reason and a **Set up** button. If some projects could not be indexed, press **Try again**. Turning search off asks **Delete the search index?**. Pick **Keep** or **Delete**.
 
 ## Background removal
 
@@ -43,30 +51,37 @@ If some projects fail to index, press **Retry failed**.
 | **Quality** (ISNet only) | **Fast** (40 MB), **Balanced** (80 MB) or **Best** (160 MB). The model downloads on first use and is then kept on your computer. | Balanced |
 | **BRIA RMBG-1.4 Model**, **BRIA RMBG-2.0 Model** | **Download Model** gets the model. **Re-download** gets it again. | |
 | **HuggingFace Access Token** (RMBG-2.0 only) | RMBG-2.0 is a gated model. Press **Agree & get token**, accept its license on Hugging Face, then paste your token and press **Save**. | |
-| **Gemini Pre-processing** | Asks Gemini to replace the background with a solid color before removal. Needs a Gemini key. | Off |
+| **Gemini Pre-processing** | Asks Gemini to replace the background with a solid color before removal. Needs a Google Gemini key. | Off |
 | **Gemini Model** | **Gemini 2.5 Flash Image (Nano Banana)**, **Gemini 3.1 Flash Image (Nano Banana 2)** or **Gemini 3 Pro Image (Nano Banana Pro)**. | Gemini 2.5 Flash Image (Nano Banana) |
 | **Background Color** | The color Gemini fills the background with. | `#00ff00` |
 | **Auto-remove background** | Passes the Gemini result through the background remover for a transparent result. | On |
 
 See [Remove backgrounds](/docs/design/background-removal).
 
-## Agents (experimental)
+## Local AI
+
+The **Local AI** tab lists the models that run on your computer for the video editor. Your audio, video and transcripts never leave it.
+
+| Model | Used for | Size |
+| --- | --- | --- |
+| **Silero VAD** | Finds silences to cut. | 2 MB, built in |
+| **NVIDIA Parakeet TDT 0.6B v3** | Transcribes speech with a time on every word, in 25 languages. | 1.2 GB with a graphics card, 640 MB without |
+| **Uhm** | Finds filler words such as um, uh and hmm. | 24 MB, downloaded again after each app start |
+
+Each downloadable model shows its state: **Not downloaded**, **Downloading**, **Ready** or **Failed**. Press **Download** to get it, **Cancel** to stop a download and **Delete** to remove it. The filler word model connects about once a month to check its license, without any audio or text. See [Local AI models](/docs/agents/local-ai).
+
+## MCP bridge
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Active agent** | The agent used for auto-rename and other text tasks. | Gemini (default) |
-| **+ Add agent** | Adds an agent from a preset (**Claude Code**, **Gemini CLI**, **OpenAI Codex**, **Cursor**) or **Custom**. You set a name, a command, arguments and environment variables. | |
-
-Environment variables you enter here are saved as plain text in the settings file. See [Data and privacy](/docs/reference/data-and-privacy).
-
-## Agent bridge (MCP) (experimental)
-
-| Setting | What it does | Default |
-| --- | --- | --- |
+| **Allow agents to connect** | Lets AI agents on this computer, such as Claude Code or Cursor, use Backstage. Turning it off closes the port. | Off |
 | **MCP bridge** | Shows whether the bridge runs. Change the **Port** and press **Apply**, or press **Restart**. The port must be between 1025 and 65534. | 37842 |
 | **Access token** | Show, copy or **Replace** the token agents need. Treat it like a password. | |
-| **What agents may do** | For **Agents from outside** and **The assistant in Backstage**, choose **Allow**, **Ask me** or **Never** for **Look**, **Edit**, **Delete or overwrite** and **Record**. **Record** always asks or is refused. | See below |
 
-By default, agents from outside may look and edit, and must ask before they delete, overwrite or record. The assistant in Backstage may look, edit, delete and overwrite, and must ask before it records.
+**Connect an agent** has ready-made snippets for Claude Code, the Claude Agent SDK and Ryu. The bridge listens on 127.0.0.1 only. See [Connect an agent over MCP](/docs/agents/mcp-bridge).
 
-The bridge listens on 127.0.0.1 only. See [Connect agents with the MCP bridge](/docs/agents/mcp-bridge).
+## Agent policy
+
+Under **What agents may do**, choose **Allow**, **Ask me** or **Never** for **Look**, **Edit**, **Delete or overwrite** and **Record**. The rules apply to **Agents from outside**. **Record** always asks or is refused.
+
+By default, agents from outside may look and edit, and must ask before they delete, overwrite or record. See [Control what agents may do](/docs/agents/permissions).

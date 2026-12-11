@@ -1,12 +1,12 @@
 ---
 title: Settings
-description: Find every option in the General, Discovery, Storage, Updates and Privacy tabs of Settings, with its default.
+description: Find every option in the General, Capture, Discovery, Storage, Privacy and Updates tabs of Settings, with its default.
 icon: Settings
 ---
 
-Use this page to find a setting, what it does and its default. Open **Settings** from the **Settings** button in the toolbar at the bottom of **Home**, from the **+** menu in the tab bar, or with the command palette (<kbd>Ctrl</kbd> + <kbd>K</kbd>, <kbd>Cmd</kbd> + <kbd>K</kbd> on macOS). The tabs sit in the bar at the bottom: **General**, **AI**, **Discovery**, **Storage**, **Updates** and **Privacy**. The **AI** tab has its own page, [AI settings](/docs/reference/ai-settings).
+Use this page to find a setting, what it does and its default. Open **Settings** from the **Settings** button in the toolbar at the bottom of **Home**, from the **+** menu in the tab bar, or with the command palette (<kbd>Ctrl</kbd> + <kbd>K</kbd>, <kbd>Cmd</kbd> + <kbd>K</kbd> on macOS). Settings opens over the window, with the tabs in a list on the left: **Discovery** and **General**; **AI**, **Capture**, **Local AI**, **MCP bridge** and **Agent policy**; **Storage**, **Privacy** and **Updates**. It opens on the tab you used last. The **AI**, **Local AI**, **MCP bridge** and **Agent policy** tabs are on [AI settings](/docs/reference/ai-settings).
 
-Most changes apply at once. The **Feedback** button in the bottom bar opens a form to report a bug or suggest a feature.
+Most changes apply at once. The **Feedback** button at the bottom of the tab list opens the feedback board in your browser, where you can report a bug or suggest a feature.
 
 ## General
 
@@ -20,9 +20,24 @@ Most changes apply at once. The **Feedback** button in the bottom bar opens a fo
 | **Sound Effects** | Plays sounds for clicks, dialogs, switches and other actions. | On |
 | **Reset onboarding** | **Reset** shows the setup tour again. | |
 | **License** | **Activate** opens the license page. With an active license you see **Manage** and **Deactivate**. See [Activate a license](/docs/reference/faq#activate-a-license). | |
-| **Experimental features** | Turns on early-access features that are still in development. | Off |
 
-With **Experimental features** on, the **AI** tab shows **Semantic Search**, **Agents** and **Agent bridge (MCP)**, and the image editor shows **Generate Carousel**.
+## Capture
+
+These settings control screenshots and the keys that start a capture from any app. On macOS, <kbd>Option</kbd> takes the place of <kbd>Alt</kbd>.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Global shortcuts** | Lets the keys below work from any app, even when Backstage is in the background. | On |
+| **Screenshot** | Freezes the screen, then you pick a window, drag an area or press <kbd>Space</kbd> for the whole display. | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> |
+| **Screenshot the whole display** | Saves the display under the pointer at once. | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> |
+| **Show or hide the capture toolbar** | Shows or hides the floating toolbar for recordings and screenshots. | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> |
+| **Record** | Starts with the toolbar's choice. During the countdown it cancels, while recording it stops. | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
+| **Hide the toolbar from captures** | Keeps the toolbar and the selection out of your recordings and screenshots. | On |
+| **Copy screenshots to the clipboard** | Every new screenshot is ready to paste. | On |
+| **Show a preview after a screenshot** | Shows a small card with **Copy**, **Edit** and **Show in folder** for 8 seconds. | On |
+| **Save screenshots in** | The folder for new screenshots. **Choose** picks another one, **Reset** goes back to the default folder. | |
+
+**Reset shortcuts to defaults** puts back the keys above and turns **Global shortcuts** on. If another app holds a key, the row shows that it could not be registered.
 
 ## Discovery
 
@@ -30,32 +45,25 @@ These settings connect the **Discovery** page to YouTube.
 
 | Setting | What it does |
 | --- | --- |
-| **Google OAuth** (marked **Experimental**) | Connects your YouTube channel so you can upload thumbnails and see your channel analytics. Enter an **OAuth Client ID** and **OAuth Client Secret**, then press **Connect** and approve in your browser. **Disconnect** removes the connection. The link **Create Desktop app credentials in Google Cloud Console** opens the page where you make them. |
-| **YouTube** | Your YouTube Data API key. The **Discovery** page needs it. Type the key and press <kbd>Enter</kbd> or the check button. **Remove** deletes it. The link **Enable YouTube Data API v3 in Google Cloud Console** helps you get one. |
+| **Google OAuth client** | The Desktop app client from your Google Cloud project. Type the **Client ID** and **Client secret**, then press **Save**. Once saved, **Change** and **Remove** appear. Sign out first to change or remove the client. |
+| **YouTube channel** | **Sign in with Google** opens Google in your browser so Backstage can see your channel and set thumbnails. Once you are signed in, **My Channel** shows your videos and their analytics. **Sign out** makes Backstage forget the channel and asks Google to cancel its access. Your videos and thumbnails on YouTube stay as they are. |
+| **YouTube** (under **API Keys**) | Your YouTube Data API key. The **Discovery** page needs it. Type the key and press <kbd>Enter</kbd> or the check button. **Remove** deletes it. The link **Enable YouTube Data API v3 in Google Cloud Console** helps you get one. |
 
-Keys are saved in encrypted storage on your computer.
+Links under **YouTube Account** open the Google Cloud pages you need: **Create a Desktop app OAuth client in Google Cloud**, **Add your Google account as a test user**, **Turn on the YouTube Data API v3** and **Turn on the YouTube Analytics API**.
+
+The client secret and the API key are kept in your system's secure storage.
 
 ## Storage
 
 | Setting | What it does |
 | --- | --- |
 | **Export Full Backup** | **Export** saves a ZIP file with all projects, images, revision history and settings. You choose where. |
-| **Import Backup** | **Import** restores a backup ZIP. It replaces all current data and restarts the app. You confirm with **Yes, restore backup**. Agent commands must be set up again afterwards. |
+| **Import Backup** | **Import** restores a backup ZIP. It replaces all current data and restarts the app. You confirm with **Yes, restore backup**. |
 | **Regenerate Previews** | **Regenerate** rebuilds missing preview images on **Home**. |
 | **Purge Revision History** | Deletes all saved revision checkpoints to free disk space. The button shows the space used. |
 | **Delete Workspace** | **Wipe** deletes all projects, images, settings and revision history, then restarts. You confirm with **Yes, delete everything**. This cannot be undone. |
 
 A backup does not include your recordings, your API keys or downloaded models, and **Wipe** does not delete them. **Wipe** also removes your license from this computer without deactivating it, so press **Deactivate** under **License** first. See [Data and privacy](/docs/reference/data-and-privacy).
-
-## Updates
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| **Backstage** | Shows your version. **Check for updates** looks for a newer one. | |
-| **Check for updates automatically** | Checks when the app starts. | On |
-| **Receive beta updates** | Tells you about pre-release builds, which may be unstable. | Off |
-
-See [Keep Backstage up to date](/docs/get-started/updates).
 
 ## Privacy
 
@@ -66,3 +74,13 @@ See [Keep Backstage up to date](/docs/get-started/updates).
 | **Diagnostic Logging** | Sends app logs and error reports to help diagnose issues. | On |
 
 What each switch sends is on [Data and privacy](/docs/reference/data-and-privacy).
+
+## Updates
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Backstage** | Shows your version. **Check for updates** looks for a newer one. | |
+| **Check for updates automatically** | Checks when the app starts. | On |
+| **Receive beta updates** | Tells you about pre-release builds, which may be unstable. | Off |
+
+See [Keep Backstage up to date](/docs/get-started/updates).
