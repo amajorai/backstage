@@ -19,7 +19,8 @@ const DESKTOP_ONLY_MESSAGE =
   "Transcripts, silences and filler words run on your computer, so they need the desktop app, which is a free download. This is the browser demo.";
 // The model workers download their models before they reach the engines
 // above (the speech model is up to 1.2 GB), so in the demo they answer at
-// once instead.
+// once instead. Every method the clients call is listed, `status` too: an
+// unlisted one answers "Unknown method ..." on screen.
 const MODEL_WORKERS = /\/studio\/ai\/engines\/(parakeet|silero)\.worker\.ts$/;
 const desktopOnlyModules = (): Plugin => ({
   name: "demo-desktop-only-modules",
@@ -35,6 +36,7 @@ const desktopOnlyModules = (): Plugin => ({
 import { serveRpc, workerScope } from "@/studio/ai/worker-rpc";
 const fail = () => Promise.reject(new Error(${JSON.stringify(DESKTOP_ONLY_MESSAGE)}));
 serveRpc(workerScope(), {
+  status: fail,
   overrideBackend: () => Promise.resolve(null),
   load: fail,
   transcribe: fail,
