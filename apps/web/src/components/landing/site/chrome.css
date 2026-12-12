@@ -181,6 +181,13 @@
     background: var(--bg-3);
   }
 }
+/* On an iPad the menu is a small card under its button, not a full row. */
+@media (min-width: 600px) and (max-width: 860px) {
+  .bh-nav-menu {
+    width: 280px;
+    margin-inline: auto 24px;
+  }
+}
 @media (max-width: 420px) {
   .bh-nav-stars {
     display: none;
