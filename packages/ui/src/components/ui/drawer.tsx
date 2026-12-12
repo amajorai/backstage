@@ -55,19 +55,19 @@ function DrawerOverlay({
 const DRAWER_CARD =
   "after:hidden [--drawer-gap:0.5rem] sm:[--drawer-gap:0.75rem] [--drawer-bottom:calc(var(--drawer-gap)_+_env(safe-area-inset-bottom))] [--drawer-top:calc(var(--titlebar-height,0px)_+_var(--drawer-gap))]";
 
-// A drawer is never taller than half the screen on a phone or a narrow
-// window (below md, where dialogs turn into drawers too). A bottom or top
-// drawer grows with its content up to half the screen. A side drawer is half
-// the screen tall and sits at the bottom of its edge, where the thumb is; from
-// md up it runs the full height again. The handle, header and footer keep
-// their size and stay put, the part between them scrolls (CredenzaBody, or a
-// drawer's own `min-h-0 overflow-y-auto` body), and a scroll that reaches the
-// end of a list stops there instead of moving the page behind.
-const DRAWER_HALF =
-  "overscroll-contain **:overscroll-contain data-[vaul-drawer-direction=bottom]:max-h-[50dvh] data-[vaul-drawer-direction=top]:max-h-[50dvh] max-md:data-[vaul-drawer-direction=left]:h-[50dvh] max-md:data-[vaul-drawer-direction=right]:h-[50dvh]";
+// Only a bottom drawer (the bottom sheet a dialog turns into on a phone or a
+// narrow window) is capped at half the screen: it grows with its content up
+// to 50dvh. A top drawer stops at 80vh. A left or right drawer is a side
+// panel: it runs the full height of its edge at every width. In all of them
+// the handle, header and footer keep their size and stay put, the part
+// between them scrolls (CredenzaBody, or a drawer's own `min-h-0
+// overflow-y-auto` body), and a scroll that reaches the end of a list stops
+// there instead of moving the page behind.
+const DRAWER_HEIGHT =
+  "overscroll-contain **:overscroll-contain data-[vaul-drawer-direction=bottom]:max-h-[50dvh] data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:max-h-[80vh]";
 
 const DRAWER_SIDES =
-  "data-[vaul-drawer-direction=bottom]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=bottom]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=bottom]:[--initial-transform:calc(100%_+_var(--drawer-bottom))] data-[vaul-drawer-direction=top]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=top]:top-(--drawer-top) data-[vaul-drawer-direction=top]:[--initial-transform:calc(100%_+_var(--drawer-top))] md:data-[vaul-drawer-direction=left]:top-(--drawer-top) data-[vaul-drawer-direction=left]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=left]:left-(--drawer-gap) data-[vaul-drawer-direction=left]:[--initial-transform:calc(100%_+_var(--drawer-gap))] md:data-[vaul-drawer-direction=right]:top-(--drawer-top) data-[vaul-drawer-direction=right]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=right]:right-(--drawer-gap) data-[vaul-drawer-direction=right]:[--initial-transform:calc(100%_+_var(--drawer-gap))]";
+  "data-[vaul-drawer-direction=bottom]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=bottom]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=bottom]:[--initial-transform:calc(100%_+_var(--drawer-bottom))] data-[vaul-drawer-direction=top]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=top]:top-(--drawer-top) data-[vaul-drawer-direction=top]:[--initial-transform:calc(100%_+_var(--drawer-top))] data-[vaul-drawer-direction=left]:top-(--drawer-top) data-[vaul-drawer-direction=left]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=left]:left-(--drawer-gap) data-[vaul-drawer-direction=left]:[--initial-transform:calc(100%_+_var(--drawer-gap))] data-[vaul-drawer-direction=right]:top-(--drawer-top) data-[vaul-drawer-direction=right]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=right]:right-(--drawer-gap) data-[vaul-drawer-direction=right]:[--initial-transform:calc(100%_+_var(--drawer-gap))]";
 
 function DrawerContent({
   className,
@@ -81,7 +81,7 @@ function DrawerContent({
         className={cn(
           "group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden rounded-4xl border border-border bg-popover bg-clip-padding p-2 text-sm shadow-xl data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=left]:sm:max-w-sm data-[vaul-drawer-direction=right]:sm:max-w-sm",
           DRAWER_CARD,
-          DRAWER_HALF,
+          DRAWER_HEIGHT,
           DRAWER_SIDES,
           className
         )}
