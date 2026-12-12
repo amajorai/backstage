@@ -20,6 +20,20 @@
       document.documentElement.classList.toggle("dark", theme === "dark");
     })();
     </script>
+    <script>
+    "use strict";
+    // The app's smallest window is 900 wide (src-tauri/tauri.conf.json). A
+    // phone or tablet that opens the demo by its address keeps that layout
+    // and draws it smaller, as the home page does, so no toolbar is cut off.
+    (() => {
+      const smallestWindow = 900;
+      if (window.self === window.top && window.screen.width < smallestWindow) {
+        document
+          .querySelector('meta[name="viewport"]')
+          ?.setAttribute("content", `width=${smallestWindow}`);
+      }
+    })();
+    </script>
     <style>
     html {
       background: #f5f5f5;
