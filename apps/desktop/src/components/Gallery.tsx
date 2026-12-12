@@ -39,7 +39,7 @@ import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useSelectionStore } from "@/stores/use-selection-store";
 import { RecordingsShelf } from "@/studio/components/recordings-shelf";
 
-// Loaded the first time "Upload Video" is opened. A static import here kept
+// Loaded the first time "Extract Video Frames" is opened. A static import here kept
 // the whole video extractor in the startup bundle even though App.tsx
 // already loads it on demand.
 const VideoExtractor = lazy(() =>

@@ -46,7 +46,7 @@ export function GalleryContextMenuContent({
           [
             { label: "Add Image", icon: ImagePlus, run: create.onAddImage },
             {
-              label: "Upload Video",
+              label: "Extract Video Frames",
               icon: MonitorPlay,
               run: create.onUploadVideo,
             },

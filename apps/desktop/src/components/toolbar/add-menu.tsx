@@ -114,7 +114,7 @@ export function AddMenu({
           </DropdownMenuItem>
           <DropdownMenuItem onClick={handleAddVideo}>
             <Video className="size-4" />
-            Upload Video
+            Extract Video Frames
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
