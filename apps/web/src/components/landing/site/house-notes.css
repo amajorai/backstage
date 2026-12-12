@@ -29,6 +29,9 @@
 .hn-lead p {
   margin: 0;
 }
+.hn-lead .bh-cta-row {
+  margin-top: 26px;
+}
 .hn-lead p + p {
   margin-top: 14px;
   font-size: 0.92rem;
