@@ -178,7 +178,10 @@ function CredenzaBody({ className, ...props }: React.ComponentProps<"div">) {
   const { isMobile } = useCredenza();
   return (
     <div
-      className={cn(isMobile && "min-h-0 overflow-y-auto px-4", className)}
+      className={cn(
+        isMobile && "min-h-0 overflow-y-auto overscroll-contain px-4",
+        className
+      )}
       data-slot="credenza-body"
       {...props}
     />

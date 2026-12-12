@@ -26,11 +26,15 @@
 /* The phone menu drawer floats as a card, like the app's drawers: a gap from
    the window edges (8px on phones, 12px from 640px up), plus the home
    indicator's safe area at the bottom, with all four corners rounded. The
-   offset Fumadocs slides it by also clears the gap. */
+   offset Fumadocs slides it by also clears the gap. It is half the screen
+   tall at the bottom of its edge, never page-tall: the page list scrolls
+   inside it (Fumadocs' viewport already stops a scroll at the end) while
+   the search row and the theme row stay put. */
 #nd-sidebar-mobile {
   --bs-drawer-gap: 8px;
-  inset-block: var(--bs-drawer-gap)
-    calc(var(--bs-drawer-gap) + env(safe-area-inset-bottom));
+  inset-block: auto calc(var(--bs-drawer-gap) + env(safe-area-inset-bottom));
+  height: 50dvh;
+  overscroll-behavior: contain;
   inset-inline-end: var(--bs-drawer-gap);
   max-width: min(380px, calc(100vw - var(--bs-drawer-gap) * 2));
   overflow: hidden;
