@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { detectPlatform } from "@/app/download/platforms";
 import { download as playDownload } from "@/lib/sounds";
 import { AgentsSection } from "./home/agents";
 import { Asks } from "./home/asks";
@@ -21,8 +23,17 @@ import { SiteFrame } from "./site/site-frame";
 export default function LandingPage() {
   const [showDownload, setShowDownload] = useState(false);
 
+  const router = useRouter();
+
+  // On a computer every Download button goes to the download page, as the
+  // nav does on every other page of the site. A phone cannot install the
+  // app, so there the visitor gets the link by email instead.
   const openDownload = () => {
     playDownload();
+    if (detectPlatform()) {
+      router.push("/download");
+      return;
+    }
     setShowDownload(true);
   };
 
