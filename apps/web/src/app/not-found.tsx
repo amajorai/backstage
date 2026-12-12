@@ -22,13 +22,13 @@ export default function NotFound() {
               docs are all still here.
             </p>
             <div className="bh-cta-row">
-              <Link className="bh-btn" data-look="cream" href="/">
+              <Link className="bh-btn" data-look="ink" href="/">
                 Go to the home page
               </Link>
-              <Link className="bh-btn" data-look="quiet" href="/download">
+              <Link className="bh-btn" href="/download">
                 Download Backstage
               </Link>
-              <a className="bh-btn" data-look="quiet" href={DOCS_URL}>
+              <a className="bh-btn" href={DOCS_URL}>
                 Read the docs
               </a>
             </div>
