@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { ModalBackdrop } from "@/components/shared/ModalBackdrop";
 import { withClickSound } from "@/lib/click-sound";
-import * as sounds from "@/lib/sounds";
+import { delete_, success } from "@/lib/sounds";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 
 interface VideoExtractorProps {
@@ -80,12 +80,18 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
   }, []);
 
   const captureCurrentFrame = useCallback((): string | null => {
-    if (!(videoRef.current && canvasRef.current)) return null;
+    if (!(videoRef.current && canvasRef.current)) {
+      return null;
+    }
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (video.videoWidth === 0 || video.videoHeight === 0) return null;
+    if (video.videoWidth === 0 || video.videoHeight === 0) {
+      return null;
+    }
     const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
+    if (!ctx) {
+      return null;
+    }
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     try {
@@ -98,7 +104,9 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
 
   const handleAddFrame = useCallback(() => {
     const dataUrl = captureCurrentFrame();
-    if (!dataUrl) return;
+    if (!dataUrl) {
+      return;
+    }
     const frame: SelectedFrame = {
       id: crypto.randomUUID(),
       dataUrl,
@@ -150,6 +158,8 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
           <>
             {previewFrame ? (
               <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
+                {/* biome-ignore lint/performance/noImgElement: a frame captured in memory, in a Vite app with no image optimiser. */}
+                {/* biome-ignore lint/correctness/useImageSize: sized by its box (h-full w-full). */}
                 <img
                   alt={`Frame at ${formatClock(previewFrame.timestamp)}`}
                   className="h-full w-full object-contain"
@@ -166,6 +176,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
               </div>
             ) : (
               <div className="aspect-video overflow-hidden rounded-lg bg-black">
+                {/* biome-ignore lint/a11y/useMediaCaption: a local file the user picked, there are no captions to load. */}
                 <video
                   className="h-full w-full object-contain"
                   crossOrigin="anonymous"
@@ -216,30 +227,29 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
           </p>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {selectedFrames.map((frame) => (
-              <div
-                className="group relative shrink-0 cursor-pointer"
-                key={frame.id}
-                onClick={() => togglePreview(frame)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    togglePreview(frame);
-                  }
-                }}
-              >
-                <img
-                  alt={`Frame at ${formatClock(frame.timestamp)}`}
-                  className={`h-16 w-24 rounded object-cover ring-2 transition-all ${
-                    previewFrame?.id === frame.id
-                      ? "ring-accent"
-                      : "ring-transparent hover:ring-muted-foreground"
-                  }`}
-                  src={frame.dataUrl}
-                />
+              <div className="group relative shrink-0" key={frame.id}>
+                <button
+                  className="block cursor-pointer"
+                  onClick={() => togglePreview(frame)}
+                  type="button"
+                >
+                  {/* biome-ignore lint/performance/noImgElement: a frame captured in memory, in a Vite app with no image optimiser. */}
+                  {/* biome-ignore lint/correctness/useImageSize: sized by its class (h-16 w-24). */}
+                  <img
+                    alt={`Frame at ${formatClock(frame.timestamp)}`}
+                    className={`h-16 w-24 rounded object-cover ring-2 transition-all ${
+                      previewFrame?.id === frame.id
+                        ? "ring-accent"
+                        : "ring-transparent hover:ring-muted-foreground"
+                    }`}
+                    src={frame.dataUrl}
+                  />
+                </button>
                 <button
                   className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
-                    sounds.delete_();
+                    delete_();
                     handleRemoveFrame(frame.id);
                   }}
                   type="button"
@@ -278,7 +288,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
           <Button
             disabled={selectedFrames.length === 0 || isImporting}
             onClick={() => {
-              sounds.success();
+              success();
               handleImport();
             }}
           >

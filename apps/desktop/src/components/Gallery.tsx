@@ -43,7 +43,7 @@ import { RecordingsShelf } from "@/studio/components/recordings-shelf";
 // the whole video extractor in the startup bundle even though App.tsx
 // already loads it on demand.
 const VideoExtractor = lazy(() =>
-  import("@/components/VideoExtractor").then((m) => ({
+  import("@/components/video-extractor").then((m) => ({
     default: m.VideoExtractor,
   }))
 );

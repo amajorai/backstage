@@ -108,7 +108,7 @@ const TrashPage = lazy(() =>
   import("@/components/TrashPage").then((m) => ({ default: m.TrashPage }))
 );
 const VideoExtractor = lazy(() =>
-  import("@/components/VideoExtractor").then((m) => ({
+  import("@/components/video-extractor").then((m) => ({
     default: m.VideoExtractor,
   }))
 );
