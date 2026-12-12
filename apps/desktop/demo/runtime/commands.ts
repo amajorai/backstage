@@ -214,6 +214,18 @@ export const appCommand = async (
       return { downloaded: false, loaded: false };
     case "upscaler_status":
       return { downloaded: false };
+    // No Google sign-in in the browser: the demo is signed out, with no
+    // OAuth client saved, so My Channel shows its connect card and nothing
+    // else.
+    case "youtube_oauth_status":
+      return {
+        signed_in: false,
+        channel_id: null,
+        channel_name: null,
+        channel_thumbnail: null,
+        client_saved: false,
+        client_id: null,
+      };
     case "mcp_bridge_status":
     case "mcp_bridge_set_enabled":
       // The demo has no bridge to start, so it reads as stopped.
