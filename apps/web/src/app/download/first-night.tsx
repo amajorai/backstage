@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import "./first-night.css";
+import { DOCS_URL } from "@/components/landing/content";
 import { priceAnchor } from "@/components/landing/price";
 import { usePrice } from "@/components/landing/price-provider";
 import { click as playClick } from "@/lib/sounds";
@@ -51,6 +52,13 @@ export function FirstNight() {
           >
             Buy for ${price}
           </Link>
+          <a
+            className="bh-btn"
+            href={`${DOCS_URL}/docs/get-started/install`}
+            onClick={playClick}
+          >
+            Read the install guide
+          </a>
           <Link className="bh-btn" href="/" onClick={playClick}>
             See what it does
           </Link>

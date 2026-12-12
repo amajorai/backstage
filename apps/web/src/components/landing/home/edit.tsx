@@ -4,6 +4,7 @@ import { ZoomIn, ZoomOut } from "lucide-react";
 import { useState } from "react";
 import "./edit.css";
 import { click as playClick } from "@/lib/sounds";
+import { DOCS_URL } from "../content";
 import { SwapIcon, SwapText } from "../site/motion";
 import {
   AppWindow,
@@ -85,6 +86,10 @@ export function EditSection() {
       cast="clip"
       demo={<LookDemo />}
       eyebrow="Edit"
+      guide={{
+        href: `${DOCS_URL}/docs/edit/video-editor`,
+        label: "Read the editing guide",
+      }}
       hint="Change the background, padding and corners."
       id="edit"
       lead="Put the take on a background, round the corners and let the camera follow your clicks. Then cut what you don't need and export on your own machine."

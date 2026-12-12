@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from "react";
 import "./record.css";
 import { click as playClick } from "@/lib/sounds";
+import { DOCS_URL } from "../content";
 import { DrawCheck, SubtleNumber } from "../site/motion";
 import { AppWindow, Segmented } from "./app-window";
 import { Feature } from "./feature";
@@ -217,6 +218,10 @@ export function RecordSection() {
       cast="rec"
       demo={<Recorder />}
       eyebrow="Record"
+      guide={{
+        href: `${DOCS_URL}/docs/record/screen-recording`,
+        label: "Read the recording guide",
+      }}
       hint="Press Start recording to try it."
       id="record"
       lead="Pick a screen, a window or a region. Add your camera and microphone, press Start, and the take lands in your gallery ready to edit."

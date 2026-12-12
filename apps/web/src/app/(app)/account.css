@@ -294,6 +294,9 @@
   margin: 0;
   color: var(--fg-2);
 }
+.ac-sheet-more {
+  margin-top: 24px;
+}
 .ac-checkout {
   margin: 28px 0 0;
   color: var(--fg-3);

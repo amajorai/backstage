@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DOCS_URL } from "@/components/landing/content";
 import { BackstageMark } from "@/components/landing/site/icons";
 
 export const metadata: Metadata = { title: "You're in" };
@@ -90,6 +91,17 @@ export default async function SuccessPage({
               </li>
             ))}
           </ol>
+          <div className="bh-cta-row ac-sheet-more">
+            <a className="bh-btn" href={`${DOCS_URL}/docs/get-started/install`}>
+              Read the install guide
+            </a>
+            <a
+              className="bh-btn"
+              href={`${DOCS_URL}/docs/get-started/quickstart`}
+            >
+              Make your first video
+            </a>
+          </div>
           {checkoutId ? (
             <p className="ac-checkout">
               Checkout reference <span>{checkoutId}</span>. Quote it if you ever

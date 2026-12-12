@@ -58,6 +58,13 @@
   transform: translateY(-1px);
 }
 
+/* The way to the chapter's guide in the docs, under the points. */
+.bh-feature-guide {
+  justify-self: start;
+  grid-column: 1 / -1;
+  margin-top: 28px;
+}
+
 /* The wide chapters: words in two columns above a full-width demo. */
 .bh-feature[data-wide] {
   grid-template-columns: 1fr;

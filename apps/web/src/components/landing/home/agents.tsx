@@ -4,6 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import "./agents.css";
 import { click as playClick } from "@/lib/sounds";
+import { DOCS_URL } from "../content";
 import { type LogoFile, LogoImage, McpLogo } from "../site/logos";
 import { DrawCheck } from "../site/motion";
 import { useInView } from "../site/use-in-view";
@@ -163,6 +164,10 @@ export function AgentsSection() {
       extra={<WorksWith />}
       eyebrow="Agents"
       flip
+      guide={{
+        href: `${DOCS_URL}/docs/agents/overview`,
+        label: "Read the agents guide",
+      }}
       id="agents"
       lead="Claude Code, the Claude Agent SDK and Ryu connect to Backstage on your own machine and get the same tools you have. Ask for the boring parts in plain words."
       number="04"

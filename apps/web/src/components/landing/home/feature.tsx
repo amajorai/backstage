@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import "./feature.css";
 import { type CastName, Character } from "../site/cast";
@@ -13,6 +14,7 @@ export function Feature({
   eyebrow,
   extra,
   flip,
+  guide,
   hint,
   id,
   lead,
@@ -30,6 +32,8 @@ export function Feature({
   extra?: ReactNode;
   /** Put the demo on the left. */
   flip?: boolean;
+  /** The chapter's how-to page in the docs. */
+  guide?: { href: string; label: string };
   /** One line under the demo saying what to try. */
   hint?: string;
   id: string;
@@ -64,6 +68,16 @@ export function Feature({
             ))}
           </ul>
           {extra}
+          {guide ? (
+            <a
+              className="bh-btn bh-feature-guide"
+              data-size="sm"
+              href={guide.href}
+            >
+              {guide.label}
+              <ArrowRight aria-hidden="true" size={15} strokeWidth={2.2} />
+            </a>
+          ) : null}
         </Reveal>
         <Reveal className="bh-feature-demo" delay={100}>
           <div className="bh-feature-set">

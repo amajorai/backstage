@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import "./design.css";
+import { DOCS_URL } from "../content";
 import { Feature } from "./feature";
 
 // Eight looks from the template gallery. Each one is just colours: the
@@ -106,6 +107,10 @@ export function DesignSection() {
       cast="frame"
       demo={<ThumbWall />}
       eyebrow="Design"
+      guide={{
+        href: `${DOCS_URL}/docs/design/editor`,
+        label: "Read the design guide",
+      }}
       hint="Type your own title. Every template follows."
       id="design"
       lead="Pull a frame from your video, cut yourself out of the background on your own device, and set the title. Start from a template or a blank canvas."
