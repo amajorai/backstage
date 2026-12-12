@@ -1,8 +1,9 @@
 "use client";
 
-import { Moon, Star, Sun } from "lucide-react";
+import { Menu, Moon, Star, Sun, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import "./chrome.css";
 import { Skeleton } from "@/components/skeleton";
 import { click as playClick } from "@/lib/sounds";
@@ -36,6 +37,7 @@ const FOOTER_COLUMNS = [
       ["/#agents", "AI agents"],
       ["/#pricing", "Pricing"],
       ["/download", "Download"],
+      ["/dashboard", "Account"],
       [DOCS_URL, "Docs"],
     ],
   },
@@ -150,8 +152,36 @@ export function Nav({
   /** undefined while loading, null when there is no count to show. */
   stars: string | null | undefined;
 }) {
+  // On a phone or an iPad the section links fold into a menu under the bar.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (!header.current?.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menuOpen]);
+
+  const MenuIcon = menuOpen ? X : Menu;
+
   return (
-    <header className="bh-nav">
+    <header className="bh-nav" ref={header}>
       <div className="bh-wrap bh-nav-bar">
         <Brand />
         <nav aria-label="Sections" className="bh-nav-links">
@@ -165,7 +195,36 @@ export function Nav({
         <LightsButton lights={lights} />
         <StarsLink stars={stars} />
         <CtaButton cta={cta} />
+        <button
+          aria-controls="bh-nav-menu"
+          aria-expanded={menuOpen}
+          aria-label={menuOpen ? "Close the menu" : "Open the menu"}
+          className="bh-nav-icon bh-nav-menu-btn"
+          onClick={() => {
+            playClick();
+            setMenuOpen((open) => !open);
+          }}
+          type="button"
+        >
+          <MenuIcon aria-hidden="true" size={19} />
+        </button>
       </div>
+      {menuOpen ? (
+        <nav aria-label="Menu" className="bh-wrap bh-nav-menu" id="bh-nav-menu">
+          {NAV_LINKS.map(([href, label]) => (
+            <a
+              href={href}
+              key={href}
+              onClick={() => {
+                playClick();
+                setMenuOpen(false);
+              }}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      ) : null}
     </header>
   );
 }
