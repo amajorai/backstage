@@ -135,7 +135,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
       tone="blur"
     >
       <div className="flex items-center justify-between border-border border-b px-5 py-4">
-        <h2 className="font-semibold text-lg">Extract Frames</h2>
+        <h2 className="font-semibold text-lg">Extract Video Frames</h2>
         <Button
           onClick={withClickSound(onClose)}
           size="icon-sm"
