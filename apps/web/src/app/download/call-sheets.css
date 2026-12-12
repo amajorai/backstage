@@ -37,17 +37,21 @@
   transform: translateY(-6px) rotate(-0.6deg);
 }
 .sd-sheet-top {
-  position: relative;
   display: flex;
+  /* The "Your computer" tag sits beside the name when the card has room. On
+     a narrow card (three across on an iPad) it moves to its own line above
+     the name, so it never covers it. */
+  flex-wrap: wrap-reverse;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
   padding: 12px 10px 20px;
 }
 .sd-sheet[data-yours] .sd-sheet-top::after {
   content: "Your computer";
-  position: absolute;
-  top: 6px;
-  right: 6px;
+  flex: none;
+  /* The top corner: with wrap-reverse the cross axis runs upward. */
+  align-self: flex-end;
+  margin: -6px -4px 0 auto;
   padding: 5px 10px;
   border-radius: 999px;
   background: var(--c-ink);
