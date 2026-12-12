@@ -6,16 +6,16 @@ import { sileo } from "sileo";
 import type { ViewMode } from "@/App";
 import { AddColorBackgroundDialog } from "@/components/editor/AddColorBackgroundDialog";
 import { FolderColorDialog } from "@/components/gallery/FolderColorDialog";
-import {
-  GalleryContextMenuContent,
-  type GalleryCreateActions,
-} from "@/components/gallery/GalleryContextMenuContent";
 import { GalleryEmptyState } from "@/components/gallery/GalleryEmptyState";
 import { GalleryFolderBar } from "@/components/gallery/GalleryFolderBar";
 import {
   type GalleryGridContext,
   galleryGridComponents,
 } from "@/components/gallery/GalleryGridHeader";
+import {
+  GalleryContextMenuContent,
+  type GalleryCreateActions,
+} from "@/components/gallery/gallery-context-menu-content";
 import { ThumbnailDialogs } from "@/components/gallery/ThumbnailDialogs";
 import { useBackgroundActions } from "@/components/gallery/use-background-actions";
 import { useFilteredThumbnails } from "@/components/gallery/use-filtered-thumbnails";

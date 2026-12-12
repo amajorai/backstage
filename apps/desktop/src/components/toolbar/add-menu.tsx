@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { openAndLoadImages } from "@/lib/image-file-utils";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useGalleryStore } from "@/stores/use-gallery-store";
 import { CaptureToolbarMenuItem } from "@/studio/capture-bridge/CaptureToolbarEntry";
@@ -46,7 +46,7 @@ export function AddMenu({
   const addThumbnail = useGalleryStore((s) => s.addThumbnail);
 
   const handleAddImage = useCallback(async () => {
-    sounds.click();
+    playClick();
     setOpen(false);
     const images = await openAndLoadImages();
     for (const { dataUrl, fileName } of images) {
@@ -55,13 +55,13 @@ export function AddMenu({
   }, [addThumbnail]);
 
   const handleAddVideo = useCallback(() => {
-    sounds.click();
+    playClick();
     setOpen(false);
     onAddVideoClick();
   }, [onAddVideoClick]);
 
   const handleNewProject = useCallback(() => {
-    sounds.click();
+    playClick();
     setOpen(false);
     onNewProjectClick();
   }, [onNewProjectClick]);
@@ -99,7 +99,7 @@ export function AddMenu({
           {onNewFolderClick && (
             <DropdownMenuItem
               onClick={() => {
-                sounds.click();
+                playClick();
                 setOpen(false);
                 onNewFolderClick();
               }}
@@ -118,7 +118,7 @@ export function AddMenu({
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
-              sounds.click();
+              playClick();
               setOpen(false);
               openRecorder();
             }}
@@ -129,7 +129,7 @@ export function AddMenu({
           <CaptureToolbarMenuItem onSelect={() => setOpen(false)} />
           <DropdownMenuItem
             onClick={() => {
-              sounds.click();
+              playClick();
               setOpen(false);
               importVideoFromDisk().catch(() => undefined);
             }}

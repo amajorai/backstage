@@ -8,7 +8,7 @@ import {
   SquareDashedMousePointer,
 } from "lucide-react";
 import { ContextMenuGroups } from "@/components/shared/ContextMenuGroups";
-import * as sounds from "@/lib/sounds";
+import { select as playSelect } from "@/lib/sounds";
 import { useSelectionStore } from "@/stores/use-selection-store";
 
 /** Ways to add content to the gallery, shared by its menu and empty state. */
@@ -55,7 +55,7 @@ export function GalleryContextMenuContent({
             {
               label: "Select All",
               icon: CheckSquare,
-              sound: sounds.select,
+              sound: playSelect,
               run: () => {
                 // Only switch selection mode on; toggling while it was already
                 // on used to turn it off and drop the selection.

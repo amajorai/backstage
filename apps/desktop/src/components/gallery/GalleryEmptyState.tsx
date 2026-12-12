@@ -8,7 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { EmptyState } from "@/components/gallery/EmptyState";
-import type { GalleryCreateActions } from "@/components/gallery/GalleryContextMenuContent";
+import type { GalleryCreateActions } from "@/components/gallery/gallery-context-menu-content";
 import { SemanticSearchPending } from "@/components/gallery/semantic-search-pending";
 import { AddMenu } from "@/components/toolbar/add-menu";
 import { isSemanticSearchOn } from "@/lib/semantic-search-on";

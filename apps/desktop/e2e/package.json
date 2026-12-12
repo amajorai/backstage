@@ -8,7 +8,7 @@
     "test:gallery": "mocha --timeout 120000 test/gallery.spec.js",
     "test:editor": "mocha --timeout 120000 test/editor.spec.js",
     "test:trash": "mocha --timeout 120000 test/trash.spec.js",
-    "test:video": "mocha --timeout 120000 test/video_extractor.spec.js"
+    "test:video": "mocha --timeout 120000 test/video-extractor.spec.js"
   },
   "dependencies": {
     "chai": "^5.2.1",
