@@ -122,8 +122,15 @@ function CredenzaContent({
 }) {
   const { isMobile } = useCredenza();
   if (isMobile) {
+    // `className` is mostly written for the dialog, such as a wider
+    // `sm:max-w-2xl`. The bottom sheet below md spans the window with the same
+    // gap on both sides, so a width cap from the dialog must not reach it
+    // (between 640 and 767px it would leave a gap on the right).
     return (
-      <DrawerContent className={className} data-credenza="">
+      <DrawerContent
+        className={cn(className, "max-w-none sm:max-w-none")}
+        data-credenza=""
+      >
         {children}
       </DrawerContent>
     );

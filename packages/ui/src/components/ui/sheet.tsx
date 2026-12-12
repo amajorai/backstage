@@ -40,15 +40,15 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 // safe area at the bottom, with all four corners rounded. Sheets start below
 // the desktop titlebar, where their backdrop starts.
 const SHEET_CARD =
-  "[--sheet-gap:0.5rem] sm:[--sheet-gap:0.75rem] [--sheet-bottom:calc(var(--sheet-gap)_+_env(safe-area-inset-bottom))] [--sheet-top:calc(var(--titlebar-height,0px)_+_var(--sheet-gap))] data-[side=bottom]:inset-x-(--sheet-gap) data-[side=bottom]:bottom-(--sheet-bottom) data-[side=top]:inset-x-(--sheet-gap) data-[side=top]:top-(--sheet-top) md:data-[side=left]:top-(--sheet-top) data-[side=left]:bottom-(--sheet-bottom) data-[side=left]:left-(--sheet-gap) md:data-[side=right]:top-(--sheet-top) data-[side=right]:bottom-(--sheet-bottom) data-[side=right]:right-(--sheet-gap)";
+  "[--sheet-gap:0.5rem] sm:[--sheet-gap:0.75rem] [--sheet-bottom:calc(var(--sheet-gap)_+_env(safe-area-inset-bottom))] [--sheet-top:calc(var(--titlebar-height,0px)_+_var(--sheet-gap))] data-[side=bottom]:inset-x-(--sheet-gap) data-[side=bottom]:bottom-(--sheet-bottom) data-[side=top]:inset-x-(--sheet-gap) data-[side=top]:top-(--sheet-top) data-[side=left]:top-(--sheet-top) data-[side=left]:bottom-(--sheet-bottom) data-[side=left]:left-(--sheet-gap) data-[side=right]:top-(--sheet-top) data-[side=right]:bottom-(--sheet-bottom) data-[side=right]:right-(--sheet-gap)";
 
-// Never taller than half the screen on a phone or a narrow window (below
-// md), like the drawers: a bottom or top sheet grows with its content up to
-// half the screen, a side sheet is half the screen tall at the bottom of its
-// edge and runs the full height again from md up. Header and footer keep
-// their size; a scroll that reaches the end of a list stops in the sheet.
-const SHEET_HALF =
-  "overscroll-contain **:overscroll-contain data-[side=bottom]:max-h-[50dvh] data-[side=top]:max-h-[50dvh] max-md:data-[side=left]:h-[50dvh] max-md:data-[side=right]:h-[50dvh]";
+// Like the drawers, only a bottom sheet is capped at half the screen: it
+// grows with its content up to 50dvh. A left or right sheet is a side panel
+// and runs the full height of its edge at every width. Header and footer keep
+// their size, the part between them scrolls, and a scroll that reaches the
+// end of a list stops in the sheet.
+const SHEET_HEIGHT =
+  "overscroll-contain **:overscroll-contain data-[side=bottom]:max-h-[50dvh]";
 
 function SheetContent({
   className,
@@ -67,7 +67,7 @@ function SheetContent({
         className={cn(
           "fixed z-50 flex flex-col overflow-hidden rounded-4xl border bg-popover bg-clip-padding text-popover-foreground text-sm shadow-xl transition duration-200 ease-in-out data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:w-3/4 data-[side=right]:w-3/4 data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
           SHEET_CARD,
-          SHEET_HALF,
+          SHEET_HEIGHT,
           className
         )}
         data-side={side}
