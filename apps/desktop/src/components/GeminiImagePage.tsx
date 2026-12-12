@@ -888,8 +888,8 @@ export function GeminiImagePage({
             title="AI image provider needed"
           />
         </div>
-        <div className="mx-1 mb-1">
-          <div className="flex h-12 items-center gap-2 bg-muted px-4">
+        <div className="px-3 pt-2 pb-3">
+          <div className="bs-island bs-island-pill relative flex h-11 items-center gap-2 px-4">
             <button
               className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
               onClick={() => {
@@ -1248,8 +1248,8 @@ export function GeminiImagePage({
       </div>
       {/* Bottom toolbar — full page mode (outside card, in muted area) */}
       {fullPage && (
-        <div className="mx-1 mb-1">
-          <div className="flex h-12 items-center gap-2 bg-muted px-4">
+        <div className="px-3 pt-2 pb-3">
+          <div className="bs-island bs-island-pill relative flex h-11 items-center gap-2 px-4">
             <button
               className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
               onClick={() => {

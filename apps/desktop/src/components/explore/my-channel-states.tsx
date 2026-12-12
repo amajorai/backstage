@@ -1,12 +1,20 @@
 import { Button } from "@repo/ui/button";
-import { AlertTriangle, ExternalLink, Globe, Tv2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ExternalLink,
+  Globe,
+  Settings,
+  Tv2,
+} from "lucide-react";
 import type { ReactNode } from "react";
+import { EmptyState } from "@/components/gallery/EmptyState";
 import { click } from "@/lib/sounds";
 import type { SignInFailure } from "@/lib/youtube-sign-in";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
 
 // The My Channel page before a channel is loaded: signed out, waiting for
-// Google's consent page, and why the last sign-in stopped.
+// Google's consent page, and why the last sign-in stopped. It is the same
+// plain empty state as Generate, Sessions and Discovery.
 
 function StateCard({
   icon,
@@ -20,18 +28,18 @@ function StateCard({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center p-8">
-      <div className="flex max-w-md flex-col items-center gap-4 rounded-xl border border-border bg-muted/30 p-8 text-center">
-        <div className="text-muted-foreground opacity-50">{icon}</div>
-        <div className="flex flex-col gap-1.5">
-          <p className="font-medium text-base">{title}</p>
-          <p className="text-muted-foreground text-sm leading-relaxed">
-            {detail}
-          </p>
+    <EmptyState
+      action={
+        <div className="flex w-full max-w-md flex-col items-center gap-4">
+          {children}
         </div>
-        {children}
-      </div>
-    </div>
+      }
+      className="p-8"
+      description={detail}
+      descriptionClassName="mx-auto max-w-md leading-relaxed"
+      icon={icon}
+      title={title}
+    />
   );
 }
 
@@ -65,7 +73,7 @@ export function ChannelSignedOut({ onSettings }: { onSettings: () => void }) {
           ? "Sign in with the Google account that owns your channel to see your videos, their analytics and set thumbnails."
           : "Add your Google Cloud OAuth client in Settings, YouTube Account, then sign in with the Google account that owns your channel."
       }
-      icon={<Tv2 className="size-12" />}
+      icon={<Tv2 className="size-10" />}
       title="Connect your YouTube channel"
     >
       {clientSaved ? (
@@ -74,7 +82,7 @@ export function ChannelSignedOut({ onSettings }: { onSettings: () => void }) {
             click();
             connect();
           }}
-          size="sm"
+          variant="ghost"
         >
           Sign in with Google
         </Button>
@@ -84,8 +92,9 @@ export function ChannelSignedOut({ onSettings }: { onSettings: () => void }) {
             click();
             onSettings();
           }}
-          size="sm"
+          variant="ghost"
         >
+          <Settings className="size-4" />
           Open Settings
         </Button>
       )}
@@ -102,7 +111,7 @@ export function ChannelSigningIn() {
   return (
     <StateCard
       detail="Google's sign-in page is open in your browser. Choose the account that owns your channel and allow access. This page updates by itself when you are done."
-      icon={<Globe className="size-12" />}
+      icon={<Globe className="size-10" />}
       title="Finish signing in in your browser"
     >
       <div className="flex flex-wrap items-center justify-center gap-2">
