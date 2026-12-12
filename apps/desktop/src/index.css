@@ -256,7 +256,8 @@
 :root:has(
     [data-slot="dialog-overlay"],
     [data-slot="alert-dialog-overlay"],
-    [data-slot="drawer-overlay"]
+    [data-slot="drawer-overlay"],
+    [data-slot="lightbox-backdrop"]
   )
   :is(.bs-over-drag, .bs-tab-bar) {
   z-index: 40;

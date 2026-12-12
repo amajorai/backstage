@@ -93,11 +93,22 @@ kbd {
   margin: 1.75rem 0;
 }
 
+/* A button: a click opens the shot full screen (anatomy-shot.tsx). */
 .bs-anatomy-shot {
   position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
   border-radius: 14px;
   overflow: hidden;
   background: var(--color-fd-muted);
+  cursor: zoom-in;
+}
+
+.bs-anatomy-shot:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 3px;
 }
 
 /* No display here: the light and dark shots switch with hidden/dark:block. */
