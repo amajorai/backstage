@@ -50,6 +50,7 @@
     "@pierre/diffs": "^1.2.3",
     "@polar-sh/checkout": "^0.2.1",
     "@radix-ui/react-slot": "^1.2.4",
+    "@ramka/react": "^0.1.0",
     "@repo/ui": "workspace:*",
     "@streamdown/code": "^1.1.1",
     "@tabler/icons-react": "^3.44.0",

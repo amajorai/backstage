@@ -31,8 +31,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sileo } from "sileo";
-import { ImageLightbox } from "@/components/agent-elements/image-lightbox";
 import { EmptyState } from "@/components/gallery/EmptyState";
+import { CharacterSetList } from "@/components/gemini/character-set-list";
 import { GeminiPromptPanel } from "@/components/gemini/GeminiPromptPanel";
 import { GeneratedImageGrid } from "@/components/gemini/GeneratedImageGrid";
 import { SkeletonBox } from "@/components/shared/loading-skeleton";
@@ -699,25 +699,19 @@ export function GeminiImagePage({
               </Button>
             </div>
           </div>
-          <div className="max-h-32 overflow-y-auto">
-            {characterSetThumbnails.map((thumb) => (
-              <CharacterSetThumb
-                id={thumb.id}
-                isSelected={characterSetImageIds.has(thumb.id)}
-                key={thumb.id}
-                loadPreview={loadPreviewForId}
-                name={thumb.name}
-                onToggle={(id, selected) => {
-                  setCharacterSetImageIds((prev) => {
-                    const next = new Set(prev);
-                    if (selected) next.add(id);
-                    else next.delete(id);
-                    return next;
-                  });
-                }}
-              />
-            ))}
-          </div>
+          <CharacterSetList
+            images={characterSetThumbnails}
+            loadPreview={loadPreviewForId}
+            onToggle={(id, selected) => {
+              setCharacterSetImageIds((prev) => {
+                const next = new Set(prev);
+                if (selected) next.add(id);
+                else next.delete(id);
+                return next;
+              });
+            }}
+            selectedIds={characterSetImageIds}
+          />
         </div>
       )}
     </div>
@@ -1351,76 +1345,5 @@ function ProjectThumbnailCheckbox({
         </div>
       )}
     </button>
-  );
-}
-
-function CharacterSetThumb({
-  id,
-  name,
-  isSelected,
-  onToggle,
-  loadPreview,
-}: {
-  id: string;
-  name: string;
-  isSelected: boolean;
-  onToggle: (id: string, selected: boolean) => void;
-  loadPreview: (id: string) => Promise<string | null>;
-}) {
-  const [preview, setPreview] = useState<string | null>(null);
-  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadPreview(id).then((url) => {
-      if (!cancelled) {
-        setPreview(url);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, loadPreview]);
-
-  return (
-    <div className="flex items-center gap-2 rounded px-1 py-0.5 text-xs hover:bg-muted/50">
-      <Checkbox
-        aria-label={`${isSelected ? "Exclude" : "Include"} ${name}`}
-        checked={isSelected}
-        onCheckedChange={(checked) => {
-          sounds.select();
-          onToggle(id, checked === true);
-        }}
-      />
-      <button
-        className="flex min-w-0 flex-1 items-center gap-2 rounded text-left hover:text-foreground disabled:cursor-default disabled:hover:text-current"
-        disabled={!preview}
-        onClick={() => {
-          sounds.dialogOpen();
-          setIsLightboxOpen(true);
-        }}
-        title={preview ? `Preview ${name}` : name}
-        type="button"
-      >
-        {preview && (
-          <span
-            aria-hidden="true"
-            className="size-5 shrink-0 rounded bg-center bg-cover"
-            style={{ backgroundImage: `url(${preview})` }}
-          />
-        )}
-        <span className="truncate">{name}</span>
-      </button>
-      {preview && (
-        <ImageLightbox
-          images={[{ filename: name, id, url: preview }]}
-          onClose={() => {
-            sounds.dialogClose();
-            setIsLightboxOpen(false);
-          }}
-          open={isLightboxOpen}
-        />
-      )}
-    </div>
   );
 }

@@ -7,8 +7,11 @@ import {
   Sprout,
 } from "lucide-react";
 import { useState } from "react";
-import { ImageLightbox } from "@/components/agent-elements/image-lightbox";
 import { SkeletonBox } from "@/components/shared/loading-skeleton";
+import {
+  LightboxTrigger,
+  MediaLightbox,
+} from "@/components/shared/media-lightbox";
 import type { AiGenerationNode } from "@/lib/ai-project-storage";
 import {
   click as playClick,
@@ -43,7 +46,6 @@ export function SessionSourceCard({
   onNewTree,
   onSaveToGallery,
 }: SessionSourceCardProps) {
-  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   if (!node) {
@@ -75,14 +77,33 @@ export function SessionSourceCard({
       </div>
 
       <div className="relative w-full overflow-hidden rounded-lg bg-muted">
-        <SourceImage
-          image={image}
-          loading={images === undefined}
-          onOpen={() => {
-            playDialogOpen();
-            setLightboxOpen(true);
-          }}
-        />
+        {image ? (
+          <MediaLightbox
+            items={[
+              {
+                id: `${node.id}-${imageIndex}`,
+                src: image,
+                alt: prompt || "Branch source",
+              },
+            ]}
+            label="Branch source"
+            onOpenChange={(open) => {
+              if (open) {
+                playDialogOpen();
+              } else {
+                playDialogClose();
+              }
+            }}
+          >
+            <SourceImage
+              image={image}
+              itemId={`${node.id}-${imageIndex}`}
+              loading={images === undefined}
+            />
+          </MediaLightbox>
+        ) : (
+          <SourceImage image={null} loading={images === undefined} />
+        )}
       </div>
 
       {images && node.imageCount > 1 && (
@@ -159,28 +180,18 @@ export function SessionSourceCard({
           Start a new tree
         </Button>
       </div>
-
-      {image && (
-        <ImageLightbox
-          images={[{ id: `${node.id}-${imageIndex}`, url: image }]}
-          onClose={() => {
-            playDialogClose();
-            setLightboxOpen(false);
-          }}
-          open={lightboxOpen}
-        />
-      )}
     </section>
   );
 }
 
 interface SourceImageProps {
   image: string | null;
+  /** The viewer item it opens; set whenever there is an image. */
+  itemId?: string;
   loading: boolean;
-  onOpen: () => void;
 }
 
-function SourceImage({ image, loading, onOpen }: SourceImageProps) {
+function SourceImage({ image, itemId, loading }: SourceImageProps) {
   if (loading) {
     return (
       <SkeletonBox
@@ -191,7 +202,7 @@ function SourceImage({ image, loading, onOpen }: SourceImageProps) {
       />
     );
   }
-  if (!image) {
+  if (!(image && itemId)) {
     return (
       <p className="flex aspect-video flex-col items-center justify-center gap-1.5 text-muted-foreground text-xs">
         <ImageOff className="size-5" />
@@ -200,22 +211,28 @@ function SourceImage({ image, loading, onOpen }: SourceImageProps) {
     );
   }
   return (
-    <button
+    <LightboxTrigger
       aria-label="View larger"
-      className="group block w-full"
-      onClick={onOpen}
-      type="button"
+      className="group block w-full cursor-zoom-in"
+      // The shot is letterboxed in a 16:9 frame, so it fades as it grows.
+      crossfade="both"
+      itemId={itemId}
     >
-      {/* biome-ignore lint/performance/noImgElement: a local generated image, in a Vite app with no image optimiser. */}
-      <img
-        alt="Branch source"
-        className="aspect-video w-full object-contain"
-        draggable={false}
-        height={720}
-        src={image}
-        width={1280}
-      />
-      <Maximize2 className="absolute top-2 right-2 size-6 rounded-md bg-black/50 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-    </button>
+      {({ imageRef }) => (
+        <>
+          {/* biome-ignore lint/performance/noImgElement: a local generated image, in a Vite app with no image optimiser. */}
+          <img
+            alt="Branch source"
+            className="aspect-video w-full object-contain"
+            draggable={false}
+            height={720}
+            ref={imageRef}
+            src={image}
+            width={1280}
+          />
+          <Maximize2 className="absolute top-2 right-2 size-6 rounded-md bg-black/50 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+        </>
+      )}
+    </LightboxTrigger>
   );
 }

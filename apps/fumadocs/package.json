@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.3.1",
+    "@ramka/react": "^0.1.0",
     "fumadocs-core": "16.15.1",
     "fumadocs-mdx": "15.3.1",
     "fumadocs-ui": "16.15.1",
