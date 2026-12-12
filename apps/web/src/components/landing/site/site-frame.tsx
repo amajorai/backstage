@@ -27,7 +27,11 @@ export function SiteFrame({
   const stars = useGitHubStars();
 
   return (
-    <div className={`${stageFonts} bh`} data-theme={lights.theme ?? undefined}>
+    <div
+      className={`${stageFonts} bh`}
+      data-dialog-container="window"
+      data-theme={lights.theme ?? undefined}
+    >
       {/* Lets keyboard users jump past the nav; styled in index.css. */}
       <a className="bh-btn bh-skip" data-look="ink" data-size="sm" href="#main">
         Skip to content

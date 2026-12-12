@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/dialog";
+import { DialogContainerContext } from "@repo/ui/dialog-container";
 import { Input } from "@repo/ui/input";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -79,6 +80,12 @@ export function DownloadEmailDialog({
   const nameId = useId();
   const emailId = useId();
   const doneRef = useRef<HTMLParagraphElement>(null);
+  // The form mounts inside the site frame, so it wears the site's colours
+  // and follows the light switch.
+  const siteRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    siteRef.current = document.querySelector<HTMLElement>(".bh");
+  }, []);
 
   // Once the link is sent the form is gone, so focus moves to the message.
   useEffect(() => {
@@ -138,106 +145,108 @@ export function DownloadEmailDialog({
   );
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="t-modal max-w-sm">
-        {submitState === "success" ? (
-          <div className="flex flex-col items-center gap-4 py-4 text-center">
-            {/* The dialog keeps a name once the form's title is gone. */}
-            <DialogTitle className="sr-only">Download link sent</DialogTitle>
-            <SuccessCheck />
-            <div>
-              <p
-                className="font-medium text-foreground outline-none"
-                ref={doneRef}
-                tabIndex={-1}
-              >
-                Check your inbox
-              </p>
-              <p className="mt-1 text-muted-foreground text-sm">
-                We sent your download link to {email}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle className="text-foreground">
-                Get the download link
-              </DialogTitle>
-              <DialogDescription className="text-muted-foreground">
-                Tell us where to send it.
-              </DialogDescription>
-            </DialogHeader>
-            <form className="flex flex-col gap-3" onSubmit={handleSubmit}>
-              {/* The placeholders vanish while typing, so each field also
-                  has a label for screen readers. */}
-              <label className="sr-only" htmlFor={nameId}>
-                Your name
-              </label>
-              <Input
-                autoComplete="name"
-                autoFocus
-                className="h-14 text-lg"
-                disabled={submitState === "loading"}
-                id={nameId}
-                name="name"
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                required
-                type="text"
-                value={name}
-              />
-              <label className="sr-only" htmlFor={emailId}>
-                Email
-              </label>
-              <Input
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect="off"
-                className="h-14 text-lg"
-                disabled={submitState === "loading"}
-                id={emailId}
-                inputMode="email"
-                name="email"
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-                spellCheck={false}
-                type="email"
-                value={email}
-              />
-              {submitState === "error" && (
-                <p className="text-destructive text-sm" role="alert">
-                  {errorMsg}
+    <DialogContainerContext.Provider value={siteRef}>
+      <Dialog onOpenChange={onOpenChange} open={open}>
+        <DialogContent className="t-modal max-w-sm">
+          {submitState === "success" ? (
+            <div className="flex flex-col items-center gap-4 py-4 text-center">
+              {/* The dialog keeps a name once the form's title is gone. */}
+              <DialogTitle className="sr-only">Download link sent</DialogTitle>
+              <SuccessCheck />
+              <div>
+                <p
+                  className="font-medium text-foreground outline-none"
+                  ref={doneRef}
+                  tabIndex={-1}
+                >
+                  Check your inbox
                 </p>
-              )}
-              {/* Stays enabled when empty, so a press shows what is missing
-                  instead of doing nothing. Off only while sending. */}
-              <Button
-                className="h-14 w-full text-lg"
-                disabled={submitState === "loading"}
-                size="lg"
-                type="submit"
-                variant="contrast"
-              >
-                {submitState === "loading" ? (
-                  <>
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    Send
-                    <span className="t-learn-arrow ml-2">
-                      <ArrowRight aria-hidden="true" className="size-4" />
-                    </span>
-                  </>
+                <p className="mt-1 text-muted-foreground text-sm">
+                  We sent your download link to {email}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-foreground">
+                  Get the download link
+                </DialogTitle>
+                <DialogDescription className="text-muted-foreground">
+                  Tell us where to send it.
+                </DialogDescription>
+              </DialogHeader>
+              <form className="flex flex-col gap-3" onSubmit={handleSubmit}>
+                {/* The placeholders vanish while typing, so each field also
+                  has a label for screen readers. */}
+                <label className="sr-only" htmlFor={nameId}>
+                  Your name
+                </label>
+                <Input
+                  autoComplete="name"
+                  autoFocus
+                  className="h-14 text-lg"
+                  disabled={submitState === "loading"}
+                  id={nameId}
+                  name="name"
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your name"
+                  required
+                  type="text"
+                  value={name}
+                />
+                <label className="sr-only" htmlFor={emailId}>
+                  Email
+                </label>
+                <Input
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  autoCorrect="off"
+                  className="h-14 text-lg"
+                  disabled={submitState === "loading"}
+                  id={emailId}
+                  inputMode="email"
+                  name="email"
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  spellCheck={false}
+                  type="email"
+                  value={email}
+                />
+                {submitState === "error" && (
+                  <p className="text-destructive text-sm" role="alert">
+                    {errorMsg}
+                  </p>
                 )}
-              </Button>
-            </form>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+                {/* Stays enabled when empty, so a press shows what is missing
+                  instead of doing nothing. Off only while sending. */}
+                <Button
+                  className="h-14 w-full text-lg"
+                  disabled={submitState === "loading"}
+                  size="lg"
+                  type="submit"
+                  variant="contrast"
+                >
+                  {submitState === "loading" ? (
+                    <>
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      Send
+                      <span className="t-learn-arrow ml-2">
+                        <ArrowRight aria-hidden="true" className="size-4" />
+                      </span>
+                    </>
+                  )}
+                </Button>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </DialogContainerContext.Provider>
   );
 }

@@ -81,3 +81,24 @@
     stroke-dashoffset: 0 !important;
   }
 }
+
+/* The form sits inside the site frame and wears the site's colours, in
+   light and in dark. The names on the left are the ones the shared dialog,
+   fields and button read. */
+.bh .t-modal {
+  --popover: light-dark(var(--bg), var(--bg-2));
+  --popover-foreground: var(--fg);
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --muted-foreground: var(--fg-2);
+  --secondary: var(--bg-3);
+  --ring: var(--fg);
+  --destructive: var(--accent);
+}
+/* The same soft field as on the sign-in page. */
+.bh .t-modal [data-slot="input"] {
+  background: color-mix(in oklab, var(--fg) 7%, var(--bg-2));
+}
+.bh .t-modal [data-slot="input"]:focus-visible {
+  background: var(--bg-2);
+}
