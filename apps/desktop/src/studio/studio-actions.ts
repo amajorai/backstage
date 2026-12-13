@@ -101,16 +101,20 @@ let switching = false;
  * Runs a switch between image and timeline mode with the shared feedback: a
  * loading toast while the pages become video (or the frame becomes an
  * image), then the other tab, or a clear error. One switch at a time.
+ * With `replaceTab`, the other mode takes the place of the tab the switch
+ * was made in, so a project keeps one tab like in Canva.
  * True when the other tab opened.
  */
 export const runModeSwitch = async (
   target: ProjectMode,
-  task: () => Promise<void>
+  task: () => Promise<void>,
+  replaceTab = false
 ): Promise<boolean> => {
   if (switching) {
     return false;
   }
   switching = true;
+  const sourceTabId = useTabsStore.getState().activeTabId;
   const toastId = toast.loading(
     target === "timeline" ? "Opening on the timeline" : "Opening as an image",
     { duration: 0 }
@@ -118,6 +122,10 @@ export const runModeSwitch = async (
   try {
     await task();
     toast.dismiss(toastId);
+    const tabs = useTabsStore.getState();
+    if (replaceTab && sourceTabId && tabs.activeTabId !== sourceTabId) {
+      tabs.closeTab(sourceTabId);
+    }
     return true;
   } catch (error) {
     toast.dismiss(toastId);

@@ -257,10 +257,9 @@ export function NewProjectDialog({
         </CredenzaHeader>
 
         <CredenzaBody className="grid gap-4">
-          <div
+          <fieldset
             aria-label="Project type"
-            className="flex gap-1 rounded-2xl bg-muted/60 p-1"
-            role="group"
+            className="m-0 flex min-w-0 gap-1 rounded-2xl border-0 bg-muted/60 p-1"
           >
             {KINDS.map(({ value, label, icon: Icon }) => (
               <button
@@ -287,7 +286,7 @@ export function NewProjectDialog({
                 {label}
               </button>
             ))}
-          </div>
+          </fieldset>
           <p className="text-muted-foreground text-xs">
             {mode === "image"
               ? "Opens in the image editor. Switch to Timeline from its title bar at any time."
