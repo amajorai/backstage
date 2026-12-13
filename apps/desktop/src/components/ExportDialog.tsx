@@ -316,7 +316,7 @@ export function ExportDialog({
       );
 
     setIsExporting(true);
-    let exportToastId: string | number | undefined;
+    let exportToastId: string | undefined;
     try {
       let exportPath = "";
       let dirPath = "";
@@ -376,7 +376,7 @@ export function ExportDialog({
           watermark,
         });
         await writeFile(exportPath, pdf);
-        toast.success("PDF exported");
+        toast.success("PDF exported", { id: toastId });
         onClose();
         return;
       }
