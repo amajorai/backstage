@@ -49,27 +49,31 @@ export const VideoEditorHeader = ({
           <ProjectModeSwitch
             mode="timeline"
             onSwitch={() =>
-              runModeSwitch("image", async () => {
-                const state = store.getState();
-                state.setPlaying(false);
-                // The link to a new design is written with the project.
-                await state.save();
-                const { openTimelineAsDesign } = await import(
-                  "@/studio/lib/design-timeline"
-                );
-                await openTimelineAsDesign({
-                  projectDir: state.projectDir,
-                  project: { ...state.project, edit: state.edit },
-                  playheadMs: state.playheadMs,
-                  setDesignId: (designId) => {
-                    store.getState().setDesignId(designId);
-                    store
-                      .getState()
-                      .save()
-                      .catch(() => undefined);
-                  },
-                });
-              })
+              runModeSwitch(
+                "image",
+                async () => {
+                  const state = store.getState();
+                  state.setPlaying(false);
+                  // The link to a new design is written with the project.
+                  await state.save();
+                  const { openTimelineAsDesign } = await import(
+                    "@/studio/lib/design-timeline"
+                  );
+                  await openTimelineAsDesign({
+                    projectDir: state.projectDir,
+                    project: { ...state.project, edit: state.edit },
+                    playheadMs: state.playheadMs,
+                    setDesignId: (designId) => {
+                      store.getState().setDesignId(designId);
+                      store
+                        .getState()
+                        .save()
+                        .catch(() => undefined);
+                    },
+                  });
+                },
+                true
+              )
             }
           />
           <span aria-hidden className="mx-1 h-4 w-px bg-border" />

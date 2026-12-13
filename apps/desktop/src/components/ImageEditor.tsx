@@ -1203,25 +1203,29 @@ export function ImageEditor({
   // timeline (its pages become the video, see studio/lib/design-timeline).
   const handleOpenTimeline = useCallback(
     () =>
-      runModeSwitch("timeline", async () => {
-        if (!(projectId && (await saveNow(false, false)))) {
-          throw new Error("Save the design first, then switch again.");
-        }
-        const state = editorStore.getState();
-        const pages = state.pages.map((page, index) =>
-          index === state.activePageIndex ? { ...page, layers } : page
-        );
-        const { openDesignOnTimeline } = await import(
-          "@/studio/lib/design-timeline"
-        );
-        await openDesignOnTimeline({
-          designId: projectId,
-          name: projectName,
-          pages,
-          width: canvasSize.width,
-          height: canvasSize.height,
-        });
-      }),
+      runModeSwitch(
+        "timeline",
+        async () => {
+          if (!(projectId && (await saveNow(false, false)))) {
+            throw new Error("Save the design first, then switch again.");
+          }
+          const state = editorStore.getState();
+          const pages = state.pages.map((page, index) =>
+            index === state.activePageIndex ? { ...page, layers } : page
+          );
+          const { openDesignOnTimeline } = await import(
+            "@/studio/lib/design-timeline"
+          );
+          await openDesignOnTimeline({
+            designId: projectId,
+            name: projectName,
+            pages,
+            width: canvasSize.width,
+            height: canvasSize.height,
+          });
+        },
+        true
+      ),
     [projectId, saveNow, editorStore, layers, projectName, canvasSize]
   );
   const saveForUpdate = useCallback(() => saveNow(false), [saveNow]);
