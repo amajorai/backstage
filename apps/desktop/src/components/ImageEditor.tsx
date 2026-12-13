@@ -1982,7 +1982,6 @@ export function ImageEditor({
         </div>
 
         <ResizablePanel
-          className="bs-island bs-island-panel"
           defaultWidth={340}
           maxWidth={500}
           minWidth={200}
@@ -1991,6 +1990,7 @@ export function ImageEditor({
           <VerticalResizablePanel
             bottomPanel={<PropertiesPanel />}
             defaultTopHeight={45}
+            islands
             maxTopHeight={70}
             minTopHeight={25}
             topPanel={
