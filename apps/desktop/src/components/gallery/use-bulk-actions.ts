@@ -1,5 +1,5 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { bulkActionTitle } from "@/components/gallery/bulk-action-titles";
 import {
   type QueueInput,
@@ -24,7 +24,7 @@ function readSelection(): { ids: string[]; items: QueueInput[] } {
 
 /** Toasts the result of a bulk action and clears the selection. */
 function finish(title: string) {
-  sileo.success({ title });
+  toast.success(title);
   useSelectionStore.getState().clearSelection();
 }
 

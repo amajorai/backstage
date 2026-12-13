@@ -40,7 +40,7 @@ describe("checkForUpdate inside the update window", () => {
     expect(toasts[0]).toMatchObject({
       title: "Update ready",
       description: "Backstage 1.6.0 is ready. Restart to update.",
-      button: { title: "Restart" },
+      action: { label: "Restart" },
     });
     expect(http.requests).toEqual([]);
   });
@@ -137,14 +137,14 @@ describe("checkForUpdate after the update window ended", () => {
     expect(toasts[0]).toMatchObject({
       title: "Update Available",
       description: "Version 1.5.2 is available to download.",
-      button: { title: "View release" },
+      action: { label: "View release" },
     });
   });
 
   test("the View release button opens the release page", async () => {
     serveReleases([release("v1.5.2", "2026-05-20T00:00:00Z")]);
     await checkForUpdate();
-    toasts[0]?.button?.onClick();
+    toasts[0]?.action?.onClick();
     expect(fake.opened).toEqual([
       "https://github.com/amajorai/backstage/releases/tag/v1.5.2",
     ]);

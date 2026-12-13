@@ -1,6 +1,7 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the desktop components are PascalCase files; renaming this one pulls its importers into an unrelated change
+import { toast } from "@yusufceng1z/ding-react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { sileo } from "sileo";
 import { RestorablePage } from "@/components/restorable/RestorablePage";
 import type { RestorableMode } from "@/components/restorable/restorable-mode";
 import { useRestorablePage } from "@/components/restorable/use-restorable-page";
@@ -73,14 +74,14 @@ export function TrashPage({ onClose }: TrashPageProps) {
   const restoreBatch = async (ids: string[]) => {
     const restored = await trash().restoreFromTrashBatch(ids);
     await restoreToGallery(restored);
-    sileo.success({ title: `Restored ${restored.length} items` });
+    toast.success(`Restored ${restored.length} items`);
   };
 
   const handleRestore = async (item: TrashItem) => {
     const restored = await trash().restoreFromTrash(item.id);
     if (restored) {
       await restoreToGallery([restored]);
-      sileo.success({ title: `Restored "${item.name}"` });
+      toast.success(`Restored "${item.name}"`);
     }
   };
 
@@ -100,7 +101,7 @@ export function TrashPage({ onClose }: TrashPageProps) {
     runBusy(async () => {
       const ids = [...selectedIds];
       await trash().deletePermanentlyBatch(ids);
-      sileo.info({ title: `Permanently deleted ${ids.length} items` });
+      toast.info(`Permanently deleted ${ids.length} items`);
       setDialog(null);
       exitSelectionMode();
     });
@@ -108,14 +109,14 @@ export function TrashPage({ onClose }: TrashPageProps) {
   const emptyTrash = () =>
     runBusy(async () => {
       await trash().emptyTrash();
-      sileo.info({ title: "Trash emptied" });
+      toast.info("Trash emptied");
       setDialog(null);
     });
 
   const deleteItem = async () => {
     if (deleteTarget) {
       await trash().deletePermanently(deleteTarget.id);
-      sileo.info({ title: `Permanently deleted "${deleteTarget.name}"` });
+      toast.info(`Permanently deleted "${deleteTarget.name}"`);
       setDeleteTargetOpen(false);
       setDeleteTarget(null);
     }

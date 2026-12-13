@@ -107,7 +107,7 @@ export function installFakeBrowser(): FakeBrowser {
       width: 0,
       height: 0,
       getContext: () => ({ drawImage: () => undefined }),
-      // Libraries that inject a <style> on import (sileo) append to it
+      // Libraries that inject a <style> append to it
       appendChild: () => undefined,
       toDataURL: (type: string) =>
         browser.webpSupported
@@ -123,6 +123,9 @@ export function installFakeBrowser(): FakeBrowser {
       createElement: createCanvas,
       createTextNode: (data: string) => ({ data }),
       head: { appendChild: () => undefined },
+      // The toast store listens for the tab being hidden when it loads
+      hidden: false,
+      addEventListener: () => undefined,
       documentElement: {
         classList: {
           toggle: (name: string, on: boolean) => {

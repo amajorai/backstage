@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
+import { toast } from "@yusufceng1z/ding-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
-import { sileo } from "sileo";
 import z from "zod";
 import { authClient } from "@/lib/auth-client";
 import {
@@ -107,13 +107,11 @@ export function AuthForm<Name extends string>({
           : {},
         onSuccess: () => {
           router.push("/dashboard");
-          sileo.success({ title: successTitle });
+          toast.success(successTitle);
           playSuccess();
         },
         onError: (error) => {
-          sileo.error({
-            title: error.error.message || error.error.statusText,
-          });
+          toast.error(error.error.message || error.error.statusText);
           playError();
           // A token works once, so the next try needs a new one.
           captcha.current?.reset();

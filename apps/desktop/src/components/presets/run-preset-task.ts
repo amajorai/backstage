@@ -2,7 +2,7 @@
 // says what went wrong. Shared by the video editor and the image editor
 // preset lists.
 
-import { sileo } from "sileo";
+import { toast } from "@yusufceng1z/ding-react";
 import { logger } from "@/lib/logger";
 import { error as playError } from "@/lib/sounds";
 
@@ -24,7 +24,7 @@ export const runPresetTask = async (
   } catch (error) {
     logger.error({ err: error }, `[Presets] ${failureTitle}`);
     playError();
-    sileo.error({ title: failureTitle, description: errorMessage(error) });
+    toast.error(failureTitle, { description: errorMessage(error) });
     return false;
   }
 };

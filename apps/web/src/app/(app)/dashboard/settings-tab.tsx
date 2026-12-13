@@ -1,8 +1,8 @@
 "use client";
 
+import { toast } from "@yusufceng1z/ding-react";
 import posthog from "posthog-js";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import {
   getAnalyticsEnabled,
   getPerfMonitoringEnabled,
@@ -79,9 +79,7 @@ export function SettingsTab() {
     } else {
       playSwitchOff();
     }
-    sileo.success({
-      title: `${setting.title} ${enabled ? "on" : "off"}`,
-    });
+    toast.success(`${setting.title} ${enabled ? "on" : "off"}`);
   }
 
   return (

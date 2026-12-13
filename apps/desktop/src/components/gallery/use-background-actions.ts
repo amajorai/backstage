@@ -1,5 +1,5 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { useCallback, useState } from "react";
-import { sileo } from "sileo";
 import { generateColorBackground } from "@/lib/color-background";
 import {
   type ThumbnailItem,
@@ -12,12 +12,6 @@ interface JobResult {
   name: string;
   message: string;
 }
-
-// sileo's typings miss the `id` used to update a toast in place.
-const updateToast = (
-  show: typeof sileo.show | typeof sileo.success | typeof sileo.error,
-  options: Record<string, unknown>
-) => show(options as never);
 
 /**
  * Remove-background and add-color-background for gallery thumbnails. Each
@@ -38,11 +32,7 @@ export function useBackgroundActions() {
       onMissingImage: "dismiss" | "fail"
     ) => {
       setProcessingId(thumbnail.id);
-      const toastId = sileo.show({
-        title: loadingTitle,
-        type: "loading",
-        duration: null,
-      }) as string;
+      const toastId = toast.loading(loadingTitle);
       try {
         const { loadFullImageForId, addThumbnail } = useGalleryStore.getState();
         const imageUrl = await loadFullImageForId(thumbnail.id);
@@ -50,15 +40,14 @@ export function useBackgroundActions() {
           if (onMissingImage === "fail") {
             throw new Error("Image not found");
           }
-          sileo.dismiss(toastId);
+          toast.dismiss(toastId);
           return;
         }
         const result = await job(imageUrl, toastId);
         await addThumbnail(result.dataUrl, result.name);
-        updateToast(sileo.success, { title: result.message, id: toastId });
+        toast.success(result.message, { id: toastId });
       } catch (error) {
-        updateToast(sileo.error, {
-          title: error instanceof Error ? error.message : failTitle,
+        toast.error(error instanceof Error ? error.message : failTitle, {
           id: toastId,
         });
       } finally {
@@ -80,12 +69,7 @@ export function useBackgroundActions() {
             "@/lib/bg-removal-pipeline"
           );
           const result = await runBgRemovalPipeline(imageUrl, (stage) =>
-            updateToast(sileo.show, {
-              title: stage,
-              type: "loading",
-              duration: null,
-              id: toastId,
-            })
+            toast.update(toastId, { title: stage })
           );
           const gemini = result.kind === "gemini-only";
           return {

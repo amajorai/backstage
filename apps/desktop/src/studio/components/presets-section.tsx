@@ -1,5 +1,5 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { useEffect } from "react";
-import { sileo } from "sileo";
 import { PresetList } from "@/components/presets/preset-list";
 import { click as playClick, error as playError } from "@/lib/sounds";
 import { InspectorSection } from "@/studio/components/InspectorSection";
@@ -51,8 +51,7 @@ export const PresetsSection = () => {
           const { imageMissing } = await applyLayoutPreset(editor, preset);
           if (imageMissing) {
             playError();
-            sileo.warning({
-              title: "The background image is missing",
+            toast.warning("The background image is missing", {
               description: `"${preset.name}" was applied with this video's own background. Choose an image and use Update from current to fix the preset.`,
             });
             return;

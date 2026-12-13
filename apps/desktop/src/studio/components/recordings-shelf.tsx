@@ -29,6 +29,7 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { toast } from "@yusufceng1z/ding-react";
 import {
   Clapperboard,
   FileVideo,
@@ -38,7 +39,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { CollapsibleSection } from "@/components/collapsible-section";
 import { messageOf } from "@/lib/error-message";
 import { isComposing } from "@/lib/shortcut-match";
@@ -191,8 +191,7 @@ export const RecordingsShelf = ({
       playSuccess();
     } catch (error) {
       playError();
-      sileo.error({
-        title: "The recording could not be renamed",
+      toast.error("The recording could not be renamed", {
         description: messageOf(error),
       });
     }
@@ -208,11 +207,10 @@ export const RecordingsShelf = ({
       useTabsStore.getState().closeVideoTabs(target.id);
       await useRecordingsStore.getState().deleteForever(target.id);
       playDelete();
-      sileo.success({ title: `Deleted "${target.name}"` });
+      toast.success(`Deleted "${target.name}"`);
     } catch (error) {
       playError();
-      sileo.error({
-        title: "The recording could not be deleted",
+      toast.error("The recording could not be deleted", {
         description: messageOf(error),
       });
     }

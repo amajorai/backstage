@@ -1,0 +1,31 @@
+/*
+ * Toasts (Ding): a flat pill in the site's body font, inverted against the
+ * page so it reads without a border or shadow, with tighter padding. The
+ * status colours flip with it: bright on the dark pill, deep on the light.
+ * Unlayered on purpose, like the styles Ding injects, so these win over them.
+ */
+.bh .tst-viewport {
+  font-family: inherit;
+  --tst-bg: var(--fg);
+  --tst-fg: var(--bg);
+  --tst-ring: transparent;
+  --tst-shadow: none;
+  --tst-success: light-dark(#4ade80, #12a36b);
+  --tst-error: light-dark(#f87171, #e5484d);
+  --tst-warning: light-dark(#fbbf24, #c77d00);
+  --tst-info: light-dark(#60a5fa, #2f7de1);
+  --tst-size: 40px;
+  --tst-pad: 12px;
+}
+
+.bh .tst-viewport .tst-copy {
+  padding-block: 9px;
+}
+
+.bh .tst-viewport[data-position^="bottom"] {
+  --tst-y0: calc(var(--tst-size) + 24px + 24px);
+}
+
+.bh .tst-viewport[data-position^="bottom"] .tst-slot {
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}

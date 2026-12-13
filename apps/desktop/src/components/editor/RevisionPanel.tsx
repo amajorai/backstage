@@ -9,9 +9,9 @@ import {
   AlertDialogTitle,
 } from "@repo/ui/alert-dialog";
 import { Button } from "@repo/ui/button";
+import { toast } from "@yusufceng1z/ding-react";
 import { Clock, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
   const handleRestore = async (revId: string) => {
     const pages = await restoreRevision(revId, projectId);
     if (!pages) {
-      sileo.error({ title: "Failed to load revision" });
+      toast.error("Failed to load revision");
       return;
     }
     // Push first so the history entry holds the state being replaced (undo
@@ -51,13 +51,13 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
       layers: pages[0]?.layers ?? [],
       activeLayerIds: [],
     });
-    sileo.success({ title: "Revision restored" });
+    toast.success("Revision restored");
     onRestored();
   };
 
   const handleDelete = async (revId: string) => {
     await deleteRevision(revId, projectId);
-    sileo.success({ title: "Revision deleted" });
+    toast.success("Revision deleted");
   };
 
   if (isLoading) {

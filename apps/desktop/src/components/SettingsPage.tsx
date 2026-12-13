@@ -33,6 +33,7 @@ import {
 } from "@tauri-apps/plugin-fs";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { toast } from "@yusufceng1z/ding-react";
 import JSZip from "jszip";
 import {
   Check,
@@ -48,7 +49,6 @@ import {
   Upload,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { sileo } from "sileo";
 import { agentBrand, BrandLogo } from "@/components/brand-logo";
 import { AgentPolicySettings } from "@/components/settings/agent-policy-settings";
 import { AiProvidersSettings } from "@/components/settings/ai-providers-settings";
@@ -165,16 +165,16 @@ function ExploreSettings() {
 
   const handleSave = useCallback(async () => {
     if (!youtubeKey.trim()) {
-      sileo.error({ title: "Please enter an API key" });
+      toast.error("Please enter an API key");
       return;
     }
     try {
       await setYoutubeApiKey(youtubeKey.trim());
       setHasYoutubeKey(true);
       setYoutubeKey("");
-      sileo.success({ title: "API key saved securely" });
+      toast.success("API key saved securely");
     } catch {
-      sileo.error({ title: "Failed to save API key" });
+      toast.error("Failed to save API key");
     }
   }, [youtubeKey]);
 
@@ -182,9 +182,9 @@ function ExploreSettings() {
     try {
       await removeYoutubeApiKey();
       setHasYoutubeKey(false);
-      sileo.success({ title: "API key removed" });
+      toast.success("API key removed");
     } catch {
-      sileo.error({ title: "Failed to remove API key" });
+      toast.error("Failed to remove API key");
     }
   }, []);
 
@@ -457,7 +457,7 @@ function AppearanceSettings() {
       }
       setLaunchAtStartupState(enabled);
     } catch {
-      sileo.error({ title: "Failed to update launch at startup" });
+      toast.error("Failed to update launch at startup");
     }
   }, []);
 
@@ -787,10 +787,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
       await setHfToken(hfToken.trim());
       setHfTokenSaved(true);
       setHfTokenState("");
-      sileo.success({ title: "HuggingFace token saved" });
+      toast.success("HuggingFace token saved");
     } catch (error) {
-      sileo.error({
-        title: "Failed to save token",
+      toast.error("Failed to save token", {
         description: error instanceof HfError ? error.message : undefined,
       });
     }
@@ -801,9 +800,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
   const downloadModel = async (model: BriaModel, name: string) => {
     const failure = await bria[model].download();
     if (failure === null) {
-      sileo.success({ title: `${name} model downloaded` });
+      toast.success(`${name} model downloaded`);
     } else {
-      sileo.error({ title: `${name} download failed`, description: failure });
+      toast.error(`${name} download failed`, { description: failure });
     }
   };
 
@@ -989,7 +988,7 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
                             sounds.delete_();
                             await removeHfToken();
                             setHfTokenSaved(false);
-                            sileo.success({ title: "Token removed" });
+                            toast.success("Token removed");
                           }}
                           size="sm"
                           variant="ghost"
@@ -1152,23 +1151,9 @@ function ProcessingSettings({ hasGeminiKey }: { hasGeminiKey: boolean }) {
   );
 }
 
-const progressLatest: Record<string, string> = {};
-
-function ProgressDescription({ event }: { event: string }) {
-  const [text, setText] = useState(() => progressLatest[event] ?? "Preparing…");
-  useEffect(() => {
-    // Sync in case events fired before mount
-    if (progressLatest[event]) setText(progressLatest[event]);
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-      progressLatest[event] = detail;
-      setText(detail);
-    };
-    window.addEventListener(event, handler);
-    return () => window.removeEventListener(event, handler);
-  }, [event]);
-  return <span>{text}</span>;
-}
+// Backup export and restore each keep one toast and update it in place.
+const EXPORT_TOAST_ID = "export-backup";
+const IMPORT_TOAST_ID = "import-backup";
 
 function StorageSettings({
   onTransferChange,
@@ -1214,9 +1199,9 @@ function StorageSettings({
       ).then((m) => m.useRevisionStore.getState());
       await purgeAllRevisions();
       setStorageSize(0);
-      sileo.success({ title: "All revision history deleted" });
+      toast.success("All revision history deleted");
     } catch {
-      sileo.error({ title: "Failed to purge revision history" });
+      toast.error("Failed to purge revision history");
     } finally {
       setIsPurging(false);
     }
@@ -1244,11 +1229,9 @@ function StorageSettings({
         done++;
       }
       setRegenerateProgress("");
-      sileo.success({
-        title: `Regenerated ${done} preview${done === 1 ? "" : "s"}`,
-      });
+      toast.success(`Regenerated ${done} preview${done === 1 ? "" : "s"}`);
     } catch (err) {
-      sileo.error({ title: `Failed: ${err}` });
+      toast.error(`Failed: ${err}`);
     } finally {
       setRegenerating(false);
       setRegenerateProgress("");
@@ -1266,112 +1249,105 @@ function StorageSettings({
     setExportProgress(0);
     setExportPhase("Preparing…");
     try {
-      await sileo.promise(
-        (async () => {
-          const db = await getDb();
-          await db.execute("PRAGMA wal_checkpoint(TRUNCATE)");
-          const appData = await appDataDir();
-          const zip = new JSZip();
+      toast.loading("Exporting backup…", {
+        id: EXPORT_TOAST_ID,
+        description: "Preparing…",
+      });
+      await (async () => {
+        const db = await getDb();
+        await db.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+        const appData = await appDataDir();
+        const zip = new JSZip();
 
-          const emitToast = (msg: string) => {
-            progressLatest["export-progress"] = msg;
-            window.dispatchEvent(
-              new CustomEvent("export-progress", { detail: msg })
-            );
-          };
-          const setPhase = (label: string) => {
-            setExportPhase(label);
-            emitToast(label);
-          };
+        const emitToast = (msg: string, progress?: number) => {
+          toast.update(EXPORT_TOAST_ID, {
+            description: msg,
+            ...(progress !== undefined && { progress }),
+          });
+        };
+        const setPhase = (label: string) => {
+          setExportPhase(label);
+          emitToast(label);
+        };
 
-          // Write manifest so future imports can check compatibility
-          const appVersion = await getVersion();
-          const sqliteVersion = await getSqliteSchemaVersion();
-          const manifest = {
-            schemaVersion: 1,
-            appVersion,
-            createdAt: new Date().toISOString(),
-            dataSchemaVersions: {
-              ...DATA_SCHEMA_VERSIONS,
-              sqlite: sqliteVersion,
-            },
-          };
-          zip.file("manifest.json", JSON.stringify(manifest, null, 2));
-
-          setPhase("Backing up database…");
-          for (const fname of APP_DATA_FILES) {
-            try {
-              zip.file(fname, await readFile(await join(appData, fname)));
-            } catch {
-              /* file may not exist */
-            }
-          }
-
-          const dirLabels: Record<(typeof APP_DATA_DIRS)[number], string> = {
-            thumbnails: "Backing up projects…",
-            trash: "Backing up trash…",
-            revisions: "Backing up revision history…",
-            recovery: "Backing up recovery files…",
-            "ai-projects": "Backing up AI projects…",
-          };
-          for (const dir of APP_DATA_DIRS) {
-            const dirPath = await join(appData, dir);
-            if (await exists(dirPath)) {
-              setPhase(dirLabels[dir]);
-              await addDirToZip(zip, dirPath, dir);
-            }
-          }
-
-          setPhase("Compressing…");
-          const zipData = await zip.generateAsync(
-            {
-              type: "uint8array",
-              compression: "DEFLATE",
-              compressionOptions: { level: 3 },
-            },
-            ({ percent, currentFile }) => {
-              const p = Math.round(percent);
-              setExportProgress(p);
-              const name = currentFile?.split("/").pop() ?? "";
-              emitToast(`${name ? `${name} · ` : ""}${p}%`);
-            }
-          );
-
-          setPhase("Saving…");
-          await writeFile(savePath, zipData);
-
-          // Verify the written file starts with PK local-file-header magic
-          const verify = await readFile(savePath);
-          if (
-            verify.length < 4 ||
-            verify[0] !== 0x50 ||
-            verify[1] !== 0x4b ||
-            verify[2] !== 0x03 ||
-            verify[3] !== 0x04
-          ) {
-            throw new Error(
-              `Export wrote ${verify.length} bytes but ZIP magic is wrong: ${Array.from(
-                verify.subarray(0, 4)
-              )
-                .map((x) => x.toString(16).padStart(2, "0"))
-                .join(" ")}`
-            );
-          }
-          setExportProgress(100);
-        })(),
-        {
-          loading: {
-            title: "Exporting backup…",
-            description: <ProgressDescription event="export-progress" />,
-            duration: 600_000,
-            autopilot: { expand: 0 },
+        // Write manifest so future imports can check compatibility
+        const appVersion = await getVersion();
+        const sqliteVersion = await getSqliteSchemaVersion();
+        const manifest = {
+          schemaVersion: 1,
+          appVersion,
+          createdAt: new Date().toISOString(),
+          dataSchemaVersions: {
+            ...DATA_SCHEMA_VERSIONS,
+            sqlite: sqliteVersion,
           },
-          success: { title: "Full backup exported" },
-          error: (err: unknown) => ({ title: `Export failed: ${err}` }),
+        };
+        zip.file("manifest.json", JSON.stringify(manifest, null, 2));
+
+        setPhase("Backing up database…");
+        for (const fname of APP_DATA_FILES) {
+          try {
+            zip.file(fname, await readFile(await join(appData, fname)));
+          } catch {
+            /* file may not exist */
+          }
         }
-      );
-    } catch {
-      /* sileo handled display */
+
+        const dirLabels: Record<(typeof APP_DATA_DIRS)[number], string> = {
+          thumbnails: "Backing up projects…",
+          trash: "Backing up trash…",
+          revisions: "Backing up revision history…",
+          recovery: "Backing up recovery files…",
+          "ai-projects": "Backing up AI projects…",
+        };
+        for (const dir of APP_DATA_DIRS) {
+          const dirPath = await join(appData, dir);
+          if (await exists(dirPath)) {
+            setPhase(dirLabels[dir]);
+            await addDirToZip(zip, dirPath, dir);
+          }
+        }
+
+        setPhase("Compressing…");
+        const zipData = await zip.generateAsync(
+          {
+            type: "uint8array",
+            compression: "DEFLATE",
+            compressionOptions: { level: 3 },
+          },
+          ({ percent, currentFile }) => {
+            const p = Math.round(percent);
+            setExportProgress(p);
+            const name = currentFile?.split("/").pop() ?? "";
+            emitToast(`${name ? `${name} · ` : ""}${p}%`, p / 100);
+          }
+        );
+
+        setPhase("Saving…");
+        await writeFile(savePath, zipData);
+
+        // Verify the written file starts with PK local-file-header magic
+        const verify = await readFile(savePath);
+        if (
+          verify.length < 4 ||
+          verify[0] !== 0x50 ||
+          verify[1] !== 0x4b ||
+          verify[2] !== 0x03 ||
+          verify[3] !== 0x04
+        ) {
+          throw new Error(
+            `Export wrote ${verify.length} bytes but ZIP magic is wrong: ${Array.from(
+              verify.subarray(0, 4)
+            )
+              .map((x) => x.toString(16).padStart(2, "0"))
+              .join(" ")}`
+          );
+        }
+        setExportProgress(100);
+      })();
+      toast.success("Full backup exported", { id: EXPORT_TOAST_ID });
+    } catch (err) {
+      toast.error(`Export failed: ${err}`, { id: EXPORT_TOAST_ID });
     } finally {
       setExporting(false);
       setExportProgress(0);
@@ -1384,21 +1360,20 @@ function StorageSettings({
     setImportPhase("Extracting…");
     let succeeded = false;
 
-    const emitToast = (msg: string) => {
-      progressLatest["import-progress"] = msg;
-      window.dispatchEvent(new CustomEvent("import-progress", { detail: msg }));
+    const emitToast = (msg: string, progress?: number) => {
+      toast.update(IMPORT_TOAST_ID, {
+        description: msg,
+        ...(progress !== undefined && { progress }),
+      });
     };
     const setPhase = (label: string) => {
       setImportPhase(label);
       emitToast(label);
     };
 
-    const loadingId = sileo.info({
-      id: "import-backup",
-      title: "Restoring backup…",
-      description: <ProgressDescription event="import-progress" />,
-      duration: null,
-      autopilot: { expand: 0 },
+    toast.loading("Restoring backup…", {
+      id: IMPORT_TOAST_ID,
+      description: "Extracting…",
     });
 
     // Wire up Tauri event → UI progress before invoking Rust
@@ -1409,7 +1384,7 @@ function StorageSettings({
         setImportProgress(pct);
         const section = name.split("/")[0];
         setPhase(`Restoring ${section}…`);
-        emitToast(`${name.split("/").pop()} · ${pct}%`);
+        emitToast(`${name.split("/").pop()} · ${pct}%`, pct / 100);
       }
     );
 
@@ -1458,16 +1433,14 @@ function StorageSettings({
       await closeDb();
       await invoke("import_backup", { zipPath });
       unlisten();
-      sileo.dismiss(loadingId);
-      sileo.success({ title: "Backup restored. Restarting…" });
+      toast.success("Backup restored. Restarting…", { id: IMPORT_TOAST_ID });
       succeeded = true;
     } catch (err) {
       unlisten();
-      sileo.dismiss(loadingId);
-      sileo.error({
-        title: "Import failed",
+      toast.error("Import failed", {
+        id: IMPORT_TOAST_ID,
         description: String(err),
-        duration: null,
+        duration: 0,
       });
     } finally {
       // Keep UI locked on success so nothing re-activates DB queries during
@@ -1485,10 +1458,9 @@ function StorageSettings({
         } catch (err) {
           setImporting(false);
           setImportProgress(0);
-          sileo.error({
-            title: "Restart failed. Please relaunch manually",
+          toast.error("Restart failed. Please relaunch manually", {
             description: String(err),
-            duration: null,
+            duration: 0,
           });
         }
       }, 1500);
@@ -1502,15 +1474,13 @@ function StorageSettings({
     });
     if (!filePath) return;
     const zipPath = filePath as string;
-    const toastId = sileo.warning({
-      title: "Replace all current data?",
+    toast.warning("Replace all current data?", {
       description:
         "This will overwrite all your projects and settings. The app will restart automatically. This cannot be undone.",
-      duration: null,
-      button: {
-        title: "Yes, restore backup",
+      duration: 0,
+      action: {
+        label: "Yes, restore backup",
         onClick: () => {
-          sileo.dismiss(toastId);
           handleConfirmImport(zipPath);
         },
       },
@@ -1545,10 +1515,10 @@ function StorageSettings({
           /* may not exist */
         }
       }
-      sileo.success({ title: "Workspace wiped. Restarting…" });
+      toast.success("Workspace wiped. Restarting…");
       await relaunch();
     } catch (err) {
-      sileo.error({ title: `Wipe failed: ${err}` });
+      toast.error(`Wipe failed: ${err}`);
       setIsWiping(false);
     }
   }, []);
@@ -1721,15 +1691,13 @@ function StorageSettings({
               <Button
                 disabled={isWiping || busy}
                 onClick={() => {
-                  const toastId = sileo.warning({
-                    title: "Delete everything permanently?",
+                  toast.warning("Delete everything permanently?", {
                     description:
                       "All projects, images, thumbnails, revision history, and settings will be wiped. The app will restart. This cannot be undone.",
-                    duration: null,
-                    button: {
-                      title: "Yes, delete everything",
+                    duration: 0,
+                    action: {
+                      label: "Yes, delete everything",
                       onClick: () => {
-                        sileo.dismiss(toastId);
                         handleConfirmWipe();
                       },
                     },
@@ -1759,7 +1727,7 @@ function BillingSettings() {
 
   const handleDeactivate = useCallback(async () => {
     await clearLicense();
-    sileo.success({ title: "License deactivated" });
+    toast.success("License deactivated");
   }, [clearLicense]);
 
   return (
@@ -1978,7 +1946,7 @@ function AgentSettings() {
 
   const handleSave = useCallback(async () => {
     if (!(formName.trim() && formCommand.trim())) {
-      sileo.error({ title: "Name and command are required" });
+      toast.error("Name and command are required");
       return;
     }
     const envVars = parseEnvVars(formEnvVars);
@@ -2014,7 +1982,7 @@ function AgentSettings() {
     }
 
     await setAcpAgents(updated);
-    sileo.success({ title: editingAgent ? "Agent updated" : "Agent added" });
+    toast.success(editingAgent ? "Agent updated" : "Agent added");
     resetForm();
   }, [
     formName,
@@ -2034,7 +2002,7 @@ function AgentSettings() {
       if (acpTextGenAgentId === id) {
         await setAcpTextGenAgentId(null);
       }
-      sileo.success({ title: "Agent removed" });
+      toast.success("Agent removed");
     },
     [acpAgents, acpTextGenAgentId, setAcpAgents, setAcpTextGenAgentId]
   );
@@ -2048,7 +2016,7 @@ function AgentSettings() {
       await setAcpAgents(
         acpAgents.map((a) => (a.id === agent.id ? { ...a, args } : a))
       );
-      sileo.success({ title: `${agent.name} now uses the current adapter` });
+      toast.success(`${agent.name} now uses the current adapter`);
     },
     [acpAgents, setAcpAgents]
   );

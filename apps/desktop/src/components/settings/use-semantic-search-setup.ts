@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
+import { toast } from "@yusufceng1z/ding-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { sileo } from "sileo";
 import {
   type EmbeddingProviderStatus,
   ensureEmbeddingModelsReady,
@@ -161,8 +161,7 @@ export function useSemanticSearchSetup() {
         await checkStatus();
       }
     } catch (error) {
-      sileo.error({
-        title: "Could not index your projects",
+      toast.error("Could not index your projects", {
         description: messageOf(error),
       });
     }
@@ -198,10 +197,7 @@ export function useSemanticSearchSetup() {
   const turnOn = useCallback(async () => {
     const notReady = await prepare();
     if (notReady) {
-      sileo.error({
-        title: "Search is not set up yet",
-        description: notReady,
-      });
+      toast.error("Search is not set up yet", { description: notReady });
       return;
     }
     // Vectors from an earlier model cannot be compared with new ones.
@@ -213,8 +209,7 @@ export function useSemanticSearchSetup() {
     // A failed save keeps the switch off: indexing now would fill an index
     // that search does not use.
     if (!useAppSettingsStore.getState().semanticSearchEnabled) {
-      sileo.error({
-        title: "Could not turn on search",
+      toast.error("Could not turn on search", {
         description: "The setting could not be saved. Try again.",
       });
       return;
@@ -227,8 +222,7 @@ export function useSemanticSearchSetup() {
     await setEnabled(false);
     // A failed save leaves search on: asking about the index would be wrong.
     if (useAppSettingsStore.getState().semanticSearchEnabled) {
-      sileo.error({
-        title: "Could not turn off search",
+      toast.error("Could not turn off search", {
         description: "The setting could not be saved. Try again.",
       });
       return;
@@ -240,7 +234,7 @@ export function useSemanticSearchSetup() {
   const setUp = useCallback(async () => {
     const notReady = await prepare();
     if (notReady) {
-      sileo.error({ title: "Search is not set up yet", description: notReady });
+      toast.error("Search is not set up yet", { description: notReady });
       return;
     }
     await runIndex();
@@ -250,10 +244,7 @@ export function useSemanticSearchSetup() {
     try {
       await resetFailedEmbeddings();
     } catch (error) {
-      sileo.error({
-        title: "Could not try again",
-        description: messageOf(error),
-      });
+      toast.error("Could not try again", { description: messageOf(error) });
       return;
     }
     await runIndex();
@@ -267,10 +258,9 @@ export function useSemanticSearchSetup() {
       await useEmbeddingStore.getState().loadEmbeddedIds();
       await loadIndex();
       setAskClear(false);
-      sileo.success({ title: "Search index deleted" });
+      toast.success("Search index deleted");
     } catch (error) {
-      sileo.error({
-        title: "Could not delete the search index",
+      toast.error("Could not delete the search index", {
         description: messageOf(error),
       });
     } finally {

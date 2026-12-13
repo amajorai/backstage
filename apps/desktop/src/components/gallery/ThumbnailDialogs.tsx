@@ -1,5 +1,6 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the gallery components are PascalCase files; renaming this one pulls its importers into an unrelated change
+import { toast } from "@yusufceng1z/ding-react";
 import { FolderOpen, GalleryThumbnails } from "lucide-react";
-import { sileo } from "sileo";
 import type { ThumbnailDialogState } from "@/components/gallery/use-thumbnail-dialog";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FolderPickerDialog } from "@/components/shared/FolderPickerDialog";
@@ -57,7 +58,7 @@ export function ThumbnailDialogs({
         onSubmit={(name) => {
           if (thumbnail) {
             useGalleryStore.getState().updateThumbnailName(thumbnail.id, name);
-            sileo.success({ title: "Thumbnail renamed" });
+            toast.success("Thumbnail renamed");
             close();
           }
         }}
@@ -74,7 +75,7 @@ export function ThumbnailDialogs({
         onConfirm={async () => {
           if (thumbnail) {
             await useGalleryStore.getState().deleteThumbnail(thumbnail.id);
-            sileo.info({ title: "Moved to trash" });
+            toast.info("Moved to trash");
             close();
           }
         }}

@@ -1,7 +1,7 @@
 import { Button } from "@repo/ui/button";
+import { toast } from "@yusufceng1z/ding-react";
 import { GitBranch, Plus, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import {
   SessionCard,
   SessionCardView,
@@ -102,7 +102,7 @@ export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
       const id = await createProject();
       onOpenProject(id);
     } catch {
-      sileo.error({ title: "The session could not be created" });
+      toast.error("The session could not be created");
     } finally {
       setCreating(false);
     }
@@ -115,7 +115,7 @@ export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
     try {
       await renameProject(project.id, name);
     } catch {
-      sileo.error({ title: `"${project.name}" could not be renamed` });
+      toast.error(`"${project.name}" could not be renamed`);
     }
   };
 
@@ -125,7 +125,7 @@ export function AiProjectsGallery({ onOpenProject }: AiProjectsGalleryProps) {
     try {
       await removeProject(project.id);
     } catch {
-      sileo.error({ title: `"${project.name}" could not be deleted` });
+      toast.error(`"${project.name}" could not be deleted`);
     }
   };
 

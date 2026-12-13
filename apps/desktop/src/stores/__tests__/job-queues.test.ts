@@ -15,14 +15,15 @@ import { until } from "@/test-support/until";
 // loads before the browser fakes. The gallery and settings stores load while
 // they are imported: the browser fakes go in before them, and the preview
 // migration is marked as done.
-const { sileo } = await import("sileo");
-const showError = sileo.error;
+const { toast } = await import("@yusufceng1z/ding-react");
+const showError = toast.error;
 const toasts: unknown[] = [];
-sileo.error = ((options: unknown) => {
-  toasts.push(options);
-}) as typeof sileo.error;
+toast.error = (title: string, options?: object) => {
+  toasts.push({ title, ...options });
+  return "toast-1";
+};
 afterAll(() => {
-  sileo.error = showError;
+  toast.error = showError;
 });
 const browser = installFakeBrowser();
 browser.storage.set("previewMigrationV3", "1");

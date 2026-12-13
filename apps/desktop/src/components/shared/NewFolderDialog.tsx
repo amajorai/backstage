@@ -1,5 +1,6 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the shared components are PascalCase files; renaming this one pulls its importers into an unrelated change
+import { toast } from "@yusufceng1z/ding-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { FolderColorPicker } from "@/components/FolderColorPicker";
 import { NameInputDialog } from "@/components/shared/NameInputDialog";
 
@@ -35,7 +36,7 @@ export function NewFolderDialog({
       onOpenChange={setOpen}
       onSubmit={async (folderName) => {
         await onCreate(folderName, color);
-        sileo.success({ title: `Folder "${folderName}" created` });
+        toast.success(`Folder "${folderName}" created`);
         setOpen(false);
       }}
       onValueChange={setName}

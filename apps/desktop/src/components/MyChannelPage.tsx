@@ -1,7 +1,7 @@
 import { Button } from "@repo/ui/button";
+import { toast } from "@yusufceng1z/ding-react";
 import { LogOut, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { MyChannelTab } from "@/components/explore/MyChannelTab";
 import { VideoAnalyticsPanel } from "@/components/explore/VideoAnalyticsPanel";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -44,12 +44,11 @@ export function MyChannelPage({
     setConfirmSignOut(false);
     setSelectedVideoId(null);
     if (await disconnect()) {
-      sileo.success({ title: "Signed out of YouTube" });
+      toast.success("Signed out of YouTube");
       return;
     }
     const failure = useYtOAuthStore.getState().failure;
-    sileo.error({
-      title: failure?.title ?? "Could not sign out",
+    toast.error(failure?.title ?? "Could not sign out", {
       description: failure?.detail,
     });
   };

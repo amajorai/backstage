@@ -5,8 +5,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/select";
+import { toast } from "@yusufceng1z/ding-react";
 import { useCallback, useEffect, useState } from "react";
-import { sileo } from "sileo";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   type AgentToolPolicy,
@@ -138,8 +138,7 @@ export function AgentPolicySettings() {
       try {
         setPolicy(await setToolPolicy(patch));
       } catch (error) {
-        sileo.error({
-          title: "Could not save the permission",
+        toast.error("Could not save the permission", {
           description: String(error),
         });
       }

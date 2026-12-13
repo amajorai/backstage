@@ -1,4 +1,5 @@
-﻿import { Button } from "@repo/ui/button";
+// biome-ignore-all lint/style/useFilenamingConvention: the editor components are PascalCase files; renaming this one pulls its importers into an unrelated change
+import { Button } from "@repo/ui/button";
 import { Checkbox } from "@repo/ui/checkbox";
 import {
   Dialog,
@@ -9,10 +10,10 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
+import { toast } from "@yusufceng1z/ding-react";
 import { Link2, Link2Off } from "lucide-react";
 import { useState } from "react";
-import { sileo } from "sileo";
-import * as sounds from "@/lib/sounds";
+import { click as clickSound, success as successSound } from "@/lib/sounds";
 
 interface CanvasSizeDialogProps {
   open: boolean;
@@ -94,7 +95,7 @@ export function CanvasSizeDialog({
               checked={keepAspectRatio}
               id="keep-aspect-ratio"
               onCheckedChange={(checked) => {
-                sounds.click();
+                clickSound();
                 setKeepAspectRatio(checked === true);
               }}
             />
@@ -114,7 +115,7 @@ export function CanvasSizeDialog({
         <DialogFooter>
           <Button
             onClick={() => {
-              sounds.click();
+              clickSound();
               onOpenChange(false);
             }}
             variant="ghost"
@@ -123,12 +124,12 @@ export function CanvasSizeDialog({
           </Button>
           <Button
             onClick={() => {
-              sounds.success();
+              successSound();
               onApply(tempSize);
               onOpenChange(false);
-              sileo.success({
-                title: `Canvas resized to ${tempSize.width} × ${tempSize.height}`,
-              });
+              toast.success(
+                `Canvas resized to ${tempSize.width} × ${tempSize.height}`
+              );
             }}
           >
             Apply

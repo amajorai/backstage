@@ -19,7 +19,7 @@ import { Gallery } from "@/components/Gallery";
 import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { NewFolderDialog } from "@/components/shared/NewFolderDialog";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/toaster";
 import { UpdateUnsavedDialog } from "@/components/update-unsaved-dialog";
 import { VersionGateModal } from "@/components/VersionGateModal";
 import {

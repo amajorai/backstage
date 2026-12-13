@@ -1,22 +1,21 @@
 // The few things the update flow says to the user, all with the app's own
-// toasts (sileo). The automatic flow says nothing until an update is ready;
+// toasts (Ding). The automatic flow says nothing until an update is ready;
 // a manual check always gets an answer.
 
 import { getVersion } from "@tauri-apps/api/app";
-import { sileo } from "sileo";
+import { toast } from "@yusufceng1z/ding-react";
 import type { ManualAnswer } from "@/lib/updates/update-machine";
 import { useUpdateStore } from "@/lib/updates/update-store";
 
 const READY_TOAST_ID = "update-ready";
 
 const ready = (version: string, duration: number, restart: () => void) => {
-  sileo.show({
+  toast.info("Update ready", {
     id: READY_TOAST_ID,
-    title: "Update ready",
     description: `Backstage ${version} is ready. Restart to update.`,
     duration,
-    button: { title: "Restart", onClick: restart },
-  } as Parameters<typeof sileo.show>[0]);
+    action: { label: "Restart", onClick: restart },
+  });
 };
 
 const upToDate = async () => {
@@ -26,8 +25,7 @@ const upToDate = async () => {
     return;
   }
   const version = await getVersion().catch(() => null);
-  sileo.success({
-    title: "You're up to date",
+  toast.success("You're up to date", {
     description: version ? `Version ${version} is the latest.` : undefined,
   });
 };
@@ -41,8 +39,7 @@ const answer = (
       upToDate().catch(() => undefined);
       return;
     case "downloading":
-      sileo.info({
-        title: "Downloading update",
+      toast.info("Downloading update", {
         description:
           "The update downloads in the background. You can keep working.",
       });
@@ -59,11 +56,10 @@ const answer = (
       return;
     }
     case "error":
-      sileo.error({
-        title: "Could not check for updates",
+      toast.error("Could not check for updates", {
         description:
           "Backstage could not reach the update server. Check your connection and try again.",
-        button: { title: "Retry", onClick: actions.retry },
+        action: { label: "Retry", onClick: actions.retry },
       });
       return;
     default:
@@ -72,24 +68,22 @@ const answer = (
 };
 
 const saveFailed = () => {
-  sileo.error({
-    title: "Not restarted",
+  toast.error("Not restarted", {
     description:
       "Some work could not be saved, so Backstage did not restart. Save it and restart to update.",
   });
 };
 
 const installFailed = (restart: () => void) => {
-  sileo.error({
-    title: "Update failed",
+  toast.error("Update failed", {
     description: "The update could not be installed. You can try again.",
-    button: { title: "Restart", onClick: restart },
+    action: { label: "Restart", onClick: restart },
   });
 };
 
 /** The prompt goes once the user acted on the update. */
 const dismissReady = () => {
-  sileo.dismiss(READY_TOAST_ID);
+  toast.dismiss(READY_TOAST_ID);
 };
 
 export const notify = {

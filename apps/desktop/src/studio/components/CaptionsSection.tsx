@@ -1,8 +1,8 @@
 import { Button } from "@repo/ui/button";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
+import { toast } from "@yusufceng1z/ding-react";
 import { ArrowDownToLine, ArrowUpToLine, FileDown, Minus } from "lucide-react";
-import { sileo } from "sileo";
 import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
 import {
@@ -79,13 +79,12 @@ const exportSubtitles = async (
   try {
     await writeTextFile(path, text);
     sounds.success();
-    sileo.success({ title: "Subtitles saved", description: path });
+    toast.success("Subtitles saved", { description: path });
   } catch (error) {
     // The path and the error only: never the caption text.
     logger.error({ err: error, format }, "[Captions] Could not save subtitles");
     sounds.error();
-    sileo.error({
-      title: "The subtitles could not be saved",
+    toast.error("The subtitles could not be saved", {
       description: error instanceof Error ? error.message : String(error),
     });
   }

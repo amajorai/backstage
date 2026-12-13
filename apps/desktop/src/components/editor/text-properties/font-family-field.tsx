@@ -1,10 +1,10 @@
 import { Button } from "@repo/ui/button";
 import { Command, CommandInput, CommandList } from "@repo/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
+import { toast } from "@yusufceng1z/ding-react";
 import { Check, ChevronsUpDown, RefreshCw } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
-import { sileo } from "sileo";
 import { useSystemFonts } from "@/hooks/use-system-fonts";
 import {
   click as clickSound,
@@ -26,12 +26,12 @@ export function FontFamilyField({ value, onChange }: FontFamilyFieldProps) {
   const [search, setSearch] = useState("");
 
   const refreshFonts = async () => {
-    sileo.show({ title: "Refreshing fonts..." });
+    const id = toast.loading("Refreshing fonts...");
     try {
       const fonts = await refresh();
-      sileo.success({ title: `Found ${fonts.length} fonts` });
+      toast.success(`Found ${fonts.length} fonts`, { id });
     } catch {
-      sileo.error({ title: "Could not read the installed fonts" });
+      toast.error("Could not read the installed fonts", { id });
     }
   };
 

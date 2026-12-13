@@ -1,5 +1,5 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { useCallback, useRef, useState } from "react";
-import { sileo } from "sileo";
 import {
   loadDroppedImageFiles,
   openAndLoadImages,
@@ -46,8 +46,7 @@ export function useGalleryFileDrop() {
         dropped.unsupported.map((file) => file.name)
       );
       if (notAdded) {
-        sileo.warning({
-          title: "Only images and videos can be dropped here",
+        toast.warning("Only images and videos can be dropped here", {
           description: notAdded,
         });
       }
@@ -59,9 +58,9 @@ export function useGalleryFileDrop() {
         await addThumbnail(dataUrl, fileName);
       }
       if (images.length > 0) {
-        sileo.success({
-          title: `Added ${images.length} image${images.length > 1 ? "s" : ""} to gallery`,
-        });
+        toast.success(
+          `Added ${images.length} image${images.length > 1 ? "s" : ""} to gallery`
+        );
       }
     },
     [addThumbnail]

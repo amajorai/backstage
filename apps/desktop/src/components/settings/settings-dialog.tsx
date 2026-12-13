@@ -88,7 +88,7 @@ const TAB_GROUPS: { id: string; tabs: SettingsTabId[] }[] = [
   { id: "data", tabs: ["storage", "privacy", "updates"] },
 ];
 
-const TOASTS = "[data-sileo-viewport]";
+const TOASTS = ".tst-viewport";
 
 const TAB_CLASS =
   "h-8 flex-none justify-start gap-2.5 rounded-lg px-2.5 py-0 font-normal text-muted-foreground text-sm hover:bg-[var(--bs-option)] hover:text-foreground data-active:bg-[var(--bs-glass-active)] data-active:font-medium data-active:text-foreground dark:data-active:border-transparent dark:data-active:bg-[var(--bs-glass-active)] @max-[34rem]/settings:justify-center @max-[34rem]/settings:px-0";

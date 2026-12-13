@@ -2,10 +2,10 @@
 // finished recording into the library, import a video file. Shared by the
 // gallery, the menus, the command palette and `StudioHost`.
 
-import { sileo } from "sileo";
+import { toast } from "@yusufceng1z/ding-react";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
-import * as sounds from "@/lib/sounds";
+import { error as errorSound, success as successSound } from "@/lib/sounds";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
 import { createDialogGuard } from "@/studio/lib/dialog-guard";
@@ -62,8 +62,7 @@ const runImport = async (
 ): Promise<ImportOutcome> => {
   try {
     const imported = await task((name) => {
-      sileo.info({
-        title: "Importing video",
+      toast.info("Importing video", {
         description: `${name} is being prepared for the editor.`,
       });
     });
@@ -71,16 +70,12 @@ const runImport = async (
       return "cancelled";
     }
     await takeFinishedProject(imported.projectDir, imported.project);
-    sounds.success();
-    sileo.success({
-      title: "Video imported",
-      description: imported.project.name,
-    });
+    successSound();
+    toast.success("Video imported", { description: imported.project.name });
     return "imported";
   } catch (error) {
     if (error instanceof module.VideoToolsMissingError) {
-      sileo.info({
-        title: "Set up the video tools first",
+      toast.info("Set up the video tools first", {
         description:
           "Backstage needs its video tools to import a file. Finish the setup, then import again.",
       });
@@ -88,9 +83,8 @@ const runImport = async (
       return "tools-missing";
     }
     logger.error({ err: error }, "[Studio] Import failed");
-    sounds.error();
-    sileo.error({
-      title: "The video could not be imported",
+    errorSound();
+    toast.error("The video could not be imported", {
       description: messageOf(error),
     });
     return "failed";
