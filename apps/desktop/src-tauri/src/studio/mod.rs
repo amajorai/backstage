@@ -11,8 +11,8 @@
 //!   `studio_open_capture_permission_settings`
 //! - `recorder::studio_start_recording`, `studio_pause_recording`, `studio_resume_recording`,
 //!   `studio_stop_recording`, `studio_cancel_recording`, `studio_recording_status`
-//! - `media::studio_probe_media`, `studio_finalize_webview_track`, `studio_import_video`,
-//!   `studio_audio_peaks`
+//! - `media::studio_probe_media`, `studio_finalize_webview_track`, `studio_audio_peaks`
+//! - `media_import::studio_import_video`, `studio_import_stills`
 //! - `chunks::studio_chunk_open`, `studio_chunk_append`, `studio_chunk_close`
 //! - `export::studio_export_start`, `studio_export_write`, `studio_export_finish`,
 //!   `studio_export_cancel`, `studio_reveal_export`
@@ -55,6 +55,7 @@ pub mod ffmpeg;
 pub(crate) mod file_manager;
 pub mod global_hotkeys;
 pub mod media;
+pub mod media_import;
 pub mod recorder;
 pub mod screen_grab;
 pub mod screenshot;

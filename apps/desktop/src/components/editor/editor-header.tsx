@@ -12,6 +12,7 @@ import { isComposing } from "@/lib/shortcut-match";
 import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editor-store-context";
+import { ProjectModeSwitch } from "./project-mode-switch";
 import { ToolOptionsBar } from "./ToolOptionsBar";
 
 // field-sizing: content fits the name input to its text. WebKit before
@@ -26,12 +27,15 @@ interface EditorHeaderProps {
   onShowConfirmClose: () => void;
   onNameChange: (name: string) => void;
   onOpenSettings: () => void;
+  /** Opens the project on the timeline (the Image | Timeline switch). */
+  onOpenTimeline?: () => Promise<unknown>;
 }
 
 export function EditorHeader({
   projectName,
   onNameChange,
   onOpenSettings,
+  onOpenTimeline,
 }: EditorHeaderProps) {
   const [isEditingName, setIsEditingName] = useState(false);
   const [editValue, setEditValue] = useState(projectName);
@@ -50,6 +54,11 @@ export function EditorHeader({
 
   return (
     <TitleBar
+      actions={
+        onOpenTimeline ? (
+          <ProjectModeSwitch mode="image" onSwitch={onOpenTimeline} />
+        ) : undefined
+      }
       center={<ToolOptionsBar />}
       showIcon={false}
       title={

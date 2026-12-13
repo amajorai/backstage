@@ -162,7 +162,8 @@ export interface ImportedVideo {
   project: StudioProject;
 }
 
-const ensureVideoTools = async (): Promise<void> => {
+/** Throws `VideoToolsMissingError` when ffmpeg is not set up yet. */
+export const ensureVideoTools = async (): Promise<void> => {
   const status = await ffmpegStatus();
   if (status.state !== "ready") {
     throw new VideoToolsMissingError();

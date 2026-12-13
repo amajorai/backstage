@@ -9,27 +9,36 @@ import {
 } from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
-import { Crop } from "lucide-react";
+import { Crop, Film, ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { BrandLogo, type BrandName } from "@/components/brand-logo";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
+import type { ProjectMode } from "@/studio/studio-actions";
 
 export interface NewProjectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreate: (width: number, height: number, name: string) => void;
+  /** `mode` is where the project opens: the image editor or the timeline. */
+  onCreate: (
+    width: number,
+    height: number,
+    name: string,
+    mode: ProjectMode
+  ) => void;
 }
 
-// Platform presets show that platform's logo, from svgl, inside the frame.
-const PRESETS: {
+interface Preset {
   brand: BrandName | null;
   description: string;
   height: number;
   id: string;
   label: string;
   width: number;
-}[] = [
+}
+
+// Platform presets show that platform's logo, from svgl, inside the frame.
+const IMAGE_PRESETS: Preset[] = [
   {
     id: "yt-thumbnail",
     label: "YouTube Thumbnail",
@@ -120,6 +129,69 @@ const PRESETS: {
   },
 ];
 
+// A video project is a design that opens on the timeline: each page is a
+// scene, and the size is the video's.
+const VIDEO_PRESETS: Preset[] = [
+  {
+    id: "yt-video",
+    label: "YouTube Video",
+    width: 1920,
+    height: 1080,
+    brand: "youtube",
+    description: "16:9 • 1920×1080",
+  },
+  {
+    id: "short-video",
+    label: "Shorts / Reels / TikTok",
+    width: 1080,
+    height: 1920,
+    brand: "tiktok",
+    description: "9:16 • 1080×1920",
+  },
+  {
+    id: "ig-video",
+    label: "Instagram Video",
+    width: 1080,
+    height: 1080,
+    brand: "instagram",
+    description: "1:1 • 1080×1080",
+  },
+  {
+    id: "ig-portrait-video",
+    label: "Instagram Portrait Video",
+    width: 1080,
+    height: 1350,
+    brand: "instagram",
+    description: "4:5 • 1080×1350",
+  },
+  {
+    id: "x-video",
+    label: "Twitter / X Video",
+    width: 1280,
+    height: 720,
+    brand: "x",
+    description: "16:9 • 1280×720",
+  },
+  {
+    id: "4k-video",
+    label: "4K Video",
+    width: 3840,
+    height: 2160,
+    brand: null,
+    description: "16:9 • 3840×2160",
+  },
+];
+
+const PRESETS: Record<ProjectMode, Preset[]> = {
+  image: IMAGE_PRESETS,
+  timeline: VIDEO_PRESETS,
+};
+
+const KINDS: { value: ProjectMode; label: string; icon: typeof Film }[] = [
+  { value: "image", label: "Image", icon: ImageIcon },
+  { value: "timeline", label: "Video", icon: Film },
+];
+
 /** A preset is a soft fill; the chosen one turns the accent colour. */
 function presetCardClass(selected: boolean) {
   return cn(
@@ -135,8 +207,9 @@ export function NewProjectDialog({
   onOpenChange,
   onCreate,
 }: NewProjectDialogProps) {
+  const [mode, setMode] = useState<ProjectMode>("image");
   const [selectedPreset, setSelectedPreset] = useState<string | null>(
-    PRESETS[0].id
+    IMAGE_PRESETS[0].id
   );
   const [customWidth, setCustomWidth] = useState(1080);
   const [customHeight, setCustomHeight] = useState(1080);
@@ -164,7 +237,7 @@ export function NewProjectDialog({
     if (isCustom) {
       name = `Custom (${w}x${h})`;
     } else {
-      const preset = PRESETS.find((p) => p.id === selectedPreset);
+      const preset = PRESETS[mode].find((p) => p.id === selectedPreset);
       if (preset) {
         w = preset.width;
         h = preset.height;
@@ -172,7 +245,7 @@ export function NewProjectDialog({
       }
     }
 
-    onCreate(w, h, name);
+    onCreate(w, h, name, mode);
     onOpenChange(false);
   };
 
@@ -184,8 +257,43 @@ export function NewProjectDialog({
         </CredenzaHeader>
 
         <CredenzaBody className="grid gap-4">
+          <fieldset
+            aria-label="Project type"
+            className="m-0 flex min-w-0 gap-1 rounded-2xl border-0 bg-muted/60 p-1"
+          >
+            {KINDS.map(({ value, label, icon: Icon }) => (
+              <button
+                aria-pressed={mode === value}
+                className={cn(
+                  "flex h-9 flex-1 select-none items-center justify-center gap-2 rounded-xl text-sm transition-colors",
+                  mode === value
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+                key={value}
+                onClick={() => {
+                  if (mode === value) {
+                    return;
+                  }
+                  sounds.click();
+                  setMode(value);
+                  setSelectedPreset(PRESETS[value][0].id);
+                  setIsCustom(false);
+                }}
+                type="button"
+              >
+                <Icon className="size-4" />
+                {label}
+              </button>
+            ))}
+          </fieldset>
+          <p className="text-muted-foreground text-xs">
+            {mode === "image"
+              ? "Opens in the image editor. Switch to Timeline from its title bar at any time."
+              : "Opens on the timeline. Each page is a scene, and Image mode edits the pages."}
+          </p>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {PRESETS.map((preset) => (
+            {PRESETS[mode].map((preset) => (
               <button
                 className={presetCardClass(
                   selectedPreset === preset.id && !isCustom
@@ -271,7 +379,7 @@ export function NewProjectDialog({
         </CredenzaBody>
         <CredenzaFooter>
           <Button onClick={handleCreate} size="lg">
-            Create Project
+            {mode === "image" ? "Create Image" : "Create Video"}
           </Button>
         </CredenzaFooter>
       </CredenzaContent>

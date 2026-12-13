@@ -1,6 +1,7 @@
 import { Button } from "@repo/ui/button";
 import { ArrowLeft, Download, Redo2, Undo2, Users } from "lucide-react";
 import { useRef, useState } from "react";
+import { ProjectModeSwitch } from "@/components/editor/project-mode-switch";
 import { TitleBar } from "@/components/TitleBar";
 import * as sounds from "@/lib/sounds";
 import { CollabPeers } from "@/studio/components/CollabPeers";
@@ -9,6 +10,7 @@ import {
   useVideoEditor,
   useVideoEditorStore,
 } from "@/studio/stores/video-editor-store";
+import { runModeSwitch } from "@/studio/studio-actions";
 import type { RecordingProject } from "@/studio/types";
 
 interface VideoEditorHeaderProps {
@@ -44,6 +46,37 @@ export const VideoEditorHeader = ({
     <TitleBar
       actions={
         <div className="flex items-center gap-1">
+          <ProjectModeSwitch
+            mode="timeline"
+            onSwitch={() =>
+              runModeSwitch(
+                "image",
+                async () => {
+                  const state = store.getState();
+                  state.setPlaying(false);
+                  // The link to a new design is written with the project.
+                  await state.save();
+                  const { openTimelineAsDesign } = await import(
+                    "@/studio/lib/design-timeline"
+                  );
+                  await openTimelineAsDesign({
+                    projectDir: state.projectDir,
+                    project: { ...state.project, edit: state.edit },
+                    playheadMs: state.playheadMs,
+                    setDesignId: (designId) => {
+                      store.getState().setDesignId(designId);
+                      store
+                        .getState()
+                        .save()
+                        .catch(() => undefined);
+                    },
+                  });
+                },
+                true
+              )
+            }
+          />
+          <span aria-hidden className="mx-1 h-4 w-px bg-border" />
           <CollabPeers />
           {onOpenDemo && (
             <Button

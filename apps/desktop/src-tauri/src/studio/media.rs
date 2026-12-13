@@ -1,6 +1,7 @@
 //! Media tools: probe a file, turn a webview recording (camera, microphone)
-//! into a seekable track, import a video as a new project, and compute the
-//! peaks of an audio track for the timeline waveform.
+//! into a seekable track, and compute the peaks of an audio track for the
+//! timeline waveform. Importing a video or pictures as a new project is in
+//! `media_import.rs`.
 //!
 //! Probing uses the managed `ffprobe` (JSON output) when it is installed.
 //! With a custom ffmpeg and no managed install there is no ffprobe that may
@@ -16,20 +17,19 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tokio::io::AsyncReadExt;
 
-use super::capture::{self, CaptureInfo, EncoderCache, RectPx};
+use super::capture::{self, CaptureInfo, EncoderCache};
 use super::ffmpeg::{self, ffmpeg_command, ffprobe_command, ReadyBinary, StderrTail, StdinMode};
-use super::recorder::remove_project_dir;
 use super::{
-    create_project_dir, last_lines, project_dir_from_webview, require_readable_file,
-    validate_file_name, StudioError, StudioResult, StudioState,
+    last_lines, project_dir_from_webview, require_readable_file, validate_file_name, StudioError,
+    StudioResult, StudioState,
 };
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 const TRACK_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-const IMPORT_TIMEOUT: Duration = Duration::from_secs(3 * 60 * 60);
+pub(crate) const IMPORT_TIMEOUT: Duration = Duration::from_secs(3 * 60 * 60);
 const PEAKS_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
-const DISPLAY_FILE: &str = "display.mp4";
+pub(crate) const DISPLAY_FILE: &str = "display.mp4";
 const CAMERA_FILE: &str = "camera.mp4";
 const MICROPHONE_FILE: &str = "mic.m4a";
 /// Frame rate of the finalized camera track.
@@ -128,14 +128,6 @@ pub enum FinalizedTrack {
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct ImportVideoArgs {
-    pub source_path: String,
-    /// Kept by the webview for `project.json`; Rust only checks it.
-    pub project_name: String,
-}
-
-#[derive(Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
 pub struct AudioPeaksArgs {
     pub path: String,
     pub buckets: f64,
@@ -148,7 +140,10 @@ pub struct AudioPeaksArgs {
 /// `"30000/1001"` gives 29.97. `"0/0"` and anything else gives None.
 fn parse_rational(text: &str) -> Option<f64> {
     let (num, den) = match text.split_once('/') {
-        Some((num, den)) => (num.trim().parse::<f64>().ok()?, den.trim().parse::<f64>().ok()?),
+        Some((num, den)) => (
+            num.trim().parse::<f64>().ok()?,
+            den.trim().parse::<f64>().ok()?,
+        ),
         None => (text.trim().parse::<f64>().ok()?, 1.0),
     };
     if !(num.is_finite() && den.is_finite()) || num <= 0.0 || den <= 0.0 {
@@ -162,7 +157,9 @@ fn json_number(value: &serde_json::Value) -> Option<f64> {
     if let Some(number) = value.as_f64() {
         return Some(number);
     }
-    value.as_str().and_then(|text| text.trim().parse::<f64>().ok())
+    value
+        .as_str()
+        .and_then(|text| text.trim().parse::<f64>().ok())
 }
 
 /// True when the stream is shown turned by 90 or 270 degrees.
@@ -186,7 +183,8 @@ fn is_quarter_turned(stream: &serde_json::Value) -> bool {
 
 fn parse_ffprobe_json(json: &serde_json::Value) -> MediaProbe {
     let mut probe = MediaProbe::default();
-    let mut duration_s = json_number(&json["format"]["duration"]).filter(|v| v.is_finite() && *v > 0.0);
+    let mut duration_s =
+        json_number(&json["format"]["duration"]).filter(|v| v.is_finite() && *v > 0.0);
     if let Some(streams) = json["streams"].as_array() {
         for stream in streams {
             match stream["codec_type"].as_str() {
@@ -198,7 +196,9 @@ fn parse_ffprobe_json(json: &serde_json::Value) -> MediaProbe {
                     }
                     probe.has_video = true;
                     let width = stream["width"].as_u64().and_then(|v| u32::try_from(v).ok());
-                    let height = stream["height"].as_u64().and_then(|v| u32::try_from(v).ok());
+                    let height = stream["height"]
+                        .as_u64()
+                        .and_then(|v| u32::try_from(v).ok());
                     if is_quarter_turned(stream) {
                         probe.width = height;
                         probe.height = width;
@@ -212,13 +212,15 @@ fn parse_ffprobe_json(json: &serde_json::Value) -> MediaProbe {
                         .or_else(|| stream["r_frame_rate"].as_str().and_then(parse_rational))
                         .filter(|fps| *fps <= 1000.0);
                     if duration_s.is_none() {
-                        duration_s = json_number(&stream["duration"]).filter(|v| v.is_finite() && *v > 0.0);
+                        duration_s =
+                            json_number(&stream["duration"]).filter(|v| v.is_finite() && *v > 0.0);
                     }
                 }
                 Some("audio") => {
                     probe.has_audio = true;
                     if duration_s.is_none() {
-                        duration_s = json_number(&stream["duration"]).filter(|v| v.is_finite() && *v > 0.0);
+                        duration_s =
+                            json_number(&stream["duration"]).filter(|v| v.is_finite() && *v > 0.0);
                     }
                 }
                 _ => {}
@@ -248,8 +250,9 @@ async fn probe_with_ffprobe(ffprobe: &Path, path: &Path) -> StudioResult<MediaPr
             last_lines(&done.stderr, 4)
         )));
     }
-    let json: serde_json::Value = serde_json::from_slice(&done.stdout)
-        .map_err(|e| StudioError::new(format!("ffprobe gave an answer that cannot be read: {e}")))?;
+    let json: serde_json::Value = serde_json::from_slice(&done.stdout).map_err(|e| {
+        StudioError::new(format!("ffprobe gave an answer that cannot be read: {e}"))
+    })?;
     Ok(parse_ffprobe_json(&json))
 }
 
@@ -273,7 +276,9 @@ fn find_frame_size(line: &str) -> Option<(u32, u32)> {
         let Some((left, right)) = token.split_once('x') else {
             continue;
         };
-        let all_digits = |text: &str| !text.is_empty() && text.len() <= 5 && text.chars().all(|c| c.is_ascii_digit());
+        let all_digits = |text: &str| {
+            !text.is_empty() && text.len() <= 5 && text.chars().all(|c| c.is_ascii_digit())
+        };
         if !all_digits(left) || !all_digits(right) {
             continue;
         }
@@ -386,16 +391,18 @@ pub async fn studio_probe_media(
 // Transcoding to an editor track (H.264, short GOP, constant frame rate)
 // ---------------------------------------------------------------------------
 
-struct VideoTranscode<'a> {
-    input: &'a Path,
+pub(crate) struct VideoTranscode<'a> {
+    pub(crate) input: &'a Path,
+    /// `input` is an ffconcat list (still pictures) rather than a media file.
+    pub(crate) concat_list: bool,
     /// The `.part` file that is renamed into place by the caller.
-    part: &'a Path,
+    pub(crate) part: &'a Path,
     /// The `-r` value, a whole number or a fraction such as `30000/1001`.
-    rate: &'a str,
-    has_audio: bool,
-    width: u32,
-    height: u32,
-    fps: u32,
+    pub(crate) rate: &'a str,
+    pub(crate) has_audio: bool,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) fps: u32,
 }
 
 fn software_video_args() -> Vec<String> {
@@ -415,7 +422,13 @@ fn video_transcode_command(
     pixel_format: &str,
 ) -> tokio::process::Command {
     let mut cmd = ffmpeg_command(ffmpeg_path, StdinMode::Closed);
-    cmd.args(["-loglevel", "error", "-i"]);
+    cmd.args(["-loglevel", "error"]);
+    if job.concat_list {
+        // The list names absolute paths, which the demuxer only reads with
+        // `-safe 0`. Every path in it was checked by `media_import::checked_stills`.
+        cmd.args(["-f", "concat", "-safe", "0"]);
+    }
+    cmd.arg("-i");
     cmd.arg(job.input);
     cmd.args(["-map", "0:v:0", "-sn", "-dn", "-vf"]);
     // 4:2:0 video needs even sizes.
@@ -449,7 +462,7 @@ fn video_transcode_command(
 /// Encodes with libx264 and, when that fails and this ffmpeg has a working
 /// hardware encoder, once more with that one (a custom ffmpeg may come
 /// without libx264).
-async fn transcode_video(
+pub(crate) async fn transcode_video(
     encoders: &EncoderCache,
     binary: &ReadyBinary,
     job: &VideoTranscode<'_>,
@@ -528,6 +541,7 @@ pub async fn studio_finalize_webview_track(
         let rate = CAMERA_FPS.to_string();
         let job = VideoTranscode {
             input: &input,
+            concat_list: false,
             part: &part,
             rate: &rate,
             has_audio: source.has_audio,
@@ -613,120 +627,6 @@ pub async fn studio_finalize_webview_track(
 }
 
 // ---------------------------------------------------------------------------
-// Import a video file as a new project
-// ---------------------------------------------------------------------------
-
-/// The `-r` value for an import and the same rate as a number. Rates above
-/// 60 are brought down to 60; the usual NTSC rates keep their exact fraction.
-fn import_frame_rate(probed: Option<f64>) -> (String, f64) {
-    let fps = probed
-        .filter(|value| value.is_finite() && *value >= 1.0)
-        .unwrap_or(30.0)
-        .min(60.0);
-    for (num, den) in [(24_000u32, 1001u32), (30_000, 1001), (60_000, 1001)] {
-        let value = num as f64 / den as f64;
-        if (fps - value).abs() < 0.01 {
-            return (format!("{num}/{den}"), value);
-        }
-    }
-    let rounded = fps.round();
-    if (fps - rounded).abs() < 0.01 {
-        return (format!("{}", rounded as u32), rounded);
-    }
-    (format!("{fps:.3}"), fps)
-}
-
-#[tauri::command]
-pub async fn studio_import_video(
-    app: AppHandle,
-    state: State<'_, StudioState>,
-    args: ImportVideoArgs,
-) -> StudioResult<RecordingResult> {
-    let source = require_readable_file(&app, &args.source_path)?;
-    if args.project_name.len() > 512 || args.project_name.contains('\0') {
-        return Err(StudioError::new("The project name is not valid."));
-    }
-    let binary = ffmpeg::require_ready(&app, &state.ffmpeg).await?;
-    let probed = probe_file(&binary, &source).await?;
-    if !probed.has_video {
-        return Err(StudioError::new("That file has no video in it."));
-    }
-    let (rate, rate_value) = import_frame_rate(probed.fps);
-
-    let (project_id, project_dir) = create_project_dir(&app)?;
-    let part = project_dir.join(format!("{DISPLAY_FILE}.part"));
-    let output = project_dir.join(DISPLAY_FILE);
-    // Always re-encoded: the editor needs H.264 with a keyframe every 30
-    // frames and a constant frame rate, whatever the source was.
-    let job = VideoTranscode {
-        input: &source,
-        part: &part,
-        rate: &rate,
-        has_audio: probed.has_audio,
-        width: probed.width.unwrap_or(1920),
-        height: probed.height.unwrap_or(1080),
-        fps: rate_value.round().max(1.0) as u32,
-    };
-    let mut outcome = transcode_video(&state.encoders, &binary, &job, IMPORT_TIMEOUT).await;
-    let mut result = MediaProbe::default();
-    if outcome.is_ok() {
-        match probe_file(&binary, &part).await {
-            Ok(probe) => result = probe,
-            Err(error) => outcome = Err(error),
-        }
-    }
-    if outcome.is_ok() {
-        outcome = std::fs::rename(&part, &output)
-            .map_err(|e| StudioError::new(format!("Cannot put the imported video in place: {e}")));
-    }
-    if let Err(error) = outcome {
-        // The folder was created a moment ago by this command and holds
-        // nothing but the partial file.
-        remove_project_dir(&app, &project_dir);
-        return Err(StudioError::new(format!(
-            "The video could not be imported.\n{error}"
-        )));
-    }
-
-    let width = result.width.or(probed.width).unwrap_or(0);
-    let height = result.height.or(probed.height).unwrap_or(0);
-    let duration_ms = if result.duration_ms > 0.0 {
-        result.duration_ms
-    } else {
-        probed.duration_ms
-    };
-    Ok(RecordingResult {
-        project_id,
-        project_dir: project_dir.to_string_lossy().into_owned(),
-        display: VideoTrackSource {
-            path: DISPLAY_FILE.to_string(),
-            width,
-            height,
-            fps: result.fps.filter(|value| *value > 0.0).unwrap_or(rate_value),
-            duration_ms,
-            offset_ms: 0.0,
-            has_audio: Some(result.has_audio),
-        },
-        cursor_path: None,
-        // An imported video has no screen rectangle: the whole frame at scale 1.
-        capture: CaptureInfo {
-            mode: "screen",
-            rect: RectPx {
-                x: 0,
-                y: 0,
-                width,
-                height,
-            },
-            scale_factor: 1.0,
-            monitor_name: None,
-            window_title: None,
-        },
-        system_audio: None,
-        system_audio_warning: None,
-    })
-}
-
-// ---------------------------------------------------------------------------
 // Audio peaks for the waveform
 // ---------------------------------------------------------------------------
 
@@ -806,7 +706,9 @@ pub async fn studio_audio_peaks(
 ) -> StudioResult<Vec<f32>> {
     let file = require_readable_file(&app, &args.path)?;
     if !args.buckets.is_finite() || args.buckets < 1.0 {
-        return Err(StudioError::new("The number of waveform buckets is not valid."));
+        return Err(StudioError::new(
+            "The number of waveform buckets is not valid.",
+        ));
     }
     let buckets = (args.buckets.round() as usize).clamp(1, MAX_BUCKETS);
     let binary = ffmpeg::require_ready(&app, &state.ffmpeg).await?;
@@ -827,7 +729,9 @@ pub async fn studio_audio_peaks(
         ffmpeg::drain_stderr(pipe, tail.clone());
     }
     let Some(mut stdout) = child.stdout.take() else {
-        return Err(StudioError::new("ffmpeg was started without an output pipe."));
+        return Err(StudioError::new(
+            "ffmpeg was started without an output pipe.",
+        ));
     };
 
     let read = tokio::time::timeout(PEAKS_TIMEOUT, read_peak_windows(&mut stdout)).await;
@@ -836,7 +740,9 @@ pub async fn studio_audio_peaks(
         Ok(windows) => windows,
         Err(_) => {
             let _ = child.kill().await;
-            return Err(StudioError::new("Reading the audio took too long and was stopped."));
+            return Err(StudioError::new(
+                "Reading the audio took too long and was stopped.",
+            ));
         }
     };
     // ffmpeg has ended or, past eight hours of audio, is stopped here.
@@ -866,4 +772,6 @@ pub async fn studio_audio_peaks(
     }
     Ok(peaks)
 }
-#[cfg(test)] #[path = "media_tests.rs"] mod tests;
+#[cfg(test)]
+#[path = "media_tests.rs"]
+mod tests;

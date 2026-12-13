@@ -60,7 +60,11 @@ import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
 import { toggleCaptureToolbar } from "@/studio/capture-bridge/capture-actions";
 import { StudioHost } from "@/studio/StudioHost";
 import { openRecorder } from "@/studio/stores/studio-ui-store";
-import { importVideoFromDisk } from "@/studio/studio-actions";
+import {
+  importVideoFromDisk,
+  openDesignAsVideo,
+  type ProjectMode,
+} from "@/studio/studio-actions";
 
 // Pages and heavy dialogs load on first use so startup only parses the
 // gallery shell. Each one pulls large dependencies (Konva, recharts, the
@@ -437,7 +441,8 @@ export default function App() {
   const handleCreateProject = async (
     width: number,
     height: number,
-    name: string
+    name: string,
+    mode: ProjectMode = "image"
   ) => {
     const bgLayer: any = {
       id: crypto.randomUUID(),
@@ -471,6 +476,16 @@ export default function App() {
       width,
       height
     );
+
+    // A video project is a design that opens on the timeline. Without the
+    // video tools yet it opens as an image; its Timeline switch works later.
+    const design = { designId: id, name, width, height };
+    if (
+      mode === "timeline" &&
+      (await openDesignAsVideo({ ...design, pages: [{ layers: [bgLayer] }] }))
+    ) {
+      return;
+    }
 
     const newThumbnail = useGalleryStore
       .getState()

@@ -299,6 +299,19 @@ describe("commands with arguments", () => {
     ).toEqual(NO_MISMATCH);
   });
 
+  test("importStills matches ImportStillsArgs and every frame StillFrame", async () => {
+    await native.importStills({
+      frames: [{ path: "/w/page-001.jpg", durationMs: 5000 }],
+      projectName: "Launch",
+    });
+    const call = lastCall();
+    expect(call.command).toBe("studio_import_stills");
+    expect(commandShape(call)).toEqual(COMMAND_OK);
+    const args = (call.args as { args: { frames: unknown[] } }).args;
+    expect(structMismatch(args, "ImportStillsArgs")).toEqual(NO_MISMATCH);
+    expect(structMismatch(args.frames[0], "StillFrame")).toEqual(NO_MISMATCH);
+  });
+
   test("audioPeaks matches AudioPeaksArgs", async () => {
     await native.audioPeaks({ path: "/rec/p1/mic.m4a", buckets: 400 });
     expect(commandShape(lastCall())).toEqual(COMMAND_OK);
