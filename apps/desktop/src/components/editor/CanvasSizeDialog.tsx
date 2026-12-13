@@ -9,9 +9,9 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
+import { toast } from "@yusufceng1z/ding-react";
 import { Link2, Link2Off } from "lucide-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import * as sounds from "@/lib/sounds";
 
 interface CanvasSizeDialogProps {
@@ -126,9 +126,9 @@ export function CanvasSizeDialog({
               sounds.success();
               onApply(tempSize);
               onOpenChange(false);
-              sileo.success({
-                title: `Canvas resized to ${tempSize.width} × ${tempSize.height}`,
-              });
+              toast.success(
+                `Canvas resized to ${tempSize.width} × ${tempSize.height}`
+              );
             }}
           >
             Apply

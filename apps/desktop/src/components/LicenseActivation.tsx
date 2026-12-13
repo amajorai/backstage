@@ -1,6 +1,7 @@
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { toast } from "@yusufceng1z/ding-react";
 import {
   ArrowLeft,
   Check,
@@ -10,7 +11,6 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { useCallback, useState } from "react";
-import { sileo } from "sileo";
 import { CustomerPortalDialog } from "@/components/CustomerPortalDialog";
 import {
   POLAR_EMBED_CHECKOUT_URL,
@@ -66,7 +66,7 @@ export function LicenseActivation({ onBack }: { onBack?: () => void }) {
         setConflictKey(licenseKey.trim());
         setConflictDialogOpen(true);
       } else {
-        sileo.error({ title: error });
+        toast.error(error);
       }
     }
   }, [licenseKey, validateLicense]);

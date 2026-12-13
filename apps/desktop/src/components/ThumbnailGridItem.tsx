@@ -6,6 +6,7 @@
   ContextMenuTrigger,
 } from "@repo/ui/context-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { toast } from "@yusufceng1z/ding-react";
 import {
   Archive,
   CircleUser,
@@ -19,7 +20,6 @@ import {
   Wand2,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
 import { encodeGalleryDrag } from "@/components/gallery/folder-moves";
 import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
@@ -335,7 +335,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
           onClick={async () => {
             sounds.click();
             await duplicateThumbnail(thumbnail.id);
-            sileo.success({ title: "Thumbnail duplicated" });
+            toast.success("Thumbnail duplicated");
           }}
         >
           <Copy className="mr-2 size-4" />

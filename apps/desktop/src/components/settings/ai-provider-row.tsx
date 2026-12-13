@@ -1,9 +1,9 @@
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { FramePanel } from "@repo/ui/frame";
+import { toast } from "@yusufceng1z/ding-react";
 import { KeyRound, Loader2, PlugZap, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import type { ProviderDefinition } from "@/lib/ai-providers/catalog";
 import { removeProviderKey } from "@/lib/ai-providers/keys";
 import { endpointReady } from "@/lib/ai-providers/sdk";
@@ -63,13 +63,11 @@ export function ProviderRow({ provider, status, onConnect }: ProviderRowProps) {
     const result = await refreshModels(provider.id, endpoints);
     if (result.source === "live") {
       playSuccess();
-      sileo.success({
-        title: `${provider.name}: ${result.models.length} models available`,
-      });
+      toast.success(
+        `${provider.name}: ${result.models.length} models available`
+      );
     } else {
-      sileo.error({
-        title: result.error ?? `${provider.name} has no model list`,
-      });
+      toast.error(result.error ?? `${provider.name} has no model list`);
     }
   };
 
@@ -86,9 +84,9 @@ export function ProviderRow({ provider, status, onConnect }: ProviderRowProps) {
           await setBgRemovalGeminiEnabled(false);
         }
       }
-      sileo.success({ title: `${provider.name} key removed` });
+      toast.success(`${provider.name} key removed`);
     } catch {
-      sileo.error({ title: `Could not remove the ${provider.name} key` });
+      toast.error(`Could not remove the ${provider.name} key`);
     } finally {
       setRemoving(false);
     }

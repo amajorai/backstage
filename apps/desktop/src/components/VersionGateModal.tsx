@@ -7,9 +7,9 @@ import {
   DialogTitle,
 } from "@repo/ui/dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { toast } from "@yusufceng1z/ding-react";
 import { Info, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { checkVersionGate, resetUpdateSession } from "@/hooks/use-app-updater";
 import { releaseTagUrl } from "@/lib/github-releases";
 import { POLAR_CONFIG } from "@/lib/polar-config";
@@ -52,8 +52,7 @@ export function VersionGateModal() {
       // instead of clearing the gate based on stale data.
       const { usingCachedValidation } = useLicenseStore.getState();
       if (usingCachedValidation) {
-        sileo.error({
-          title: "Couldn't reach license server",
+        toast.error("Couldn't reach license server", {
           description:
             "Check your internet connection and try again. We can't verify a renewal while offline.",
         });
@@ -68,20 +67,17 @@ export function VersionGateModal() {
       await checkVersionGate();
       const stillUncovered = useVersionGateStore.getState().uncovered;
       if (stillUncovered) {
-        sileo.info({
-          title: "Still outside entitlement",
+        toast.info("Still outside entitlement", {
           description:
             "Your renewal may not have processed yet. Try again in a minute.",
         });
       } else {
-        sileo.success({
-          title: "License refreshed",
+        toast.success("License refreshed", {
           description: "Your update window has been extended.",
         });
       }
     } catch {
-      sileo.error({
-        title: "Couldn't refresh license",
+      toast.error("Couldn't refresh license", {
         description: "Check your internet connection and try again.",
       });
     } finally {

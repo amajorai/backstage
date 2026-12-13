@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/alert-dialog";
+import { toast } from "@yusufceng1z/ding-react";
 import {
   useCallback,
   useEffect,
@@ -15,7 +16,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { sileo } from "sileo";
 import { AddColorBackgroundDialog } from "@/components/editor/AddColorBackgroundDialog";
 import { ArtboardView } from "@/components/editor/ArtboardView";
 import { BgRemovalPreprocessDialog } from "@/components/editor/BgRemovalPreprocessDialog";
@@ -256,7 +256,7 @@ export function ImageEditor({
     const toastIds = activeToastIdsRef.current;
     return () => {
       for (const id of toastIds) {
-        sileo.dismiss(id);
+        toast.dismiss(id);
       }
     };
   }, []);
@@ -814,9 +814,9 @@ export function ImageEditor({
         });
       }
       if (images.length > 0) {
-        sileo.success({
-          title: `Added ${images.length} image${images.length > 1 ? "s" : ""}`,
-        });
+        toast.success(
+          `Added ${images.length} image${images.length > 1 ? "s" : ""}`
+        );
       }
     },
     [addImageLayer, addThumbnail, canvasSize, editorStore]
@@ -827,23 +827,20 @@ export function ImageEditor({
       const activeLayer = layers.find((l) => l.id === activeLayerId);
       if (!activeLayer || activeLayer.type !== "image") return;
       setIsProcessing(true);
-      const toastId = sileo.show({
-        title: `Upscaling ${scale}×… this may take a moment`,
-        type: "loading",
-        duration: null,
-      }) as string;
+      const toastId = toast.loading(
+        `Upscaling ${scale}×… this may take a moment`,
+        { duration: 0 }
+      ) as string;
       activeToastIdsRef.current.add(toastId);
       try {
         const { getUpscalerStatus, downloadUpscaler, upscaleImage } =
           await import("@/lib/upscale");
         const status = await getUpscalerStatus();
         if (!status.available) {
-          sileo.show({
-            title: "Downloading upscaler (first run only)…",
-            type: "loading",
-            duration: null,
+          toast.loading("Downloading upscaler (first run only)…", {
+            duration: 0,
             id: toastId,
-          } as any);
+          });
           await downloadUpscaler();
         }
         // x4plus models only run at 4×; handle 2× by resizing the output
@@ -878,15 +875,12 @@ export function ImageEditor({
           finalW,
           finalH
         );
-        sileo.success({
-          title: `Upscaled ${scale}×, new layer added`,
-          id: toastId,
-        } as any);
+        toast.success(`Upscaled ${scale}×, new layer added`, { id: toastId });
       } catch (error) {
-        sileo.error({
-          title: error instanceof Error ? error.message : "Upscaling failed",
-          id: toastId,
-        } as any);
+        toast.error(
+          error instanceof Error ? error.message : "Upscaling failed",
+          { id: toastId }
+        );
       } finally {
         activeToastIdsRef.current.delete(toastId);
         setIsProcessing(false);
@@ -902,10 +896,8 @@ export function ImageEditor({
       source?: ImageLayer
     ) => {
       setIsProcessing(true);
-      const toastId = sileo.show({
-        title: "Removing background...",
-        type: "loading",
-        duration: null,
+      const toastId = toast.loading("Removing background...", {
+        duration: 0,
       }) as string;
       activeToastIdsRef.current.add(toastId);
       try {
@@ -914,13 +906,7 @@ export function ImageEditor({
         );
         const result = await runBgRemovalPipeline(
           dataUrl,
-          (stage) =>
-            sileo.show({
-              title: stage,
-              type: "loading",
-              duration: null,
-              id: toastId,
-            } as any),
+          (stage) => toast.loading(stage, { duration: 0, id: toastId }),
           options
         );
         const img = new window.Image();
@@ -935,15 +921,14 @@ export function ImageEditor({
           result.kind === "gemini-only"
             ? "Background replaced with color"
             : "Background removed";
-        sileo.success({ title: message, id: toastId } as any);
+        toast.success(message, { id: toastId });
       } catch (error) {
-        sileo.error({
-          title:
-            error instanceof Error
-              ? error.message
-              : "Failed to remove background",
-          id: toastId,
-        } as any);
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to remove background",
+          { id: toastId }
+        );
       } finally {
         activeToastIdsRef.current.delete(toastId);
         setIsProcessing(false);
@@ -1029,13 +1014,13 @@ export function ImageEditor({
         }
       }
       if (maxX < 0) {
-        sileo.error({ title: "No visible pixels found" });
+        toast.error("No visible pixels found");
         return;
       }
       const cropW = maxX - minX + 1;
       const cropH = maxY - minY + 1;
       if (cropW === width && cropH === height) {
-        sileo.info({ title: "No invisible border to remove" });
+        toast.info("No invisible border to remove");
         return;
       }
       const out = document.createElement("canvas");
@@ -1068,7 +1053,7 @@ export function ImageEditor({
         width: cu1 - cu0,
         height: cv1 - cv0,
       });
-      sileo.success({ title: "Invisible borders removed" });
+      toast.success("Invisible borders removed");
     };
     img.src = (activeLayer as ImageLayer).dataUrl;
   }, [activeLayerId, layers, editorStore]);
@@ -1081,10 +1066,8 @@ export function ImageEditor({
       }
       setShowColorBgDialog(false);
       setIsProcessing(true);
-      const toastId = sileo.show({
-        title: "Adding color background...",
-        type: "loading",
-        duration: null,
+      const toastId = toast.loading("Adding color background...", {
+        duration: 0,
       }) as string;
       activeToastIdsRef.current.add(toastId);
       try {
@@ -1105,13 +1088,12 @@ export function ImageEditor({
           );
         };
         img.src = resultDataUrl;
-        sileo.success({ title: "Color background added", id: toastId } as any);
+        toast.success("Color background added", { id: toastId });
       } catch (error) {
-        sileo.error({
-          title:
-            error instanceof Error ? error.message : "Failed to add background",
-          id: toastId,
-        } as any);
+        toast.error(
+          error instanceof Error ? error.message : "Failed to add background",
+          { id: toastId }
+        );
       } finally {
         activeToastIdsRef.current.delete(toastId);
         setIsProcessing(false);
@@ -1128,10 +1110,8 @@ export function ImageEditor({
       }
       setShowQuickAiEditDialog(false);
       setIsProcessing(true);
-      const toastId = sileo.show({
-        title: "Applying AI edit...",
-        type: "loading",
-        duration: null,
+      const toastId = toast.loading("Applying AI edit...", {
+        duration: 0,
       }) as string;
       activeToastIdsRef.current.add(toastId);
       try {
@@ -1150,16 +1130,12 @@ export function ImageEditor({
           );
         };
         img.src = resultDataUrl;
-        sileo.success({
-          title: "AI edit applied as new layer",
-          id: toastId,
-        } as any);
+        toast.success("AI edit applied as new layer", { id: toastId });
       } catch (error) {
-        sileo.error({
-          title:
-            error instanceof Error ? error.message : "Failed to apply AI edit",
-          id: toastId,
-        } as any);
+        toast.error(
+          error instanceof Error ? error.message : "Failed to apply AI edit",
+          { id: toastId }
+        );
       } finally {
         activeToastIdsRef.current.delete(toastId);
         setIsProcessing(false);
@@ -1188,7 +1164,7 @@ export function ImageEditor({
           canvasSize.height,
           { pages }
         );
-        sileo.success({ title: "Project saved" });
+        toast.success("Project saved");
         const newHistoryIndex = editorStore.getState().historyIndex;
         setSavedHistoryIndex(newHistoryIndex);
         useTabsStore.getState().markTabSaved(tabId, newHistoryIndex);
@@ -1198,7 +1174,7 @@ export function ImageEditor({
       } catch (error) {
         console.error("Save failed:", error);
         if (notifyFailure) {
-          sileo.error({ title: "Failed to save" });
+          toast.error("Failed to save");
         }
         return false;
       } finally {
@@ -1241,7 +1217,7 @@ export function ImageEditor({
     );
     setProjectId(newId);
     setProjectName(`${projectName} (Copy)`);
-    sileo.success({ title: "Saved as new project" });
+    toast.success("Saved as new project");
   }, [saveProject, projectName, layers, canvasSize, editorStore]);
 
   // Keyboard shortcuts
@@ -1275,7 +1251,7 @@ export function ImageEditor({
           if (al?.type === "image") {
             const imgLayer = al as ImageLayer;
             addThumbnail(imgLayer.dataUrl, `${imgLayer.name} (Saved)`);
-            sileo.success({ title: "Layer saved as new thumbnail" });
+            toast.success("Layer saved as new thumbnail");
           }
         } else if (e.key === "s") {
           e.preventDefault();
@@ -1324,7 +1300,7 @@ export function ImageEditor({
         if (e.key.toLowerCase() === "v") {
           e.preventDefault();
           store.setActiveTool("select");
-          sileo.info({ title: "Select Tool (V)" });
+          toast.info("Select Tool (V)");
         } else if (e.key.toLowerCase() === "t") {
           e.preventDefault();
           store.addTextLayer("Your Text");
@@ -1337,7 +1313,7 @@ export function ImageEditor({
             });
           }
           store.setActiveTool("select");
-          sileo.info({ title: "Added Text (T)" });
+          toast.info("Added Text (T)");
         } else if (e.key.toLowerCase() === "r") {
           e.preventDefault();
           store.addShapeLayer("rect");
@@ -1350,7 +1326,7 @@ export function ImageEditor({
             });
           }
           store.setActiveTool("select");
-          sileo.info({ title: "Added Rectangle (R)" });
+          toast.info("Added Rectangle (R)");
         } else if (e.key.toLowerCase() === "o") {
           e.preventDefault();
           store.addShapeLayer("ellipse");
@@ -1363,24 +1339,24 @@ export function ImageEditor({
             });
           }
           store.setActiveTool("select");
-          sileo.info({ title: "Added Ellipse (O)" });
+          toast.info("Added Ellipse (O)");
         } else if (e.key.toLowerCase() === "b") {
           e.preventDefault();
           store.setActiveTool("brush");
-          sileo.info({ title: "Brush Tool (B)" });
+          toast.info("Brush Tool (B)");
         } else if (e.key.toLowerCase() === "e") {
           e.preventDefault();
           store.setActiveTool("eraser");
-          sileo.info({ title: "Eraser Tool (E)" });
+          toast.info("Eraser Tool (E)");
         } else if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
           const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") {
             store.setActiveTool("crop");
-            sileo.info({ title: "Crop Tool (C)" });
+            toast.info("Crop Tool (C)");
           } else {
-            sileo.info({ title: "Select an image layer first" });
+            toast.info("Select an image layer first");
           }
         } else if (e.key.toLowerCase() === "w") {
           e.preventDefault();
@@ -1388,40 +1364,40 @@ export function ImageEditor({
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") {
             store.setActiveTool("magic-select");
-            sileo.info({ title: "Magic Select (W)" });
+            toast.info("Magic Select (W)");
           } else {
-            sileo.info({ title: "Select an image layer first" });
+            toast.info("Select an image layer first");
           }
         } else if (e.key.toLowerCase() === "i") {
           e.preventDefault();
           store.setActiveTool("eyedropper");
-          sileo.info({ title: "Eyedropper (I)" });
+          toast.info("Eyedropper (I)");
         } else if (e.key.toLowerCase() === "k") {
           e.preventDefault();
           setShowIconPicker(true);
-          sileo.info({ title: "Icon Picker (K)" });
+          toast.info("Icon Picker (K)");
         } else if (e.key.toLowerCase() === "l") {
           e.preventDefault();
           setShowLogoPicker(true);
-          sileo.info({ title: "Logo Picker (L)" });
+          toast.info("Logo Picker (L)");
         } else if (e.key.toLowerCase() === "g") {
           if (RELEASE_FEATURES.carouselGenerator) {
             e.preventDefault();
             setShowCarouselGenerator(true);
-            sileo.info({ title: "Generate Carousel (G)" });
+            toast.info("Generate Carousel (G)");
           }
         } else if (e.key.toLowerCase() === "x") {
           e.preventDefault();
           const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") handleRemoveBackground();
-          else sileo.info({ title: "Select an image layer first" });
+          else toast.info("Select an image layer first");
         } else if (e.key.toLowerCase() === "q") {
           e.preventDefault();
           const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") handleSmartCrop();
-          else sileo.info({ title: "Select an image layer first" });
+          else toast.info("Select an image layer first");
         } else if (e.key.toLowerCase() === "a") {
           e.preventDefault();
           onAiGenerate();
@@ -1430,13 +1406,13 @@ export function ImageEditor({
           const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") setShowColorBgDialog(true);
-          else sileo.info({ title: "Select an image layer first" });
+          else toast.info("Select an image layer first");
         } else if (e.key.toLowerCase() === "z" && !e.metaKey && !e.ctrlKey) {
           e.preventDefault();
           const { activeLayerIds: ids, layers: ls } = editorStore.getState();
           const al = ls.find((l) => l.id === ids[0]);
           if (al?.type === "image") setShowQuickAiEditDialog(true);
-          else sileo.info({ title: "Select an image layer first" });
+          else toast.info("Select an image layer first");
         }
       }
     };
@@ -1578,16 +1554,14 @@ export function ImageEditor({
     async (config: CarouselGeneratorConfig) => {
       const notReady = await textNotReadyReason();
       if (notReady) {
-        sileo.error({ title: notReady });
+        toast.error(notReady);
         return;
       }
 
       setIsProcessing(true);
       setShowCarouselGenerator(false);
-      const toastId = sileo.show({
-        title: "Generating carousel with AI...",
-        type: "loading",
-        duration: null,
+      const toastId = toast.loading("Generating carousel with AI...", {
+        duration: 0,
       }) as string;
       activeToastIdsRef.current.add(toastId);
 
@@ -1666,16 +1640,12 @@ export function ImageEditor({
         // Go back to first page
         editorStore.getState().setActivePage(0);
 
-        sileo.success({
-          title: `Generated ${slides.length} slides!`,
-          id: toastId,
-        } as any);
+        toast.success(`Generated ${slides.length} slides!`, { id: toastId });
       } catch (error) {
         console.error("Carousel generation failed:", error);
-        sileo.error({
-          title: "Failed to generate carousel. Check console for details.",
+        toast.error("Failed to generate carousel. Check console for details.", {
           id: toastId,
-        } as any);
+        });
       } finally {
         activeToastIdsRef.current.delete(toastId);
         setIsProcessing(false);
@@ -1757,7 +1727,7 @@ export function ImageEditor({
             if (activeLayer?.type === "image") {
               const imgLayer = activeLayer as ImageLayer;
               addThumbnail(imgLayer.dataUrl, `${imgLayer.name} (Saved)`);
-              sileo.success({ title: "Layer saved as new thumbnail" });
+              toast.success("Layer saved as new thumbnail");
             }
           }}
           onShowIconPickerChange={setShowIconPicker}

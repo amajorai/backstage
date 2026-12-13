@@ -12,8 +12,8 @@ import {
 import { Slider } from "@repo/ui/slider";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
+import { toast } from "@yusufceng1z/ding-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { sileo } from "sileo";
 import { ExportChoiceButton } from "@/components/export-choice-button";
 import { ExportDialogFrame } from "@/components/export-dialog-frame";
 import { ExportLayerScopeOptions } from "@/components/export-layer-scope-options";
@@ -302,7 +302,7 @@ export function ExportDialog({
       selectedIndices
     );
     if (indicesToExport.length === 0) {
-      sileo.error({ title: "No pages selected" });
+      toast.error("No pages selected");
       return;
     }
     // A PDF holds every chosen page in one file
@@ -354,11 +354,9 @@ export function ExportDialog({
       }
 
       const toastId = isSingleFile
-        ? sileo.show({ title: "Exporting...", type: "loading", duration: null })
-        : sileo.show({
-            title: `Exporting ${indicesToExport.length} pages...`,
-            type: "loading",
-            duration: null,
+        ? toast.loading("Exporting...", { duration: 0 })
+        : toast.loading(`Exporting ${indicesToExport.length} pages...`, {
+            duration: 0,
           });
       exportToastId = toastId;
 
@@ -378,7 +376,7 @@ export function ExportDialog({
           watermark,
         });
         await writeFile(exportPath, pdf);
-        sileo.success({ title: "PDF exported" });
+        toast.success("PDF exported");
         onClose();
         return;
       }
@@ -386,12 +384,10 @@ export function ExportDialog({
       for (let i = 0; i < indicesToExport.length; i++) {
         const pageIndex = indicesToExport[i];
         if (!isSingleFile) {
-          sileo.show({
-            title: `Exporting slide ${pageIndex + 1}...`,
-            type: "loading",
-            duration: null,
+          toast.loading(`Exporting slide ${pageIndex + 1}...`, {
+            duration: 0,
             id: toastId,
-          } as any);
+          });
         }
 
         const renderPage = (withWatermark: boolean) =>
@@ -417,22 +413,18 @@ export function ExportDialog({
         } else if (upscaleEnabled && isImageFormat(format)) {
           // The badge goes on the upscaled file, at its final size
           const canvas = await renderPage(false);
-          sileo.show({
-            title: `Upscaling ${upscaleScale}×…`,
-            type: "loading",
-            duration: null,
+          toast.loading(`Upscaling ${upscaleScale}×…`, {
+            duration: 0,
             id: toastId,
-          } as any);
+          });
           const { getUpscalerStatus, downloadUpscaler, upscaleImage } =
             await import("@/lib/upscale");
           const status = await getUpscalerStatus();
           if (!status.available) {
-            sileo.show({
-              title: "Downloading upscaler (first run only)…",
-              type: "loading",
-              duration: null,
+            toast.loading("Downloading upscaler (first run only)…", {
+              duration: 0,
               id: toastId,
-            } as any);
+            });
             await downloadUpscaler();
           }
           const dataUrl = canvas.toDataURL("image/png");
@@ -487,19 +479,16 @@ export function ExportDialog({
         await writeFile(filePath, exportBytes);
       }
 
-      sileo.success({
-        title: isSingleFile
+      toast.success(
+        isSingleFile
           ? "Export successful"
           : `Successfully exported ${indicesToExport.length} pages`,
-        id: toastId,
-      } as any);
+        { id: toastId }
+      );
       onClose();
     } catch (error) {
       console.error("Export failed:", error);
-      sileo.error({
-        title: "Export failed. Check console.",
-        id: exportToastId,
-      } as any);
+      toast.error("Export failed. Check console.", { id: exportToastId });
     } finally {
       setIsExporting(false);
     }
@@ -537,7 +526,7 @@ export function ExportDialog({
     );
 
     if (indicesToExport.length === 0) {
-      sileo.error({ title: "No pages selected" });
+      toast.error("No pages selected");
       return;
     }
 
@@ -556,11 +545,10 @@ export function ExportDialog({
     const isSingleFile = indicesToExport.length === 1;
 
     setIsExporting(true);
-    const toastId = sileo.show({
-      title: `Preparing ${extension.toUpperCase()} export...`,
-      type: "loading",
-      duration: null,
-    });
+    const toastId = toast.loading(
+      `Preparing ${extension.toUpperCase()} export...`,
+      { duration: 0 }
+    );
 
     try {
       let dirPath = "";
@@ -573,7 +561,7 @@ export function ExportDialog({
         });
         if (!saveResult) {
           setIsExporting(false);
-          sileo.dismiss(toastId);
+          toast.dismiss(toastId);
           return;
         }
         singleFilePath = saveResult;
@@ -583,7 +571,7 @@ export function ExportDialog({
         });
         if (!dirResult || typeof dirResult !== "string") {
           setIsExporting(false);
-          sileo.dismiss(toastId);
+          toast.dismiss(toastId);
           return;
         }
         dirPath = dirResult;
@@ -615,12 +603,10 @@ export function ExportDialog({
 
         for (let time = 0; time < durationMs; time += frameInterval) {
           // Update progress
-          sileo.show({
-            title: `Capturing frames... ${Math.round((time / durationMs) * 100)}%`,
-            type: "loading",
-            duration: null,
-            id: toastId,
-          } as any);
+          toast.loading(
+            `Capturing frames... ${Math.round((time / durationMs) * 100)}%`,
+            { duration: 0, id: toastId }
+          );
 
           const elapsedTime = time;
 
@@ -696,12 +682,10 @@ export function ExportDialog({
             capturedFrames,
             { width: dims.width, height: dims.height, fps },
             (p) =>
-              sileo.show({
-                title: `Encoding MP4... ${Math.round(p * 100)}%`,
-                type: "loading",
-                duration: null,
+              toast.loading(`Encoding MP4... ${Math.round(p * 100)}%`, {
+                duration: 0,
                 id: toastId,
-              } as any)
+              })
           );
         }
 
@@ -713,19 +697,18 @@ export function ExportDialog({
         await writeFile(filePath, new Uint8Array(arrayBuffer));
       }
 
-      sileo.success({
-        title: isSingleFile
+      toast.success(
+        isSingleFile
           ? `${extension.toUpperCase()} export successful`
           : `Successfully exported ${indicesToExport.length} ${extension.toUpperCase()} files`,
-        id: toastId,
-      } as any);
+        { id: toastId }
+      );
       onClose();
     } catch (error) {
       console.error("Animated export failed:", error);
-      sileo.error({
-        title: `${extension.toUpperCase()} export failed. Check console.`,
+      toast.error(`${extension.toUpperCase()} export failed. Check console.`, {
         id: toastId,
-      } as any);
+      });
     } finally {
       setIsExporting(false);
     }
@@ -752,22 +735,19 @@ export function ExportDialog({
     if (!dirResult || typeof dirResult !== "string") return;
 
     setIsExporting(true);
-    const toastId = sileo.show({
-      title: `Exporting ${thumbnails.length} thumbnails...`,
-      type: "loading",
-      duration: null,
-    });
+    const toastId = toast.loading(
+      `Exporting ${thumbnails.length} thumbnails...`,
+      { duration: 0 }
+    );
     const formatInfo = IMAGE_FORMATS.find((f) => f.value === format)!;
 
     try {
       for (let i = 0; i < thumbnails.length; i++) {
         const thumb = thumbnails[i];
-        sileo.show({
-          title: `Exporting ${i + 1}/${thumbnails.length}: ${thumb.name}...`,
-          type: "loading",
-          duration: null,
-          id: toastId,
-        } as any);
+        toast.loading(
+          `Exporting ${i + 1}/${thumbnails.length}: ${thumb.name}...`,
+          { duration: 0, id: toastId }
+        );
 
         const srcW = thumb.canvasWidth || originalDimensions.width;
         const srcH = thumb.canvasHeight || originalDimensions.height;
@@ -816,17 +796,13 @@ export function ExportDialog({
         );
       }
 
-      sileo.success({
-        title: `Exported ${thumbnails.length} thumbnails`,
+      toast.success(`Exported ${thumbnails.length} thumbnails`, {
         id: toastId,
-      } as any);
+      });
       onClose();
     } catch (err) {
       console.error("Batch export failed:", err);
-      sileo.error({
-        title: "Export failed. Check console.",
-        id: toastId,
-      } as any);
+      toast.error("Export failed. Check console.", { id: toastId });
     } finally {
       setIsExporting(false);
     }

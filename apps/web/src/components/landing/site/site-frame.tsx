@@ -1,10 +1,11 @@
 "use client";
 
+import { Toaster } from "@yusufceng1z/ding-react";
 import type { ReactNode } from "react";
-import { Toaster } from "sileo";
 import "./tokens.css";
 import "./base.css";
 import "./motion.css";
+import "./toaster.css";
 import { stageFonts } from "../fonts";
 import { Footer, Nav, type NavCta } from "./chrome";
 import { useGitHubStars } from "./use-github-stars";
@@ -40,7 +41,6 @@ export function SiteFrame({
       <main id="main">{children}</main>
       <Footer lights={lights} />
       <Toaster
-        offset={24}
         position="bottom-center"
         theme={lights.lightsUp ? "light" : "dark"}
       />

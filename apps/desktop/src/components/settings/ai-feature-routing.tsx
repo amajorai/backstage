@@ -6,8 +6,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/select";
+import { toast } from "@yusufceng1z/ding-react";
 import { useCallback } from "react";
-import { sileo } from "sileo";
 import { ModelSelect } from "@/components/settings/ai-model-select";
 import {
   getProvider,
@@ -164,16 +164,14 @@ export function FeatureRouting({
     await clearEmbeddingsOtherModel(await getActiveEmbeddingModelVersion());
     const notReady = await searchNotReadyReason();
     if (notReady) {
-      sileo.warning({
-        title: "Search cannot index your projects yet",
+      toast.warning("Search cannot index your projects yet", {
         description: notReady,
       });
       return;
     }
-    sileo.info({ title: "Indexing your projects with the new model" });
+    toast.info("Indexing your projects with the new model");
     indexMissingProjects().catch((error) => {
-      sileo.error({
-        title: "Could not index your projects",
+      toast.error("Could not index your projects", {
         description: messageOf(error),
       });
     });
@@ -181,8 +179,7 @@ export function FeatureRouting({
 
   const afterSearchRouteChange = () =>
     purgeOtherVectors().catch((error) => {
-      sileo.error({
-        title: "Could not update the search index",
+      toast.error("Could not update the search index", {
         description: messageOf(error),
       });
     });

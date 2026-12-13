@@ -7,9 +7,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/dialog";
+import { toast } from "@yusufceng1z/ding-react";
 import { ImageOff, Info, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
 import { YoutubeProblemNotice } from "@/components/explore/youtube-problem-notice";
 import { Skeleton, SkeletonBox } from "@/components/shared/loading-skeleton";
 import { logger } from "@/lib/logger";
@@ -159,8 +159,7 @@ export function ThumbnailUploadModal({
         logger.warn("[YtUpload] The upload history could not be saved");
       }
       success();
-      sileo.success({
-        title: "Thumbnail updated",
+      toast.success("Thumbnail updated", {
         description: "YouTube can take a few minutes to show it everywhere.",
       });
       onClose();

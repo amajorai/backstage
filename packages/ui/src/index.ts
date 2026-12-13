@@ -48,7 +48,6 @@ export * from "./components/ui/sidebar/layout";
 export * from "./components/ui/sidebar/menu";
 export * from "./components/ui/skeleton";
 export * from "./components/ui/slider";
-export * from "./components/ui/sonner";
 export * from "./components/ui/spinner";
 export * from "./components/ui/switch";
 export * from "./components/ui/table";

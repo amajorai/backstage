@@ -8,9 +8,9 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Switch } from "@repo/ui/switch";
+import { toast } from "@yusufceng1z/ding-react";
 import { Check, Copy, Eye, EyeOff, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { sileo } from "sileo";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   type BridgeStatus,
@@ -166,9 +166,9 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
   const handleApplyPort = useCallback(async () => {
     const port = Number.parseInt(portDraft, 10);
     if (!isValidBridgePort(port)) {
-      sileo.error({
-        title: `Port must be between ${MIN_BRIDGE_PORT} and ${MAX_BRIDGE_PORT}`,
-      });
+      toast.error(
+        `Port must be between ${MIN_BRIDGE_PORT} and ${MAX_BRIDGE_PORT}`
+      );
       return;
     }
     try {
@@ -179,8 +179,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
         setStatus(await setBridgeEnabled(true));
       }
     } catch (error) {
-      sileo.error({
-        title: "Could not restart the bridge",
+      toast.error("Could not restart the bridge", {
         description: String(error),
       });
     }
@@ -192,20 +191,17 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
       await setMcpBridgeEnabled(on);
       // The store keeps the old value when the switch could not be saved.
       if (useAppSettingsStore.getState().mcpBridgeEnabled !== on) {
-        sileo.error({
-          title: on
-            ? "Could not turn the bridge on"
-            : "Could not turn the bridge off",
-          description: "The setting could not be saved. Try again.",
-        });
+        toast.error(
+          on ? "Could not turn the bridge on" : "Could not turn the bridge off",
+          { description: "The setting could not be saved. Try again." }
+        );
       }
       try {
         const next = await getBridgeStatus();
         setStatus(next);
         setStatusUnreadable(false);
         if (!on && next.state !== "stopped") {
-          sileo.error({
-            title: "The bridge is still running",
+          toast.error("The bridge is still running", {
             description:
               "It stays off after Backstage restarts. Restart Backstage to close the port now.",
           });
@@ -226,10 +222,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
     try {
       setRevealedToken(await revealBridgeToken());
     } catch (error) {
-      sileo.error({
-        title: "Could not read the token",
-        description: String(error),
-      });
+      toast.error("Could not read the token", { description: String(error) });
     }
   }, [revealedToken]);
 
@@ -238,10 +231,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
       await navigator.clipboard.writeText(await revealBridgeToken());
       flashCopied("token");
     } catch (error) {
-      sileo.error({
-        title: "Could not copy the token",
-        description: String(error),
-      });
+      toast.error("Could not copy the token", { description: String(error) });
     }
   }, [flashCopied]);
 
@@ -251,13 +241,11 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
       const fresh = await rotateBridgeToken();
       setRevealedToken((current) => (current ? fresh : null));
       setRotateOpen(false);
-      sileo.success({
-        title: "Token replaced",
+      toast.success("Token replaced", {
         description: "Give the new token to every agent that used the old one.",
       });
     } catch (error) {
-      sileo.error({
-        title: "Could not replace the token",
+      toast.error("Could not replace the token", {
         description: String(error),
       });
     } finally {
@@ -281,7 +269,7 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
         await navigator.clipboard.writeText(snippet.code);
         flashCopied(`${snippetId}:${withToken ? "token" : "plain"}`);
       } catch (error) {
-        sileo.error({ title: "Could not copy", description: String(error) });
+        toast.error("Could not copy", { description: String(error) });
       }
     },
     [activePort, exePath, flashCopied]

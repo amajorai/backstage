@@ -1,7 +1,7 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { Command } from "cmdk";
 import { SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import { filterCommand } from "@/components/command-palette/command-filter";
 import {
   actionCommands,
@@ -89,7 +89,7 @@ function PaletteDialog({
 
   const switchTheme = async (theme: AppTheme) => {
     await setTheme(theme);
-    sileo.success({ title: `Theme: ${theme}` });
+    toast.success(`Theme: ${theme}`);
     onClose();
   };
 

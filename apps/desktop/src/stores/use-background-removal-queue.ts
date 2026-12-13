@@ -1,4 +1,4 @@
-import { sileo } from "sileo";
+import { toast } from "@yusufceng1z/ding-react";
 import { create } from "zustand";
 import { generateColorBackground } from "@/lib/color-background";
 import {
@@ -54,12 +54,9 @@ export const useBackgroundRemovalQueue = create<BackgroundRemovalQueueState>()(
     const { slice, enqueue } = createJobQueue<QueueItem>(set, get, {
       run: runBackgroundJob,
       onError: (error) =>
-        sileo.error({
-          title:
-            error instanceof Error
-              ? error.message
-              : "Background removal failed",
-        }),
+        toast.error(
+          error instanceof Error ? error.message : "Background removal failed"
+        ),
     });
     return {
       ...slice,

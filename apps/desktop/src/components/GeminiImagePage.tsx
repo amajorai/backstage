@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@repo/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { toast } from "@yusufceng1z/ding-react";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -30,7 +31,6 @@ import {
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { sileo } from "sileo";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { CharacterSetList } from "@/components/gemini/character-set-list";
 import { GeminiPromptPanel } from "@/components/gemini/GeminiPromptPanel";
@@ -242,8 +242,7 @@ export function GeminiImagePage({
         }
       })
       .catch(() => {
-        if (!cancelled)
-          sileo.error({ title: "Failed to load remix thumbnail" });
+        if (!cancelled) toast.error("Failed to load remix thumbnail");
       })
       .finally(() => {
         if (!cancelled) setIsLoadingRemix(false);
@@ -465,9 +464,9 @@ export function GeminiImagePage({
     setUseSelectedAsInput(false);
 
     if (results.length > 0) {
-      sileo.success({
-        title: `Generated ${results.length} image${results.length > 1 ? "s" : ""}`,
-      });
+      toast.success(
+        `Generated ${results.length} image${results.length > 1 ? "s" : ""}`
+      );
       onGenerationComplete?.({
         images: results.sort((a, b) => a.index - b.index).map((r) => r.url),
         prompt,
@@ -476,9 +475,9 @@ export function GeminiImagePage({
       });
     }
     if (errorCount > 0) {
-      sileo.error({
-        title: `${errorCount} generation${errorCount > 1 ? "s" : ""} failed`,
-      });
+      toast.error(
+        `${errorCount} generation${errorCount > 1 ? "s" : ""} failed`
+      );
     }
     if (results.length === 0) {
       setError("All generations failed. Please try again.");
@@ -537,9 +536,9 @@ export function GeminiImagePage({
       selectedIndices.has(idx)
     );
     for (const img of selected) onSaveAsLayer(img.url);
-    sileo.success({
-      title: `Saved ${selected.length} image${selected.length > 1 ? "s" : ""} as layers`,
-    });
+    toast.success(
+      `Saved ${selected.length} image${selected.length > 1 ? "s" : ""} as layers`
+    );
     onClose();
   }, [generatedImages, selectedIndices, onSaveAsLayer, onClose]);
 
@@ -549,35 +548,31 @@ export function GeminiImagePage({
     );
     try {
       await Promise.all(selected.map((img) => onSaveAsImage(img.url)));
-      sileo.success({
-        title: `Saved ${selected.length} image${selected.length > 1 ? "s" : ""} to gallery`,
-      });
+      toast.success(
+        `Saved ${selected.length} image${selected.length > 1 ? "s" : ""} to gallery`
+      );
       onClose();
     } catch (err) {
       console.error("Failed to save images to gallery:", err);
-      sileo.error({ title: "Failed to save images to gallery" });
+      toast.error("Failed to save images to gallery");
     }
   }, [generatedImages, selectedIndices, onSaveAsImage, onClose]);
 
   const handleSaveAllAsLayers = useCallback(() => {
     if (!onSaveAsLayer) return;
     for (const img of generatedImages) onSaveAsLayer(img.url);
-    sileo.success({
-      title: `Saved ${generatedImages.length} images as layers`,
-    });
+    toast.success(`Saved ${generatedImages.length} images as layers`);
     onClose();
   }, [generatedImages, onSaveAsLayer, onClose]);
 
   const handleSaveAllAsImages = useCallback(async () => {
     try {
       await Promise.all(generatedImages.map((img) => onSaveAsImage(img.url)));
-      sileo.success({
-        title: `Saved ${generatedImages.length} images to gallery`,
-      });
+      toast.success(`Saved ${generatedImages.length} images to gallery`);
       onClose();
     } catch (err) {
       console.error("Failed to save images to gallery:", err);
-      sileo.error({ title: "Failed to save images to gallery" });
+      toast.error("Failed to save images to gallery");
     }
   }, [generatedImages, onSaveAsImage, onClose]);
 

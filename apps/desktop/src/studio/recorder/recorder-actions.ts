@@ -1,7 +1,7 @@
 // The recorder actions with their user feedback (sounds and toasts). Shared by
 // the recording bar buttons and the recorder hotkeys, so both say the same.
 
-import { sileo } from "sileo";
+import { toast } from "@yusufceng1z/ding-react";
 import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
 import { recorderStore } from "@/studio/stores/recorder-store";
@@ -13,12 +13,9 @@ export const stopRecordingWithFeedback = async (): Promise<void> => {
     return;
   }
   sounds.success();
-  sileo.success({ title: "Recording saved", description: output.project.name });
+  toast.success("Recording saved", { description: output.project.name });
   for (const warning of output.warnings) {
-    sileo.warning({
-      title: "Part of the recording is missing",
-      description: warning,
-    });
+    toast.warning("Part of the recording is missing", { description: warning });
   }
 };
 
@@ -26,12 +23,9 @@ export const discardRecordingWithFeedback = async (): Promise<void> => {
   await recorderStore.getState().discard();
   const { error, phase } = recorderStore.getState();
   if (phase === "error" && error) {
-    sileo.error({
-      title: "Recording discarded with a problem",
-      description: error,
-    });
+    toast.error("Recording discarded with a problem", { description: error });
   } else {
-    sileo.info({ title: "Recording discarded" });
+    toast.info("Recording discarded");
   }
 };
 
@@ -39,10 +33,7 @@ export const restartRecordingWithFeedback = async (): Promise<void> => {
   await recorderStore.getState().restart();
   const { error, phase } = recorderStore.getState();
   if (phase === "error" && error) {
-    sileo.error({
-      title: "The recording could not restart",
-      description: error,
-    });
+    toast.error("The recording could not restart", { description: error });
   }
 };
 

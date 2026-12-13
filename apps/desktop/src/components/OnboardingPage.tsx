@@ -1,4 +1,4 @@
-﻿import { Button } from "@repo/ui/button";
+import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import {
   Select,
@@ -7,7 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/select";
-import { Toaster } from "@repo/ui/sonner";
 import { Switch } from "@repo/ui/switch";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -34,6 +33,7 @@ import { ExploreMockup } from "@/components/onboarding/ExploreMockup";
 import { GalleryMockup } from "@/components/onboarding/GalleryMockup";
 import { UpdateStep } from "@/components/onboarding/update-step";
 import { Skeleton, SkeletonBox } from "@/components/shared/loading-skeleton";
+import { Toaster } from "@/components/ui/toaster";
 import { useBriaModels } from "@/hooks/use-bria-models";
 import {
   PROVIDERS as AI_PROVIDERS,

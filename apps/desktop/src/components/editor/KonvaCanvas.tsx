@@ -1,3 +1,4 @@
+import { toast } from "@yusufceng1z/ding-react";
 import Konva from "konva";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -10,7 +11,6 @@ import {
   Stage,
   Transformer,
 } from "react-konva";
-import { sileo } from "sileo";
 import { ARRANGE_MENU_ACTIONS } from "@/components/editor/layer-menu-actions";
 import {
   renderAnimatedImageLayer,
@@ -423,7 +423,7 @@ export function KonvaCanvas({
       return;
     }
     if (layer.rotation !== 0) {
-      sileo.error({ title: "Reset image rotation before cropping" });
+      toast.error("Reset image rotation before cropping");
       setActiveTool("select");
       setCropRect(null);
       return;
@@ -592,10 +592,8 @@ export function KonvaCanvas({
     async (layerId: string) => {
       const layer = layers.find((l) => l.id === layerId);
       if (!layer || layer.type !== "image") return;
-      const toastId = sileo.show({
-        title: "Removing background…",
-        type: "loading",
-        duration: null,
+      const toastId = toast.loading("Removing background…", {
+        duration: 0,
       }) as string;
       try {
         const { runBgRemovalPipeline } = await import(
@@ -603,13 +601,7 @@ export function KonvaCanvas({
         );
         const result = await runBgRemovalPipeline(
           (layer as import("@/stores/use-editor-store").ImageLayer).dataUrl,
-          (stage) =>
-            sileo.show({
-              title: stage,
-              type: "loading",
-              duration: null,
-              id: toastId,
-            } as any)
+          (stage) => toast.loading(stage, { duration: 0, id: toastId })
         );
         const img = new window.Image();
         img.onload = () => {
@@ -635,17 +627,16 @@ export function KonvaCanvas({
             result.kind === "gemini-only"
               ? "Background replaced with color"
               : "Background removed";
-          sileo.success({ title: message, id: toastId } as any);
+          toast.success(message, { id: toastId });
         };
         img.src = result.dataUrl;
       } catch (error) {
-        sileo.error({
-          title:
-            error instanceof Error
-              ? error.message
-              : "Failed to remove background",
-          id: toastId,
-        } as any);
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to remove background",
+          { id: toastId }
+        );
       }
     },
     [layers, addImageLayer, updateLayer, editorStore]
@@ -811,20 +802,18 @@ export function KonvaCanvas({
         e.preventDefault();
         const next = Math.max(1, brushSize - 5);
         setBrushSize(next);
-        sileo.show({
-          title: `Brush size: ${next}px`,
+        toast.info(`Brush size: ${next}px`, {
           duration: 1000,
           id: "brush-size",
-        } as any);
+        });
       } else if (e.key === "]" && !e.shiftKey) {
         e.preventDefault();
         const next = Math.min(200, brushSize + 5);
         setBrushSize(next);
-        sileo.show({
-          title: `Brush size: ${next}px`,
+        toast.info(`Brush size: ${next}px`, {
           duration: 1000,
           id: "brush-size",
-        } as any);
+        });
       } else if (e.key === "{") {
         e.preventDefault();
         const next = Math.max(
@@ -832,20 +821,18 @@ export function KonvaCanvas({
           Math.round((brushOpacity - 0.1) * 100) / 100
         );
         setBrushOpacity(next);
-        sileo.show({
-          title: `Opacity: ${Math.round(next * 100)}%`,
+        toast.info(`Opacity: ${Math.round(next * 100)}%`, {
           duration: 1000,
           id: "brush-opacity",
-        } as any);
+        });
       } else if (e.key === "}") {
         e.preventDefault();
         const next = Math.min(1, Math.round((brushOpacity + 0.1) * 100) / 100);
         setBrushOpacity(next);
-        sileo.show({
-          title: `Opacity: ${Math.round(next * 100)}%`,
+        toast.info(`Opacity: ${Math.round(next * 100)}%`, {
           duration: 1000,
           id: "brush-opacity",
-        } as any);
+        });
       }
     };
     window.addEventListener("keydown", handleBrushShortcuts);
@@ -1785,7 +1772,7 @@ export function KonvaCanvas({
         if (!sourceImg) {
           // Not decoded yet: skip the stroke instead of replacing the
           // picture with an empty canvas.
-          sileo.info({ title: "Image is still loading, try again" });
+          toast.info("Image is still loading, try again");
           return;
         }
       }
@@ -2275,7 +2262,7 @@ export function KonvaCanvas({
             ul(activeLayer.id, { fill: hex });
           }
           sat("select");
-          sileo.success({ title: `Sampled: ${hex}`, duration: 2000 });
+          toast.success(`Sampled: ${hex}`, { duration: 2000 });
         };
         img.src = dataUrl;
         return;

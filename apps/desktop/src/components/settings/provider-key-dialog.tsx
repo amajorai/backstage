@@ -8,9 +8,9 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { toast } from "@yusufceng1z/ding-react";
 import { Check, ExternalLink, Loader2, PlugZap } from "lucide-react";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import type { ProviderDefinition } from "@/lib/ai-providers/catalog";
 import { allowCustomEndpoint } from "@/lib/ai-providers/custom-endpoint";
 import {
@@ -134,7 +134,7 @@ export function ProviderKeyDialog({
     }
     const verdict = await allowCustomEndpoint(baseUrl);
     if (!verdict.ok) {
-      sileo.error({ title: verdict.reason });
+      toast.error(verdict.reason);
       return false;
     }
     return true;
@@ -180,10 +180,10 @@ export function ProviderKeyDialog({
       setApiKey("");
       await keyAdded(provider.id);
       playSuccess();
-      sileo.success({ title: `${provider.name} connected` });
+      toast.success(`${provider.name} connected`);
       onOpenChange(false);
     } catch {
-      sileo.error({ title: `Could not save the ${provider.name} key` });
+      toast.error(`Could not save the ${provider.name} key`);
     } finally {
       setSaving(false);
     }

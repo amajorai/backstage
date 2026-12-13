@@ -1,5 +1,5 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { FolderColorPicker } from "@/components/FolderColorPicker";
 import { NameInputDialog } from "@/components/shared/NameInputDialog";
 
@@ -35,7 +35,7 @@ export function NewFolderDialog({
       onOpenChange={setOpen}
       onSubmit={async (folderName) => {
         await onCreate(folderName, color);
-        sileo.success({ title: `Folder "${folderName}" created` });
+        toast.success(`Folder "${folderName}" created`);
         setOpen(false);
       }}
       onValueChange={setName}

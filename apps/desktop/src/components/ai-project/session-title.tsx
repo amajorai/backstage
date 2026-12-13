@@ -1,8 +1,8 @@
 import { buttonVariants } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
+import { toast } from "@yusufceng1z/ding-react";
 import { Check, Pencil, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { sileo } from "sileo";
 import { isComposing } from "@/lib/shortcut-match";
 import { click as playClick } from "@/lib/sounds";
 import { useAiProjectStore } from "@/stores/use-ai-project-store";
@@ -41,7 +41,7 @@ export function SessionTitle({
     try {
       await useAiProjectStore.getState().renameProject(projectId, trimmed);
     } catch {
-      sileo.error({ title: "The session could not be renamed" });
+      toast.error("The session could not be renamed");
     }
   };
 

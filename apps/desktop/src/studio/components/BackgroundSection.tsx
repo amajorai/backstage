@@ -1,7 +1,7 @@
 import { Button } from "@repo/ui/button";
 import { open } from "@tauri-apps/plugin-dialog";
+import { toast } from "@yusufceng1z/ding-react";
 import { ImageUp } from "lucide-react";
-import { sileo } from "sileo";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { ColorField } from "@/studio/components/ColorField";
@@ -77,7 +77,7 @@ export const BackgroundSection = () => {
       setBackground({ type: "image", path, blur }, "Background image");
     } catch {
       sounds.error();
-      sileo.error({ title: "Could not open the image" });
+      toast.error("Could not open the image");
     }
   };
 

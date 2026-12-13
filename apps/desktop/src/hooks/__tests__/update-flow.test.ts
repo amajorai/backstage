@@ -93,11 +93,11 @@ describe("checkForUpdate guards and failures", () => {
       {
         kind: "error",
         title: "Could not check for updates",
-        button: { title: "Retry" },
+        action: { label: "Retry" },
       },
     ]);
     app.checkError = null;
-    toasts[0]?.button?.onClick();
+    toasts[0]?.action?.onClick();
     await settle();
     expect(app.checks).toBe(2);
     expect(toasts.at(-1)?.title).toBe("You're up to date");
@@ -132,7 +132,7 @@ describe("restart to update", () => {
     app.update = stableUpdate("1.6.0");
     await checkForUpdate();
     await settle();
-    toasts[0]?.button?.onClick();
+    toasts[0]?.action?.onClick();
     await until(() => app.installs === 1);
   });
 

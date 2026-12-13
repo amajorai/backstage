@@ -1,7 +1,7 @@
 import { buttonVariants } from "@repo/ui/button";
+import { toast } from "@yusufceng1z/ding-react";
 import { ArrowLeft, GitBranch, RotateCcw, SearchX } from "lucide-react";
 import { type ReactNode, useCallback, useEffect } from "react";
-import { sileo } from "sileo";
 import { SessionCanvas } from "@/components/ai-project/session-canvas";
 import { SessionComposer } from "@/components/ai-project/session-composer";
 import { SessionSourceCard } from "@/components/ai-project/session-source-card";
@@ -56,7 +56,7 @@ export function AiProjectPage({
     (nodeId: string | null, imageIndex = 0) => {
       sounds.click();
       setActiveNode(nodeId, imageIndex).catch(() =>
-        sileo.error({ title: "The session could not be saved" })
+        toast.error("The session could not be saved")
       );
     },
     [setActiveNode]
@@ -68,9 +68,9 @@ export function AiProjectPage({
         await useGalleryStore
           .getState()
           .addThumbnail(image, project?.name ?? "AI session");
-        sileo.success({ title: "Saved to the gallery" });
+        toast.success("Saved to the gallery");
       } catch {
-        sileo.error({ title: "The image could not be saved to the gallery" });
+        toast.error("The image could not be saved to the gallery");
       }
     },
     [project?.name]

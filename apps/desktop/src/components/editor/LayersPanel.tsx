@@ -13,6 +13,7 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { Input } from "@repo/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { toast } from "@yusufceng1z/ding-react";
 import {
   ChevronDown,
   ChevronRight,
@@ -29,7 +30,6 @@ import {
   Unlock,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { sileo } from "sileo";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { generateThumbnailName } from "@/lib/ai-providers/rename";
 import { textNotReadyReason } from "@/lib/ai-providers/text";
@@ -411,13 +411,13 @@ export function LayersPanel() {
     if (activeLayer.type === "text") {
       const name = activeLayer.text.slice(0, 40).trim() || "Text Layer";
       updateLayer(activeLayer.id, { name });
-      sileo.success({ title: "Layer renamed" });
+      toast.success("Layer renamed");
       return;
     }
     if (activeLayer.type === "shape") {
       const name = `${activeLayer.fill} ${activeLayer.shapeType}`;
       updateLayer(activeLayer.id, { name });
-      sileo.success({ title: "Layer renamed" });
+      toast.success("Layer renamed");
       return;
     }
     if (
@@ -425,22 +425,18 @@ export function LayersPanel() {
       activeLayer.type !== "draw" &&
       activeLayer.type !== "animated-image"
     ) {
-      sileo.info({ title: "Auto-rename not supported for this layer type" });
+      toast.info("Auto-rename not supported for this layer type");
       return;
     }
 
     const notReady = await textNotReadyReason();
     if (notReady) {
-      sileo.error({ title: notReady });
+      toast.error(notReady);
       return;
     }
 
     setIsRenaming(true);
-    const toastId = sileo.show({
-      title: "Renaming…",
-      type: "loading",
-      duration: null,
-    }) as string;
+    const toastId = toast.loading("Renaming…", { duration: 0 }) as string;
     try {
       const dataUrl =
         activeLayer.type === "animated-image"
@@ -448,9 +444,9 @@ export function LayersPanel() {
           : activeLayer.dataUrl;
       const name = await generateThumbnailName(dataUrl);
       updateLayer(activeLayer.id, { name });
-      sileo.success({ title: `Renamed to "${name}"`, id: toastId } as any);
+      toast.success(`Renamed to "${name}"`, { id: toastId });
     } catch {
-      sileo.error({ title: "Failed to rename", id: toastId } as any);
+      toast.error("Failed to rename", { id: toastId });
     } finally {
       setIsRenaming(false);
     }
@@ -473,22 +469,21 @@ export function LayersPanel() {
     }
 
     if (imageLayers.length === 0) {
-      sileo.success({ title: "All layers renamed" });
+      toast.success("All layers renamed");
       return;
     }
 
     const notReady = await textNotReadyReason();
     if (notReady) {
-      sileo.error({ title: notReady });
+      toast.error(notReady);
       return;
     }
 
     setIsRenaming(true);
-    const toastId = sileo.show({
-      title: `Renaming ${imageLayers.length} image layer(s)…`,
-      type: "loading",
-      duration: null,
-    }) as string;
+    const toastId = toast.loading(
+      `Renaming ${imageLayers.length} image layer(s)…`,
+      { duration: 0 }
+    ) as string;
     try {
       await Promise.all(
         imageLayers.map(async (layer) => {
@@ -498,12 +493,9 @@ export function LayersPanel() {
           updateLayer(layer.id, { name });
         })
       );
-      sileo.success({ title: "All layers renamed", id: toastId } as any);
+      toast.success("All layers renamed", { id: toastId });
     } catch {
-      sileo.error({
-        title: "Failed to rename some layers",
-        id: toastId,
-      } as any);
+      toast.error("Failed to rename some layers", { id: toastId });
     } finally {
       setIsRenaming(false);
     }

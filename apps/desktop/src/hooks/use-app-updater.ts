@@ -4,8 +4,8 @@ import { appCacheDir, join } from "@tauri-apps/api/path";
 import { exists, remove } from "@tauri-apps/plugin-fs";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { check } from "@tauri-apps/plugin-updater";
+import { toast } from "@yusufceng1z/ding-react";
 import { useEffect } from "react";
-import { sileo } from "sileo";
 import {
   betaOffer,
   type ManualUpdate,
@@ -52,12 +52,11 @@ async function cleanInstallerCache() {
 
 function notifyManualUpdate(update: ManualUpdate) {
   useUpdateStore.getState().setManualUpdate(update);
-  sileo.show({
-    title: update.prerelease ? "Beta update available" : "Update Available",
+  toast.info(update.prerelease ? "Beta update available" : "Update Available", {
     description: `Version ${update.version} is available to download.`,
     duration: 10_000,
-    button: {
-      title: "View release",
+    action: {
+      label: "View release",
       onClick: () => {
         openUrl(update.url);
       },

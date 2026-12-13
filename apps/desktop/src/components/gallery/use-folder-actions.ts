@@ -1,5 +1,5 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import {
   type DropSide,
   folderMoveMessage,
@@ -39,12 +39,9 @@ export function useFolderActions(thumbnails: ThumbnailItem[]) {
     await Promise.all(
       ids.map((id) => setThumbnailFolder(id, folder?.id ?? null))
     );
-    sileo.success({
-      title: folderMoveMessage(
-        folder?.name ?? null,
-        count ? ids.length : undefined
-      ),
-    });
+    toast.success(
+      folderMoveMessage(folder?.name ?? null, count ? ids.length : undefined)
+    );
   };
 
   const archiveFolder = async (folder: Folder) => {
@@ -52,7 +49,7 @@ export function useFolderActions(thumbnails: ThumbnailItem[]) {
       .filter((t) => t.folderId === folder.id)
       .map((t) => t.id);
     if (ids.length === 0) {
-      sileo.info({ title: `Folder "${folder.name}" is empty` });
+      toast.info(`Folder "${folder.name}" is empty`);
       return;
     }
     const { useArchiveStore } = await import("@/stores/use-archive-store");
@@ -61,9 +58,7 @@ export function useFolderActions(thumbnails: ThumbnailItem[]) {
     await useGalleryStore.getState().archiveThumbnailsBatch(ids);
     await archive.moveItemsBatchToArchiveFolder(ids, archiveFolder.id);
     leaveFolder(folder.id);
-    sileo.success({
-      title: `Archived folder "${folder.name}" (${ids.length} items)`,
-    });
+    toast.success(`Archived folder "${folder.name}" (${ids.length} items)`);
   };
 
   const confirmDelete = async () => {
@@ -73,7 +68,7 @@ export function useFolderActions(thumbnails: ThumbnailItem[]) {
     await folderStore().deleteFolder(deleteTarget.id);
     setDeleteTarget(null);
     leaveFolder(deleteTarget.id);
-    sileo.success({ title: `Folder "${deleteTarget.name}" deleted` });
+    toast.success(`Folder "${deleteTarget.name}" deleted`);
   };
 
   const reorder = async (

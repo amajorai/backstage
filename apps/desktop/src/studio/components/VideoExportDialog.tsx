@@ -9,9 +9,9 @@ import {
 } from "@repo/ui/dialog";
 import { Progress, ProgressLabel, ProgressValue } from "@repo/ui/progress";
 import { save } from "@tauri-apps/plugin-dialog";
+import { toast } from "@yusufceng1z/ding-react";
 import { CircleCheck, FolderOpen, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
 import { ExportWatermarkNote } from "@/components/export-watermark-note";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
@@ -178,7 +178,7 @@ export const VideoExportDialog = ({
       setPhase({ kind: "done", outputPath });
     } catch (error) {
       if (error instanceof ExportCancelledError) {
-        sileo.info({ title: "Export cancelled" });
+        toast.info("Export cancelled");
         setPhase({ kind: "choose" });
         return;
       }
@@ -200,8 +200,7 @@ export const VideoExportDialog = ({
       const { revealExport } = await import("@/studio/lib/native");
       await revealExport(outputPath);
     } catch (error) {
-      sileo.error({
-        title: "The folder could not be opened",
+      toast.error("The folder could not be opened", {
         description: `${messageOf(error)} The file is at ${outputPath}`,
       });
     }

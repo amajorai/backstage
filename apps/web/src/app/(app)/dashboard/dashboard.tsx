@@ -1,9 +1,9 @@
 "use client";
 
 import { env } from "@backstage/env/web";
+import { toast } from "@yusufceng1z/ding-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { sileo } from "sileo";
 import { priceAnchor } from "@/components/landing/price";
 import { usePrice } from "@/components/landing/price-provider";
 import { authClient } from "@/lib/auth-client";
@@ -49,9 +49,7 @@ async function openPortal() {
   } catch {
     // Falls through to the message below.
   }
-  sileo.error({
-    title: "We could not open your receipts. Try again in a little while.",
-  });
+  toast.error("We could not open your receipts. Try again in a little while.");
 }
 
 /**

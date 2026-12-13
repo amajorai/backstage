@@ -1,3 +1,4 @@
+import { toast } from "@yusufceng1z/ding-react";
 import {
   BellIcon,
   DownloadIcon,
@@ -10,7 +11,6 @@ import {
   Volume2Icon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { sileo } from "sileo";
 import { checkForUpdate } from "@/hooks/use-app-updater";
 import { restartToUpdate } from "@/lib/updates/update-runner";
 import {
@@ -101,9 +101,7 @@ function SettingToggleItem({
         onSelect: () =>
           run(() => {
             setEnabled(!enabled).then(() => {
-              sileo.success({
-                title: `${toggle.label}: ${enabled ? "Off" : "On"}`,
-              });
+              toast.success(`${toggle.label}: ${enabled ? "Off" : "On"}`);
             });
           }),
       }}
@@ -170,7 +168,7 @@ export function SystemGroup({ run }: { run: RunCommand }) {
           onSelect: () =>
             run(() => {
               setOnboardingCompleted(false).then(() => {
-                sileo.success({ title: "Onboarding reset" });
+                toast.success("Onboarding reset");
               });
             }),
         }}

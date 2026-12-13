@@ -1,6 +1,6 @@
-﻿import { Archive, FolderOpen, RotateCcw } from "lucide-react";
+﻿import { toast } from "@yusufceng1z/ding-react";
+import { Archive, FolderOpen, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
-import { sileo } from "sileo";
 import { ArchiveFolderTabs } from "@/components/archive/ArchiveFolderTabs";
 import { RestorablePage } from "@/components/restorable/RestorablePage";
 import type { RestorableMode } from "@/components/restorable/restorable-mode";
@@ -45,7 +45,7 @@ async function restoreToGallery(items: ArchiveItem[]) {
   for (const item of items) {
     await useGalleryStore.getState().restoreFromArchive(item);
   }
-  sileo.success({ title: `Restored ${items.length} items` });
+  toast.success(`Restored ${items.length} items`);
 }
 
 interface ArchivePageProps {
@@ -82,7 +82,7 @@ export function ArchivePage({ onClose }: ArchivePageProps) {
     const restored = await archive().unarchiveItem(item.id);
     if (restored) {
       await useGalleryStore.getState().restoreFromArchive(restored);
-      sileo.success({ title: `Restored "${item.name}"` });
+      toast.success(`Restored "${item.name}"`);
     }
   };
 
@@ -104,7 +104,7 @@ export function ArchivePage({ onClose }: ArchivePageProps) {
   const moveSelected = async (folderId: string | null) => {
     const ids = [...selectedIds];
     await archive().moveItemsBatchToArchiveFolder(ids, folderId);
-    sileo.success({ title: `Moved ${ids.length} items` });
+    toast.success(`Moved ${ids.length} items`);
     setDialog(null);
     exitSelectionMode();
   };
@@ -112,7 +112,7 @@ export function ArchivePage({ onClose }: ArchivePageProps) {
   const renameFolder = async (name: string) => {
     if (folderTarget) {
       await archive().renameArchiveFolder(folderTarget.id, name);
-      sileo.success({ title: "Folder renamed" });
+      toast.success("Folder renamed");
       setDialog(null);
     }
   };
@@ -123,7 +123,7 @@ export function ArchivePage({ onClose }: ArchivePageProps) {
       if (selectedFolderId === folderTarget.id) {
         setSelectedFolderId(null);
       }
-      sileo.success({ title: `Folder "${folderTarget.name}" deleted` });
+      toast.success(`Folder "${folderTarget.name}" deleted`);
       setDialog(null);
     }
   };

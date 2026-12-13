@@ -1,3 +1,4 @@
+import { toast } from "@yusufceng1z/ding-react";
 import {
   type RefObject,
   useCallback,
@@ -5,7 +6,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { sileo } from "sileo";
 import {
   applyPage,
   type FeedCursor,
@@ -96,7 +96,7 @@ export function useExploreFeed(scrollRef: RefObject<HTMLDivElement | null>) {
       const message =
         err instanceof Error ? err.message : "Failed to load videos";
       if (append) {
-        sileo.error({ title: message });
+        toast.error(message);
       } else {
         setError(message);
         setVideos([]);

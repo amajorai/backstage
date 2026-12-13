@@ -41,7 +41,7 @@ interface Toast {
   kind: string;
   title?: string;
   description?: string;
-  button?: { title: string; onClick: () => void };
+  action?: { label: string; onClick: () => void };
 }
 export const toasts: Toast[] = [];
 
@@ -97,25 +97,23 @@ export const installUpdaterTest = async (): Promise<void> => {
   fake = await installFakeTauri();
   http = installFakeFetch();
 
-  const { sileo } = await import("sileo");
+  const { toast } = await import("@yusufceng1z/ding-react");
   const original = {
-    show: sileo.show,
-    success: sileo.success,
-    error: sileo.error,
-    info: sileo.info,
+    success: toast.success,
+    error: toast.error,
+    info: toast.info,
   };
   const record =
     (kind: string) =>
-    (options: Omit<Toast, "kind">): string => {
-      toasts.push({ kind, ...options });
+    (title: string, options?: Omit<Toast, "kind" | "title">): string => {
+      toasts.push({ kind, title, ...options });
       return "toast-1";
     };
-  sileo.show = record("show") as unknown as typeof sileo.show;
-  sileo.success = record("success") as unknown as typeof sileo.success;
-  sileo.error = record("error") as unknown as typeof sileo.error;
-  sileo.info = record("info") as unknown as typeof sileo.info;
+  toast.success = record("success");
+  toast.error = record("error");
+  toast.info = record("info");
   afterAll(async () => {
-    Object.assign(sileo, original);
+    Object.assign(toast, original);
     setSystemTime();
     // The release list this file served must not reach a later file
     const { resetReleaseCache } = await import("@/lib/github-releases");

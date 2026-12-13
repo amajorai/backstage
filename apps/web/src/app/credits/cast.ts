@@ -93,7 +93,7 @@ export const APP_LIBRARIES: Billing[] = [
   ["Base UI", "MIT", "https://github.com/mui/base-ui"],
   ["Recharts", "MIT", "https://github.com/recharts/recharts"],
   ["cmdk", "MIT", "https://github.com/pacocoursey/cmdk"],
-  ["Sonner", "MIT", "https://github.com/emilkowalski/sonner"],
+  ["Ding", "MIT", "https://github.com/YusufCeng1z/ding"],
   ["JSZip", "MIT or GPL-3.0-or-later", "https://github.com/Stuk/jszip"],
   ["gifenc", "MIT", "https://github.com/mattdesl/gifenc"],
   ["Lucide", "ISC", "https://lucide.dev"],

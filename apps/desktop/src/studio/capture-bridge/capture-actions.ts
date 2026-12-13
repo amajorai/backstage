@@ -4,7 +4,7 @@
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { sileo } from "sileo";
+import { toast } from "@yusufceng1z/ding-react";
 import { HUD_TOOLBAR_SIZE } from "@/capture/protocol";
 import { messageOf } from "@/lib/error-message";
 import { fileToDataUrl, getFileNameFromPath } from "@/lib/image-file-utils";
@@ -42,8 +42,7 @@ export const toggleCaptureToolbar = (): void => {
     : showCaptureToolbar(true);
   action.catch((error: unknown) => {
     logCaptureFailure("toolbar toggle")(error);
-    sileo.error({
-      title: "The capture toolbar could not open",
+    toast.error("The capture toolbar could not open", {
       description: messageOf(error),
     });
   });
@@ -75,8 +74,7 @@ export const editScreenshot = async (path: string): Promise<void> => {
     await focusMainWindow().catch(logCaptureFailure("focus"));
   } catch (error) {
     logCaptureFailure("edit screenshot")(error);
-    sileo.error({
-      title: "The screenshot could not be opened",
+    toast.error("The screenshot could not be opened", {
       description: messageOf(error),
     });
   }

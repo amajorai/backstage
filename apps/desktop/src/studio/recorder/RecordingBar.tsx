@@ -1,5 +1,5 @@
+import { toast } from "@yusufceng1z/ding-react";
 import { useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
 import * as sounds from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { RecordingBarView } from "@/studio/recorder/RecordingBarView";
@@ -77,8 +77,7 @@ export const RecordingBar = ({
     previousPhase.current = phase;
     if (phase === "error" && showsRecordingBar(before)) {
       sounds.error();
-      sileo.error({
-        title: "The recording stopped",
+      toast.error("The recording stopped", {
         description: recorderStore.getState().error ?? undefined,
       });
     }

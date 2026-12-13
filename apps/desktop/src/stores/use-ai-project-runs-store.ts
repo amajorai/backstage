@@ -2,7 +2,7 @@
 // page, so leaving a session (or switching tabs) does not lose images that
 // were already paid for: they are saved into their session when they land.
 
-import { sileo } from "sileo";
+import { toast } from "@yusufceng1z/ding-react";
 import { create } from "zustand";
 import {
   autoPromptFor,
@@ -124,7 +124,7 @@ export const useAiProjectRunsStore = create<RunsStore>((set, get) => ({
       }
       const message = err instanceof Error ? err.message : String(err);
       set((s) => ({ errors: { ...s.errors, [projectId]: message } }));
-      sileo.error({ title: "The generated images could not be saved" });
+      toast.error("The generated images could not be saved");
     } finally {
       endJob();
       controllers.delete(projectId);

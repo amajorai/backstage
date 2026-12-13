@@ -1,8 +1,8 @@
 import { ContextMenu, ContextMenuTrigger } from "@repo/ui/context-menu";
+import { toast } from "@yusufceng1z/ding-react";
 import { ImagePlus } from "lucide-react";
 import { lazy, Suspense, useCallback, useState } from "react";
 import { type GridStateSnapshot, VirtuosoGrid } from "react-virtuoso";
-import { sileo } from "sileo";
 import type { ViewMode } from "@/App";
 import { AddColorBackgroundDialog } from "@/components/editor/AddColorBackgroundDialog";
 import { FolderColorDialog } from "@/components/gallery/FolderColorDialog";
@@ -50,7 +50,7 @@ const VideoExtractor = lazy(() =>
 
 async function archiveThumbnail(thumbnail: ThumbnailItem) {
   await useGalleryStore.getState().archiveThumbnail(thumbnail.id);
-  sileo.success({ title: `Archived "${thumbnail.name}"` });
+  toast.success(`Archived "${thumbnail.name}"`);
 }
 
 async function queueAutoRename(thumbnail: ThumbnailItem) {

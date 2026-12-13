@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { toast } from "@yusufceng1z/ding-react";
 import {
   Archive,
   Copy,
@@ -18,7 +19,6 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import { sileo } from "sileo";
 import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
 import * as sounds from "@/lib/sounds";
@@ -119,7 +119,7 @@ export function ThumbnailActionButtons({
             onClick={async () => {
               sounds.click();
               await duplicateThumbnail(thumbnail.id);
-              sileo.success({ title: "Thumbnail duplicated" });
+              toast.success("Thumbnail duplicated");
             }}
           >
             <Copy className="mr-2 size-4" />
