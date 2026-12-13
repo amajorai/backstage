@@ -3,6 +3,7 @@
 //! peaks. Nothing here starts a program.
 
 use super::*;
+use crate::studio::media_import::{import_frame_rate, stills_concat_list};
 
 // ---------------------------------------------------------------------------
 // Numbers in ffprobe output
@@ -67,7 +68,11 @@ fn a_phone_video_turned_a_quarter_swaps_width_and_height() {
             stream[key] = value.clone();
         }
         let probe = parse_ffprobe_json(&serde_json::json!({ "streams": [stream] }));
-        assert_eq!((probe.width, probe.height), (Some(1080), Some(1920)), "{rotation}");
+        assert_eq!(
+            (probe.width, probe.height),
+            (Some(1080), Some(1920)),
+            "{rotation}"
+        );
     }
     let upside_down = serde_json::json!({ "streams": [{
         "codec_type": "video", "width": 1920, "height": 1080, "tags": { "rotate": "180" }
@@ -173,7 +178,10 @@ fn frame_size_skips_codec_tags_and_tiny_sizes() {
 
 #[test]
 fn frame_rate_is_the_number_before_fps() {
-    assert_eq!(find_frame_rate("Video: h264, 1920x1080, 3998 kb/s, 59.94 fps, 59.94 tbr"), Some(59.94));
+    assert_eq!(
+        find_frame_rate("Video: h264, 1920x1080, 3998 kb/s, 59.94 fps, 59.94 tbr"),
+        Some(59.94)
+    );
     assert_eq!(find_frame_rate("Video: h264, 1920x1080, 90k tbr"), None);
     assert_eq!(find_frame_rate("Video: h264, 0 fps"), None);
 }
@@ -224,4 +232,30 @@ fn peaks_keep_the_loudest_sample_of_each_window() {
 fn no_samples_give_no_peaks() {
     assert!(PeakWindows::new().finish().is_empty());
     assert!(!PeakWindows::new().is_full());
+}
+
+// ---------------------------------------------------------------------------
+// Still pictures as a screen track
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_stills_list_times_each_picture_and_repeats_the_last() {
+    let frames = vec![
+        (std::path::PathBuf::from("/data/page-1.png"), 5000.0),
+        (std::path::PathBuf::from("/data/page-2.png"), 2500.0),
+    ];
+    assert_eq!(
+        stills_concat_list(&frames),
+        "ffconcat version 1.0\n\
+         file '/data/page-1.png'\nduration 5.000\n\
+         file '/data/page-2.png'\nduration 2.500\n\
+         file '/data/page-2.png'\n"
+    );
+}
+
+#[test]
+fn a_quote_in_a_stills_path_is_escaped() {
+    let frames = vec![(std::path::PathBuf::from("/data/it's.png"), 1000.0)];
+    let list = stills_concat_list(&frames);
+    assert!(list.contains("file '/data/it'\\''s.png'\nduration 1.000\n"));
 }

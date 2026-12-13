@@ -307,6 +307,22 @@ export const importVideo = (args: {
   projectName: string;
 }): Promise<RecordingResult> => invoke("studio_import_video", { args });
 
+/** One picture of a still sequence and how long it stays on screen. */
+export interface StillFrame {
+  /** Absolute path of a PNG or JPEG. */
+  path: string;
+  durationMs: number;
+}
+
+/**
+ * Makes a new project whose screen track shows `frames` one after the other
+ * (H.264, 30 fps, short GOP): how an image design opens on the timeline.
+ */
+export const importStills = (args: {
+  frames: StillFrame[];
+  projectName: string;
+}): Promise<RecordingResult> => invoke("studio_import_stills", { args });
+
 /** Peaks for the timeline waveform: `buckets` values from 0 to 1. */
 export const audioPeaks = (args: {
   path: string;

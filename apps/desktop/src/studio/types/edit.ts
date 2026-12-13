@@ -270,6 +270,12 @@ export interface StudioProject {
    * code that creates a project need not know about it; every read fills it.
    */
   transcripts?: Transcript[];
+  /**
+   * The image design this video is the timeline of (the gallery id of the
+   * design). Set when a design opens on the timeline or a video opens as an
+   * image; absent on every other project.
+   */
+  designId?: string;
 }
 
 /**

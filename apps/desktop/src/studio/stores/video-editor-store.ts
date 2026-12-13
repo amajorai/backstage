@@ -162,6 +162,11 @@ export interface VideoEditorState extends EditorTrackActions {
   updateZoomSettings: (patch: Partial<ZoomSettings>, label?: string) => void;
   rename: (name: string) => void;
   /**
+   * Links the project to the image design it opens as (see
+   * `lib/design-timeline.ts`). Saved like a rename, not an undo step.
+   */
+  setDesignId: (designId: string) => void;
+  /**
    * Stores a transcript in the project, in place of the one of its audio
    * source. Saved like a rename: not an undo step, so Ctrl+Z after a long
    * transcription never throws it away.
@@ -395,6 +400,13 @@ export const createVideoEditorStore = (
           return;
         }
         set({ project: { ...get().project, name: trimmed } });
+        autosave.markDirty();
+      },
+      setDesignId: (designId) => {
+        if (!designId || designId === get().project.designId) {
+          return;
+        }
+        set({ project: { ...get().project, designId } });
         autosave.markDirty();
       },
       setTranscript: (transcript) => {

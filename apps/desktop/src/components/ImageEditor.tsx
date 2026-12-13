@@ -86,6 +86,7 @@ import {
 } from "@/stores/use-gallery-store";
 import { useRevisionStore } from "@/stores/use-revision-store";
 import { isEditorTabFocused, useTabsStore } from "@/stores/use-tabs-store";
+import { runModeSwitch } from "@/studio/studio-actions";
 
 // Arrow-key nudge (P1): 1 px, 10 px with Shift; a burst is one undo step
 const NUDGE_DIRECTIONS: Record<string, { x: number; y: number }> = {
@@ -1147,7 +1148,7 @@ export function ImageEditor({
   // `notifyFailure` off for the save before an update restart: the update
   // flow says "Not restarted" itself, one message instead of two.
   const saveNow = useCallback(
-    async (notifyFailure: boolean): Promise<boolean> => {
+    async (notifyFailure: boolean, announce = true): Promise<boolean> => {
       if (!exportRef.current || isSaving) {
         return false;
       }
@@ -1164,7 +1165,9 @@ export function ImageEditor({
           canvasSize.height,
           { pages }
         );
-        toast.success("Project saved");
+        if (announce) {
+          toast.success("Project saved");
+        }
         const newHistoryIndex = editorStore.getState().historyIndex;
         setSavedHistoryIndex(newHistoryIndex);
         useTabsStore.getState().markTabSaved(tabId, newHistoryIndex);
@@ -1195,6 +1198,32 @@ export function ImageEditor({
   );
 
   const handleSave = useCallback(() => saveNow(true), [saveNow]);
+
+  // Image | Timeline: save quietly, then open the same project on the
+  // timeline (its pages become the video, see studio/lib/design-timeline).
+  const handleOpenTimeline = useCallback(
+    () =>
+      runModeSwitch("timeline", async () => {
+        if (!(projectId && (await saveNow(false, false)))) {
+          throw new Error("Save the design first, then switch again.");
+        }
+        const state = editorStore.getState();
+        const pages = state.pages.map((page, index) =>
+          index === state.activePageIndex ? { ...page, layers } : page
+        );
+        const { openDesignOnTimeline } = await import(
+          "@/studio/lib/design-timeline"
+        );
+        await openDesignOnTimeline({
+          designId: projectId,
+          name: projectName,
+          pages,
+          width: canvasSize.width,
+          height: canvasSize.height,
+        });
+      }),
+    [projectId, saveNow, editorStore, layers, projectName, canvasSize]
+  );
   const saveForUpdate = useCallback(() => saveNow(false), [saveNow]);
   // Only once the project is loaded: before that this editor holds an
   // empty canvas, and saving it would write that over the project.
@@ -1709,6 +1738,7 @@ export function ImageEditor({
         onClose={onClose}
         onNameChange={handleNameChange}
         onOpenSettings={onOpenSettings}
+        onOpenTimeline={isLoadingEditor ? undefined : handleOpenTimeline}
         onShowConfirmClose={() => setShowConfirmClose(true)}
         projectName={projectName}
       />

@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { error as errorSound, success as successSound } from "@/lib/sounds";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
+import type { DesignForTimeline } from "@/studio/lib/design-timeline";
 import { createDialogGuard } from "@/studio/lib/dialog-guard";
 import type { ImportOutcome } from "@/studio/lib/import-video";
 import type { RecordingItem } from "@/studio/lib/recording-library";
@@ -90,6 +91,69 @@ const runImport = async (
     return "failed";
   }
 };
+
+/** The two ways one project opens (see `lib/design-timeline.ts`). */
+export type ProjectMode = "image" | "timeline";
+
+let switching = false;
+
+/**
+ * Runs a switch between image and timeline mode with the shared feedback: a
+ * loading toast while the pages become video (or the frame becomes an
+ * image), then the other tab, or a clear error. One switch at a time.
+ * True when the other tab opened.
+ */
+export const runModeSwitch = async (
+  target: ProjectMode,
+  task: () => Promise<void>
+): Promise<boolean> => {
+  if (switching) {
+    return false;
+  }
+  switching = true;
+  const toastId = toast.loading(
+    target === "timeline" ? "Opening on the timeline" : "Opening as an image",
+    { duration: 0 }
+  );
+  try {
+    await task();
+    toast.dismiss(toastId);
+    return true;
+  } catch (error) {
+    toast.dismiss(toastId);
+    const { VideoToolsMissingError } = await import(
+      "@/studio/lib/import-video"
+    );
+    if (error instanceof VideoToolsMissingError) {
+      toast.info("Set up the video tools first", {
+        description:
+          "Backstage needs its video tools to put a design on the timeline. Finish the setup, then switch again.",
+      });
+      useStudioUiStore.getState().openRecorder();
+      return false;
+    }
+    logger.error({ err: error, target }, "[Studio] Mode switch failed");
+    errorSound();
+    toast.error(
+      target === "timeline"
+        ? "The design could not open on the timeline"
+        : "The video could not open as an image",
+      { description: messageOf(error) }
+    );
+    return false;
+  } finally {
+    switching = false;
+  }
+};
+
+/** Opens a design on the timeline. True when the video tab opened. */
+export const openDesignAsVideo = (design: DesignForTimeline) =>
+  runModeSwitch("timeline", async () => {
+    const { openDesignOnTimeline } = await import(
+      "@/studio/lib/design-timeline"
+    );
+    await openDesignOnTimeline(design);
+  });
 
 /** One "Import video" file dialog at a time. */
 const importPicker = createDialogGuard();
