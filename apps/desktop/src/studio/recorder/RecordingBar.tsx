@@ -1,6 +1,7 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the studio components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { toast } from "@yusufceng1z/ding-react";
 import { useEffect, useRef, useState } from "react";
-import * as sounds from "@/lib/sounds";
+import { error as errorSound } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { RecordingBarView } from "@/studio/recorder/RecordingBarView";
 import {
@@ -76,7 +77,7 @@ export const RecordingBar = ({
     const before = previousPhase.current;
     previousPhase.current = phase;
     if (phase === "error" && showsRecordingBar(before)) {
-      sounds.error();
+      errorSound();
       toast.error("The recording stopped", {
         description: recorderStore.getState().error ?? undefined,
       });

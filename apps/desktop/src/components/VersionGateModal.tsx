@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the desktop components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { Button } from "@repo/ui/button";
 import {
   Dialog,

@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the gallery components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { toast } from "@yusufceng1z/ding-react";
 import { FolderOpen, GalleryThumbnails } from "lucide-react";
 import type { ThumbnailDialogState } from "@/components/gallery/use-thumbnail-dialog";

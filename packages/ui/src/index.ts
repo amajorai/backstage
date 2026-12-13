@@ -1,3 +1,4 @@
+// biome-ignore-all lint/performance/noBarrelFile: the package's one entry point; the apps import from the per-component paths.
 export * from "./components/ui/accordion";
 export * from "./components/ui/alert";
 export * from "./components/ui/alert-dialog";

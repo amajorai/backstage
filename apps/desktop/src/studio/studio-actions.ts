@@ -5,7 +5,7 @@
 import { toast } from "@yusufceng1z/ding-react";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
-import * as sounds from "@/lib/sounds";
+import { error as errorSound, success as successSound } from "@/lib/sounds";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
 import { createDialogGuard } from "@/studio/lib/dialog-guard";
@@ -70,7 +70,7 @@ const runImport = async (
       return "cancelled";
     }
     await takeFinishedProject(imported.projectDir, imported.project);
-    sounds.success();
+    successSound();
     toast.success("Video imported", { description: imported.project.name });
     return "imported";
   } catch (error) {
@@ -83,7 +83,7 @@ const runImport = async (
       return "tools-missing";
     }
     logger.error({ err: error }, "[Studio] Import failed");
-    sounds.error();
+    errorSound();
     toast.error("The video could not be imported", {
       description: messageOf(error),
     });

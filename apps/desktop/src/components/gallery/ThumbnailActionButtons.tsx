@@ -1,4 +1,5 @@
-﻿import { buttonVariants } from "@repo/ui/button";
+// biome-ignore-all lint/style/useFilenamingConvention: the gallery components are PascalCase files; renaming this one pulls its importers into an unrelated change
+import { buttonVariants } from "@repo/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +22,11 @@ import {
 } from "lucide-react";
 import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
-import * as sounds from "@/lib/sounds";
+import {
+  click as clickSound,
+  delete_ as deleteSound,
+  download as downloadSound,
+} from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
 import { useGalleryStore } from "@/stores/use-gallery-store";
@@ -50,6 +55,9 @@ export function ThumbnailActionButtons({
   const duplicateThumbnail = useGalleryStore((s) => s.duplicateThumbnail);
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the row only keeps clicks on its buttons from also opening the card; the buttons are the controls.
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above, the row is not a control.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: as above, each button has its own keyboard.
     <div
       className="z-10 flex shrink-0 gap-1"
       onClick={(e) => e.stopPropagation()}
@@ -59,7 +67,7 @@ export function ThumbnailActionButtons({
           className={ACTION_BUTTON_CLASS}
           onClick={async (e) => {
             e.stopPropagation();
-            sounds.click();
+            clickSound();
             await onAutoRename(thumbnail);
           }}
         >
@@ -71,7 +79,7 @@ export function ThumbnailActionButtons({
         <TooltipTrigger
           className={ACTION_BUTTON_CLASS}
           onClick={(e) => {
-            sounds.click();
+            clickSound();
             onRemoveBackground(e, thumbnail);
           }}
         >
@@ -84,7 +92,7 @@ export function ThumbnailActionButtons({
           className={ACTION_BUTTON_CLASS}
           onClick={(e) => {
             e.stopPropagation();
-            sounds.download();
+            downloadSound();
             onExportClick(thumbnail);
           }}
         >
@@ -117,7 +125,7 @@ export function ThumbnailActionButtons({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={async () => {
-              sounds.click();
+              clickSound();
               await duplicateThumbnail(thumbnail.id);
               toast.success("Thumbnail duplicated");
             }}
@@ -127,7 +135,7 @@ export function ThumbnailActionButtons({
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
-              sounds.click();
+              clickSound();
               onRename(thumbnail);
             }}
           >
@@ -136,7 +144,7 @@ export function ThumbnailActionButtons({
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
-              sounds.click();
+              clickSound();
               onAddColorBackground(thumbnail);
             }}
           >
@@ -145,7 +153,7 @@ export function ThumbnailActionButtons({
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
-              sounds.click();
+              clickSound();
               onArchive(thumbnail);
             }}
           >
@@ -155,7 +163,7 @@ export function ThumbnailActionButtons({
           <DropdownMenuItem
             className="text-destructive focus:text-destructive"
             onClick={() => {
-              sounds.delete_();
+              deleteSound();
               onDelete(thumbnail);
             }}
           >

@@ -1,4 +1,5 @@
-﻿import { toast } from "@yusufceng1z/ding-react";
+// biome-ignore-all lint/style/useFilenamingConvention: the desktop components are PascalCase files; renaming this one pulls its importers into an unrelated change
+import { toast } from "@yusufceng1z/ding-react";
 import { Archive, FolderOpen, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ArchiveFolderTabs } from "@/components/archive/ArchiveFolderTabs";

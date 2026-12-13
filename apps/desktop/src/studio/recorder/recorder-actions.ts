@@ -3,7 +3,7 @@
 
 import { toast } from "@yusufceng1z/ding-react";
 import { logger } from "@/lib/logger";
-import * as sounds from "@/lib/sounds";
+import { success as successSound } from "@/lib/sounds";
 import { recorderStore } from "@/studio/stores/recorder-store";
 
 export const stopRecordingWithFeedback = async (): Promise<void> => {
@@ -12,7 +12,7 @@ export const stopRecordingWithFeedback = async (): Promise<void> => {
     // The failure is reported by the phase watcher in `RecordingBar`.
     return;
   }
-  sounds.success();
+  successSound();
   toast.success("Recording saved", { description: output.project.name });
   for (const warning of output.warnings) {
     toast.warning("Part of the recording is missing", { description: warning });

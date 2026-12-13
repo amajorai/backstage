@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the shared components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { toast } from "@yusufceng1z/ding-react";
 import { useState } from "react";
 import { FolderColorPicker } from "@/components/FolderColorPicker";
