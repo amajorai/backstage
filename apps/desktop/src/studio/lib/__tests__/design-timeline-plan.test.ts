@@ -5,6 +5,7 @@ import {
   pageFileName,
   parseTimelineLink,
   TIMELINE_LINK_SCHEMA_VERSION,
+  type TimelineLink,
   timelineSize,
 } from "@/studio/lib/design-timeline-plan";
 import type { Clip } from "@/studio/types";
@@ -56,7 +57,7 @@ describe("clipsForNewPages", () => {
   test("keeps a transition on the whole clip", () => {
     const withTransition: Clip = {
       ...clip("a", 0, 10_000),
-      transitionIn: { type: "fade", durationMs: 300 } as Clip["transitionIn"],
+      transitionIn: { type: "crossfade", durationMs: 300 },
     };
     expect(clipsForNewPages([withTransition], 10_000, 20_000)[0]).toEqual({
       ...withTransition,
@@ -111,7 +112,7 @@ describe("clipsForNewPages", () => {
 });
 
 describe("parseTimelineLink", () => {
-  const link = {
+  const link: TimelineLink = {
     schemaVersion: TIMELINE_LINK_SCHEMA_VERSION,
     projectId: "p1",
     projectDir: "C:/data/recordings/p1",

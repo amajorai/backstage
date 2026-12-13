@@ -378,8 +378,10 @@ export const openTimelineAsDesign = async (
     return;
   }
   const position = outputToSource(project.edit.clips, timeline.playheadMs);
-  const sourceMs =
-    position?.sourceMs ?? project.edit.clips[0]?.sourceStart ?? 0;
+  // A freeze frame shows one moment for its whole length.
+  const sourceMs = position
+    ? (position.clip.freezeAtMs ?? position.sourceMs)
+    : (project.edit.clips[0]?.sourceStart ?? 0);
   const dataUrl = await grabFrame(projectDir, project, sourceMs);
   const designId = await useGalleryStore
     .getState()
