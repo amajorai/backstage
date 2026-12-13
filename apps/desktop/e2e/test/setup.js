@@ -3,8 +3,8 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { Builder, By, Capabilities, until } from "selenium-webdriver";
 import { fileURLToPath } from "node:url";
+import { Builder, By, Capabilities, until } from "selenium-webdriver";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
