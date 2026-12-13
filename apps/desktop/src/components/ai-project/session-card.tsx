@@ -1,10 +1,10 @@
 import { buttonVariants } from "@repo/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { formatDistanceToNow } from "date-fns";
 import { GitBranch, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
@@ -168,15 +168,15 @@ export function SessionCard({
       generations={preview?.generations ?? 0}
       index={index}
       menu={
-        <DropdownMenu>
-          <DropdownMenuTrigger
+        <DropDrawer>
+          <DropDrawerTrigger
             aria-label={`More for ${project.name}`}
-            className={`${buttonVariants({ variant: "secondary", size: "icon-sm" })} absolute top-3.5 right-3.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100`}
+            className={`${buttonVariants({ variant: "secondary", size: "icon-sm" })} absolute top-3.5 right-3.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100`}
           >
             <MoreHorizontal className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
+          </DropDrawerTrigger>
+          <DropDrawerContent align="end">
+            <DropDrawerItem
               onClick={() => {
                 playClick();
                 onRename();
@@ -184,8 +184,8 @@ export function SessionCard({
             >
               <Pencil className="mr-2 size-3.5" />
               Rename
-            </DropdownMenuItem>
-            <DropdownMenuItem
+            </DropDrawerItem>
+            <DropDrawerItem
               className="text-destructive focus:text-destructive"
               onClick={() => {
                 playClick();
@@ -194,9 +194,9 @@ export function SessionCard({
             >
               <Trash2 className="mr-2 size-3.5" />
               Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropDrawerItem>
+          </DropDrawerContent>
+        </DropDrawer>
       }
       onOpen={onOpen}
       project={project}

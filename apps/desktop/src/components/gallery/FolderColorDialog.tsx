@@ -1,12 +1,12 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaClose,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { FolderColorPicker } from "@/components/FolderColorPicker";
 import { type Folder, useFolderStore } from "@/stores/use-folder-store";
 
@@ -19,7 +19,7 @@ export function FolderColorDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(open) => {
         if (!open) {
           onClose();
@@ -27,10 +27,10 @@ export function FolderColorDialog({
       }}
       open={folder !== null}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Folder Color</DialogTitle>
-        </DialogHeader>
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle>Folder Color</CredenzaTitle>
+        </CredenzaHeader>
         <FolderColorPicker
           onChange={(color) => {
             if (folder) {
@@ -40,10 +40,10 @@ export function FolderColorDialog({
           }}
           value={folder?.color ?? null}
         />
-        <DialogFooter>
-          <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <CredenzaFooter>
+          <CredenzaClose render={<Button variant="ghost" />}>Cancel</CredenzaClose>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

@@ -6,11 +6,11 @@
   ContextMenuTrigger,
 } from "@repo/ui/context-menu";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { Input } from "@repo/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { toast } from "@yusufceng1z/ding-react";
@@ -887,22 +887,22 @@ export function LayersPanel() {
                 : "New group"}
           </TooltipContent>
         </Tooltip>
-        <DropdownMenu>
+        <DropDrawer>
           <Tooltip>
             <TooltipTrigger asChild>
-              <DropdownMenuTrigger
+              <DropDrawerTrigger
                 className="flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
                 disabled={isRenaming}
               >
                 <Sparkles
                   className={cn("size-3.5", isRenaming && "animate-pulse")}
                 />
-              </DropdownMenuTrigger>
+              </DropDrawerTrigger>
             </TooltipTrigger>
             <TooltipContent>Auto-rename with AI</TooltipContent>
           </Tooltip>
-          <DropdownMenuContent align="start" side="top">
-            <DropdownMenuItem
+          <DropDrawerContent align="start" side="top">
+            <DropDrawerItem
               disabled={activeLayerIds.length === 0}
               onClick={() => {
                 sounds.click();
@@ -910,17 +910,17 @@ export function LayersPanel() {
               }}
             >
               Active layer
-            </DropdownMenuItem>
-            <DropdownMenuItem
+            </DropDrawerItem>
+            <DropDrawerItem
               onClick={() => {
                 sounds.click();
                 handleAutoRenameAll();
               }}
             >
               All layers
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropDrawerItem>
+          </DropDrawerContent>
+        </DropDrawer>
       </div>
 
       {/* Panel-level paste menu for right-clicking empty space */}

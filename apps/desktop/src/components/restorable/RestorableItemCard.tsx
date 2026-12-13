@@ -89,7 +89,7 @@ export function RestorableItemCard<T extends RestorableItem>({
         </p>
       </div>
       {!isSelectionMode && (
-        <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-gradient-to-t from-background/90 to-transparent p-2 pt-6 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-gradient-to-t from-background/90 to-transparent p-2 pt-6 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
           <Button
             onClick={(e) => {
               e.stopPropagation();

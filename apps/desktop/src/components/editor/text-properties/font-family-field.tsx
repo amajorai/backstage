@@ -1,6 +1,10 @@
 import { Button } from "@repo/ui/button";
 import { Command, CommandInput, CommandList } from "@repo/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
+import {
+  Credenza,
+  CredenzaContent,
+  CredenzaTrigger,
+} from "@repo/ui/credenza";
 import { toast } from "@yusufceng1z/ding-react";
 import { Check, ChevronsUpDown, RefreshCw } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -102,14 +106,15 @@ export function FontFamilyField({ value, onChange }: FontFamilyFieldProps) {
           <RefreshCw className="size-3" />
         </button>
       </div>
-      <Popover
+      <Credenza
         onOpenChange={(isOpen) => {
           isOpen ? dialogOpenSound() : dialogCloseSound();
           setOpen(isOpen);
         }}
         open={open}
+        variant="popover"
       >
-        <PopoverTrigger asChild>
+        <CredenzaTrigger asChild>
           <Button
             aria-expanded={open}
             className="w-full justify-between px-2 text-left font-normal"
@@ -120,8 +125,8 @@ export function FontFamilyField({ value, onChange }: FontFamilyFieldProps) {
             <span className="truncate">{value || "Select font..."}</span>
             <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
-        </PopoverTrigger>
-        <PopoverContent className="p-0">
+        </CredenzaTrigger>
+        <CredenzaContent className="p-0" title="Font">
           <Command shouldFilter={false}>
             <CommandInput
               onValueChange={setSearch}
@@ -153,8 +158,8 @@ export function FontFamilyField({ value, onChange }: FontFamilyFieldProps) {
               )}
             </CommandList>
           </Command>
-        </PopoverContent>
-      </Popover>
+        </CredenzaContent>
+      </Credenza>
     </div>
   );
 }

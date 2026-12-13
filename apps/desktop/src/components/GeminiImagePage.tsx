@@ -1,11 +1,11 @@
 ﻿import { Button, buttonVariants } from "@repo/ui/button";
 import { Checkbox } from "@repo/ui/checkbox";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/radio-group";
@@ -1145,8 +1145,8 @@ export function GeminiImagePage({
             {hasGeneratedImages && (
               <div className="flex shrink-0 items-center justify-end gap-2 bg-background px-4 py-3">
                 {onSaveAsLayer ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger>
+                  <DropDrawer>
+                    <DropDrawerTrigger asChild>
                       <Button
                         disabled={!hasSelection}
                         size="sm"
@@ -1154,9 +1154,9 @@ export function GeminiImagePage({
                       >
                         Save Selected ({selectedIndices.size})
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
+                    </DropDrawerTrigger>
+                    <DropDrawerContent align="end">
+                      <DropDrawerItem
                         onClick={() => {
                           sounds.success();
                           handleSaveSelectedAsLayers();
@@ -1164,8 +1164,8 @@ export function GeminiImagePage({
                       >
                         <Layers className="mr-2 size-4" />
                         Save as Layers
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
+                      </DropDrawerItem>
+                      <DropDrawerItem
                         onClick={() => {
                           sounds.success();
                           handleSaveSelectedAsImages();
@@ -1173,9 +1173,9 @@ export function GeminiImagePage({
                       >
                         <ImagePlus className="mr-2 size-4" />
                         Save to Gallery
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                      </DropDrawerItem>
+                    </DropDrawerContent>
+                  </DropDrawer>
                 ) : (
                   <Button
                     disabled={!hasSelection}
@@ -1191,14 +1191,14 @@ export function GeminiImagePage({
                 )}
 
                 {onSaveAsLayer ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger>
+                  <DropDrawer>
+                    <DropDrawerTrigger asChild>
                       <Button size="sm">
                         Save All ({generatedImages.length})
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
+                    </DropDrawerTrigger>
+                    <DropDrawerContent align="end">
+                      <DropDrawerItem
                         onClick={() => {
                           sounds.success();
                           handleSaveAllAsLayers();
@@ -1206,8 +1206,8 @@ export function GeminiImagePage({
                       >
                         <Layers className="mr-2 size-4" />
                         Save as Layers
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
+                      </DropDrawerItem>
+                      <DropDrawerItem
                         onClick={() => {
                           sounds.success();
                           handleSaveAllAsImages();
@@ -1215,9 +1215,9 @@ export function GeminiImagePage({
                       >
                         <ImagePlus className="mr-2 size-4" />
                         Save to Gallery
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                      </DropDrawerItem>
+                    </DropDrawerContent>
+                  </DropDrawer>
                 ) : (
                   <Button
                     onClick={() => {

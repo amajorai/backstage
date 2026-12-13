@@ -1,11 +1,11 @@
 import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "@repo/ui/drawer";
+  Credenza,
+  CredenzaClose,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { format, parseISO, subDays } from "date-fns";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -157,24 +157,24 @@ export function VideoAnalyticsPanel({
   }, [videoId, dateRange, attempt]);
 
   return (
-    <Drawer
-      direction="right"
+    <Credenza
       onOpenChange={(open) => {
         if (!open) {
           onClose();
         }
       }}
       open={videoId !== null}
+      variant="sheet"
     >
-      <DrawerContent className="overflow-x-hidden">
-        <DrawerHeader className="flex flex-row items-start justify-between gap-3 border-border border-b pb-4">
+      <CredenzaContent className="overflow-x-hidden">
+        <CredenzaHeader className="flex flex-row items-start justify-between gap-3 border-border border-b pb-4">
           <div className="min-w-0">
-            <DrawerTitle>Analytics</DrawerTitle>
-            <DrawerDescription className="mt-0.5 line-clamp-2 break-words">
+            <CredenzaTitle>Analytics</CredenzaTitle>
+            <CredenzaDescription className="mt-0.5 line-clamp-2 break-words">
               {title ?? "How this video did on YouTube"}
-            </DrawerDescription>
+            </CredenzaDescription>
           </div>
-          <DrawerClose asChild>
+          <CredenzaClose asChild>
             <button
               aria-label="Close analytics"
               className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -183,8 +183,8 @@ export function VideoAnalyticsPanel({
             >
               <X className="size-4" />
             </button>
-          </DrawerClose>
-        </DrawerHeader>
+          </CredenzaClose>
+        </CredenzaHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden p-4">
           <div className="flex flex-wrap gap-2">
@@ -226,8 +226,8 @@ export function VideoAnalyticsPanel({
             </Skeleton>
           )}
         </div>
-      </DrawerContent>
-    </Drawer>
+      </CredenzaContent>
+    </Credenza>
   );
 }
 

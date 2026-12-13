@@ -1,9 +1,9 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { invoke } from "@tauri-apps/api/core";
@@ -373,17 +373,20 @@ export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
   })();
 
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(isOpen) => {
         isOpen ? playDialogOpen() : playDialogClose();
         onOpenChange(isOpen);
       }}
       open={open}
     >
-      <DialogContent className="flex h-[80vh] max-w-5xl flex-col gap-3">
-        <DialogHeader>
-          <DialogTitle>Logo Picker</DialogTitle>
-        </DialogHeader>
+      <CredenzaContent
+        className="flex h-[80vh] max-w-5xl flex-col gap-3"
+        drawerClassName="h-[50dvh] **:data-[slot=credenza-scroll]:gap-3"
+      >
+        <CredenzaHeader>
+          <CredenzaTitle>Logo Picker</CredenzaTitle>
+        </CredenzaHeader>
 
         {flatRecentLogos.length > 0 && (
           <div>
@@ -405,7 +408,7 @@ export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
         </div>
 
         <div className="min-h-0 flex-1">{logoListContent}</div>
-      </DialogContent>
-    </Dialog>
+      </CredenzaContent>
+    </Credenza>
   );
 }

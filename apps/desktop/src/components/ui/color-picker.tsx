@@ -1,7 +1,11 @@
 ﻿"use client";
 
 import { Button } from "@repo/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
+import {
+  Credenza,
+  CredenzaContent,
+  CredenzaTrigger,
+} from "@repo/ui/credenza";
 import {
   Direction as DirectionPrimitive,
   Slot as SlotPrimitive,
@@ -39,7 +43,7 @@ type RootElement = ComponentRef<"div">;
 
 interface ColorPickerProps
   extends Omit<DivProps, "onValueChange">,
-    Pick<ComponentProps<typeof Popover>, "defaultOpen" | "open" | "modal"> {
+    Pick<ComponentProps<typeof Credenza>, "defaultOpen" | "open" | "modal"> {
   onOpenChange?: (open: boolean) => void;
   value?: string;
   defaultValue?: string;
@@ -153,22 +157,23 @@ function ColorPicker(props: ColorPickerProps) {
           {hiddenInput}
         </>
       ) : (
-        <Popover
+        <Credenza
           defaultOpen={defaultOpen}
           modal={modal}
           onOpenChange={(next: boolean) => store.setState("open", next)}
           open={open}
+          variant="popover"
         >
           {root}
           {hiddenInput}
-        </Popover>
+        </Credenza>
       )}
     </ColorPickerContext.Provider>
   );
 }
 
 function ColorPickerTrigger(
-  props: Omit<ComponentProps<typeof PopoverTrigger>, "render"> &
+  props: Omit<ComponentProps<typeof CredenzaTrigger>, "render"> &
     Pick<ComponentProps<typeof Button>, "variant" | "size">
 ) {
   const {
@@ -185,7 +190,7 @@ function ColorPickerTrigger(
   const TriggerPrimitive = asChild ? SlotPrimitive.Slot : Button;
 
   return (
-    <PopoverTrigger
+    <CredenzaTrigger
       disabled={disabled || context.disabled}
       render={
         <TriggerPrimitive
@@ -204,9 +209,17 @@ function ColorPickerTrigger(
 const CONTENT_CLASS = "flex w-[340px] flex-col gap-4 p-4";
 
 function ColorPickerContent(
-  props: ComponentProps<typeof PopoverContent> & { asChild?: boolean }
+  props: ComponentProps<typeof CredenzaContent> & { asChild?: boolean }
 ) {
-  const { asChild, className, children, style, ...popoverContentProps } = props;
+  const {
+    asChild,
+    className,
+    children,
+    style,
+    title = "Color",
+    drawerClassName,
+    ...popoverContentProps
+  } = props;
 
   const context = useColorPickerContext("ColorPickerContent");
 
@@ -226,13 +239,16 @@ function ColorPickerContent(
   }
 
   return (
-    <PopoverContent
+    <CredenzaContent
       data-slot="color-picker-content"
       {...popoverContentProps}
       className={cn(CONTENT_CLASS, className)}
+      drawerClassName={drawerClassName}
+      title={title}
     >
-      {children}
-    </PopoverContent>
+      {/* The phone drawer is as wide as the window, not 340px. */}
+      <div className="flex flex-col gap-4 not-in-drawer:contents">{children}</div>
+    </CredenzaContent>
   );
 }
 

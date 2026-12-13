@@ -3,13 +3,13 @@
 // note where a real install would ask for a license.
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Minus, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
@@ -74,21 +74,21 @@ function ExportNote() {
   }, [gateOpen, closeLicenseGate]);
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
-      <DialogContent
+    <Credenza onOpenChange={setOpen} open={open}>
+      <CredenzaContent
         className="max-w-md"
         finalFocus={() => !handingOff.current}
       >
-        <DialogHeader>
-          <DialogTitle>Download Backstage free</DialogTitle>
-          <DialogDescription>
+        <CredenzaHeader>
+          <CredenzaTitle>Download Backstage free</CredenzaTitle>
+          <CredenzaDescription>
             This demo runs in your browser, so nothing here is saved to your
             computer. The app is free to download, with every feature, so you
             can try it on your own projects. A license only removes the
             watermark on export.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
+          </CredenzaDescription>
+        </CredenzaHeader>
+        <CredenzaFooter>
           <Button onClick={() => setOpen(false)} variant="ghost">
             Keep trying the demo
           </Button>
@@ -101,9 +101,9 @@ function ExportNote() {
           >
             Download Backstage
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }
 

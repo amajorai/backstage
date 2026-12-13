@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import type { ReactElement, ReactNode } from "react";
 import { ExportDialogFrame } from "../export-dialog-frame";
 
@@ -32,21 +32,21 @@ const frame = (onClose = () => undefined): Element =>
   }) as Element;
 
 describe("Export dialog frame", () => {
-  test("is the app's Dialog, so Select menus open above it", () => {
+  test("is the app's Credenza, so Select menus open above it", () => {
     const root = frame();
-    expect(root.type).toBe(Dialog);
+    expect(root.type).toBe(Credenza);
     expect(root.props.open).toBe(true);
     const [content] = childrenOf(root);
-    expect(content.type).toBe(DialogContent);
+    expect(content.type).toBe(CredenzaContent);
     const [header, body, footer] = childrenOf(content);
-    expect(header.type).toBe(DialogHeader);
-    expect(childrenOf(header)[0].type).toBe(DialogTitle);
+    expect(header.type).toBe(CredenzaHeader);
+    expect(childrenOf(header)[0].type).toBe(CredenzaTitle);
     expect(childrenOf(header)[0].props.children).toBe("Export Image");
-    expect(footer.type).toBe(DialogFooter);
+    expect(footer.type).toBe(CredenzaFooter);
     expect(body.props["data-slot"]).toBe("export-dialog-body");
   });
 
-  test("closing the Dialog (Escape, backdrop, close button) calls onClose", () => {
+  test("closing the Credenza (Escape, backdrop, close button) calls onClose", () => {
     let closed = 0;
     const root = frame(() => {
       closed++;

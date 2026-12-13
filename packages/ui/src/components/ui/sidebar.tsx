@@ -8,8 +8,8 @@ import {
   useMemo,
   useState,
 } from "react";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "../../hooks/use-mobile";
 import {
   Sheet,
   SheetContent,

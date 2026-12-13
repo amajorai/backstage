@@ -1,11 +1,11 @@
 import { Button } from "@repo/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerSeparator,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { FolderPlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { TooltipButton } from "@/components/shared/TooltipButton";
@@ -78,15 +78,15 @@ export function ArchiveFolderTabs({
           >
             {folder.name}
           </FolderTab>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className="flex h-5 w-5 items-center justify-center rounded opacity-0 hover:bg-accent group-hover:opacity-100"
+          <DropDrawer>
+            <DropDrawerTrigger
+              className="flex h-5 w-5 items-center justify-center rounded opacity-0 hover:bg-accent group-hover:opacity-100 pointer-coarse:opacity-100"
               title="Folder options"
             >
               <MoreHorizontal className="size-3" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-40">
-              <DropdownMenuItem
+            </DropDrawerTrigger>
+            <DropDrawerContent align="start" className="w-40">
+              <DropDrawerItem
                 onClick={() => {
                   sounds.click();
                   onRename(folder);
@@ -94,9 +94,9 @@ export function ArchiveFolderTabs({
               >
                 <Pencil className="mr-2 size-4" />
                 Rename
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
+              </DropDrawerItem>
+              <DropDrawerSeparator />
+              <DropDrawerItem
                 className="text-destructive focus:text-destructive"
                 onClick={() => {
                   sounds.delete_();
@@ -105,9 +105,9 @@ export function ArchiveFolderTabs({
               >
                 <Trash2 className="mr-2 size-4" />
                 Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropDrawerItem>
+            </DropDrawerContent>
+          </DropDrawer>
         </div>
       ))}
       <TooltipButton

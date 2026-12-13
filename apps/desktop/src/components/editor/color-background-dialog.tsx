@@ -1,11 +1,11 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Textarea } from "@repo/ui/textarea";
 import type { ReactNode } from "react";
 import { ColorField } from "@/components/editor/fields/color-field";
@@ -65,16 +65,16 @@ export function ColorBackgroundDialog({
   onConfirm,
 }: ColorBackgroundDialogProps) {
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle
+    <Credenza onOpenChange={onOpenChange} open={open}>
+      <CredenzaContent className="sm:max-w-sm">
+        <CredenzaHeader>
+          <CredenzaTitle
             className={copy.titleIcon ? "flex items-center gap-2" : undefined}
           >
             {copy.titleIcon}
             {copy.title}
-          </DialogTitle>
-        </DialogHeader>
+          </CredenzaTitle>
+        </CredenzaHeader>
 
         <div className="space-y-4 py-2">
           <p className="text-muted-foreground text-sm">{copy.description}</p>
@@ -126,7 +126,7 @@ export function ColorBackgroundDialog({
           </Section>
         </div>
 
-        <DialogFooter>
+        <CredenzaFooter>
           <Button
             onClick={() => {
               sounds.click();
@@ -144,8 +144,8 @@ export function ColorBackgroundDialog({
           >
             {copy.confirmLabel}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

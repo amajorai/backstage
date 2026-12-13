@@ -1,10 +1,10 @@
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerSeparator,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { Ellipsis, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { PresetNameForm } from "@/components/presets/preset-name-form";
@@ -97,38 +97,38 @@ export const PresetRow = <T,>({
           </span>
         </span>
       </button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
+      <DropDrawer>
+        <DropDrawerTrigger
           aria-label={`More actions for "${preset.name}"`}
           className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-foreground/[0.07] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none group-hover/preset:opacity-100 aria-expanded:opacity-100"
           disabled={busy}
           onClick={() => playClick()}
         >
           <Ellipsis className="size-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem disabled={locked} onClick={onStartRename}>
+        </DropDrawerTrigger>
+        <DropDrawerContent align="end">
+          <DropDrawerItem disabled={locked} onClick={onStartRename}>
             <Pencil />
             Rename
-          </DropdownMenuItem>
-          <DropdownMenuItem
+          </DropDrawerItem>
+          <DropDrawerItem
             disabled={locked || updateDisabled}
             onClick={onUpdate}
           >
             <RefreshCw />
             Update from current
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
+          </DropDrawerItem>
+          <DropDrawerSeparator />
+          <DropDrawerItem
             disabled={locked}
             onClick={onDelete}
             variant="destructive"
           >
             <Trash2 />
             Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropDrawerItem>
+        </DropDrawerContent>
+      </DropDrawer>
     </li>
   );
 };

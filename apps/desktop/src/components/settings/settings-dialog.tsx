@@ -4,11 +4,11 @@
 
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaClose,
+  CredenzaContent,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { DialogContainerContext } from "@repo/ui/dialog-container";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -122,7 +122,7 @@ export function SettingsDialog() {
   return (
     <DialogContainerContext.Provider value={container}>
       <div data-dialog-container="window" ref={setHost} />
-      <Dialog
+      <Credenza
         onOpenChange={(next, details) => {
           if (next || busy) {
             return;
@@ -137,13 +137,14 @@ export function SettingsDialog() {
         }}
         open={open}
       >
-        <DialogContent
+        <CredenzaContent
           aria-describedby={undefined}
           className="bs-settings @container/settings"
+          drawerClassName="@container/settings h-[50dvh] **:data-[slot=credenza-scroll]:px-0 **:data-[slot=credenza-scroll]:pb-0"
           showCloseButton={false}
         >
           <Tabs
-            className="h-full min-h-0 w-full gap-0"
+            className="h-full min-h-0 w-full flex-1 gap-0"
             onValueChange={(value) => {
               playClick();
               setTab(value as SettingsTabId);
@@ -152,9 +153,9 @@ export function SettingsDialog() {
             value={shown}
           >
             <div className="flex @max-[34rem]/settings:w-13 w-48 shrink-0 flex-col @max-[34rem]/settings:px-2 px-3 pt-4 pb-3">
-              <DialogTitle className="@max-[34rem]/settings:sr-only px-2.5 pb-3 font-semibold text-base">
+              <CredenzaTitle className="@max-[34rem]/settings:sr-only px-2.5 pb-3 font-semibold text-base">
                 Settings
-              </DialogTitle>
+              </CredenzaTitle>
               <TabsList className="h-auto w-full flex-col items-stretch justify-start gap-3 rounded-none bg-transparent p-0">
                 {TAB_GROUPS.map((group) => (
                   <div
@@ -208,7 +209,7 @@ export function SettingsDialog() {
                     {TAB_LABELS[shown]}
                   </h3>
                 </div>
-                <DialogClose
+                <CredenzaClose
                   disabled={busy}
                   render={
                     <Button
@@ -221,7 +222,7 @@ export function SettingsDialog() {
                   }
                 >
                   <X />
-                </DialogClose>
+                </CredenzaClose>
               </div>
               <TabsContent
                 // The room for the scrollbar is always there, so a short tab
@@ -237,8 +238,8 @@ export function SettingsDialog() {
               </TabsContent>
             </div>
           </Tabs>
-        </DialogContent>
-      </Dialog>
+        </CredenzaContent>
+      </Credenza>
     </DialogContainerContext.Provider>
   );
 }

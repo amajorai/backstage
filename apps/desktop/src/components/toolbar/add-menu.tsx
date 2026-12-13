@@ -1,10 +1,10 @@
 import { buttonVariants } from "@repo/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import {
   CircleDot,
@@ -67,7 +67,7 @@ export function AddMenu({
   }, [onNewProjectClick]);
 
   const trigger = (
-    <DropdownMenuTrigger
+    <DropDrawerTrigger
       aria-label={triggerContent ? undefined : "Add"}
       className={cn(
         triggerContent
@@ -77,12 +77,12 @@ export function AddMenu({
       )}
     >
       {triggerContent ?? <Plus className="size-4" />}
-    </DropdownMenuTrigger>
+    </DropDrawerTrigger>
   );
 
   return (
     <div className={className}>
-      <DropdownMenu onOpenChange={setOpen} open={open}>
+      <DropDrawer onOpenChange={setOpen} open={open}>
         {triggerContent ? (
           trigger
         ) : (
@@ -91,13 +91,13 @@ export function AddMenu({
             <TooltipContent>Add</TooltipContent>
           </Tooltip>
         )}
-        <DropdownMenuContent align="end" className="min-w-max" side="top">
-          <DropdownMenuItem onClick={handleNewProject}>
+        <DropDrawerContent align="end" className="min-w-max" side="top">
+          <DropDrawerItem onClick={handleNewProject}>
             <LayoutTemplate className="size-4" />
             New Project
-          </DropdownMenuItem>
+          </DropDrawerItem>
           {onNewFolderClick && (
-            <DropdownMenuItem
+            <DropDrawerItem
               onClick={() => {
                 playClick();
                 setOpen(false);
@@ -106,17 +106,17 @@ export function AddMenu({
             >
               <FolderPlus className="size-4" />
               New Folder
-            </DropdownMenuItem>
+            </DropDrawerItem>
           )}
-          <DropdownMenuItem onClick={handleAddImage}>
+          <DropDrawerItem onClick={handleAddImage}>
             <Image className="size-4" />
             Add Image
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleAddVideo}>
+          </DropDrawerItem>
+          <DropDrawerItem onClick={handleAddVideo}>
             <Video className="size-4" />
             Extract Video Frames
-          </DropdownMenuItem>
-          <DropdownMenuItem
+          </DropDrawerItem>
+          <DropDrawerItem
             onClick={() => {
               playClick();
               setOpen(false);
@@ -125,9 +125,9 @@ export function AddMenu({
           >
             <CircleDot className="size-4 text-red-600 dark:text-red-400" />
             New Recording
-          </DropdownMenuItem>
+          </DropDrawerItem>
           <CaptureToolbarMenuItem onSelect={() => setOpen(false)} />
-          <DropdownMenuItem
+          <DropDrawerItem
             onClick={() => {
               playClick();
               setOpen(false);
@@ -136,9 +136,9 @@ export function AddMenu({
           >
             <FileVideo className="size-4" />
             Import Video to Edit
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropDrawerItem>
+        </DropDrawerContent>
+      </DropDrawer>
     </div>
   );
 }

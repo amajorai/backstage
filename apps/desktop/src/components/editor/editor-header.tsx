@@ -1,10 +1,10 @@
 ﻿import { buttonVariants } from "@repo/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { ChevronDown, Grid2X2, Ruler } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { TitleBar } from "@/components/TitleBar";
@@ -111,17 +111,17 @@ export function EditorHeader({
             </button>
           )}
 
-          <DropdownMenu>
-            <DropdownMenuTrigger
+          <DropDrawer>
+            <DropDrawerTrigger
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
                 "h-8 gap-1 px-2 text-muted-foreground hover:text-foreground"
               )}
             >
               View <ChevronDown className="size-3 opacity-50" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-44">
-              <DropdownMenuItem
+            </DropDrawerTrigger>
+            <DropDrawerContent align="start" className="w-44">
+              <DropDrawerItem
                 onClick={() => {
                   playClick();
                   toggleRulers();
@@ -135,8 +135,8 @@ export function EditorHeader({
                     ⇧R
                   </span>
                 </div>
-              </DropdownMenuItem>
-              <DropdownMenuItem
+              </DropDrawerItem>
+              <DropDrawerItem
                 onClick={() => {
                   playClick();
                   toggleGrid();
@@ -150,9 +150,9 @@ export function EditorHeader({
                     ⇧G
                   </span>
                 </div>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropDrawerItem>
+            </DropDrawerContent>
+          </DropDrawer>
 
           <button
             className={cn(

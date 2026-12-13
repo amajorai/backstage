@@ -3,15 +3,15 @@
 // Open, rename and delete (after a confirm) from the card or its menu.
 
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Button } from "@repo/ui/button";
 import {
   ContextMenu,
@@ -20,13 +20,6 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@repo/ui/context-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { toast } from "@yusufceng1z/ding-react";
@@ -267,7 +260,7 @@ export const RecordingsShelf = ({
         </ul>
       </CollapsibleSection>
 
-      <Dialog
+      <Credenza
         onOpenChange={(open) => {
           if (!open) {
             setRenaming(null);
@@ -275,10 +268,10 @@ export const RecordingsShelf = ({
         }}
         open={renaming !== null}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Rename recording</DialogTitle>
-          </DialogHeader>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Rename recording</CredenzaTitle>
+          </CredenzaHeader>
           <Input
             aria-label="Recording name"
             autoFocus
@@ -294,7 +287,7 @@ export const RecordingsShelf = ({
             }}
             value={newName}
           />
-          <DialogFooter>
+          <CredenzaFooter>
             <Button onClick={() => setRenaming(null)} variant="ghost">
               Cancel
             </Button>
@@ -306,42 +299,43 @@ export const RecordingsShelf = ({
             >
               Rename
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
 
-      <AlertDialog
+      <Credenza
         onOpenChange={(open) => {
           if (!open) {
             setDeleting(null);
           }
         }}
         open={deleting !== null}
+        variant="alert"
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this recording?</AlertDialogTitle>
-            <AlertDialogDescription>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Delete this recording?</CredenzaTitle>
+            <CredenzaDescription>
               {deleting
                 ? `"${deleting.name}" and its project folder are deleted from this computer. Exported videos are kept. This cannot be undone.`
                 : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => playClick()}>
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel onClick={() => playClick()}>
               Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 confirmDelete().catch(() => undefined);
               }}
               variant="destructive"
             >
               Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </>
   );
 };

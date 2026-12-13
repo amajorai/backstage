@@ -1,12 +1,12 @@
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { useCallback, useEffect, useState } from "react";
 import {
   describeCaller,
@@ -94,7 +94,7 @@ export function AgentPermissionPrompt() {
   }
 
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(open) => {
         if (!open) {
           sounds.dialogClose();
@@ -103,12 +103,12 @@ export function AgentPermissionPrompt() {
       }}
       open
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle>
             {current.capture ? "Allow a recording?" : "Allow this action?"}
-          </DialogTitle>
-        </DialogHeader>
+          </CredenzaTitle>
+        </CredenzaHeader>
         <div className="space-y-3">
           <p className="text-sm leading-snug">
             {describeCaller(current.caller)} wants to run{" "}
@@ -145,7 +145,7 @@ export function AgentPermissionPrompt() {
             </p>
           )}
         </div>
-        <DialogFooter>
+        <CredenzaFooter>
           <Button
             onClick={() => {
               sounds.click();
@@ -177,8 +177,8 @@ export function AgentPermissionPrompt() {
           >
             Allow once
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

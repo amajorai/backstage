@@ -1,12 +1,12 @@
 import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Button } from "@repo/ui/button";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -37,37 +37,38 @@ export function UpdateUnsavedDialog() {
   };
 
   return (
-    <AlertDialog
+    <Credenza
       onOpenChange={(open) => {
         if (!(open || saving)) {
           answerUnsaved("later");
         }
       }}
       open={version !== null}
+      variant="alert"
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle>
             {busy ? "Still working" : "You have unsaved changes"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
+          </CredenzaTitle>
+          <CredenzaDescription>
             {busy
               ? `${busy} is still running. Restart to update to Backstage ${version} when it is done.`
               : `Backstage restarts to update to ${version}. Save your work first, or restart later.`}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={saving} onClick={() => click()}>
+          </CredenzaDescription>
+        </CredenzaHeader>
+        <CredenzaFooter>
+          <CredenzaCancel disabled={saving} onClick={() => click()}>
             Later
-          </AlertDialogCancel>
+          </CredenzaCancel>
           {!busy && (
             <Button disabled={saving} onClick={saveAndRestart}>
               {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
               Save and restart
             </Button>
           )}
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

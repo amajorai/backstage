@@ -2,6 +2,7 @@ import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 
+import { DocsSearchDialog } from "@/components/search-dialog";
 import { appDescription, appName, siteUrl } from "@/lib/shared";
 
 import "./global.css";
@@ -63,7 +64,9 @@ export default function Layout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-screen flex-col">
-        <RootProvider>{children}</RootProvider>
+        <RootProvider search={{ SearchDialog: DocsSearchDialog }}>
+          {children}
+        </RootProvider>
       </body>
     </html>
   );

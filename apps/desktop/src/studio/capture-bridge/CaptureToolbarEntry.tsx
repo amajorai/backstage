@@ -2,7 +2,7 @@
 // labelled with its system-wide shortcut.
 
 import { Button } from "@repo/ui/button";
-import { DropdownMenuItem, DropdownMenuShortcut } from "@repo/ui/dropdown-menu";
+import { DropDrawerItem, DropDrawerShortcut } from "@repo/ui/dropdrawer";
 import { ScreenShare } from "lucide-react";
 import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export const CaptureToolbarMenuItem = ({
 }) => {
   const shortcut = useCaptureShortcutLabel("toggleToolbar");
   return (
-    <DropdownMenuItem
+    <DropDrawerItem
       onClick={() => {
         playClick();
         onSelect?.();
@@ -32,9 +32,9 @@ export const CaptureToolbarMenuItem = ({
       <ScreenShare className={cn("shrink-0", iconClassName)} />
       {LABEL}
       {shortcut ? (
-        <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>
+        <DropDrawerShortcut>{shortcut}</DropDrawerShortcut>
       ) : null}
-    </DropdownMenuItem>
+    </DropDrawerItem>
   );
 };
 

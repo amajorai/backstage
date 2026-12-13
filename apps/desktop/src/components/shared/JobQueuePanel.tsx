@@ -156,7 +156,7 @@ export function JobQueuePanel<Item extends JobItem>({
                   </div>
                   {item.status !== "processing" && (
                     <Button
-                      className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                      className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100"
                       onClick={withClickSound(() => removeFromQueue(item.id))}
                       size="icon-sm"
                       variant="ghost"

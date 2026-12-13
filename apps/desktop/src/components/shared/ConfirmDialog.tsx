@@ -1,13 +1,13 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import * as sounds from "@/lib/sounds";
@@ -83,20 +83,20 @@ export function ConfirmDialog({
   busyLabel,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog onOpenChange={onOpenChange} open={open}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel
+    <Credenza onOpenChange={onOpenChange} open={open} variant="alert">
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle>{title}</CredenzaTitle>
+          <CredenzaDescription>{description}</CredenzaDescription>
+        </CredenzaHeader>
+        <CredenzaFooter>
+          <CredenzaCancel
             disabled={isProcessing}
             onClick={() => sounds.click()}
           >
             Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction
+          </CredenzaCancel>
+          <CredenzaAction
             {...TONE_PROPS[tone]}
             disabled={isProcessing}
             onClick={() => {
@@ -113,9 +113,9 @@ export function ConfirmDialog({
             ) : (
               confirmLabel
             )}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </CredenzaAction>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }
