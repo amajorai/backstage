@@ -1,6 +1,6 @@
 import { Film, ImageIcon } from "lucide-react";
 import { useState } from "react";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { ProjectMode } from "@/studio/studio-actions";
 
@@ -26,10 +26,9 @@ export const ProjectModeSwitch = ({
 }: ProjectModeSwitchProps) => {
   const [busy, setBusy] = useState(false);
   return (
-    <div
+    <fieldset
       aria-label="Edit as"
-      className="flex items-center gap-0.5 rounded-xl bg-muted/60 p-0.5"
-      role="group"
+      className="m-0 flex min-w-0 items-center gap-0.5 rounded-xl border-0 bg-muted/60 p-0.5"
     >
       {MODES.map(({ value, label, icon: Icon }) => {
         const selected = value === mode;
@@ -48,7 +47,7 @@ export const ProjectModeSwitch = ({
               if (selected || busy) {
                 return;
               }
-              sounds.click();
+              playClick();
               setBusy(true);
               try {
                 await onSwitch();
@@ -68,6 +67,6 @@ export const ProjectModeSwitch = ({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 };
