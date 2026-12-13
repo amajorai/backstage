@@ -1,9 +1,10 @@
-import { spawn, spawnSync } from "child_process";
-import fs from "fs";
-import os from "os";
-import path from "path";
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Builder, By, Capabilities, until } from "selenium-webdriver";
-import { fileURLToPath } from "url";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -17,6 +18,9 @@ const application = path.resolve(
   "debug",
   "backstage.exe"
 );
+
+// tauri-driver listens here; every spec file starts its own copy
+const DRIVER_PORT = 4444;
 
 // WebDriver instance
 let driver = null;
@@ -52,10 +56,44 @@ export function buildApp() {
   console.log("Build complete.");
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** True when something accepts connections on the tauri-driver port. */
+function portOpen() {
+  return new Promise((resolve) => {
+    const socket = net.connect(DRIVER_PORT, "127.0.0.1");
+    const done = (open) => {
+      socket.destroy();
+      resolve(open);
+    };
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+    socket.setTimeout(1000, () => done(false));
+  });
+}
+
+/** Wait until the port is open (want true) or free (want false). */
+async function waitForPort(want, timeoutMs) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if ((await portOpen()) === want) {
+      return true;
+    }
+    await sleep(250);
+  }
+  return false;
+}
+
 /**
  * Start the tauri-driver process
  */
-export function startTauriDriver() {
+export async function startTauriDriver() {
+  // The tauri-driver of the spec before may still hold the port for a moment
+  // after it was stopped; a new one then fails with "can not listen to
+  // address: 127.0.0.1:4444" and the spec cannot connect (13 Dec).
+  if (!(await waitForPort(false, 15_000))) {
+    console.error(`Port ${DRIVER_PORT} is still in use; starting anyway.`);
+  }
   console.log("Starting tauri-driver...");
 
   const tauriDriverPath = path.resolve(
@@ -90,8 +128,10 @@ export function startTauriDriver() {
     }
   });
 
-  // Give tauri-driver time to start
-  return new Promise((resolve) => setTimeout(resolve, 2000));
+  // Wait until tauri-driver answers instead of a fixed pause
+  if (!(await waitForPort(true, 20_000))) {
+    console.error(`tauri-driver did not open port ${DRIVER_PORT} in 20 s.`);
+  }
 }
 
 /**
@@ -137,9 +177,17 @@ export async function cleanup() {
   }
 
   if (tauriDriver) {
-    tauriDriver.kill();
-    console.log("tauri-driver stopped.");
+    const proc = tauriDriver;
     tauriDriver = null;
+    const exited =
+      proc.exitCode === null && proc.signalCode === null
+        ? new Promise((resolve) => proc.once("exit", resolve))
+        : Promise.resolve();
+    proc.kill();
+    // Let it exit and free its port before the next spec starts its own
+    await Promise.race([exited, sleep(10_000)]);
+    await waitForPort(false, 10_000);
+    console.log("tauri-driver stopped.");
   }
 }
 
