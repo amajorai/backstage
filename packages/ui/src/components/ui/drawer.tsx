@@ -48,7 +48,7 @@ function DrawerPortal({
   container,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Portal>) {
-  const host = useDrawerContainer(container);
+  const host = useDrawerContainer(container as HTMLElement | null | undefined);
   return (
     <DrawerPrimitive.Portal
       container={host}
