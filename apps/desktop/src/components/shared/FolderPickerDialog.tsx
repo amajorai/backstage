@@ -1,12 +1,12 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaClose,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import * as sounds from "@/lib/sounds";
@@ -44,11 +44,11 @@ export function FolderPickerDialog({
   footnote,
 }: FolderPickerDialogProps) {
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+    <Credenza onOpenChange={onOpenChange} open={open}>
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle>{title}</CredenzaTitle>
+        </CredenzaHeader>
         <div className="flex flex-col gap-1">
           {options.map(({ id, label, icon: Icon, color }) => (
             <button
@@ -70,10 +70,10 @@ export function FolderPickerDialog({
           ))}
           {footnote}
         </div>
-        <DialogFooter>
-          <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <CredenzaFooter>
+          <CredenzaClose render={<Button variant="ghost" />}>Cancel</CredenzaClose>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

@@ -1,12 +1,12 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { toast } from "@yusufceng1z/ding-react";
 import { ImageOff, Info, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -177,7 +177,7 @@ export function ThumbnailUploadModal({
   };
 
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(next) => {
         if (!(next || isUploading)) {
           onClose();
@@ -185,13 +185,13 @@ export function ThumbnailUploadModal({
       }}
       open={open}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden sm:max-w-lg">
-        <DialogHeader className="min-w-0">
-          <DialogTitle>Upload a thumbnail to YouTube</DialogTitle>
-          <DialogDescription className="truncate" title={videoTitle}>
+      <CredenzaContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden sm:max-w-lg">
+        <CredenzaHeader className="min-w-0">
+          <CredenzaTitle>Upload a thumbnail to YouTube</CredenzaTitle>
+          <CredenzaDescription className="truncate" title={videoTitle}>
             {videoTitle}
-          </DialogDescription>
-        </DialogHeader>
+          </CredenzaDescription>
+        </CredenzaHeader>
 
         <div className="flex min-w-0 flex-col gap-5">
           <section className="flex flex-col gap-2">
@@ -289,7 +289,7 @@ export function ThumbnailUploadModal({
           )}
         </div>
 
-        <DialogFooter>
+        <CredenzaFooter>
           <Button
             disabled={isUploading}
             onClick={() => {
@@ -309,9 +309,9 @@ export function ThumbnailUploadModal({
             <Upload className="size-4" />
             {isUploading ? "Uploading" : "Upload"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }
 

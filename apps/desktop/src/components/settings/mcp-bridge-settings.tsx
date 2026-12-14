@@ -1,11 +1,11 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { Switch } from "@repo/ui/switch";
 import { toast } from "@yusufceng1z/ding-react";
@@ -426,21 +426,21 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
         ))}
       </div>
 
-      <Dialog
+      <Credenza
         onOpenChange={(open) => {
           open ? playDialogOpen() : playDialogClose();
           setRotateOpen(open);
         }}
         open={rotateOpen}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Replace the access token?</DialogTitle>
-          </DialogHeader>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Replace the access token?</CredenzaTitle>
+          </CredenzaHeader>
           <p className="text-muted-foreground text-sm leading-snug">
             {ROTATE_DESCRIPTION}
           </p>
-          <DialogFooter>
+          <CredenzaFooter>
             <Button
               onClick={() => {
                 playClick();
@@ -462,9 +462,9 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
             >
               Replace token
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </section>
   );
 }

@@ -1,13 +1,13 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Button } from "@repo/ui/button";
 import { Kbd } from "@repo/ui/kbd";
 import {
@@ -297,18 +297,18 @@ export const RecordingBarView = ({
         )}
       </Button>
 
-      <AlertDialog onOpenChange={setConfirmingDiscard} open={confirmingDiscard}>
-        <AlertDialogContent size="sm">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard this recording?</AlertDialogTitle>
-            <AlertDialogDescription>
+      <Credenza onOpenChange={setConfirmingDiscard} open={confirmingDiscard} variant="alert">
+        <CredenzaContent size="sm">
+          <CredenzaHeader>
+            <CredenzaTitle>Discard this recording?</CredenzaTitle>
+            <CredenzaDescription>
               The recording stops and its files are deleted. This cannot be
               undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep recording</AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel>Keep recording</CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 setConfirmingDiscard(false);
                 onDiscard();
@@ -316,33 +316,33 @@ export const RecordingBarView = ({
               variant="destructive"
             >
               Discard
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
 
-      <AlertDialog onOpenChange={setConfirmingRestart} open={confirmingRestart}>
-        <AlertDialogContent size="sm">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Start this take again?</AlertDialogTitle>
-            <AlertDialogDescription>
+      <Credenza onOpenChange={setConfirmingRestart} open={confirmingRestart} variant="alert">
+        <CredenzaContent size="sm">
+          <CredenzaHeader>
+            <CredenzaTitle>Start this take again?</CredenzaTitle>
+            <CredenzaDescription>
               What was recorded so far is deleted, and a new recording starts
               with the same screen, camera and microphone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep recording</AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel>Keep recording</CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 setConfirmingRestart(false);
                 onRestart();
               }}
             >
               Restart
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </div>
   );
 };

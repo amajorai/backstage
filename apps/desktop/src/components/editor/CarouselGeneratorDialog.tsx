@@ -6,12 +6,12 @@ import {
   CollapsibleTrigger,
 } from "@repo/ui/collapsible";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Label } from "@repo/ui/label";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/radio-group";
 import {
@@ -139,17 +139,17 @@ export function CarouselGeneratorDialog({
   };
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <Credenza onOpenChange={onOpenChange} open={open}>
+      <CredenzaContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <CredenzaHeader>
+          <CredenzaTitle className="flex items-center gap-2">
             <Bot className="size-5 text-primary" />
             Generate Carousel
-          </DialogTitle>
-          <DialogDescription>
+          </CredenzaTitle>
+          <CredenzaDescription>
             Use AI to create a multi-slide carousel on any topic.
-          </DialogDescription>
-        </DialogHeader>
+          </CredenzaDescription>
+        </CredenzaHeader>
 
         <div className="grid gap-5 py-4">
           <div className="space-y-2">
@@ -355,7 +355,7 @@ export function CarouselGeneratorDialog({
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </CredenzaContent>
+    </Credenza>
   );
 }

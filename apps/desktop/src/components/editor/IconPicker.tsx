@@ -1,9 +1,9 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
@@ -343,17 +343,20 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
   });
 
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(isOpen) => {
         isOpen ? sounds.dialogOpen() : sounds.dialogClose();
         onOpenChange(isOpen);
       }}
       open={open}
     >
-      <DialogContent className="flex h-[80vh] max-w-5xl flex-col gap-3">
-        <DialogHeader>
-          <DialogTitle>Icon Picker</DialogTitle>
-        </DialogHeader>
+      <CredenzaContent
+        className="flex h-[80vh] max-w-5xl flex-col gap-3"
+        drawerClassName="h-[50dvh] **:data-[slot=credenza-scroll]:gap-3"
+      >
+        <CredenzaHeader>
+          <CredenzaTitle>Icon Picker</CredenzaTitle>
+        </CredenzaHeader>
 
         {recentForTab.length > 0 && (
           <div>
@@ -468,7 +471,7 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
             )}
           </TabsContent>
         </Tabs>
-      </DialogContent>
-    </Dialog>
+      </CredenzaContent>
+    </Credenza>
   );
 }

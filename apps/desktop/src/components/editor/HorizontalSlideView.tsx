@@ -89,7 +89,7 @@ export function HorizontalSlideView({
                   </div>
 
                   <PageActions
-                    className="absolute right-0 bottom-0 left-0 flex justify-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+                    className="absolute right-0 bottom-0 left-0 flex justify-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100"
                     duplicatePage={duplicatePage}
                     index={index}
                     pageCount={pages.length}

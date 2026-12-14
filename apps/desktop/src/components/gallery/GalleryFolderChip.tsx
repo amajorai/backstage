@@ -114,7 +114,7 @@ export function GalleryFolderChip({
           </button>
           <div
             className={cn(
-              "max-w-0 overflow-hidden transition-[max-width,opacity] duration-200 ease-out group-hover:max-w-[20px]",
+              "max-w-0 overflow-hidden transition-[max-width,opacity] duration-200 ease-out group-hover:max-w-[20px] pointer-coarse:max-w-[20px] pointer-coarse:opacity-100",
               selected
                 ? "max-w-[20px] opacity-60 group-hover:opacity-100"
                 : "opacity-0 group-hover:opacity-100"

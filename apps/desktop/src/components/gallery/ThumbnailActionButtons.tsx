@@ -1,12 +1,12 @@
 // biome-ignore-all lint/style/useFilenamingConvention: the gallery components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { buttonVariants } from "@repo/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerSeparator,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { toast } from "@yusufceng1z/ding-react";
 import {
@@ -102,11 +102,11 @@ export function ThumbnailActionButtons({
       </Tooltip>
       {/* The menu is a portal popup: the tile clips its own content
           (overflow-hidden), so a menu drawn inside it loses its header. */}
-      <DropdownMenu onOpenChange={(open) => open && loadSize()}>
+      <DropDrawer onOpenChange={(open) => open && loadSize()}>
         <Tooltip>
           <TooltipTrigger
             render={
-              <DropdownMenuTrigger
+              <DropDrawerTrigger
                 aria-label="More"
                 className={ACTION_BUTTON_CLASS}
               />
@@ -116,14 +116,14 @@ export function ThumbnailActionButtons({
           </TooltipTrigger>
           <TooltipContent>More</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className="w-48" side="top">
+        <DropDrawerContent align="end" className="w-48" side="top">
           <ProjectInfo
             nameClassName="truncate"
             project={thumbnail}
             sizeBytes={sizeBytes}
           />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
+          <DropDrawerSeparator />
+          <DropDrawerItem
             onClick={async () => {
               clickSound();
               await duplicateThumbnail(thumbnail.id);
@@ -132,8 +132,8 @@ export function ThumbnailActionButtons({
           >
             <Copy className="mr-2 size-4" />
             Duplicate
-          </DropdownMenuItem>
-          <DropdownMenuItem
+          </DropDrawerItem>
+          <DropDrawerItem
             onClick={() => {
               clickSound();
               onRename(thumbnail);
@@ -141,8 +141,8 @@ export function ThumbnailActionButtons({
           >
             <Pencil className="mr-2 size-4" />
             Rename
-          </DropdownMenuItem>
-          <DropdownMenuItem
+          </DropDrawerItem>
+          <DropDrawerItem
             onClick={() => {
               clickSound();
               onAddColorBackground(thumbnail);
@@ -150,8 +150,8 @@ export function ThumbnailActionButtons({
           >
             <PaintBucket className="mr-2 size-4" />
             Add Color Background
-          </DropdownMenuItem>
-          <DropdownMenuItem
+          </DropDrawerItem>
+          <DropDrawerItem
             onClick={() => {
               clickSound();
               onArchive(thumbnail);
@@ -159,8 +159,8 @@ export function ThumbnailActionButtons({
           >
             <Archive className="mr-2 size-4" />
             Archive
-          </DropdownMenuItem>
-          <DropdownMenuItem
+          </DropDrawerItem>
+          <DropDrawerItem
             className="text-destructive focus:text-destructive"
             onClick={() => {
               deleteSound();
@@ -169,9 +169,9 @@ export function ThumbnailActionButtons({
           >
             <Trash2 className="mr-2 size-4" />
             Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropDrawerItem>
+        </DropDrawerContent>
+      </DropDrawer>
     </div>
   );
 }

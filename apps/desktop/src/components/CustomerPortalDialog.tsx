@@ -1,12 +1,12 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   CheckCircle2,
@@ -61,16 +61,16 @@ export function CustomerPortalDialog({
 
   if (mode === "retrieve") {
     return (
-      <Dialog onOpenChange={onOpenChange} open={open}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Find your license key</DialogTitle>
-            <DialogDescription>
+      <Credenza onOpenChange={onOpenChange} open={open}>
+        <CredenzaContent className="sm:max-w-md">
+          <CredenzaHeader>
+            <CredenzaTitle>Find your license key</CredenzaTitle>
+            <CredenzaDescription>
               Open the customer portal to view your license keys, then copy and
               paste it into the activation field.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter className="flex-col gap-2 sm:flex-col">
             <Button
               className="h-14 w-full"
               onClick={() => {
@@ -95,29 +95,29 @@ export function CustomerPortalDialog({
             >
               Cancel
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     );
   }
 
   // ── Conflict mode: guide through manual deactivation ──
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-md">
+    <Credenza onOpenChange={onOpenChange} open={open}>
+      <CredenzaContent className="sm:max-w-md">
         {step === "conflict" && (
           <>
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
+            <CredenzaHeader>
+              <CredenzaTitle className="flex items-center gap-2">
                 <Monitor className="size-5 text-amber-500" />
                 Already active on another device
-              </DialogTitle>
-              <DialogDescription>
+              </CredenzaTitle>
+              <CredenzaDescription>
                 This license key is currently in use on another device. Open the
                 Customer Portal to deactivate the old device, then retry here.
-              </DialogDescription>
-            </DialogHeader>
+              </CredenzaDescription>
+            </CredenzaHeader>
 
             {prefilledKey && (
               <div className="rounded-lg bg-muted px-4 py-3">
@@ -129,7 +129,7 @@ export function CustomerPortalDialog({
 
             {error && <p className="text-destructive text-sm">{error}</p>}
 
-            <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <CredenzaFooter className="flex-col gap-2 sm:flex-col">
               <Button
                 className="h-14 w-full"
                 onClick={() => {
@@ -154,7 +154,7 @@ export function CustomerPortalDialog({
               >
                 Cancel
               </Button>
-            </DialogFooter>
+            </CredenzaFooter>
           </>
         )}
 
@@ -167,13 +167,13 @@ export function CustomerPortalDialog({
 
         {step === "guide" && (
           <>
-            <DialogHeader>
-              <DialogTitle>Deactivate your old device</DialogTitle>
-              <DialogDescription>
+            <CredenzaHeader>
+              <CredenzaTitle>Deactivate your old device</CredenzaTitle>
+              <CredenzaDescription>
                 In the Customer Portal, deactivate the old device then come back
                 and retry.
-              </DialogDescription>
-            </DialogHeader>
+              </CredenzaDescription>
+            </CredenzaHeader>
 
             <div className="flex flex-col gap-3 py-2">
               <GuideStep done label="Open the Customer Portal" number={1} />
@@ -190,7 +190,7 @@ export function CustomerPortalDialog({
               <GuideStep done={false} label='Click "Retry" below' number={4} />
             </div>
 
-            <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <CredenzaFooter className="flex-col gap-2 sm:flex-col">
               <Button
                 className="h-14 w-full"
                 onClick={async () => {
@@ -227,11 +227,11 @@ export function CustomerPortalDialog({
                 <ExternalLink className="mr-2 size-4" />
                 Re-open Customer Portal
               </Button>
-            </DialogFooter>
+            </CredenzaFooter>
           </>
         )}
-      </DialogContent>
-    </Dialog>
+      </CredenzaContent>
+    </Credenza>
   );
 }
 

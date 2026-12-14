@@ -1,12 +1,12 @@
 // biome-ignore-all lint/style/useFilenamingConvention: the desktop components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "@yusufceng1z/ding-react";
 import { Info, RefreshCw } from "lucide-react";
@@ -87,7 +87,7 @@ export function VersionGateModal() {
   };
 
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(open) => {
         if (!open) {
           dismiss();
@@ -95,15 +95,15 @@ export function VersionGateModal() {
       }}
       open
     >
-      <DialogContent className="max-w-md">
-        <DialogHeader>
+      <CredenzaContent className="max-w-md">
+        <CredenzaHeader>
           <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-muted">
             <Info className="size-5 text-foreground" />
           </div>
-          <DialogTitle>
+          <CredenzaTitle>
             Your license covers up to v{entitledVersion}
-          </DialogTitle>
-          <DialogDescription className="space-y-2">
+          </CredenzaTitle>
+          <CredenzaDescription className="space-y-2">
             <span className="block">
               You are running{" "}
               <strong className="text-foreground">v{runningVersion}</strong>,
@@ -116,8 +116,8 @@ export function VersionGateModal() {
               free "{WATERMARK_TEXT}" badge. Renew to remove it, or reinstall v
               {entitledVersion} to export without it.
             </span>
-          </DialogDescription>
-        </DialogHeader>
+          </CredenzaDescription>
+        </CredenzaHeader>
         <div className="mt-4 flex flex-col gap-2">
           <Button
             className="w-full"
@@ -154,7 +154,7 @@ export function VersionGateModal() {
             Keep using this version
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </CredenzaContent>
+    </Credenza>
   );
 }
