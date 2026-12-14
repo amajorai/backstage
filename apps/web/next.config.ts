@@ -10,6 +10,8 @@ const ACCOUNT_SERVER_ORIGIN = (
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  // The build error screens show and error reports carry (lib/build-id.ts).
+  env: { SITE_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) },
   typedRoutes: true,
   reactCompiler: true,
   rewrites: () =>

@@ -14,7 +14,7 @@ import { StagePlan } from "./stage-plan";
 // Every fact on this page was checked against the app's code on master
 // (2 December 2026). When the app changes what it sends, change this page
 // and the date below.
-const UPDATED = "5 December 2026";
+const UPDATED = "14 December 2026";
 
 const PAGE = sitePage("/privacy");
 
@@ -254,6 +254,16 @@ export default function PrivacyPage() {
                 <li>
                   Our web server keeps request traces, which are timings and
                   errors, so we can find faults.
+                </li>
+                <li>
+                  When a page fails in your browser, it sends us an error
+                  report: what failed and where in our code, the page address
+                  without anything after a ? or #, the page that linked there,
+                  your window size and your browser's name and version. Text
+                  that looks like an email address, a password or a key is
+                  taken out first. If you are signed in, our server adds your
+                  account ID, never your email or name. Plausible counts these
+                  reports too, with the error ID and no personal data.
                 </li>
               </ul>
             </Scene>

@@ -17,6 +17,7 @@ export const otelMiddleware: MiddlewareHandler = (c, next) => {
         [ATTR_HTTP_REQUEST_METHOD]: c.req.method,
         [ATTR_URL_FULL]: c.req.url,
         [ATTR_HTTP_ROUTE]: c.req.path,
+        "http.request_id": c.get("requestId"),
       });
 
       try {

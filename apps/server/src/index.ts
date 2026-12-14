@@ -7,6 +7,7 @@ import { env } from "@backstage/env/server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { requestId } from "hono/request-id";
 import { posthog } from "./lib/posthog.js";
 import { otelMiddleware } from "./middleware/otel.js";
 import { otelLoggerMiddleware } from "./middleware/otel-logger.js";
@@ -21,6 +22,10 @@ const ALLOWED_ORIGINS = [
 
 const app = new Hono();
 
+// Every request gets a request id: the caller's X-Request-Id when well formed
+// (the website passes on the one it gave the visitor's request), else a new
+// one. The response carries it back, and the log lines and traces name it.
+app.use(requestId());
 app.use(logger());
 app.use(otelMiddleware);
 app.use(otelLoggerMiddleware);
@@ -29,7 +34,8 @@ app.use(
   cors({
     origin: (origin) => (ALLOWED_ORIGINS.includes(origin) ? origin : null),
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    exposeHeaders: ["X-Request-Id"],
     credentials: true,
   })
 );
@@ -42,8 +48,22 @@ app.get("/", (c) => {
 });
 
 app.onError((err, c) => {
-  posthog?.captureException(err);
-  return c.json({ error: "Internal Server Error" }, 500);
+  const id = c.get("requestId");
+  console.error(
+    JSON.stringify({
+      time: new Date().toISOString(),
+      level: "error",
+      event: "server_error",
+      service: "backstage-server",
+      requestId: id,
+      method: c.req.method,
+      path: c.req.path,
+      message: `${err.name}: ${err.message}`.slice(0, 1000),
+      stack: err.stack?.slice(0, 8000),
+    })
+  );
+  posthog?.captureException(err, undefined, { requestId: id });
+  return c.json({ error: "Internal Server Error", requestId: id }, 500);
 });
 
 export default app;

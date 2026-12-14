@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DOCS_URL } from "@/components/landing/content";
 import { HouseHead } from "@/components/landing/site/house-notes";
 import { SiteFrame } from "@/components/landing/site/site-frame";
+import { NotFoundReference } from "@/components/not-found-reference";
 
 export const metadata: Metadata = { title: "Page not found" };
 
@@ -32,6 +33,7 @@ export default function NotFound() {
                 Read the docs
               </a>
             </div>
+            <NotFoundReference />
           </>
         }
         title={

@@ -10,6 +10,7 @@ import {
   X_HANDLE,
 } from "@/components/landing/content";
 
+import { ErrorCapture } from "@/components/error-capture";
 import { isLaunchPrice } from "@/components/landing/price";
 import { PriceProvider } from "@/components/landing/price-provider";
 import "../index.css";
@@ -117,6 +118,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
+        <ErrorCapture />
         <PriceProvider serverLaunch={isLaunchPrice()}>{children}</PriceProvider>
       </body>
     </html>

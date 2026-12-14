@@ -1,0 +1,35 @@
+/* The error id row under an error screen's buttons: two small chips and a
+   Copy button, quieter than the page's own buttons. */
+.er-ref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 36px;
+  margin-top: 22px;
+  color: var(--fg-2);
+  font-size: 0.9rem;
+}
+.er-chip {
+  margin-left: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-3);
+  color: var(--fg);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.85rem;
+}
+.er-copy {
+  background: var(--bg);
+}
+.er-copy:hover {
+  background: var(--bg-3);
+}
+.er-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

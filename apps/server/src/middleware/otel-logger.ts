@@ -23,6 +23,7 @@ export const otelLoggerMiddleware: MiddlewareHandler = async (c, next) => {
       "http.route": c.req.path,
       "http.status_code": status,
       "http.duration_ms": duration,
+      "http.request_id": c.get("requestId"),
     },
   });
 };
