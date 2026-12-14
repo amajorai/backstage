@@ -37,7 +37,7 @@
 //! frozen frame of the current overlay session from memory.
 //!
 //! None of these commands is reachable from the HTTP MCP bridge
-//! (`http_bridge.rs`). The bridge only forwards tool calls to the webview.
+//! (`http_bridge/`). The bridge only forwards tool calls to the webview.
 
 pub(crate) mod app_folders;
 pub mod background_image;

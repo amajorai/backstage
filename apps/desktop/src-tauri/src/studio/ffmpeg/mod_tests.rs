@@ -2,7 +2,16 @@
 //! pinned downloads, the `-progress` parser, the stderr tail and the base
 //! command. Nothing here downloads or starts a program.
 
-use super::*;
+use std::path::Path;
+
+use super::binary::{parse_major_minor, BinarySource, MIN_VERSION};
+use super::pins::{
+    asset_is_valid, current_pin, current_target, pin_version_is_valid, PinnedAsset, FFMPEG_PINS,
+    FFMPEG_PIN_VERSION, PIN_BASE_URL,
+};
+use super::process::{ffmpeg_command, ffprobe_command, ProgressParser, StderrTail, StdinMode};
+use super::{to_hex, MAX_DOWNLOAD_BYTES};
+use crate::studio::lock;
 
 fn args_of(cmd: &tokio::process::Command) -> Vec<String> {
     cmd.as_std()

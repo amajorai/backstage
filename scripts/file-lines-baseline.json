@@ -1,11 +1,9 @@
 {
   "apps/desktop/src-tauri/src/acp.rs": 517,
   "apps/desktop/src-tauri/src/embeddings.rs": 760,
-  "apps/desktop/src-tauri/src/http_bridge.rs": 888,
   "apps/desktop/src-tauri/src/studio/capture.rs": 1468,
   "apps/desktop/src-tauri/src/studio/cursor_tracker.rs": 613,
   "apps/desktop/src-tauri/src/studio/export.rs": 1690,
-  "apps/desktop/src-tauri/src/studio/ffmpeg.rs": 1190,
   "apps/desktop/src-tauri/src/studio/media.rs": 869,
   "apps/desktop/src-tauri/src/studio/recorder.rs": 1233,
   "apps/desktop/src-tauri/src/studio/system_audio.rs": 845,
