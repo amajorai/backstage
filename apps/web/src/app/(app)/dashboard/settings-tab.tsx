@@ -64,11 +64,27 @@ export function SettingsTab() {
   });
 
   useEffect(() => {
-    setValues({
-      analytics: getAnalyticsEnabled(),
-      perf: getPerfMonitoringEnabled(),
-      sounds: getSoundsEnabled(),
-    });
+    const read = () =>
+      setValues({
+        analytics: getAnalyticsEnabled(),
+        perf: getPerfMonitoringEnabled(),
+        sounds: getSoundsEnabled(),
+      });
+    read();
+    // Back and Forward can bring this page back from the browser's memory as
+    // it was left, and another tab can flip a switch. Read the saved choices
+    // again then, so each switch shows what is saved.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        read();
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("storage", read);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("storage", read);
+    };
   }, []);
 
   function change(setting: Setting, enabled: boolean) {
