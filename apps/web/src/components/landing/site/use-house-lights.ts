@@ -23,10 +23,30 @@ export function useHouseLights(): HouseLights {
   const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === "dark" || saved === "light") {
-      setTheme(saved);
-    }
+    const read = () => {
+      const saved = window.localStorage.getItem(THEME_KEY);
+      setTheme(saved === "dark" || saved === "light" ? saved : null);
+    };
+    read();
+    // Back and Forward can bring a page back from the browser's memory as it
+    // was left, so a flip made on another page since would not show. Read the
+    // choice again then, and when another tab flips it.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        read();
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_KEY || event.key === null) {
+        read();
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   const lightsUp = (theme ?? (systemLight ? "light" : "dark")) === "light";
