@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { ErrorCapture } from "@/components/error-capture";
 import {
   SEO_DESCRIPTION,
   SEO_KEYWORDS,
@@ -9,8 +10,6 @@ import {
   SITE_URL,
   X_HANDLE,
 } from "@/components/landing/content";
-
-import { ErrorCapture } from "@/components/error-capture";
 import { isLaunchPrice } from "@/components/landing/price";
 import { PriceProvider } from "@/components/landing/price-provider";
 import "../index.css";

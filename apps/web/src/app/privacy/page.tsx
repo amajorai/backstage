@@ -260,10 +260,10 @@ export default function PrivacyPage() {
                   report: what failed and where in our code, the page address
                   without anything after a ? or #, the page that linked there,
                   your window size and your browser's name and version. Text
-                  that looks like an email address, a password or a key is
-                  taken out first. If you are signed in, our server adds your
-                  account ID, never your email or name. Plausible counts these
-                  reports too, with the error ID and no personal data.
+                  that looks like an email address, a password or a key is taken
+                  out first. If you are signed in, our server adds your account
+                  ID, never your email or name. Plausible counts these reports
+                  too, with the error ID and no personal data.
                 </li>
               </ul>
             </Scene>

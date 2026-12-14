@@ -37,8 +37,8 @@ export default function PageError({
         lead={
           <>
             <p>
-              Try again. If it keeps happening, copy the details below and
-              email them to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+              Try again. If it keeps happening, copy the details below and email
+              them to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
             </p>
             <div className="bh-cta-row">
               <button

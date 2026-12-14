@@ -74,10 +74,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     return answer(400);
   }
 
-  const userId = await sessionUserId(
-    request.headers.get("cookie"),
-    requestId
-  );
+  const userId = await sessionUserId(request.headers.get("cookie"), requestId);
   const { build: pageBuild, ...rest } = report;
   const record = logLine(
     report.kind === "not_found" ? "info" : "error",
