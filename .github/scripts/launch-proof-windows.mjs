@@ -141,7 +141,7 @@ function setWindowsTheme(theme) {
   for (const value of ["AppsUseLightTheme", "SystemUsesLightTheme"]) {
     spawnSync("reg", [
       "add",
-      "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+      "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
       "/v",
       value,
       "/t",
