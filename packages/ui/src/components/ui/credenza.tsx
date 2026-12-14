@@ -1,215 +1,373 @@
+"use client";
+
 import type * as React from "react";
 import {
   cloneElement,
-  createContext,
+  isValidElement,
   type ReactElement,
   type ReactNode,
-  useContext,
 } from "react";
 import { useIsMobile } from "../../hooks/use-mobile";
 import { cn } from "../../lib/utils";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "./dialog";
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogTrigger,
+} from "./alert-dialog";
+import {
+  CredenzaContext,
+  type CredenzaVariant,
+  useCredenza,
+} from "./credenza-context";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "./dialog";
 import {
   Drawer,
   DrawerClose,
   DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
 } from "./drawer";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+
+export {
+  CredenzaAction,
+  CredenzaBody,
+  CredenzaCancel,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "./credenza-parts";
+export { useCredenza };
 
 /**
- * Credenza: one modal API that is a centred dialog on a wide window and a
- * bottom sheet on a narrow one. Every part carries `data-slot="credenza-*"`
- * so an app can style its sheets in one place (the desktop app does this in
- * islands.css).
+ * Credenza: one overlay API that keeps its desktop form on an iPad or a
+ * computer and turns into a bottom drawer on a phone (below 768px).
+ *
+ * - `variant="dialog"` (the default) is a centred dialog.
+ * - `variant="alert"` is a confirm dialog: it does not close on an outside
+ *   click, and its buttons are CredenzaAction and CredenzaCancel.
+ * - `variant="popover"` is a popover anchored to its trigger.
+ * - `variant="sheet"` is a side panel on the `side` edge of the window.
+ *
+ * On a phone every variant is the same floating bottom drawer: at most half
+ * the screen tall, its handle and header pinned at the top, its footer
+ * pinned at the bottom and everything between them scrolling. Every part
+ * carries `data-slot="credenza-*"` (or the drawer's own slots) so an app can
+ * style it in one place.
  */
-const CredenzaContext = createContext({ isMobile: false });
-
-function useCredenza() {
-  return useContext(CredenzaContext);
-}
 
 interface CredenzaProps {
   open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  defaultOpen?: boolean;
+  /**
+   * Called when the overlay opens or closes. On a wide window `details`
+   * carries the event that closed it (an outside click, Escape).
+   */
+  onOpenChange?: (open: boolean, details?: { event?: Event }) => void;
+  /** Which desktop overlay this is; see the component notes. */
+  variant?: CredenzaVariant;
+  /** The edge a `sheet` slides in from on a wide window. */
+  side?: "left" | "right";
+  /** Whether a desktop `popover` traps focus and blocks the page. */
+  modal?: boolean;
   children?: ReactNode;
 }
 
-function Credenza({ open, onOpenChange, children }: CredenzaProps) {
+function Credenza({
+  open,
+  defaultOpen,
+  onOpenChange,
+  variant = "dialog",
+  side = "right",
+  modal,
+  children,
+}: CredenzaProps) {
   const isMobile = useIsMobile();
-  const Root = isMobile ? Drawer : Dialog;
-  return (
-    <CredenzaContext.Provider value={{ isMobile }}>
-      <Root onOpenChange={onOpenChange} open={open}>
+  const change = onOpenChange
+    ? (next: boolean, details?: unknown) =>
+        onOpenChange(next, details as { event?: Event } | undefined)
+    : undefined;
+  let root: ReactNode;
+  if (isMobile || variant === "sheet") {
+    root = (
+      <Drawer
+        defaultOpen={defaultOpen}
+        direction={isMobile ? "bottom" : side}
+        onOpenChange={change}
+        open={open}
+      >
         {children}
-      </Root>
+      </Drawer>
+    );
+  } else if (variant === "alert") {
+    root = (
+      <AlertDialog defaultOpen={defaultOpen} onOpenChange={change} open={open}>
+        {children}
+      </AlertDialog>
+    );
+  } else if (variant === "popover") {
+    root = (
+      <Popover
+        defaultOpen={defaultOpen}
+        modal={modal}
+        onOpenChange={change}
+        open={open}
+      >
+        {children}
+      </Popover>
+    );
+  } else {
+    root = (
+      <Dialog defaultOpen={defaultOpen} onOpenChange={change} open={open}>
+        {children}
+      </Dialog>
+    );
+  }
+  return (
+    <CredenzaContext.Provider value={{ isMobile, variant, side }}>
+      {root}
     </CredenzaContext.Provider>
   );
 }
 
-/** Opens the Credenza. `render` is the element to use as the trigger. */
-function CredenzaTrigger({
-  render,
-  children,
-}: {
+interface CredenzaTriggerProps
+  extends Omit<React.ComponentProps<"button">, "children"> {
+  /** Use the single child element as the trigger. */
+  asChild?: boolean;
+  /** The element to use as the trigger. */
   render?: ReactElement;
   children?: ReactNode;
-}) {
-  const { isMobile } = useCredenza();
-  if (isMobile) {
-    return render ? (
-      <DrawerTrigger asChild>{withChildren(render, children)}</DrawerTrigger>
+}
+
+/**
+ * The element a trigger or close button renders as: `render`, the child
+ * with `asChild`, else nothing (the part renders its own button).
+ */
+function slotElement(
+  render: ReactElement | undefined,
+  asChild: boolean | undefined,
+  children: ReactNode
+): ReactElement | undefined {
+  if (render) {
+    return children === undefined
+      ? render
+      : cloneElement(render, undefined, children);
+  }
+  if (asChild && isValidElement(children)) {
+    return children;
+  }
+  return undefined;
+}
+
+/** Opens the Credenza. */
+function CredenzaTrigger({
+  asChild,
+  render,
+  children,
+  ...props
+}: CredenzaTriggerProps) {
+  const { isMobile, variant } = useCredenza();
+  const element = slotElement(render, asChild, children);
+  if (isMobile || variant === "sheet") {
+    return element ? (
+      <DrawerTrigger asChild data-slot="credenza-trigger" {...props}>
+        {element}
+      </DrawerTrigger>
     ) : (
-      <DrawerTrigger>{children}</DrawerTrigger>
+      <DrawerTrigger data-slot="credenza-trigger" {...props}>
+        {children}
+      </DrawerTrigger>
     );
   }
+  const Trigger =
+    variant === "alert"
+      ? AlertDialogTrigger
+      : variant === "popover"
+        ? PopoverTrigger
+        : DialogTrigger;
   return (
-    <DialogTrigger data-slot="credenza-trigger" render={render}>
-      {children}
-    </DialogTrigger>
+    <Trigger data-slot="credenza-trigger" render={element} {...props}>
+      {element ? undefined : children}
+    </Trigger>
   );
 }
 
-/** Closes the Credenza. `render` is the element to use as the button. */
+/** Closes the Credenza. */
 function CredenzaClose({
+  asChild,
   render,
   children,
-}: {
-  render?: ReactElement;
-  children?: ReactNode;
-}) {
-  const { isMobile } = useCredenza();
-  if (isMobile) {
-    return render ? (
-      <DrawerClose asChild>{withChildren(render, children)}</DrawerClose>
+  ...props
+}: CredenzaTriggerProps) {
+  const { isMobile, variant } = useCredenza();
+  const element = slotElement(render, asChild, children);
+  if (isMobile || variant === "sheet") {
+    return element ? (
+      <DrawerClose asChild data-slot="credenza-close" {...props}>
+        {element}
+      </DrawerClose>
     ) : (
-      <DrawerClose>{children}</DrawerClose>
+      <DrawerClose data-slot="credenza-close" {...props}>
+        {children}
+      </DrawerClose>
+    );
+  }
+  if (variant === "alert") {
+    return (
+      <AlertDialogCancel data-slot="credenza-close" render={element} {...props}>
+        {element ? undefined : children}
+      </AlertDialogCancel>
     );
   }
   return (
-    <DialogClose data-slot="credenza-close" render={render}>
-      {children}
+    <DialogClose data-slot="credenza-close" render={element} {...props}>
+      {element ? undefined : children}
     </DialogClose>
   );
 }
 
-function withChildren(element: ReactElement, children: ReactNode) {
-  return children === undefined
-    ? element
-    : cloneElement(element, undefined, children);
-}
+// The drawer a dialog becomes on a phone: its content scrolls between the
+// handle and the drawer's bottom edge, with the header held at the top and
+// the footer (the action buttons) at the bottom of that scroll area, so the
+// title and buttons stay in view however long the body is. The side padding
+// lines the body up with the header and footer text.
+const PHONE_SCROLL =
+  "flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-2 **:data-[slot=drawer-footer]:sticky **:data-[slot=drawer-footer]:bottom-0 **:data-[slot=drawer-header]:sticky **:data-[slot=drawer-header]:top-0 **:data-[slot=drawer-footer]:z-10 **:data-[slot=drawer-header]:z-10 **:data-[slot=drawer-footer]:-mx-4 **:data-[slot=drawer-header]:-mx-4 **:data-[slot=drawer-footer]:bg-popover **:data-[slot=drawer-header]:bg-popover";
+
+type ContentProps = Omit<React.ComponentProps<"div">, "title"> & {
+  /** Classes for the desktop dialog, popover or sheet. */
+  className?: string;
+  /** Classes for the phone drawer only. */
+  drawerClassName?: string;
+  /** The dialog's close button in the corner (desktop dialogs only). */
+  showCloseButton?: boolean;
+  /** AlertDialog size (desktop alerts only). */
+  size?: "default" | "sm";
+  /**
+   * A popover has no header of its own; this names it. On a phone it is
+   * the drawer's pinned title, on a wide window it is only read out.
+   */
+  title?: ReactNode;
+  /** Where focus goes when a desktop dialog closes. */
+  finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];
+  /** Popover placement (desktop popovers only). */
+  align?: "start" | "center" | "end";
+  alignOffset?: number;
+  side?: "top" | "right" | "bottom" | "left";
+  sideOffset?: number;
+};
 
 function CredenzaContent({
   className,
+  drawerClassName,
   children,
   showCloseButton = true,
-}: {
-  className?: string;
-  children?: ReactNode;
-  showCloseButton?: boolean;
-}) {
-  const { isMobile } = useCredenza();
+  size,
+  title,
+  finalFocus,
+  align,
+  alignOffset,
+  side,
+  sideOffset,
+  ...props
+}: ContentProps) {
+  const { isMobile, variant } = useCredenza();
+
   if (isMobile) {
-    // `className` is mostly written for the dialog, such as a wider
-    // `sm:max-w-2xl`. The bottom sheet below md spans the window with the same
-    // gap on both sides, so a width cap from the dialog must not reach it
-    // (between 640 and 767px it would leave a gap on the right).
+    // The desktop `className` (a width such as `sm:max-w-2xl`, a fixed
+    // height) is written for the dialog; the phone drawer spans the window
+    // with the same gap on both sides and takes `drawerClassName` instead.
+    // A sheet keeps its classes: they lay out its own scrolling body.
     return (
       <DrawerContent
-        className={cn(className, "max-w-none sm:max-w-none")}
+        className={cn(
+          "max-w-none sm:max-w-none",
+          variant === "sheet" && cn(className, "h-[50dvh]"),
+          drawerClassName
+        )}
         data-credenza=""
+        data-credenza-variant={variant}
+        {...props}
+      >
+        {variant === "sheet" ? (
+          children
+        ) : (
+          <div
+            className={PHONE_SCROLL}
+            data-slot="credenza-scroll"
+            // Sliders, colour fields and lists in the body take the drag;
+            // the handle and the header above still pull the drawer down.
+            data-vaul-no-drag=""
+          >
+            {title === undefined ? null : (
+              <DrawerHeader className="pb-2">
+                <DrawerTitle>{title}</DrawerTitle>
+              </DrawerHeader>
+            )}
+            {children}
+          </div>
+        )}
+      </DrawerContent>
+    );
+  }
+
+  if (variant === "sheet") {
+    return (
+      <DrawerContent
+        className={className}
+        data-credenza=""
+        data-credenza-variant={variant}
+        {...props}
       >
         {children}
       </DrawerContent>
     );
   }
+
+  if (variant === "alert") {
+    return (
+      <AlertDialogContent
+        className={className}
+        data-credenza=""
+        size={size}
+        {...props}
+      >
+        {children}
+      </AlertDialogContent>
+    );
+  }
+
+  if (variant === "popover") {
+    return (
+      <PopoverContent
+        align={align}
+        alignOffset={alignOffset}
+        aria-label={typeof title === "string" ? title : undefined}
+        className={className}
+        data-credenza=""
+        side={side}
+        sideOffset={sideOffset}
+        {...props}
+      >
+        {children}
+      </PopoverContent>
+    );
+  }
+
   return (
     <DialogContent
       className={className}
       data-credenza=""
+      finalFocus={finalFocus}
       showCloseButton={showCloseButton}
+      {...props}
     >
       {children}
     </DialogContent>
   );
 }
 
-function CredenzaHeader({ className, ...props }: React.ComponentProps<"div">) {
-  const { isMobile } = useCredenza();
-  const Header = isMobile ? DrawerHeader : DialogHeader;
-  return <Header className={className} {...props} />;
-}
-
-function CredenzaTitle({
-  className,
-  children,
-}: {
-  className?: string;
-  children?: ReactNode;
-}) {
-  const { isMobile } = useCredenza();
-  const Title = isMobile ? DrawerTitle : DialogTitle;
-  return <Title className={className}>{children}</Title>;
-}
-
-function CredenzaDescription({
-  className,
-  children,
-}: {
-  className?: string;
-  children?: ReactNode;
-}) {
-  const { isMobile } = useCredenza();
-  const Description = isMobile ? DrawerDescription : DialogDescription;
-  return <Description className={className}>{children}</Description>;
-}
-
-/**
- * The part between header and footer. On a phone it gets the sheet's side
- * padding and scrolls on its own, so a tall body never pushes the footer
- * buttons out of the drawer.
- */
-function CredenzaBody({ className, ...props }: React.ComponentProps<"div">) {
-  const { isMobile } = useCredenza();
-  return (
-    <div
-      className={cn(
-        isMobile && "min-h-0 overflow-y-auto overscroll-contain px-4",
-        className
-      )}
-      data-slot="credenza-body"
-      {...props}
-    />
-  );
-}
-
-function CredenzaFooter({ className, ...props }: React.ComponentProps<"div">) {
-  const { isMobile } = useCredenza();
-  const Footer = isMobile ? DrawerFooter : DialogFooter;
-  return <Footer className={className} {...props} />;
-}
-
-export {
-  Credenza,
-  CredenzaBody,
-  CredenzaClose,
-  CredenzaContent,
-  CredenzaDescription,
-  CredenzaFooter,
-  CredenzaHeader,
-  CredenzaTitle,
-  CredenzaTrigger,
-  useCredenza,
-};
+export { Credenza, CredenzaClose, CredenzaContent, CredenzaTrigger };

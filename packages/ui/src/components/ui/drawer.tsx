@@ -1,9 +1,11 @@
 "use client";
 
 import type * as React from "react";
+import { useContext } from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
+import { DialogContainerContext } from "../../lib/dialog-container";
 
 function Drawer({
   ...props
@@ -17,10 +19,43 @@ function DrawerTrigger({
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />;
 }
 
+/**
+ * A drawer slides over the whole window, so it mounts in the window's
+ * dialog host when there is one (the site frame, which carries the
+ * theme and fonts, or an open Settings window), else on the body. Never in
+ * a pane: a pane can be scrolled, clipped or transformed on a phone, and a
+ * fixed drawer inside it would open off screen or not at all.
+ */
+function useDrawerContainer(container?: HTMLElement | null) {
+  const containerRef = useContext(DialogContainerContext);
+  if (container) {
+    return container;
+  }
+  const fromContext = containerRef?.current;
+  if (fromContext?.dataset.dialogContainer === "window") {
+    return fromContext;
+  }
+  if (typeof document === "undefined") {
+    return undefined;
+  }
+  const windows = document.querySelectorAll<HTMLElement>(
+    "[data-dialog-container='window']"
+  );
+  return windows.item(windows.length - 1) ?? undefined;
+}
+
 function DrawerPortal({
+  container,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Portal>) {
-  return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
+  const host = useDrawerContainer(container as HTMLElement | null | undefined);
+  return (
+    <DrawerPrimitive.Portal
+      container={host}
+      data-slot="drawer-portal"
+      {...props}
+    />
+  );
 }
 
 function DrawerClose({

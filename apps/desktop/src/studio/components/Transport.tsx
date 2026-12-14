@@ -1,5 +1,9 @@
 import { Button } from "@repo/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
+import {
+  Credenza,
+  CredenzaContent,
+  CredenzaTrigger,
+} from "@repo/ui/credenza";
 import {
   ChevronFirst,
   ChevronLast,
@@ -67,8 +71,8 @@ const AddTitleButton = () => {
   const store = useVideoEditorStore();
   const [open, setOpen] = useState(false);
   return (
-    <Popover onOpenChange={setOpen} open={open}>
-      <PopoverTrigger asChild>
+    <Credenza onOpenChange={setOpen} open={open} variant="popover">
+      <CredenzaTrigger asChild>
         <Button
           aria-label="Add title at playhead"
           size="sm"
@@ -78,9 +82,9 @@ const AddTitleButton = () => {
           <Type />
           <span className="text-xs">Title</span>
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 gap-3 p-3" side="top">
-        <p className="font-medium text-sm">Add a title</p>
+      </CredenzaTrigger>
+      <CredenzaContent align="end" className="w-96 gap-3 p-3" side="top" title="Add a title">
+        <p className="font-medium text-sm in-drawer:hidden">Add a title</p>
         <TitlePresetGallery
           onPick={(look) => {
             sounds.click();
@@ -89,8 +93,8 @@ const AddTitleButton = () => {
           }}
           verb="Add"
         />
-      </PopoverContent>
-    </Popover>
+      </CredenzaContent>
+    </Credenza>
   );
 };
 

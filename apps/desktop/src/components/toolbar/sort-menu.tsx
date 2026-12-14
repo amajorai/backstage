@@ -1,10 +1,10 @@
 ﻿import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerSeparator,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import {
   ArrowDownAZ,
   ArrowUpZA,
@@ -42,8 +42,8 @@ export function SortMenu() {
   const currentSortOption = sortOptions.find((o) => o.field === sortField);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-muted-foreground text-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none">
+    <DropDrawer>
+      <DropDrawerTrigger className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-muted-foreground text-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none">
         {currentSortOption?.icon}
         <span className="text-xs">{currentSortOption?.label}</span>
         {sortOrder === "desc" ? (
@@ -52,10 +52,10 @@ export function SortMenu() {
           <ArrowUpZA className="size-3 text-muted-foreground" />
         )}
         <ChevronDown className="size-3 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top">
+      </DropDrawerTrigger>
+      <DropDrawerContent align="start" side="top">
         {sortOptions.map((opt) => (
-          <DropdownMenuItem
+          <DropDrawerItem
             key={opt.field}
             onClick={() => {
               sounds.click();
@@ -64,10 +64,10 @@ export function SortMenu() {
           >
             {opt.icon}
             {opt.label}
-          </DropdownMenuItem>
+          </DropDrawerItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
+        <DropDrawerSeparator />
+        <DropDrawerItem
           onClick={() => {
             sounds.click();
             setSortOrder(sortOrder === "desc" ? "asc" : "desc");
@@ -84,8 +84,8 @@ export function SortMenu() {
               Newest First / Z-A
             </>
           )}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropDrawerItem>
+      </DropDrawerContent>
+    </DropDrawer>
   );
 }

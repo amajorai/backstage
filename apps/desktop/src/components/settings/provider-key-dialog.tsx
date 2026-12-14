@@ -1,11 +1,11 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "@yusufceng1z/ding-react";
@@ -190,7 +190,7 @@ export function ProviderKeyDialog({
   };
 
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(next) => {
         if (!next) {
           setApiKey("");
@@ -200,12 +200,12 @@ export function ProviderKeyDialog({
       }}
       open={open}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle>
             {isLocal ? `Connect ${provider.name}` : `${provider.name} key`}
-          </DialogTitle>
-        </DialogHeader>
+          </CredenzaTitle>
+        </CredenzaHeader>
         <div className="space-y-3">
           <p className="text-muted-foreground text-sm">
             {provider.description}.{" "}
@@ -292,7 +292,7 @@ export function ProviderKeyDialog({
             </output>
           )}
         </div>
-        <DialogFooter>
+        <CredenzaFooter>
           <Button
             disabled={!canTest || testing}
             onClick={() => {
@@ -323,8 +323,8 @@ export function ProviderKeyDialog({
             )}
             Save
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

@@ -287,7 +287,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
           {/* Gradient overlay with actions. It stays visible while the tile's
               "More" menu is open: the menu is drawn outside the tile, so the
               pointer leaves the tile to reach it. */}
-          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 has-[[data-popup-open]]:opacity-100">
+          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 pointer-coarse:opacity-100">
             {isProcessing ? (
               <span className="absolute inset-0 flex items-center justify-center text-sm text-white">
                 Processing...

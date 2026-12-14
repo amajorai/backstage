@@ -2,12 +2,12 @@
 
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { DialogContainerContext } from "@repo/ui/dialog-container";
 import { Input } from "@repo/ui/input";
 import { ArrowRight, Loader2 } from "lucide-react";
@@ -146,12 +146,12 @@ export function DownloadEmailDialog({
 
   return (
     <DialogContainerContext.Provider value={siteRef}>
-      <Dialog onOpenChange={onOpenChange} open={open}>
-        <DialogContent className="t-modal max-w-sm">
+      <Credenza onOpenChange={onOpenChange} open={open}>
+        <CredenzaContent className="t-modal max-w-sm">
           {submitState === "success" ? (
             <div className="flex flex-col items-center gap-4 py-4 text-center">
               {/* The dialog keeps a name once the form's title is gone. */}
-              <DialogTitle className="sr-only">Download link sent</DialogTitle>
+              <CredenzaTitle className="sr-only">Download link sent</CredenzaTitle>
               <SuccessCheck />
               <div>
                 <p
@@ -168,14 +168,14 @@ export function DownloadEmailDialog({
             </div>
           ) : (
             <>
-              <DialogHeader>
-                <DialogTitle className="text-foreground">
+              <CredenzaHeader>
+                <CredenzaTitle className="text-foreground">
                   Get the download link
-                </DialogTitle>
-                <DialogDescription className="text-muted-foreground">
+                </CredenzaTitle>
+                <CredenzaDescription className="text-muted-foreground">
                   Tell us where to send it.
-                </DialogDescription>
-              </DialogHeader>
+                </CredenzaDescription>
+              </CredenzaHeader>
               <form className="flex flex-col gap-3" onSubmit={handleSubmit}>
                 {/* The placeholders vanish while typing, so each field also
                   has a label for screen readers. */}
@@ -245,8 +245,8 @@ export function DownloadEmailDialog({
               </form>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </CredenzaContent>
+      </Credenza>
     </DialogContainerContext.Provider>
   );
 }

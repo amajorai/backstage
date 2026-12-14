@@ -1,4 +1,8 @@
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
+import {
+  Credenza,
+  CredenzaContent,
+  CredenzaTrigger,
+} from "@repo/ui/credenza";
 import { Check, Folder, Heart, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { OverlayButton } from "@/components/explore/VideoCardFrame";
@@ -66,8 +70,8 @@ export function SaveToFolderPopover({
   };
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
+    <Credenza variant="popover">
+      <CredenzaTrigger asChild>
         <OverlayButton
           className={cn(isFavourite && "bg-red-500/90 hover:bg-red-600/90")}
           onClick={() => savedThen(() => undefined)}
@@ -75,10 +79,10 @@ export function SaveToFolderPopover({
         >
           <Heart className={cn("size-3.5", isFavourite && "fill-current")} />
         </OverlayButton>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-60 gap-2 p-2" side="bottom">
+      </CredenzaTrigger>
+      <CredenzaContent align="start" className="w-60 gap-2 p-2" side="bottom" title="Save to folder">
         <div className="px-1 pt-1">
-          <p className="font-medium text-sm">Save to folder</p>
+          <p className="font-medium text-sm in-drawer:hidden">Save to folder</p>
           <p className="text-muted-foreground text-xs">
             {folderCount > 0
               ? `In ${countLabel(folderCount, "folder")}`
@@ -150,7 +154,7 @@ export function SaveToFolderPopover({
             Remove from saved
           </button>
         )}
-      </PopoverContent>
-    </Popover>
+      </CredenzaContent>
+    </Credenza>
   );
 }

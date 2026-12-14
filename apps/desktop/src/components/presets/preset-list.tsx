@@ -1,13 +1,13 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Button } from "@repo/ui/button";
 import { Plus } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
@@ -228,38 +228,39 @@ export const PresetList = <T,>({
         ))}
       </ul>
 
-      <AlertDialog
+      <Credenza
         onOpenChange={(open) => {
           if (!open) {
             setDeleting(null);
           }
         }}
         open={deleting !== null}
+        variant="alert"
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this {kindLabel}?</AlertDialogTitle>
-            <AlertDialogDescription>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Delete this {kindLabel}?</CredenzaTitle>
+            <CredenzaDescription>
               {deleting
                 ? `"${deleting.name}" is removed from your saved ${kindLabel}s in every project. Anything that already uses it keeps its look.`
                 : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => playClick()}>
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel onClick={() => playClick()}>
               Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 confirmDelete().catch(() => undefined);
               }}
               variant="destructive"
             >
               Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </div>
   );
 };

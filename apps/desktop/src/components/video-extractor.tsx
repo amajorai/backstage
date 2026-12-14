@@ -246,7 +246,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
                   />
                 </button>
                 <button
-                  className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     delete_();

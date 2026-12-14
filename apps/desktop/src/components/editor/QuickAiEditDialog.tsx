@@ -1,11 +1,11 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Textarea } from "@repo/ui/textarea";
 import { Zap } from "lucide-react";
 import { useState } from "react";
@@ -39,14 +39,14 @@ export function QuickAiEditDialog({
   };
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <Credenza onOpenChange={onOpenChange} open={open}>
+      <CredenzaContent className="sm:max-w-sm">
+        <CredenzaHeader>
+          <CredenzaTitle className="flex items-center gap-2">
             <Zap className="size-4" />
             Quick AI Edit
-          </DialogTitle>
-        </DialogHeader>
+          </CredenzaTitle>
+        </CredenzaHeader>
 
         <div className="space-y-3 py-2">
           <p className="text-muted-foreground text-sm">
@@ -67,7 +67,7 @@ export function QuickAiEditDialog({
           </p>
         </div>
 
-        <DialogFooter>
+        <CredenzaFooter>
           <Button
             onClick={() => {
               sounds.click();
@@ -87,8 +87,8 @@ export function QuickAiEditDialog({
           >
             Generate
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

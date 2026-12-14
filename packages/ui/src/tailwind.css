@@ -87,6 +87,22 @@
   }
 }
 
+/* Inside the bottom drawer that a dialog, popover or menu becomes on a
+   phone, and everywhere else (the dialog, popover or menu itself on a wider
+   window). Phone-only and desktop-only spacing keys off these, not off a
+   width, so it always matches what is on screen. */
+@custom-variant in-drawer {
+  &:where([data-vaul-drawer-direction="bottom"] *) {
+    @slot;
+  }
+}
+
+@custom-variant not-in-drawer {
+  &:not(:where([data-vaul-drawer-direction="bottom"] *)) {
+    @slot;
+  }
+}
+
 @utility no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

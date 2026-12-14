@@ -1,13 +1,13 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Button } from "@repo/ui/button";
 import { toast } from "@yusufceng1z/ding-react";
 import { Clock, RotateCcw, Trash2 } from "lucide-react";
@@ -110,7 +110,7 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
                     latest
                   </span>
                 )}
-                <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
                   <Button
                     className="h-5 w-5 text-primary/70 hover:bg-transparent hover:text-primary"
                     onClick={() => {
@@ -144,23 +144,24 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
         </div>
       </ScrollFadeEffect>
 
-      <AlertDialog
+      <Credenza
         onOpenChange={(open) => !open && setConfirmRestoreId(null)}
         open={!!confirmRestoreId}
+        variant="alert"
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Restore Revision</AlertDialogTitle>
-            <AlertDialogDescription>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Restore Revision</CredenzaTitle>
+            <CredenzaDescription>
               The canvas is replaced with this revision, and Undo brings back
               your current work, unsaved changes included.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => sounds.click()}>
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel onClick={() => sounds.click()}>
               Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 sounds.success();
                 if (confirmRestoreId) handleRestore(confirmRestoreId);
@@ -168,28 +169,29 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
               }}
             >
               Restore
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
 
-      <AlertDialog
+      <Credenza
         onOpenChange={(open) => !open && setConfirmDeleteId(null)}
         open={!!confirmDeleteId}
+        variant="alert"
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Revision</AlertDialogTitle>
-            <AlertDialogDescription>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Delete Revision</CredenzaTitle>
+            <CredenzaDescription>
               Permanently delete this revision checkpoint? This cannot be
               undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => sounds.click()}>
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel onClick={() => sounds.click()}>
               Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaCancel>
+            <CredenzaAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 sounds.delete_();
@@ -198,10 +200,10 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
               }}
             >
               Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </>
   );
 }

@@ -1,10 +1,10 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import type { ReactNode } from "react";
 
 interface ExportDialogFrameProps {
@@ -16,7 +16,7 @@ interface ExportDialogFrameProps {
 }
 
 /**
- * The Export dialog's frame: the app's Dialog (backdrop, Escape, focus, the
+ * The Export dialog's frame: the app's Credenza (backdrop, Escape, focus, the
  * pane it belongs to), so its Select menus open above it like in every other
  * dialog. Title and footer stay put while the options scroll.
  */
@@ -27,7 +27,7 @@ export function ExportDialogFrame({
   footer,
 }: ExportDialogFrameProps) {
   return (
-    <Dialog
+    <Credenza
       onOpenChange={(open) => {
         if (!open) {
           onClose();
@@ -35,18 +35,18 @@ export function ExportDialogFrame({
       }}
       open
     >
-      <DialogContent className="flex max-h-[calc(100%-2rem)] flex-col gap-0 p-0 sm:max-w-md">
-        <DialogHeader className="px-6 pt-6 pb-4">
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+      <CredenzaContent className="flex max-h-[calc(100%-2rem)] flex-col gap-0 p-0 sm:max-w-md">
+        <CredenzaHeader className="not-in-drawer:px-6 not-in-drawer:pt-6 not-in-drawer:pb-4">
+          <CredenzaTitle>{title}</CredenzaTitle>
+        </CredenzaHeader>
         <div
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-2"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-2 not-in-drawer:px-6"
           data-slot="export-dialog-body"
         >
           {children}
         </div>
-        <DialogFooter className="px-6 pt-4 pb-6">{footer}</DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <CredenzaFooter className="not-in-drawer:px-6 not-in-drawer:pt-4 not-in-drawer:pb-6">{footer}</CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

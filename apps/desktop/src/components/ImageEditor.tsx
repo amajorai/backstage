@@ -1,13 +1,13 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { toast } from "@yusufceng1z/ding-react";
 import {
   useCallback,
@@ -2096,18 +2096,18 @@ export function ImageEditor({
         />
       )}
 
-      <AlertDialog onOpenChange={setShowConfirmClose} open={showConfirmClose}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
-            <AlertDialogDescription>
+      <Credenza onOpenChange={setShowConfirmClose} open={showConfirmClose} variant="alert">
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Unsaved Changes</CredenzaTitle>
+            <CredenzaDescription>
               You have unsaved changes. Are you sure you want to leave? Your
               changes will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel>Cancel</CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 sounds.click();
                 setShowConfirmClose(false);
@@ -2115,25 +2115,26 @@ export function ImageEditor({
               }}
             >
               Leave
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
 
-      <AlertDialog
+      <Credenza
         onOpenChange={setShowRecoveryDialog}
         open={showRecoveryDialog}
+        variant="alert"
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Recover Unsaved Work?</AlertDialogTitle>
-            <AlertDialogDescription>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Recover Unsaved Work?</CredenzaTitle>
+            <CredenzaDescription>
               Auto-saved work from a previous session was found. Recover it or
               discard to use the last saved version.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel
               onClick={() => {
                 sounds.click();
                 if (projectId) deleteRecovery(projectId);
@@ -2141,8 +2142,8 @@ export function ImageEditor({
               }}
             >
               Discard
-            </AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 sounds.success();
                 if (recoveryPages) {
@@ -2162,10 +2163,10 @@ export function ImageEditor({
               }}
             >
               Recover
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </div>
   );
 }

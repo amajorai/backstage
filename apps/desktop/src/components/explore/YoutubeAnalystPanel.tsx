@@ -1,12 +1,12 @@
 // biome-ignore-all lint/style/useFilenamingConvention: the explore components are PascalCase files; renaming this one pulls ExplorePage.tsx into the change
 import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "@repo/ui/drawer";
+  Credenza,
+  CredenzaClose,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Bot, X } from "lucide-react";
 import { useEffect } from "react";
 import { AgentChat } from "@/components/agent-elements/agent-chat";
@@ -91,30 +91,30 @@ Provide specific, actionable insights based on the data.`;
   });
 
   return (
-    <Drawer
-      direction="right"
+    <Credenza
       onOpenChange={(next) => {
         if (!next) {
           onClose();
         }
       }}
       open={open}
+      variant="sheet"
     >
-      <DrawerContent className="overflow-x-hidden">
-        <DrawerHeader className="flex flex-row items-center justify-between border-border border-b pb-4">
+      <CredenzaContent className="overflow-x-hidden">
+        <CredenzaHeader className="flex flex-row items-center justify-between border-border border-b pb-4">
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
               <Bot className="size-4 text-primary" />
             </div>
             <div>
-              <DrawerTitle>YouTube AI Analyst</DrawerTitle>
-              <DrawerDescription className="mt-0.5">
+              <CredenzaTitle>YouTube AI Analyst</CredenzaTitle>
+              <CredenzaDescription className="mt-0.5">
                 Ask questions about your channel performance and get AI-powered
                 insights.
-              </DrawerDescription>
+              </CredenzaDescription>
             </div>
           </div>
-          <DrawerClose asChild>
+          <CredenzaClose asChild>
             <button
               aria-label="Close panel"
               className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -122,8 +122,8 @@ Provide specific, actionable insights based on the data.`;
             >
               <X className="size-4" />
             </button>
-          </DrawerClose>
-        </DrawerHeader>
+          </CredenzaClose>
+        </CredenzaHeader>
 
         {/* Message feed + composer (agent-elements) */}
         <AgentChat
@@ -143,7 +143,7 @@ Provide specific, actionable insights based on the data.`;
             },
           ]}
         />
-      </DrawerContent>
-    </Drawer>
+      </CredenzaContent>
+    </Credenza>
   );
 }

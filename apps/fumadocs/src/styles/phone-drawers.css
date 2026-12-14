@@ -1,0 +1,174 @@
+/*
+ * On a phone every panel the docs open comes up from the bottom as a
+ * drawer, like the website's and the app's (packages/ui drawer.tsx): the
+ * page menu, the search, "On this page" and the page's Open menu. Each one
+ * is a floating card 8px from the window edges (12px from 640px up), above
+ * the home indicator's safe area, at most half the screen tall. Its list
+ * scrolls inside it, and a scroll that reaches the end stops there instead
+ * of moving the page behind. The search row stays at the top of its drawer.
+ *
+ * A phone is what packages/ui/src/hooks/use-mobile.ts calls one: narrower
+ * than 744px, or narrower than 768px with a mouse or trackpad. An iPad,
+ * the mini in portrait at 744px included, keeps the panels as they are.
+ * The `html` in front of each rule puts it ahead of site-header.css.
+ */
+@media (max-width: 743px), (max-width: 767px) and (pointer: fine) {
+  :root {
+    --bs-drawer-gap: 8px;
+    --bs-drawer-bottom: calc(
+      var(--bs-drawer-gap) + env(safe-area-inset-bottom)
+    );
+  }
+
+  /* The page menu, a side panel on an iPad. */
+  html #nd-sidebar-mobile {
+    inset: auto var(--bs-drawer-gap) var(--bs-drawer-bottom);
+    width: auto;
+    max-width: none;
+    max-height: 50dvh;
+  }
+
+  /* Search: the box Fumadocs centres near the top becomes the drawer. */
+  html .bs-search {
+    inset: auto var(--bs-drawer-gap) var(--bs-drawer-bottom);
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    max-width: none;
+    max-height: 50dvh;
+    translate: none;
+    border-radius: 2rem;
+  }
+  html .bs-search > * {
+    flex-shrink: 0;
+  }
+  html .bs-search > .bs-search-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition: none;
+  }
+  html .bs-search-list > div {
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* "On this page": the list under the strip opens as a drawer, over a
+     dimmed page. A tap on the dimmed page closes it. The strip's blur moves
+     to a layer behind it, because a blur on the strip itself would hold the
+     drawer inside the strip. */
+  html [data-toc-popover] > header {
+    position: relative;
+    z-index: 41;
+    isolation: isolate;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html [data-toc-popover] > header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  html [data-toc-popover]:has([data-toc-popover-content][data-state="open"])::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: var(--color-fd-overlay, rgb(0 0 0 / 0.3));
+    animation: fd-fade-in 200ms ease;
+  }
+  html [data-toc-popover-content] {
+    position: fixed;
+    inset: auto var(--bs-drawer-gap) var(--bs-drawer-bottom);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    max-height: 50dvh;
+    padding-block: 8px;
+    border: 1px solid var(--color-fd-border);
+    border-radius: 2rem;
+    background: var(--color-fd-popover);
+    color: var(--color-fd-popover-foreground);
+    box-shadow: 0 18px 44px rgb(0 0 0 / 0.2);
+  }
+  html [data-toc-popover-content] > div {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  /* The page's Open menu (GitHub, Markdown and the AI chats). Radix places
+     it with inline styles, hence !important. */
+  html [data-radix-popper-content-wrapper]:has(> [role="dialog"]) {
+    inset: auto var(--bs-drawer-gap) var(--bs-drawer-bottom) !important;
+    min-width: 0 !important;
+    transform: none !important;
+  }
+  html [data-radix-popper-content-wrapper] > [role="dialog"] {
+    max-width: none;
+    max-height: 50dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px;
+    border-radius: 2rem;
+    background: var(--color-fd-popover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 18px 44px rgb(0 0 0 / 0.2);
+  }
+  html [data-radix-popper-content-wrapper] > [role="dialog"] > a {
+    min-height: 44px;
+    padding-inline: 12px;
+    border-radius: 1rem;
+    font-size: 0.9375rem;
+  }
+
+  /* All four slide up from below the window and back down. */
+  html #nd-sidebar-mobile[data-state="open"],
+  html .bs-search[data-state="open"],
+  html [data-toc-popover-content][data-state="open"],
+  html [data-radix-popper-content-wrapper] > [role="dialog"][data-state="open"] {
+    animation: bs-drawer-in 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  html #nd-sidebar-mobile[data-state="closed"],
+  html .bs-search[data-state="closed"],
+  html [data-toc-popover-content][data-state="closed"],
+  html
+    [data-radix-popper-content-wrapper]
+    > [role="dialog"][data-state="closed"] {
+    animation: bs-drawer-out 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  :root {
+    --bs-drawer-gap: 12px;
+  }
+}
+
+@keyframes bs-drawer-in {
+  from {
+    transform: translateY(calc(100% + var(--bs-drawer-bottom)));
+  }
+}
+
+@keyframes bs-drawer-out {
+  to {
+    transform: translateY(calc(100% + var(--bs-drawer-bottom)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html #nd-sidebar-mobile,
+  html .bs-search,
+  html [data-toc-popover-content],
+  html [data-radix-popper-content-wrapper] > [role="dialog"] {
+    animation-duration: 1ms !important;
+  }
+}

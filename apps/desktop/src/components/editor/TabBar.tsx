@@ -1,13 +1,13 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/alert-dialog";
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -20,13 +20,13 @@ import {
   ContextMenuTrigger,
 } from "@repo/ui/context-menu";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerSeparator,
+  DropDrawerShortcut,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowUpFromLine,
@@ -155,11 +155,11 @@ function TabCloseSlot({
   return (
     <span className="relative -mr-1.5 flex size-4 shrink-0 items-center justify-center">
       {dirty && (
-        <span className="size-1.5 rounded-full bg-amber-400 transition-opacity group-focus-within:opacity-0 group-hover:opacity-0" />
+        <span className="size-1.5 rounded-full bg-amber-400 transition-opacity group-focus-within:opacity-0 group-hover:opacity-0 pointer-coarse:opacity-0" />
       )}
       <button
         aria-label={`Close ${label}`}
-        className={`absolute inset-0 flex items-center justify-center rounded transition-opacity hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 ${resting}`}
+        className={`absolute inset-0 flex items-center justify-center rounded transition-opacity hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 ${resting}`}
         onClick={(e) => {
           e.stopPropagation();
           sounds.click();
@@ -310,8 +310,8 @@ function SplitMenu({ split }: { split: SplitGroup }) {
   const Icon = columns ? Columns2 : Rows2;
   const firstTabId = leafOrder(split.root)[0];
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <DropDrawer>
+      <DropDrawerTrigger
         aria-label="Split view options"
         className="bs-split-handle flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.07] data-[popup-open]:text-foreground"
         onMouseDown={(e) => e.stopPropagation()}
@@ -319,9 +319,9 @@ function SplitMenu({ split }: { split: SplitGroup }) {
         title="Split view"
       >
         <Icon className="size-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56" side="bottom">
-        <DropdownMenuItem
+      </DropDrawerTrigger>
+      <DropDrawerContent align="start" className="w-56" side="bottom">
+        <DropDrawerItem
           onClick={() => {
             sounds.click();
             setSplitOrientation(split.id, "columns");
@@ -330,8 +330,8 @@ function SplitMenu({ split }: { split: SplitGroup }) {
           <Columns2 className="size-3.5 shrink-0" />
           Side by Side
           {columns && <Check className="ml-auto size-3.5" />}
-        </DropdownMenuItem>
-        <DropdownMenuItem
+        </DropDrawerItem>
+        <DropDrawerItem
           onClick={() => {
             sounds.click();
             setSplitOrientation(split.id, "rows");
@@ -340,9 +340,9 @@ function SplitMenu({ split }: { split: SplitGroup }) {
           <Rows2 className="size-3.5 shrink-0" />
           Stacked
           {!columns && <Check className="ml-auto size-3.5" />}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
+        </DropDrawerItem>
+        <DropDrawerSeparator />
+        <DropDrawerItem
           disabled={isEqualized(split.root)}
           onClick={() => {
             sounds.click();
@@ -351,8 +351,8 @@ function SplitMenu({ split }: { split: SplitGroup }) {
         >
           <Equal className="size-3.5 shrink-0" />
           Even Out Panes
-        </DropdownMenuItem>
-        <DropdownMenuItem
+        </DropDrawerItem>
+        <DropDrawerItem
           onClick={() => {
             sounds.click();
             if (firstTabId) {
@@ -362,10 +362,10 @@ function SplitMenu({ split }: { split: SplitGroup }) {
         >
           <Ungroup className="size-3.5 shrink-0" />
           End Split View
-          <DropdownMenuShortcut>Ctrl+\</DropdownMenuShortcut>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropDrawerShortcut>Ctrl+\</DropDrawerShortcut>
+        </DropDrawerItem>
+      </DropDrawerContent>
+    </DropDrawer>
   );
 }
 
@@ -884,21 +884,21 @@ export function TabBar({
           </div>
 
           {/* New-tab button: opens any page as its own tab */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
+          <DropDrawer>
+            <DropDrawerTrigger
               aria-label="Open a new tab"
               className="bs-over-drag relative ml-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.06]"
               onMouseDown={(e) => e.stopPropagation()}
               style={noDrag}
             >
               <Plus className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
+            </DropDrawerTrigger>
+            <DropDrawerContent
               align="start"
               className="w-64 whitespace-nowrap"
               side="bottom"
             >
-              <DropdownMenuItem
+              <DropDrawerItem
                 onClick={() => {
                   sounds.click();
                   openRecorder();
@@ -906,12 +906,12 @@ export function TabBar({
               >
                 <CircleDot className="size-3 shrink-0 text-red-600 dark:text-red-400" />
                 New Recording
-                <DropdownMenuShortcut>
+                <DropDrawerShortcut>
                   {recorderHotkeyLabels(isMacPlatform()).record}
-                </DropdownMenuShortcut>
-              </DropdownMenuItem>
+                </DropDrawerShortcut>
+              </DropDrawerItem>
               <CaptureToolbarMenuItem iconClassName="size-3" />
-              <DropdownMenuItem
+              <DropDrawerItem
                 onClick={() => {
                   sounds.click();
                   importVideoFromDisk().catch(() => undefined);
@@ -919,10 +919,10 @@ export function TabBar({
               >
                 <FileVideo className="size-3 shrink-0" />
                 Import Video to Edit
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              </DropDrawerItem>
+              <DropDrawerSeparator />
               {NEW_TAB_MENU_PAGES.map((p) => (
-                <DropdownMenuItem
+                <DropDrawerItem
                   key={p}
                   onClick={() => {
                     sounds.click();
@@ -931,15 +931,15 @@ export function TabBar({
                 >
                   {PAGE_ICONS[p]}
                   {PAGE_LABELS[p]}
-                </DropdownMenuItem>
+                </DropDrawerItem>
               ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </DropDrawerContent>
+          </DropDrawer>
 
           {/* Every open tab by name, once the strip has to scroll */}
           {overflow.scrolls && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
+            <DropDrawer>
+              <DropDrawerTrigger
                 aria-label="Show all tabs"
                 className="bs-over-drag relative ml-0.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:bg-foreground/[0.06]"
                 onMouseDown={(e) => e.stopPropagation()}
@@ -947,14 +947,14 @@ export function TabBar({
                 title="All tabs"
               >
                 <ChevronDown className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
+              </DropDrawerTrigger>
+              <DropDrawerContent
                 align="start"
                 className="max-h-[70vh] w-64 overflow-y-auto"
                 side="bottom"
               >
                 {tabs.map((t) => (
-                  <DropdownMenuItem
+                  <DropDrawerItem
                     key={t.id}
                     onClick={() => {
                       sounds.click();
@@ -968,10 +968,10 @@ export function TabBar({
                     {t.id === activeTabId && (
                       <Check className="ml-auto size-3.5 shrink-0" />
                     )}
-                  </DropdownMenuItem>
+                  </DropDrawerItem>
                 ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </DropDrawerContent>
+            </DropDrawer>
           )}
         </div>
         <div className="min-w-4 flex-1 self-stretch" />
@@ -1002,27 +1002,28 @@ export function TabBar({
 
       <DragGhost tabs={tabs} />
 
-      <AlertDialog
+      <Credenza
         onOpenChange={(open) => {
           if (!open) {
             setPendingAction(null);
           }
         }}
         open={pendingAction !== null}
+        variant="alert"
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
-            <AlertDialogDescription>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>Unsaved Changes</CredenzaTitle>
+            <CredenzaDescription>
               You have unsaved changes. Discard them and continue, or cancel to
               go back and save first.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => sounds.click()}>
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <CredenzaFooter>
+            <CredenzaCancel onClick={() => sounds.click()}>
               Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
+            </CredenzaCancel>
+            <CredenzaAction
               onClick={() => {
                 sounds.click();
                 pendingAction?.();
@@ -1030,10 +1031,10 @@ export function TabBar({
               }}
             >
               Discard
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </CredenzaAction>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </>
   );
 }

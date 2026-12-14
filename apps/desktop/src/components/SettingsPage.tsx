@@ -1,11 +1,11 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Frame, FrameHeader, FramePanel } from "@repo/ui/frame";
 import { Input } from "@repo/ui/input";
 import {
@@ -2036,19 +2036,19 @@ function AgentSettings() {
         Agents
       </p>
 
-      <Dialog
+      <Credenza
         onOpenChange={(open) => {
           open ? sounds.dialogOpen() : sounds.dialogClose();
           setDialogOpen(open);
         }}
         open={dialogOpen}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+        <CredenzaContent>
+          <CredenzaHeader>
+            <CredenzaTitle>
               {editingAgent ? "Edit agent" : "Add agent"}
-            </DialogTitle>
-          </DialogHeader>
+            </CredenzaTitle>
+          </CredenzaHeader>
 
           {editingAgent || presetChosen ? (
             <div className="space-y-3">
@@ -2161,7 +2161,7 @@ function AgentSettings() {
             </Select>
           )}
 
-          <DialogFooter>
+          <CredenzaFooter>
             <Button
               onClick={() => {
                 sounds.click();
@@ -2183,8 +2183,8 @@ function AgentSettings() {
                 Save
               </Button>
             )}
-          </DialogFooter>
-        </DialogContent>
+          </CredenzaFooter>
+        </CredenzaContent>
 
         <Frame>
           <FrameHeader className="px-4 py-3">
@@ -2271,7 +2271,7 @@ function AgentSettings() {
             </FramePanel>
           ))}
         </Frame>
-      </Dialog>
+      </Credenza>
     </div>
   );
 }

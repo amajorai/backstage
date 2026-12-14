@@ -2,12 +2,12 @@
 import { Button } from "@repo/ui/button";
 import { Checkbox } from "@repo/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
 import { toast } from "@yusufceng1z/ding-react";
@@ -40,11 +40,11 @@ export function CanvasSizeDialog({
   };
 
   return (
-    <Dialog onOpenChange={handleOpen} open={open}>
-      <DialogContent className="sm:max-w-xs">
-        <DialogHeader>
-          <DialogTitle>Change Canvas Size</DialogTitle>
-        </DialogHeader>
+    <Credenza onOpenChange={handleOpen} open={open}>
+      <CredenzaContent className="sm:max-w-xs">
+        <CredenzaHeader>
+          <CredenzaTitle>Change Canvas Size</CredenzaTitle>
+        </CredenzaHeader>
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
             <div className="flex-1">
@@ -112,7 +112,7 @@ export function CanvasSizeDialog({
             </Label>
           </div>
         </div>
-        <DialogFooter>
+        <CredenzaFooter>
           <Button
             onClick={() => {
               clickSound();
@@ -134,8 +134,8 @@ export function CanvasSizeDialog({
           >
             Apply
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }

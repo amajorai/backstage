@@ -1,11 +1,11 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Circle, Loader2, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { logger } from "@/lib/logger";
@@ -234,27 +234,28 @@ export const RecorderDialog = ({
   const showSetupChrome = phase !== "countdown";
 
   return (
-    <Dialog onOpenChange={handleOpenChange} open={open}>
-      <DialogContent
+    <Credenza onOpenChange={handleOpenChange} open={open}>
+      <CredenzaContent
         className={cn(
           "gap-5 overflow-hidden px-0 pt-6 pb-0 sm:max-w-3xl",
           STUDIO_ACCENT
         )}
+        drawerClassName={STUDIO_ACCENT}
         onKeyDown={handleKeyDown}
         showCloseButton={showSetupChrome}
       >
-        <DialogHeader className="px-6">
-          <DialogTitle>
+        <CredenzaHeader className="not-in-drawer:px-6">
+          <CredenzaTitle>
             {phase === "countdown" ? "Get ready" : "New recording"}
-          </DialogTitle>
-          <DialogDescription>
+          </CredenzaTitle>
+          <CredenzaDescription>
             {phase === "countdown"
               ? "Press Escape to cancel."
               : "Choose what to record, then press Start."}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0">{body}</div>
-      </DialogContent>
-    </Dialog>
+          </CredenzaDescription>
+        </CredenzaHeader>
+        <div className="min-h-0 in-drawer:-mx-4">{body}</div>
+      </CredenzaContent>
+    </Credenza>
   );
 };

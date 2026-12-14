@@ -1,10 +1,10 @@
 import { Button, buttonVariants } from "@repo/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+  DropDrawer,
+  DropDrawerContent,
+  DropDrawerItem,
+  DropDrawerTrigger,
+} from "@repo/ui/dropdrawer";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import {
   Bot,
@@ -216,8 +216,8 @@ export function EditorToolbar({
       <Tooltip>
         <TooltipTrigger asChild>
           <span>
-            <DropdownMenu>
-              <DropdownMenuTrigger
+            <DropDrawer>
+              <DropDrawerTrigger
                 aria-label="Add Shape"
                 className={buttonVariants({
                   size: "icon-sm",
@@ -225,27 +225,27 @@ export function EditorToolbar({
                 })}
               >
                 <Shapes className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="right">
-                <DropdownMenuItem onClick={() => handleAddShape("rect")}>
+              </DropDrawerTrigger>
+              <DropDrawerContent align="start" side="right">
+                <DropDrawerItem onClick={() => handleAddShape("rect")}>
                   Rectangle
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleAddShape("ellipse")}>
+                </DropDrawerItem>
+                <DropDrawerItem onClick={() => handleAddShape("ellipse")}>
                   Ellipse
-                </DropdownMenuItem>
+                </DropDrawerItem>
                 {POLYGON_SHAPES.map(({ label, sides }) => (
-                  <DropdownMenuItem
+                  <DropDrawerItem
                     key={label}
                     onClick={() => handleAddShape("polygon", { sides })}
                   >
                     {label}
-                  </DropdownMenuItem>
+                  </DropDrawerItem>
                 ))}
-                <DropdownMenuItem onClick={() => handleAddShape("star")}>
+                <DropDrawerItem onClick={() => handleAddShape("star")}>
                   Star
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropDrawerItem>
+              </DropDrawerContent>
+            </DropDrawer>
           </span>
         </TooltipTrigger>
         <TooltipContent side="right">Add Shape</TooltipContent>
@@ -578,8 +578,8 @@ export function EditorToolbar({
               canRemoveBg ? undefined : "pointer-events-none opacity-40"
             }
           >
-            <DropdownMenu>
-              <DropdownMenuTrigger
+            <DropDrawer>
+              <DropDrawerTrigger
                 aria-label="Upscale Layer"
                 className={buttonVariants({
                   size: "icon-sm",
@@ -588,42 +588,42 @@ export function EditorToolbar({
                 disabled={!canRemoveBg}
               >
                 <Maximize2 className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="right">
-                <DropdownMenuItem
+              </DropDrawerTrigger>
+              <DropDrawerContent align="start" side="right">
+                <DropDrawerItem
                   onClick={() => {
                     sounds.click();
                     onUpscaleLayer(2, "realesrgan-x4plus");
                   }}
                 >
                   2× Photo
-                </DropdownMenuItem>
-                <DropdownMenuItem
+                </DropDrawerItem>
+                <DropDrawerItem
                   onClick={() => {
                     sounds.click();
                     onUpscaleLayer(4, "realesrgan-x4plus");
                   }}
                 >
                   4× Photo
-                </DropdownMenuItem>
-                <DropdownMenuItem
+                </DropDrawerItem>
+                <DropDrawerItem
                   onClick={() => {
                     sounds.click();
                     onUpscaleLayer(2, "realesrgan-x4plus-anime");
                   }}
                 >
                   2× Anime
-                </DropdownMenuItem>
-                <DropdownMenuItem
+                </DropDrawerItem>
+                <DropDrawerItem
                   onClick={() => {
                     sounds.click();
                     onUpscaleLayer(4, "realesrgan-x4plus-anime");
                   }}
                 >
                   4× Anime
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropDrawerItem>
+              </DropDrawerContent>
+            </DropDrawer>
           </span>
         </TooltipTrigger>
         <TooltipContent side="right">

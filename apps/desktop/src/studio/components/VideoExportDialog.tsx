@@ -1,12 +1,12 @@
 import { Button } from "@repo/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import { Progress, ProgressLabel, ProgressValue } from "@repo/ui/progress";
 import { save } from "@tauri-apps/plugin-dialog";
 import { toast } from "@yusufceng1z/ding-react";
@@ -328,17 +328,18 @@ export const VideoExportDialog = ({
   }
 
   return (
-    <Dialog onOpenChange={handleOpenChange} open>
-      <DialogContent
+    <Credenza onOpenChange={handleOpenChange} open>
+      <CredenzaContent
         className={cn("gap-5 sm:max-w-lg", STUDIO_ACCENT)}
+        drawerClassName={STUDIO_ACCENT}
         showCloseButton={!running}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+        <CredenzaHeader>
+          <CredenzaTitle>{title}</CredenzaTitle>
+          <CredenzaDescription>{description}</CredenzaDescription>
+        </CredenzaHeader>
         {body}
-        <DialogFooter>
+        <CredenzaFooter>
           {phase.kind === "choose" ? (
             <>
               <Button onClick={onClose} variant="ghost">
@@ -382,8 +383,8 @@ export const VideoExportDialog = ({
               </Button>
             </>
           ) : null}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 };
