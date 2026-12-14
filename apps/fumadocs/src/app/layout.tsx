@@ -63,6 +63,16 @@ export default function Layout({ children }: LayoutProps<"/">) {
       lang="en"
       suppressHydrationWarning
     >
+      <head>
+        {/* Page views go to our own Plausible (data.amajor.ai): no cookies, live site only. */}
+        {process.env.NODE_ENV === "production" && (
+          <script
+            data-domain="docs-backstage.amajor.ai"
+            defer
+            src="https://data.amajor.ai/js/script.outbound-links.js"
+          />
+        )}
+      </head>
       <body className="flex min-h-screen flex-col">
         <RootProvider search={{ SearchDialog: DocsSearchDialog }}>
           {children}
