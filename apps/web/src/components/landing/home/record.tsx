@@ -7,7 +7,7 @@ import {
   Video,
   AppWindow as WindowIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import "./record.css";
 import { click as playClick } from "@/lib/sounds";
 import { DOCS_URL } from "../content";
@@ -96,6 +96,7 @@ function SourceList({ mode }: { mode: Mode }) {
       {SOURCES[mode].map(([name, kind, size], i) => (
         <li key={name}>
           <button
+            aria-pressed={picked === i}
             data-on={picked === i ? "" : undefined}
             onClick={() => {
               playClick();
@@ -119,7 +120,13 @@ function SourceList({ mode }: { mode: Mode }) {
 }
 
 /** What covers the window while a recording counts in, runs and saves. */
-function RecorderOverlay({ rec }: { rec: ReturnType<typeof useRecorder> }) {
+function RecorderOverlay({
+  rec,
+  stopRef,
+}: {
+  rec: ReturnType<typeof useRecorder>;
+  stopRef: RefObject<HTMLButtonElement | null>;
+}) {
   if (rec.phase === "count" && rec.count > 0) {
     return (
       <div className="bh-rc-over">
@@ -134,7 +141,7 @@ function RecorderOverlay({ rec }: { rec: ReturnType<typeof useRecorder> }) {
       <div className="bh-rc-over bh-rc-over-clear">
         <div className="bh-rc-bar">
           <i />
-          <b aria-live="polite">
+          <b>
             <SubtleNumber value={`0:${String(rec.secs).padStart(2, "0")}`} />
           </b>
           <button
@@ -142,6 +149,7 @@ function RecorderOverlay({ rec }: { rec: ReturnType<typeof useRecorder> }) {
               playClick();
               rec.stop();
             }}
+            ref={stopRef}
             type="button"
           >
             Stop
@@ -163,15 +171,39 @@ function RecorderOverlay({ rec }: { rec: ReturnType<typeof useRecorder> }) {
   return null;
 }
 
+// What a screen reader hears as the take moves on, said once per step
+// rather than every second.
+const PHASE_NOTE: Record<Phase, string> = {
+  idle: "",
+  count: "Starting",
+  rec: "Recording",
+  saved: "Saved to your gallery",
+};
+
 function Recorder() {
   const [mode, setMode] = useState<Mode>("window");
   const rec = useRecorder();
+  const startRef = useRef<HTMLButtonElement>(null);
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const ran = useRef(false);
+
+  // Keep the keyboard on the button that matters: Stop while recording,
+  // then back to Start once the take is saved.
+  useEffect(() => {
+    if (rec.phase === "rec") {
+      ran.current = true;
+      stopRef.current?.focus({ preventScroll: true });
+    } else if (rec.phase === "idle" && ran.current) {
+      ran.current = false;
+      startRef.current?.focus({ preventScroll: true });
+    }
+  }, [rec.phase]);
 
   return (
     <AppWindow className="bh-rc">
       <div className="bh-rc-grid">
         <div className="bh-rc-left">
-          <h4>New recording</h4>
+          <h3>New recording</h3>
           <p className="bh-app-dim">Choose what to record, then press Start.</p>
           <Segmented onChange={setMode} options={MODES} value={mode} />
           <SourceList key={mode} mode={mode} />
@@ -202,12 +234,16 @@ function Recorder() {
             playClick();
             rec.start();
           }}
+          ref={startRef}
           type="button"
         >
           <i /> Start recording
         </button>
       </div>
-      <RecorderOverlay rec={rec} />
+      <RecorderOverlay rec={rec} stopRef={stopRef} />
+      <p className="sr-only" role="status">
+        {PHASE_NOTE[rec.phase]}
+      </p>
     </AppWindow>
   );
 }

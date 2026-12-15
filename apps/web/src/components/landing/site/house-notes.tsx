@@ -51,7 +51,7 @@ export function Scene({
   title: string;
 }) {
   return (
-    <section aria-labelledby={`${id}-title`} className="hn-scene" id={id}>
+    <section className="hn-scene" id={id}>
       <span className="bh-sign hn-scene-no">Scene {index}</span>
       <h2 className="bh-display hn-scene-title" id={`${id}-title`}>
         {title}
@@ -88,15 +88,19 @@ type Row = readonly [ReactNode, ReactNode, ReactNode];
 
 /** A paper ledger: one row per item, three short columns. */
 export function Ledger({
+  caption,
   head,
   rows,
 }: {
+  /** What the table lists, for screen readers. */
+  caption: string;
   head: readonly [string, string, string];
   rows: readonly Row[];
 }) {
   return (
     <div className="hn-ledger">
       <table>
+        <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             {head.map((cell) => (

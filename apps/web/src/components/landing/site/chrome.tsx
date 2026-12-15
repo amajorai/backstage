@@ -288,7 +288,7 @@ export function Footer({ lights }: { lights: HouseLights }) {
           </div>
           {FOOTER_COLUMNS.map((column) => (
             <div className="bh-footer-col" key={column.title}>
-              <h4>{column.title}</h4>
+              <h2>{column.title}</h2>
               {column.links.map(([href, label]) => {
                 const outside = href.startsWith("http");
                 return (

@@ -215,13 +215,13 @@ export function Toolkit() {
     <section className="bh-section bh-kit">
       <div className="bh-wrap">
         <Reveal>
-          <p className="bh-display bh-kit-say">
+          <h2 className="bh-display bh-kit-say">
             A whole studio on your desktop.{" "}
             <em>
               Record with your camera, cut on a timeline, design the thumbnail
               on layers, and let an agent do the busywork while you watch.
             </em>
-          </p>
+          </h2>
         </Reveal>
       </div>
       <Reel />

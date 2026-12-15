@@ -37,6 +37,7 @@ export function Pricing({ onDownload }: { onDownload: () => void }) {
                 <span className="bh-display">${price}</span>
                 {launch ? (
                   <span className="bh-price-was">
+                    <span className="sr-only">Was </span>
                     <s>${list}</s>
                     <span>once, launch price until {LAUNCH_ENDS_LABEL}</span>
                   </span>
