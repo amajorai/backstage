@@ -42,7 +42,10 @@ function Sheet({
           <PlatformIcon id={platform.id} />
         </span>
         <div>
-          <h3 className="bh-display">{platform.label}</h3>
+          <h3 className="bh-display">
+            {platform.label}
+            {yours && <span className="sr-only"> (your computer)</span>}
+          </h3>
           <p>{platform.requirement}</p>
         </div>
       </div>
