@@ -23,11 +23,13 @@ const hooks = readFileSync(
   "utf8"
 );
 
-/** Width and height of a BMP, from its info header. */
+/** "BM <width>x<height>" for a BMP, from its file and info headers. */
 const bmpSize = (path: string) => {
   const data = readFileSync(join(TAURI, path));
-  expect(data.subarray(0, 2).toString("latin1")).toBe("BM");
-  return [data.readInt32LE(18), Math.abs(data.readInt32LE(22))];
+  const magic = data.subarray(0, 2).toString("latin1");
+  const width = data.readInt32LE(18);
+  const height = Math.abs(data.readInt32LE(22));
+  return `${magic} ${width}x${height}`;
 };
 
 describe("Windows bundle metadata", () => {
@@ -56,8 +58,8 @@ describe("Windows bundle metadata", () => {
     }
     const { nsis, wix } = conf.bundle.windows;
     expect(existsSync(join(TAURI, nsis.installerIcon))).toBe(true);
-    expect(bmpSize(nsis.sidebarImage)).toEqual([164, 314]);
-    expect(bmpSize(wix.bannerPath)).toEqual([493, 58]);
-    expect(bmpSize(wix.dialogImagePath)).toEqual([493, 312]);
+    expect(bmpSize(nsis.sidebarImage)).toBe("BM 164x314");
+    expect(bmpSize(wix.bannerPath)).toBe("BM 493x58");
+    expect(bmpSize(wix.dialogImagePath)).toBe("BM 493x312");
   });
 });
