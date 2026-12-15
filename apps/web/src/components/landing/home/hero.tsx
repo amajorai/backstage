@@ -129,7 +129,7 @@ export function Hero({ onDownload }: { onDownload: () => void }) {
         </div>
         <nav aria-label="What it is for" className="bh-hero-tabs">
           {TABS.map(([href, label, colour]) => (
-            <a href={href} key={href}>
+            <a className="bh-glass" href={href} key={href}>
               <span style={{ background: colour }} />
               {label}
             </a>

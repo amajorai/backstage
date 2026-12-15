@@ -24,6 +24,9 @@ export type NavCta = { label: string } & (
   | { onClick: () => void }
 );
 
+// The docs' own front page (the bare host only redirects there).
+const DOCS_HOME = `${DOCS_URL}/docs`;
+
 // Section links start with "/" so they work from every page of the site.
 const NAV_LINKS = [
   ["/#record", "Record"],
@@ -31,7 +34,7 @@ const NAV_LINKS = [
   ["/#design", "Design"],
   ["/#agents", "Agents"],
   ["/#pricing", "Pricing"],
-  [DOCS_URL, "Docs"],
+  [DOCS_HOME, "Docs"],
 ] as const;
 
 const FOOTER_COLUMNS = [
@@ -45,7 +48,7 @@ const FOOTER_COLUMNS = [
       ["/#pricing", "Pricing"],
       ["/download", "Download"],
       ["/dashboard", "Account"],
-      [DOCS_URL, "Docs"],
+      [DOCS_HOME, "Docs"],
     ],
   },
   {
@@ -192,7 +195,7 @@ export function Nav({
 
   return (
     <header className="bh-nav" ref={header}>
-      <div className="bh-wrap bh-nav-bar">
+      <div className="bh-wrap bh-glass bh-nav-bar">
         <Brand />
         <nav aria-label="Sections" className="bh-nav-links">
           {NAV_LINKS.map(([href, label]) => (
@@ -252,7 +255,11 @@ export function Nav({
         )}
       </div>
       {menuOpen && !isMobile ? (
-        <nav aria-label="Menu" className="bh-wrap bh-nav-menu" id="bh-nav-menu">
+        <nav
+          aria-label="Menu"
+          className="bh-wrap bh-glass bh-nav-menu"
+          id="bh-nav-menu"
+        >
           {NAV_LINKS.map(([href, label]) => (
             <a
               href={href}

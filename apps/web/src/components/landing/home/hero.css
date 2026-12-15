@@ -1,5 +1,5 @@
 /* ── Hero: the headline in the middle, the cast either side, and the app
-   on a bright set below ───────────────────────────────────────────────── */
+   floating below on a glow of the cast's colours ─────────────────────── */
 .bh-hero {
   position: relative;
   padding-top: clamp(112px, 15vh, 150px);
@@ -70,59 +70,67 @@
   object-fit: contain;
 }
 
-/* The set: a yellow stage with the app standing on it. */
+/* No card behind the app: the window floats on its own, over a soft glow
+   of the cast's colours, with the demo's controls in a glass island above
+   it. --dock is the height of that island's row (none on small screens,
+   where the demo keeps the drawn editor). */
 .bh-hero-stage {
+  --dock: 0px;
   position: relative;
   margin-top: clamp(56px, 7vw, 96px);
 }
 .bh-hero-set {
   position: relative;
-  /* Clip, not hidden: focus or a scroll inside the live demo must not
-     scroll the set itself. */
-  overflow: hidden;
-  overflow: clip;
-  padding: clamp(18px, 4.4vw, 64px) clamp(14px, 4.4vw, 64px) 0;
-  border-radius: clamp(20px, 2.6vw, 34px);
-  background: var(--c-yellow);
   isolation: isolate;
   /* The demo is a picture of the app, not text to copy. */
   -webkit-user-select: none;
   user-select: none;
 }
 .bh-hero-set .bh-app {
-  border-radius: 14px 14px 0 0;
+  border-radius: 18px;
 }
 .bh-hero-blob {
   position: absolute;
   z-index: -1;
   border-radius: 50%;
+  background: light-dark(
+    color-mix(in srgb, var(--blob) 62%, transparent),
+    color-mix(in srgb, var(--blob) 34%, transparent)
+  );
+  filter: blur(clamp(40px, 6vw, 90px));
+  pointer-events: none;
 }
 .bh-hero-blob[data-n="1"] {
-  left: -8%;
-  bottom: -30%;
-  width: 46%;
+  left: -6%;
+  bottom: -8%;
+  width: 44%;
   aspect-ratio: 1;
-  background: var(--c-orange);
+  --blob: var(--c-orange);
 }
 .bh-hero-blob[data-n="2"] {
   right: -6%;
-  top: -24%;
-  width: 34%;
+  top: 2%;
+  width: 40%;
   aspect-ratio: 1;
-  background: var(--c-pink);
+  --blob: var(--c-pink);
 }
 .bh-hero-blob[data-n="3"] {
-  right: 18%;
-  bottom: -12%;
-  width: 14%;
+  left: 30%;
+  top: 18%;
+  width: 40%;
   aspect-ratio: 1;
-  background: var(--c-green);
+  --blob: var(--c-yellow);
 }
-/* Clip peeks over the top of the set. */
+@media (min-width: 900px) {
+  .bh-hero-stage {
+    --dock: 76px;
+  }
+}
+/* Clip stands on the top edge of the app window. */
 .bh-hero-peek {
   position: absolute;
   z-index: 2;
-  top: clamp(-76px, -5.4vw, -44px);
+  top: calc(var(--dock) + clamp(-76px, -5.4vw, -44px));
   right: clamp(20px, 6vw, 90px);
   --s: clamp(80px, 8vw, 116px);
   rotate: 8deg;
@@ -140,13 +148,13 @@
   }
 }
 
-/* What it is for, as four soft pills under the set. */
+/* What it is for, as four glass pills under the app. */
 .bh-hero-tabs {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin-top: 26px;
+  margin-top: 30px;
 }
 .bh-hero-tabs a {
   display: inline-flex;
@@ -154,13 +162,16 @@
   gap: 10px;
   padding: 10px 16px 10px 12px;
   border-radius: 999px;
-  background: var(--bg-2);
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 0.2s ease;
+  transition: transform 0.2s var(--ease);
 }
 .bh-hero-tabs a:hover {
-  background: var(--bg-3);
+  transform: translateY(-2px);
+}
+.bh-hero-tabs a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .bh-hero-tabs span {
   width: 14px;
@@ -216,6 +227,19 @@
   }
 }
 
+/* Without the demo island, the drawn editor's own header (and its Export
+   button) is the window's top row, so Clip stands fully above the window,
+   feet on its edge, with room left for it under the copy. */
+@media (max-width: 899px) {
+  .bh-hero-stage {
+    /* Clip's --s is 80px at these widths, so it stands about 91px tall. */
+    margin-top: 110px;
+  }
+  .bh-hero-peek {
+    top: calc(var(--s) * -1.14);
+  }
+}
+
 @media (max-width: 1240px) {
   .bh-hero-cast {
     display: none;
@@ -232,16 +256,11 @@
     padding: 6px 12px;
     font-size: 0.78rem;
   }
-  /* Clip stands on the edge of the set, clear of the app's Export button. */
-  .bh-hero-stage {
-    margin-top: 92px;
-  }
   .bh-hero-peek {
-    top: calc(var(--s) * -0.94);
     right: 24px;
   }
   .bh-hero-set .bh-app {
-    border-radius: 10px 10px 0 0;
+    border-radius: 12px;
   }
   .bh-hero-tabs {
     display: grid;

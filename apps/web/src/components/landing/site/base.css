@@ -81,6 +81,29 @@
     }
   }
 
+  /* ── Liquid glass islands ──────────────────────────────────────────────
+     Whatever floats over the page: the nav, the demo's dock, the pills. */
+  .bh-glass {
+    background:
+      linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    backdrop-filter: blur(22px) saturate(1.8);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      inset 0 0 0 1px var(--glass-line),
+      0 1px 2px var(--glass-shadow),
+      0 14px 36px -14px var(--glass-shadow);
+  }
+  /* For visitors who ask for less see-through or more contrast, the glass is
+     a solid fill in the page's own colour. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .bh-glass {
+      background: var(--glass-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
   /* ── Buttons: an ink pill, and a soft grey one beside it ──────────────── */
   .bh-btn {
     display: inline-flex;

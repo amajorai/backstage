@@ -125,61 +125,72 @@ export function LiveDemo({ onDownload }: { onDownload: () => void }) {
   return (
     <div className="bh-live" data-state={state} ref={root}>
       <div className="bh-live-bar">
-        {running ? (
-          <>
-            <p className="bh-live-note">
-              {state === "failed" ? (
-                "The demo did not open here. The app is a free download."
-              ) : (
-                <>
-                  <span className="bh-live-note-lead">
-                    Like it? Download Backstage free for your own projects.
-                  </span>{" "}
-                  <span className="bh-live-note-more">
-                    A license only removes the watermark on export.
-                  </span>
-                </>
-              )}
-            </p>
-            <a
-              className="bh-live-chip"
-              data-look="ink"
-              href="/download"
-              onClick={playClick}
-            >
-              <ArrowDownToLine aria-hidden="true" size={15} strokeWidth={2.2} />
-              Download free
-            </a>
-            <a
-              aria-label="Open the demo in a new tab"
-              className="bh-live-chip"
-              data-fold
-              href={demoUrl(theme)}
-              rel="noopener"
-              target="_blank"
-              title="Open the demo in a new tab"
-            >
-              <ExternalLink aria-hidden="true" size={15} strokeWidth={2.2} />
-              <span>Open in a new tab</span>
-            </a>
-            <button
-              aria-label="Close the demo"
-              className="bh-live-chip"
-              data-fold
-              onClick={close}
-              title="Close the demo"
-              type="button"
-            >
-              <X aria-hidden="true" size={15} strokeWidth={2.4} />
-              <span>Close the demo</span>
-            </button>
-          </>
-        ) : (
-          <button className="bh-live-try" onClick={open} type="button">
-            <Play aria-hidden="true" fill="currentColor" size={14} />
-            Try the live demo
-          </button>
-        )}
+        <div className="bh-glass bh-live-island">
+          {running ? (
+            <>
+              <p className="bh-live-note">
+                {state === "failed" ? (
+                  "The demo did not open here. The app is a free download."
+                ) : (
+                  <>
+                    <span className="bh-live-note-lead">
+                      Like it? Download Backstage free for your own projects.
+                    </span>{" "}
+                    <span className="bh-live-note-more">
+                      A license only removes the watermark on export.
+                    </span>
+                  </>
+                )}
+              </p>
+              <a
+                className="bh-live-chip"
+                data-look="ink"
+                href="/download"
+                onClick={playClick}
+              >
+                <ArrowDownToLine
+                  aria-hidden="true"
+                  size={15}
+                  strokeWidth={2.2}
+                />
+                Download free
+              </a>
+              <a
+                aria-label="Open the demo in a new tab"
+                className="bh-live-chip"
+                data-fold
+                href={demoUrl(theme)}
+                rel="noopener"
+                target="_blank"
+                title="Open the demo in a new tab"
+              >
+                <ExternalLink aria-hidden="true" size={15} strokeWidth={2.2} />
+                <span>Open in a new tab</span>
+              </a>
+              <button
+                aria-label="Close the demo"
+                className="bh-live-chip"
+                data-fold
+                onClick={close}
+                title="Close the demo"
+                type="button"
+              >
+                <X aria-hidden="true" size={15} strokeWidth={2.4} />
+                <span>Close the demo</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="bh-live-try" onClick={open} type="button">
+                <Play aria-hidden="true" fill="currentColor" size={14} />
+                Try the live demo
+              </button>
+              <p className="bh-live-note bh-live-note-idle">
+                The real app, running in your browser
+              </p>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="bh-live-window" ref={setWindowBox}>
