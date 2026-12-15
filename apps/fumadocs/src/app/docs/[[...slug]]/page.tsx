@@ -14,7 +14,7 @@ import { JsonLd } from "@/components/json-ld";
 import { docsPageJsonLd, SITE_NAME } from "@/lib/json-ld";
 import { gitConfig } from "@/lib/site";
 import { getPageImage, getPageMarkdownUrl, source } from "@/lib/source";
-import { getMDXComponents } from "@/mdx-components";
+import { DocsLink, getMDXComponents } from "@/mdx-components";
 
 export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
   const params = await props.params;
@@ -51,7 +51,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
         <MDX
           components={getMDXComponents({
             // this allows you to link to other pages with relative file paths
-            a: createRelativeLink(source, page),
+            a: createRelativeLink(source, page, DocsLink),
           })}
         />
       </DocsBody>

@@ -45,6 +45,7 @@ export function DocsNotFound() {
           />
           <Card
             description="The app, the download and the price."
+            external={false}
             href={mainSiteUrl}
             title="Backstage website"
           />

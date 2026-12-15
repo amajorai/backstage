@@ -9,9 +9,9 @@ import { Mermaid } from "@/components/mermaid";
 import { RememberedTabs } from "@/components/remembered-tabs";
 import { isOwnSite } from "@/lib/shared";
 
-/** A link in a docs page. Links to our own sites stay in this tab. */
-function DocsLink({ external, ...props }: LinkProps) {
-  const sameTab = isOwnSite(props.href);
+/** A link in a docs page. Our own sites and email stay in this tab. */
+export function DocsLink({ external, ...props }: LinkProps) {
+  const sameTab = isOwnSite(props.href) || props.href?.startsWith("mailto:");
   return <Link {...props} external={sameTab ? false : external} />;
 }
 
