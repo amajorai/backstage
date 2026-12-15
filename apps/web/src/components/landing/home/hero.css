@@ -227,6 +227,19 @@
   }
 }
 
+/* Without the demo island, the drawn editor's own header (and its Export
+   button) is the window's top row, so Clip stands fully above the window,
+   feet on its edge, with room left for it under the copy. */
+@media (max-width: 899px) {
+  .bh-hero-stage {
+    /* Clip's --s is 80px at these widths, so it stands about 91px tall. */
+    margin-top: 110px;
+  }
+  .bh-hero-peek {
+    top: calc(var(--s) * -1.14);
+  }
+}
+
 @media (max-width: 1240px) {
   .bh-hero-cast {
     display: none;
@@ -243,12 +256,7 @@
     padding: 6px 12px;
     font-size: 0.78rem;
   }
-  /* Clip stands on the window's top edge, clear of its Export button. */
-  .bh-hero-stage {
-    margin-top: 92px;
-  }
   .bh-hero-peek {
-    top: calc(var(--s) * -0.94);
     right: 24px;
   }
   .bh-hero-set .bh-app {

@@ -85,8 +85,7 @@
      Whatever floats over the page: the nav, the demo's dock, the pills. */
   .bh-glass {
     background:
-      linear-gradient(180deg, var(--glass-sheen), transparent 55%),
-      var(--glass);
+      linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--glass);
     -webkit-backdrop-filter: blur(22px) saturate(1.8);
     backdrop-filter: blur(22px) saturate(1.8);
     box-shadow:
