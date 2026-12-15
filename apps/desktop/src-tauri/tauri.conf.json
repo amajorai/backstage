@@ -72,6 +72,8 @@
     "active": true,
     "targets": "all",
     "publisher": "A Major Pte. Ltd.",
+    "copyright": "Copyright © 2026 A Major Pte. Ltd.",
+    "homepage": "https://backstage.amajor.ai",
     "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
@@ -104,6 +106,10 @@
         "installerIcon": "icons/icon.ico",
         "sidebarImage": "windows/installer-sidebar.bmp",
         "installerHooks": "windows/installer-hooks.nsh"
+      },
+      "wix": {
+        "bannerPath": "windows/wix-banner.bmp",
+        "dialogImagePath": "windows/wix-dialog.bmp"
       }
     }
   },

@@ -1,8 +1,9 @@
 [package]
 name = "backstage"
 version = "2.0.17"
-description = "YouTube Thumbnail Studio"
-authors = ["you"]
+description = "Backstage"
+authors = ["A Major Pte. Ltd."]
+homepage = "https://backstage.amajor.ai"
 edition = "2021"
 
 [lib]
