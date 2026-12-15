@@ -19,8 +19,48 @@
     animation-direction: reverse;
     animation-duration: 80s;
   }
-  .rl:hover .rl-row-track {
+  .rl:hover .rl-row-track,
+  .rl-wrap:focus-within .rl-row-track,
+  .rl[data-paused] .rl-row-track {
     animation-play-state: paused;
+  }
+}
+/* The strip moves on its own, so it has a button that stops it. */
+.rl-wrap {
+  display: grid;
+}
+.rl-pause {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 6px;
+  height: 34px;
+  margin: 12px max(24px, calc(50% - 590px)) 0 0;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--fg-2);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+.rl-pause:hover {
+  color: var(--fg);
+  background: var(--bg-3);
+}
+.rl-pause:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* With reduced motion the strip stands still, so there is nothing to stop. */
+@media (prefers-reduced-motion: reduce) {
+  .rl-pause {
+    display: none;
   }
 }
 @keyframes rl-slide {

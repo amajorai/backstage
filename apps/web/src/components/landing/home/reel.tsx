@@ -1,5 +1,7 @@
-import { Check, Eye, Loader2, Pause, Square } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+"use client";
+
+import { Check, Eye, Loader2, Pause, Play, Square } from "lucide-react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import "./reel.css";
 import { BACKDROPS } from "./backdrops";
 
@@ -158,16 +160,34 @@ function Row({ reverse, tiles }: { reverse?: boolean; tiles: typeof TILES }) {
   );
 }
 
-/** A slow strip of bright tiles, each showing one panel of the app. */
+/** A slow strip of bright tiles, each showing one panel of the app, with a
+ * button that stops it. */
 export function Reel() {
+  const [paused, setPaused] = useState(false);
   return (
-    <div
-      aria-label="Panels from the app: recording, export, zoom, captions, backgrounds, layers, agents and thumbnails"
-      className="rl"
-      role="img"
-    >
-      <Row tiles={TILES} />
-      <Row reverse tiles={[...TILES.slice(4), ...TILES.slice(0, 4)]} />
+    <div className="rl-wrap">
+      <div
+        aria-label="Panels from the app: recording, export, zoom, captions, backgrounds, layers, agents and thumbnails"
+        className="rl"
+        data-paused={paused ? "" : undefined}
+        role="img"
+      >
+        <Row tiles={TILES} />
+        <Row reverse tiles={[...TILES.slice(4), ...TILES.slice(0, 4)]} />
+      </div>
+      <button
+        aria-pressed={paused}
+        className="rl-pause"
+        onClick={() => setPaused((p) => !p)}
+        type="button"
+      >
+        {paused ? (
+          <Play aria-hidden="true" size={14} />
+        ) : (
+          <Pause aria-hidden="true" size={14} />
+        )}
+        {paused ? "Play" : "Pause"}
+      </button>
     </div>
   );
 }

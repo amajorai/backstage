@@ -1,6 +1,9 @@
 /* ── Hero editor window ───────────────────────────────────────────────── */
 .bh-ed {
   --loop: 12s;
+  /* The picture plays three times, then rests, and stops while the pointer
+     or the keyboard is on it. */
+  --plays: 3;
 }
 .bh-ed-main {
   display: grid;
@@ -10,7 +13,7 @@
 .bh-ed-zoom {
   position: relative;
   transform-origin: 86% 17%;
-  animation: bh-zoom var(--loop) var(--ease) infinite;
+  animation: bh-zoom var(--loop) var(--ease) var(--plays);
 }
 .bh-ed-cursor {
   position: absolute;
@@ -22,7 +25,7 @@
   background: #111;
   clip-path: polygon(0 0, 0 78%, 24% 62%, 42% 100%, 58% 93%, 41% 57%, 78% 57%);
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
-  animation: bh-cursor var(--loop) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  animation: bh-cursor var(--loop) cubic-bezier(0.45, 0, 0.2, 1) var(--plays);
 }
 .bh-ed-click {
   position: absolute;
@@ -33,7 +36,7 @@
   border: 2px solid var(--app-brass);
   background: rgb(233 179 71 / 0.25);
   opacity: 0;
-  animation: bh-click var(--loop) linear infinite;
+  animation: bh-click var(--loop) linear var(--plays);
 }
 
 @keyframes bh-zoom {
@@ -266,7 +269,7 @@
   left: 0;
   width: 2px;
   background: var(--app-red);
-  animation: bh-head var(--loop) linear infinite;
+  animation: bh-head var(--loop) linear var(--plays);
 }
 .bh-tl-head::before {
   content: "";
@@ -288,6 +291,10 @@
   }
 }
 
+.bh-ed:is(:hover, :focus-within)
+  :is(.bh-ed-zoom, .bh-ed-cursor, .bh-ed-click, .bh-tl-head) {
+  animation-play-state: paused;
+}
 @media (prefers-reduced-motion: reduce) {
   .bh-ed-zoom,
   .bh-ed-cursor,

@@ -72,6 +72,7 @@ export default function PrivacyPage() {
                 on your machine, with three local models:
               </p>
               <Ledger
+                caption="Local models"
                 head={["Model", "What it does", "Where it runs"]}
                 rows={[
                   [
@@ -105,6 +106,7 @@ export default function PrivacyPage() {
                 yours. Like any web request, the host can see your IP address.
               </p>
               <Ledger
+                caption="What the app downloads"
                 head={["File", "From", "When"]}
                 rows={[
                   [

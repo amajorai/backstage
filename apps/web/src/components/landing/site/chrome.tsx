@@ -227,6 +227,7 @@ export function Nav({
                     event.preventDefault();
                     window.setTimeout(() => window.location.assign(href), 120);
                   }}
+                  // biome-ignore lint/a11y/useAnchorContent: the item's label below is the link's text
                   render={<a href={href} />}
                 >
                   {label}
@@ -288,7 +289,7 @@ export function Footer({ lights }: { lights: HouseLights }) {
           </div>
           {FOOTER_COLUMNS.map((column) => (
             <div className="bh-footer-col" key={column.title}>
-              <h4>{column.title}</h4>
+              <h2>{column.title}</h2>
               {column.links.map(([href, label]) => {
                 const outside = href.startsWith("http");
                 return (
