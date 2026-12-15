@@ -241,9 +241,7 @@ function Recorder() {
         </button>
       </div>
       <RecorderOverlay rec={rec} stopRef={stopRef} />
-      <p className="sr-only" role="status">
-        {PHASE_NOTE[rec.phase]}
-      </p>
+      <output className="sr-only">{PHASE_NOTE[rec.phase]}</output>
     </AppWindow>
   );
 }

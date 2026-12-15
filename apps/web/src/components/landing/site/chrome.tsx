@@ -227,6 +227,7 @@ export function Nav({
                     event.preventDefault();
                     window.setTimeout(() => window.location.assign(href), 120);
                   }}
+                  // biome-ignore lint/a11y/useAnchorContent: the item's label below is the link's text
                   render={<a href={href} />}
                 >
                   {label}
