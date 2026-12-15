@@ -1,30 +1,24 @@
-/* ── Nav: ink on the page over a progressive blur, as on ryuhq.com ────────
-   One layer behind the bar: a 12px backdrop blur with a page-colour wash at
-   the top, both masked so they fade out downward. No other background. */
+/* ── Nav: a floating island of liquid glass ───────────────────────────────
+   The bar is a pill that floats a little below the top of the window, with
+   the page showing through it, blurred. Only the pill takes clicks. */
 .bh-nav {
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
+  padding-top: 10px;
   color: var(--fg);
-}
-.bh-nav::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 100px;
   pointer-events: none;
-  background: linear-gradient(to top, transparent, var(--bg));
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent);
-  mask-image: linear-gradient(to bottom, black 50%, transparent);
+}
+.bh-nav > * {
+  pointer-events: auto;
 }
 .bh-nav-bar {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 68px;
+  height: 58px;
+  padding: 0 9px 0 20px;
+  border-radius: 999px;
 }
 .bh-brand {
   display: inline-flex;
@@ -66,7 +60,7 @@
 }
 .bh-nav-links a:hover {
   color: var(--fg);
-  background: var(--bg-2);
+  background: color-mix(in oklab, var(--fg) 7%, transparent);
 }
 .bh-nav-spacer {
   flex: 1;
@@ -94,7 +88,7 @@
 }
 .bh-nav-icon:hover {
   color: var(--fg);
-  background: var(--bg-2);
+  background: color-mix(in oklab, var(--fg) 7%, transparent);
 }
 /* GitHub: a quiet filled pill with a star and the repo's real star count,
    as on the Alchemy header. No mark. As tall and as round as the light
@@ -107,7 +101,7 @@
   height: 36px;
   padding: 0 14px;
   border-radius: 999px;
-  background: var(--bg-2);
+  background: color-mix(in oklab, var(--fg) 6%, transparent);
   color: var(--fg-2);
   font-size: 14px;
   font-weight: 550;
@@ -121,7 +115,7 @@
 }
 .bh-nav-stars:hover {
   color: var(--fg);
-  background: var(--bg-3);
+  background: color-mix(in oklab, var(--fg) 11%, transparent);
 }
 .bh-nav-stars:focus-visible {
   outline: 2px solid var(--accent);
@@ -141,8 +135,8 @@
 .bh-nav-cta {
   margin-left: 8px;
 }
-/* Phones and iPads: the section links fold into a menu that opens under
-   the bar, a filled card with the same six links. */
+/* Phones and iPads: the section links fold into a menu. On an iPad it opens
+   under the bar as a second glass island; on a phone it is a drawer. */
 .bh-nav-menu-btn,
 .bh-nav-menu {
   display: none;
@@ -160,10 +154,9 @@
   .bh-nav-menu {
     display: grid;
     gap: 2px;
+    margin-top: 8px;
     padding: 8px;
-    border-radius: 22px;
-    background: var(--bg-2);
-    box-shadow: 0 18px 44px rgb(0 0 0 / 0.16);
+    border-radius: 24px;
   }
   .bh-nav-menu a {
     display: flex;
@@ -178,7 +171,7 @@
   }
   .bh-nav-menu a:hover,
   .bh-nav-menu a:focus-visible {
-    background: var(--bg-3);
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
   }
 }
 /* On an iPad the menu is a small card under its button, not a full row. */
@@ -186,6 +179,12 @@
   .bh-nav-menu {
     width: 280px;
     margin-inline: auto 24px;
+  }
+}
+@media (max-width: 600px) {
+  .bh-nav-bar {
+    width: calc(100% - 20px);
+    padding-left: 16px;
   }
 }
 @media (max-width: 420px) {
@@ -207,9 +206,11 @@
   }
 }
 
-/* ── Footer: a soft grey floor ────────────────────────────────────────── */
+/* ── Footer: a soft grey island, floating clear of the window's edges ──── */
 .bh-footer {
+  margin: 0 clamp(8px, 1.2vw, 16px) clamp(8px, 1.2vw, 16px);
   padding: 72px 0 36px;
+  border-radius: clamp(24px, 3vw, 36px);
   background: var(--bg-2);
 }
 .bh-footer-grid {

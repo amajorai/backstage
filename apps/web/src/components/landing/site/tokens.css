@@ -48,6 +48,15 @@
     --line: light-dark(rgb(21 20 20 / 0.08), rgb(244 243 240 / 0.09));
     --accent: light-dark(#d9402a, #ff7a5e);
 
+    /* Liquid glass, for the islands that float over the page: a clear
+       fill, a bright rim on top and a soft drop shadow. */
+    --glass: light-dark(rgb(255 255 255 / 0.68), rgb(30 30 34 / 0.62));
+    --glass-solid: light-dark(#fdfcfa, #1c1c1f);
+    --glass-sheen: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.07));
+    --glass-rim: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.14));
+    --glass-line: light-dark(rgb(21 20 20 / 0.07), rgb(255 255 255 / 0.07));
+    --glass-shadow: light-dark(rgb(40 30 20 / 0.16), rgb(0 0 0 / 0.55));
+
     /* Labels used to have their own condensed face; they use the headline
        face now. */
     --font-bs-label: var(--font-bs-display);

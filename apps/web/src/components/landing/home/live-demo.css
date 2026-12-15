@@ -1,27 +1,41 @@
-/* The live demo in the hero set. The bar sits in the yellow strip above the
-   window; the window holds the drawn editor until the real app is ready. */
+/* The live demo in the hero. Its controls float in a glass island above
+   the window; the window holds the drawn editor until the real app is
+   ready. The row is as tall as --dock in hero.css says. */
 .bh-live-bar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 3;
   display: flex;
-  height: clamp(18px, 4.4vw, 64px);
-  align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 0 clamp(14px, 4.4vw, 64px);
-  color: var(--c-ink);
-  /* The set stops growing on wide screens, so the bar's own width, not the
-     window's, decides how much its line and chips can show. */
+  height: 58px;
+  margin-bottom: 18px;
+  color: var(--fg);
+  /* The bar's own width, not the window's, decides how much its line and
+     chips can show. */
   container: bh-live-bar / inline-size;
 }
 
-/* Clip peeks over the top right corner of the set (see hero.css), so the
-   demo's buttons stop short of it. */
+.bh-live-island {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 9px;
+  border-radius: 999px;
+}
+
+.bh-live[data-state="idle"] .bh-live-island {
+  padding-right: 20px;
+}
+
+/* Clip hops up beside the window's top right corner while the app runs
+   (see hero.css), so the island stops short of it. */
 .bh-live:not([data-state="idle"]) .bh-live-bar {
   padding-right: calc(clamp(20px, 6vw, 90px) + clamp(80px, 8vw, 116px) + 18px);
+}
+
+.bh-live-note.bh-live-note-idle {
+  color: var(--fg-2);
+  font-size: 0.92rem;
+  font-weight: 550;
 }
 
 .bh-live-try,
@@ -39,10 +53,11 @@
 }
 
 .bh-live-try {
+  flex: none;
   height: 40px;
   padding: 0 18px 0 15px;
-  background: var(--c-ink);
-  color: var(--cream);
+  background: var(--fg);
+  color: var(--bg);
   cursor: pointer;
   transition:
     transform 0.2s var(--ease-out, ease),
@@ -50,7 +65,7 @@
 }
 
 .bh-live-try:hover {
-  background: color-mix(in oklab, var(--c-ink) 86%, var(--c-red));
+  background: color-mix(in oklab, var(--fg) 86%, var(--c-red));
   transform: translateY(-1px);
 }
 
@@ -59,7 +74,8 @@
 }
 
 .bh-live-note {
-  margin: 0 auto 0 0;
+  min-width: 0;
+  margin: 0 auto 0 8px;
   overflow: hidden;
   font-size: 0.95rem;
   font-weight: 600;
@@ -88,27 +104,28 @@
 }
 
 .bh-live-chip {
-  height: 36px;
+  flex: none;
+  height: 40px;
   padding: 0 14px 0 12px;
-  background: rgb(28 26 26 / 0.12);
-  color: var(--c-ink);
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+  color: var(--fg);
   font-size: 0.92rem;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
 
 .bh-live-chip:hover {
-  background: rgb(28 26 26 / 0.2);
+  background: color-mix(in oklab, var(--fg) 14%, transparent);
 }
 
-/* The way to the real app: the one dark chip in the bar. */
+/* The way to the real app: the one solid chip in the bar. */
 .bh-live-chip[data-look="ink"] {
-  background: var(--c-ink);
-  color: var(--cream);
+  background: var(--fg);
+  color: var(--bg);
 }
 
 .bh-live-chip[data-look="ink"]:hover {
-  background: color-mix(in oklab, var(--c-ink) 86%, var(--c-red));
+  background: color-mix(in oklab, var(--fg) 86%, var(--c-red));
 }
 
 /* When the bar runs short, the demo's own chips keep only their icons so the
@@ -116,7 +133,7 @@
    The line and all three named chips need about 910px. */
 @container bh-live-bar (max-width: 939px) {
   .bh-live-chip[data-fold] {
-    width: 36px;
+    width: 40px;
     justify-content: center;
     padding: 0;
   }
@@ -145,7 +162,7 @@
 .bh-live-try:focus-visible,
 .bh-live-chip:focus-visible,
 .bh-live-cover:focus-visible .bh-live-cover-chip {
-  outline: 2px solid var(--c-ink);
+  outline: 2px solid var(--fg);
   outline-offset: 3px;
 }
 
@@ -161,7 +178,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 14px 14px 0 0;
+  border-radius: 18px;
   padding: 0;
   background: transparent;
   outline: none;
@@ -224,7 +241,10 @@ output.bh-live-cover {
   position: relative;
   overflow: hidden;
   overflow: clip;
-  border-radius: 14px 14px 0 0;
+  border-radius: 18px;
+  box-shadow:
+    0 50px 100px -30px rgb(20 0 4 / 0.55),
+    0 24px 48px -24px rgb(0 0 0 / 0.45);
 }
 
 .bh-live-frame {

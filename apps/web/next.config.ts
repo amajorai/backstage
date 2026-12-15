@@ -14,6 +14,21 @@ const nextConfig: NextConfig = {
   env: { SITE_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) },
   typedRoutes: true,
   reactCompiler: true,
+  // The docs live on their own host. /docs here, where people type it, goes
+  // there, page for page.
+  redirects: () =>
+    Promise.resolve([
+      {
+        source: "/docs",
+        destination: "https://docs-backstage.amajor.ai/docs",
+        permanent: false,
+      },
+      {
+        source: "/docs/:path*",
+        destination: "https://docs-backstage.amajor.ai/docs/:path*",
+        permanent: false,
+      },
+    ]),
   rewrites: () =>
     Promise.resolve([
       {
