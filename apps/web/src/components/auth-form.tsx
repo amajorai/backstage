@@ -13,6 +13,15 @@ import { type Placement, Scene } from "./landing/site/cast";
 import { Skeleton } from "./skeleton";
 import { CAPTCHA_HEADER, Turnstile, type TurnstileHandle } from "./turnstile";
 
+// Email fields: the email keyboard on phones, and no capitals or
+// corrections from the phone's keyboard.
+const EMAIL_HINTS = {
+  autoCapitalize: "none",
+  autoCorrect: "off",
+  inputMode: "email",
+  spellCheck: false,
+} as const;
+
 /** One input of an auth form: its value key, label, input type and rule. */
 export interface AuthFieldSpec<Name extends string> {
   autoComplete: string;
@@ -123,6 +132,15 @@ export function AuthForm<Name extends string>({
         Object.fromEntries(fields.map((field) => [field.name, field.rule]))
       ),
     },
+    // A failed submit puts the cursor in the first field that needs a fix.
+    onSubmitInvalid: ({ formApi }) => {
+      const bad = fields.find(
+        (field) => (formApi.getFieldMeta(field.name)?.errors.length ?? 0) > 0
+      );
+      if (bad) {
+        document.getElementById(bad.name)?.focus();
+      }
+    },
   });
 
   return (
@@ -154,26 +172,39 @@ export function AuthForm<Name extends string>({
                   const name: string = spec.name;
                   return (
                     <form.Field key={name} name={name}>
-                      {(field) => (
-                        <label className="ac-field" htmlFor={field.name}>
-                          <span>{spec.label}</span>
-                          <input
-                            aria-invalid={
-                              field.state.meta.errors.length > 0 || undefined
-                            }
-                            autoComplete={spec.autoComplete}
-                            id={field.name}
-                            name={field.name}
-                            onBlur={field.handleBlur}
-                            onChange={(e) => field.handleChange(e.target.value)}
-                            type={spec.type ?? "text"}
-                            value={field.state.value}
-                          />
-                          {field.state.meta.errors.map((error) => (
-                            <em key={error?.message}>{error?.message}</em>
-                          ))}
-                        </label>
-                      )}
+                      {(field) => {
+                        const errors = field.state.meta.errors;
+                        const errorId = `${field.name}-error`;
+                        return (
+                          <div className="ac-field">
+                            <label htmlFor={field.name}>{spec.label}</label>
+                            <input
+                              aria-describedby={
+                                errors.length > 0 ? errorId : undefined
+                              }
+                              aria-invalid={errors.length > 0 || undefined}
+                              autoComplete={spec.autoComplete}
+                              id={field.name}
+                              name={field.name}
+                              onBlur={field.handleBlur}
+                              onChange={(e) =>
+                                field.handleChange(e.target.value)
+                              }
+                              required
+                              type={spec.type ?? "text"}
+                              value={field.state.value}
+                              {...(spec.type === "email" ? EMAIL_HINTS : {})}
+                            />
+                            {errors.length > 0 && (
+                              <em id={errorId}>
+                                {errors
+                                  .map((error) => error?.message)
+                                  .join(". ")}
+                              </em>
+                            )}
+                          </div>
+                        );
+                      }}
                     </form.Field>
                   );
                 })}
@@ -200,11 +231,7 @@ export function AuthForm<Name extends string>({
                     <button
                       className="bh-btn ac-submit"
                       data-look="velvet"
-                      disabled={
-                        !state.canSubmit ||
-                        state.isSubmitting ||
-                        humanCheck !== "ready"
-                      }
+                      disabled={state.isSubmitting || humanCheck !== "ready"}
                       type="submit"
                     >
                       {state.isSubmitting ? "One moment..." : submitLabel}

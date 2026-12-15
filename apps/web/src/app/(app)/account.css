@@ -84,6 +84,8 @@
   background: color-mix(in oklab, var(--fg) 7%, var(--bg-2));
   color: var(--fg);
   font: inherit;
+  /* 16px or more, so iOS does not zoom the page on focus. */
+  font-size: max(1rem, 1em);
   font-weight: 500;
   transition:
     background-color 0.2s ease,
@@ -93,12 +95,20 @@
   background: color-mix(in oklab, var(--fg) 10%, var(--bg-2));
 }
 .ac-field input:focus-visible {
-  outline: none;
+  /* Transparent, not none, so forced-colours mode still draws a ring. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   background: var(--bg-2);
   box-shadow: 0 0 0 2px var(--fg);
 }
 .ac-field input[aria-invalid] {
   box-shadow: 0 0 0 2px var(--accent);
+}
+/* A field with an error still shows where the focus is. */
+.ac-field input[aria-invalid]:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 4px var(--fg);
 }
 .ac-field em {
   color: var(--accent);
