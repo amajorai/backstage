@@ -84,7 +84,7 @@ type SettingName = keyof SavedSettings;
 
 /**
  * The key each setting has on disk (never rename one) and its value on a
- * first start. `mcp_bridge_enabled` is also read by `http_bridge.rs` at
+ * first start. `mcp_bridge_enabled` is also read by `http_bridge/mod.rs` at
  * launch: keep the name in sync there.
  */
 const FIELDS: {

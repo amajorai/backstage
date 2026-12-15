@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 /**
- * Frontend side of the local MCP bridge (`src-tauri/src/http_bridge.rs`).
+ * Frontend side of the local MCP bridge (`src-tauri/src/http_bridge/`).
  * The webview never calls the bridge over HTTP: status and token go through
  * Tauri commands, so the bridge can refuse every browser origin.
  */

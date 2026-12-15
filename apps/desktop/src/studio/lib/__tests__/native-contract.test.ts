@@ -62,7 +62,9 @@ beforeEach(() => {
 
 const TAURI_SRC = join(import.meta.dir, "../../../../src-tauri/src");
 const STUDIO_SRC = join(TAURI_SRC, "studio");
-const rustFiles = readdirSync(STUDIO_SRC)
+// Every Rust file of the studio, the ones in its folders (`ffmpeg/`) too.
+const ALL_FOLDERS = { recursive: true, encoding: "utf8" } as const;
+const rustFiles = readdirSync(STUDIO_SRC, ALL_FOLDERS)
   .filter((name) => name.endsWith(".rs") && !name.endsWith("_tests.rs"))
   .map((name) => readFileSync(join(STUDIO_SRC, name), "utf8"));
 const rust = rustFiles.join("\n");
