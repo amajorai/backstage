@@ -114,8 +114,15 @@ fn a_project_folder_pick_still_works_but_not_its_env_or_shortcut_files() {
     for path in [&env, &env_local, &shortcut] {
         assert!(!served(&assets, path), "asset {}", path.display());
     }
-    // Names that only start like them stay usable.
+    // Names that only start like them are not denied. On macOS and Linux the
+    // plugin's `*` from a folder pick skips names with a leading dot, so
+    // `.envrc` is usable through the pick on Windows only.
     for name in [".envrc", "env.ts", "links.txt"] {
-        assert!(window.allows("write-file", &project.join(name)), "{name}");
+        let path = project.join(name);
+        assert!(!window.forbids("write-file", &path), "{name}");
+        assert!(!denied_to_window(home, &folders.app_data, &path), "{name}");
+        if cfg!(windows) || !name.starts_with('.') {
+            assert!(window.allows("write-file", &path), "{name}");
+        }
     }
 }
