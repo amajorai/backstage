@@ -27,6 +27,10 @@ export type NavCta = { label: string } & (
 // The docs' own front page (the bare host only redirects there).
 const DOCS_HOME = `${DOCS_URL}/docs`;
 
+// Our own sites (the docs, A Major) open in this tab like a page of this
+// site, so Back returns here. Only third-party links open a new tab.
+const OWN_SITE = /^https:\/\/([a-z0-9-]+\.)*amajor\.ai(\/|$)/;
+
 // Section links start with "/" so they work from every page of the site.
 const NAV_LINKS = [
   ["/#record", "Record"],
@@ -298,7 +302,7 @@ export function Footer({ lights }: { lights: HouseLights }) {
             <div className="bh-footer-col" key={column.title}>
               <h2>{column.title}</h2>
               {column.links.map(([href, label]) => {
-                const outside = href.startsWith("http");
+                const outside = href.startsWith("http") && !OWN_SITE.test(href);
                 return (
                   <a
                     href={href}
