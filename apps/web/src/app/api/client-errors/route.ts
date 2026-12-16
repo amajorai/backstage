@@ -1,4 +1,12 @@
 import { after, type NextRequest } from "next/server";
+import {
+  DESKTOP_REPORT_MAX,
+  isDesktopReport,
+  parseDesktopReport,
+} from "@/lib/desktop-report";
+import { keepProblem } from "@/lib/problem-log";
+import { readableStack } from "@/lib/readable-stack";
+import { redactPrivate } from "@/lib/redact";
 import { logLine, sendToAxiom, windowLimiter } from "@/lib/server-log";
 import { sessionUserId } from "@/lib/session-user";
 import {
@@ -14,7 +22,12 @@ export const dynamic = "force-dynamic";
 // the error id the visitor sees, so a pasted id finds this log line. A
 // missing page is logged as info, everything else as an error. A signed-in
 // visitor's account id is added here, from the session, never from the
-// report.
+// report. The stack's minified places are turned into source files and lines.
+//
+// The desktop app sends its reports here too (lib/desktop-report.ts), with
+// the app log when the person attached it.
+//
+// Errors are kept 30 days (lib/problem-log.ts).
 
 /** The visitor's address: Vercel sets x-real-ip from the connection. */
 function clientIp(headers: Headers): string {
@@ -45,6 +58,32 @@ function fromThisSite(request: NextRequest): boolean {
   }
 }
 
+/** A report of the desktop app: "kept" says whether it was stored whole. */
+async function takeDesktopReport(
+  body: unknown,
+  request: NextRequest,
+  requestId: string
+): Promise<Response> {
+  const report = parseDesktopReport(body);
+  if (!report) {
+    return new Response(null, { status: 400 });
+  }
+  const { log, ...fields } = report;
+  const record = logLine(
+    report.kind === "problem" ? "info" : "error",
+    report.kind === "problem" ? "desktop_problem" : "desktop_error",
+    {
+      requestId,
+      ...fields,
+      attachedLog: log ? `${log.length} characters` : undefined,
+      country: request.headers.get("x-vercel-ip-country") ?? undefined,
+    }
+  );
+  after(() => sendToAxiom(record));
+  const kept = await keepProblem(record, log);
+  return Response.json({ errorId: report.errorId, kept, requestId });
+}
+
 export async function POST(request: NextRequest): Promise<Response> {
   const requestId = resolveRequestId(request.headers.get(REQUEST_ID_HEADER));
   const answer = (status: number) =>
@@ -60,7 +99,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     return answer(429);
   }
   const text = await request.text().catch(() => "");
-  if (text.length === 0 || text.length > CLIENT_ERROR_MAX_BYTES) {
+  if (text.length === 0 || text.length > DESKTOP_REPORT_MAX) {
     return answer(400);
   }
   let body: unknown = null;
@@ -69,19 +108,31 @@ export async function POST(request: NextRequest): Promise<Response> {
   } catch {
     return answer(400);
   }
+  if (isDesktopReport(body)) {
+    const response = await takeDesktopReport(body, request, requestId);
+    response.headers.set(REQUEST_ID_HEADER, requestId);
+    return response;
+  }
+  if (text.length > CLIENT_ERROR_MAX_BYTES) {
+    return answer(400);
+  }
   const report = parseClientErrorReport(body);
   if (!report) {
     return answer(400);
   }
 
   const userId = await sessionUserId(request.headers.get("cookie"), requestId);
-  const { build: pageBuild, ...rest } = report;
+  const { build: pageBuild, message, stack, ...rest } = report;
+  const missing = report.kind === "not_found";
   const record = logLine(
-    report.kind === "not_found" ? "info" : "error",
-    report.kind === "not_found" ? "client_not_found" : "client_error",
+    missing ? "info" : "error",
+    missing ? "client_not_found" : "client_error",
     {
       requestId,
       ...rest,
+      message: redactPrivate(message),
+      stack: stack ? redactPrivate(await readableStack(stack)) : undefined,
+      source: "web",
       pageBuild,
       userId: userId ?? undefined,
       userAgent: request.headers.get("user-agent")?.slice(0, 300),
@@ -89,6 +140,11 @@ export async function POST(request: NextRequest): Promise<Response> {
       country: request.headers.get("x-vercel-ip-country") ?? undefined,
     }
   );
-  after(() => sendToAxiom(record));
+  after(() =>
+    Promise.all([
+      sendToAxiom(record),
+      missing ? undefined : keepProblem(record),
+    ])
+  );
   return answer(204);
 }

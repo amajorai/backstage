@@ -14,7 +14,7 @@ import { StagePlan } from "./stage-plan";
 // Every fact on this page was checked against the app's code on master
 // (2 December 2026). When the app changes what it sends, change this page
 // and the date below.
-const UPDATED = "14 December 2026";
+const UPDATED = "16 December 2026";
 
 const PAGE = sitePage("/privacy");
 
@@ -261,11 +261,17 @@ export default function PrivacyPage() {
                   When a page fails in your browser, it sends us an error
                   report: what failed and where in our code, the page address
                   without anything after a ? or #, the page that linked there,
-                  your window size and your browser's name and version. Text
-                  that looks like an email address, a password or a key is taken
-                  out first. If you are signed in, our server adds your account
-                  ID, never your email or name. Plausible counts these reports
-                  too, with the error ID and no personal data.
+                  your window size and your browser's name, version and
+                  language. Our server adds the country you are in and, if you
+                  are signed in, your account ID, never your email or name. Text
+                  that looks like an email address, a password, a key or the
+                  path of a file on your computer is taken out. Plausible counts
+                  these reports too, with the error ID and no personal data.
+                </li>
+                <li>
+                  We keep error reports and our server's own error lines in our
+                  database for 30 days, so we can find what went wrong when you
+                  write to us. After that they are deleted.
                 </li>
               </ul>
             </Scene>

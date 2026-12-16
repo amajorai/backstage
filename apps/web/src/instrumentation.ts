@@ -3,6 +3,9 @@ import type { Instrumentation } from "next";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Stacks of server errors name the source files and lines.
+    process.setSourceMapsEnabled(true);
+
     const { registerOTel } = await import("@vercel/otel");
 
     const token = process.env.AXIOM_TOKEN;
@@ -36,7 +39,7 @@ function header(
 
 /**
  * Every error the server hits while rendering a page or answering a route,
- * as one log line (and in Axiom when the server has a token). The digest is
+ * as one log line, kept 30 days (and in Axiom when the server has a token). The digest is
  * the error id the visitor's error screen shows, and the request id is the
  * one proxy.ts gave the request.
  */
@@ -46,25 +49,30 @@ export const onRequestError: Instrumentation.onRequestError = async (
   context
 ) => {
   const { logLine, sendToAxiom } = await import("./lib/server-log");
-  const { scrubSecrets, stripUrlQuery } = await import("./lib/tracing");
+  const { redactSecrets } = await import("./lib/redact");
+  const { stripUrlQuery } = await import("./lib/tracing");
   const err = error as { digest?: unknown; message?: unknown; stack?: unknown };
   const record = logLine("error", "server_error", {
     requestId: header(request.headers, "x-request-id"),
     errorId: typeof err.digest === "string" ? err.digest : undefined,
     method: request.method,
-    path: scrubSecrets(stripUrlQuery(request.path)),
+    path: redactSecrets(stripUrlQuery(request.path)),
     routePath: context.routePath,
     routeType: context.routeType,
     renderSource: context.renderSource,
     message:
       typeof err.message === "string"
-        ? scrubSecrets(err.message).slice(0, 1000)
+        ? redactSecrets(err.message).slice(0, 1000)
         : String(error),
     stack:
       typeof err.stack === "string"
-        ? scrubSecrets(err.stack).slice(0, 8000)
+        ? redactSecrets(err.stack).slice(0, 8000)
         : undefined,
     userAgent: header(request.headers, "user-agent")?.slice(0, 300),
   });
-  await sendToAxiom(record);
+  const keep =
+    process.env.NEXT_RUNTIME === "nodejs"
+      ? (await import("./lib/problem-log")).keepProblem(record)
+      : undefined;
+  await Promise.all([sendToAxiom(record), keep]);
 };

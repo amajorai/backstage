@@ -1,5 +1,10 @@
 import "@backstage/env/web";
+import path from "node:path";
 import type { NextConfig } from "next";
+import {
+  CLIENT_MAPS_DIR,
+  keepSourceMapsPrivate,
+} from "./src/lib/private-source-maps";
 
 // The account server (apps/server: better-auth and the Polar routes) runs on its
 // own host. The site proxies /api/auth and /api/polar to it, so the session
@@ -14,6 +19,19 @@ const nextConfig: NextConfig = {
   env: { SITE_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) },
   typedRoutes: true,
   reactCompiler: true,
+  // Error stacks name source files and lines. The browser's source maps are
+  // made, moved out of the public folder right after compiling, and shipped
+  // only with the route that reads them (src/lib/private-source-maps.ts).
+  productionBrowserSourceMaps: true,
+  compiler: {
+    runAfterProductionCompile: async ({ distDir, projectDir }) => {
+      await keepSourceMapsPrivate(path.resolve(projectDir, distDir));
+    },
+  },
+  outputFileTracingIncludes: {
+    "/api/client-errors": [`./.next/${CLIENT_MAPS_DIR}/**/*`],
+  },
+  experimental: { serverSourceMaps: true },
   // The docs live on their own host. /docs here, where people type it, goes
   // there, page for page.
   redirects: () =>
