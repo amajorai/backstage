@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SkeletonBox } from "@/components/skeleton";
 import { dialogClose as playDialogClose } from "@/lib/sounds";
+import { successPath } from "./checkout-redirect";
 import "./checkout-dialog.css";
 
 export type CheckoutTheme = "dark" | "light";
@@ -142,8 +143,8 @@ export function CheckoutDialog({
           break;
         case "success":
           payingRef.current = false;
-          if (data.redirect && data.successURL) {
-            window.location.href = data.successURL;
+          if (data.redirect) {
+            window.location.assign(successPath(data.successURL));
           }
           break;
         default:

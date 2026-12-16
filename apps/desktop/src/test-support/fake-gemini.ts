@@ -21,6 +21,16 @@ import type {
 } from "@/lib/ai-providers/provider-fetch";
 
 const GEMINI_URL = /\/models\/([^/:]+):(\w+)/;
+const GEMINI_HOST = "generativelanguage.googleapis.com";
+
+/** The host of a request URL, or "" when it does not parse. */
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+};
 
 export interface GeminiPart {
   inlineData?: { data: string; mimeType: string };
@@ -154,7 +164,7 @@ export async function installFakeGemini(): Promise<FakeGemini> {
   const fakeFetch = async (input: unknown, init?: RequestInit) => {
     const url = urlOf(input);
     const match = GEMINI_URL.exec(url);
-    if (!(url.includes("generativelanguage.googleapis.com") && match)) {
+    if (!(hostOf(url) === GEMINI_HOST && match)) {
       throw new Error(`fake-gemini refuses ${url}`);
     }
     const request: GeminiRequest = {

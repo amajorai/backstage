@@ -28,6 +28,8 @@ describe("timestamps", () => {
   });
 });
 
+const NO_ARROW = /^a -+ b$/;
+
 const CUES: SubtitleCue[] = [
   { text: "Hello there", start: 500, end: 1800 },
   { text: "Tom & Jerry <3", start: 3_599_500, end: 3_601_250 },
@@ -47,6 +49,18 @@ describe("SRT", () => {
     expect(srt).toBe(
       "1\n00:00:00,000 --> 00:00:01,000\nline one line two -- three\n"
     );
+  });
+
+  test("no arrow is left when removing one makes another", () => {
+    for (const text of [
+      "a --->> b",
+      "a -->-> b",
+      "a -->>> b",
+      "a --->-->> b",
+    ]) {
+      const line = formatSrt([{ text, start: 0, end: 1000 }]).split("\n")[2];
+      expect(line).toMatch(NO_ARROW);
+    }
   });
 
   test("empty and zero-length cues are skipped and numbering stays continuous", () => {

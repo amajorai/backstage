@@ -26,8 +26,14 @@ export const formatTimestamp = (ms: number, separator: "," | "."): string => {
  * spaces become one space, and an arrow (`-->`), which would read as a
  * timing line, loses its `>`.
  */
-const cleanText = (text: string): string =>
-  text.replace(/\s+/g, " ").replace(/-->/g, "--").trim();
+const cleanText = (text: string): string => {
+  let line = text.replace(/\s+/g, " ");
+  // Again until none is left: taking one `>` out of `--->>` leaves an arrow.
+  while (line.includes("-->")) {
+    line = line.replaceAll("-->", "--");
+  }
+  return line.trim();
+};
 
 /** WebVTT cue text: `&`, `<` and `>` are markup there. */
 const escapeVtt = (text: string): string =>
