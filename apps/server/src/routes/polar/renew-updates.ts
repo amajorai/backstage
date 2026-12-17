@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { env } from "@backstage/env/server";
 import type { Context } from "hono";
 import { verifyRenewalAuth } from "./renewal-auth";
-import { backstageBenefitIds, POLAR_BASE } from "./shared";
+import { backstageBenefitIds, POLAR_BASE, polarHeaders } from "./shared";
 
 const ORDER_ID = /^[a-zA-Z0-9_-]{1,200}$/;
 const PAGE_LIMIT = 100;
@@ -29,9 +29,7 @@ interface LicenseKey {
   created_at: string;
 }
 
-const adminHeaders = () => ({
-  Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}`,
-});
+const adminHeaders = () => polarHeaders(env.POLAR_ACCESS_TOKEN);
 
 /** The order ID a request names: the webhook's order, or the manual one. */
 function requestedOrderId(c: Context, bodyText: string): Step<string | null> {

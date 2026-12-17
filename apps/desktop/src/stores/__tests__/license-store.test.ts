@@ -29,6 +29,7 @@ const ENDPOINT = `${POLAR_CONFIG.apiUrl}/v1/customer-portal/license-keys`;
 interface Request {
   body: Record<string, unknown>;
   url: string;
+  version: string | null;
 }
 type Reply = Response | (() => Response) | Error;
 const requests: Request[] = [];
@@ -40,10 +41,15 @@ const json = (status: number, body: unknown, statusText = "") =>
   new Response(JSON.stringify(body), {
     status,
     statusText,
-    headers: { "Content-Type": "application/json" },
+    // Polar names the version on every reply of a version it still serves.
+    headers: { "Content-Type": "application/json", "Polar-Version": "2026-10" },
   });
-const fakeFetch = (url: string, init: { body: string }) => {
-  requests.push({ url, body: JSON.parse(init.body) });
+const fakeFetch = (
+  url: string,
+  init: { body: string; headers: Record<string, string> }
+) => {
+  const version = new Headers(init.headers).get("Polar-Version");
+  requests.push({ url, body: JSON.parse(init.body), version });
   const value = replies.get(url);
   if (value instanceof Error) {
     return Promise.reject(value);
@@ -136,6 +142,7 @@ describe("validateLicense (activation)", () => {
           organization_id: POLAR_CONFIG.organizationId,
           label: `Desktop-${NOW}`,
         },
+        version: "2026-10",
       },
     ]);
     const expected: ValidatedLicenseData = {
@@ -258,6 +265,7 @@ describe("loadStoredLicense", () => {
         organization_id: POLAR_CONFIG.organizationId,
         activation_id: "act_1",
       },
+      version: "2026-10",
     });
     expect(store()).toMatchObject({
       isValidated: true,
@@ -382,6 +390,7 @@ describe("clearLicense", () => {
         organization_id: POLAR_CONFIG.organizationId,
         activation_id: "act_9",
       },
+      version: "2026-10",
     });
     expect([...saved().keys()]).toEqual([]);
     expect(store()).toMatchObject({ ...UNLICENSED, error: null });

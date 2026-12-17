@@ -23,6 +23,8 @@ process.env.RENEWAL_BEARER_SECRET = "test-renewal-secret";
 process.env.POLAR_RENEWAL_PRODUCT_ID = "renewal-product";
 const { polarRouter } = await import("./polar");
 const calls: { url: string; body?: string }[] = [];
+// Every request of every test in this file, for the version check at the end.
+const versions: { request: string; version: string | null }[] = [];
 let paid = true;
 let product = "renewal-product";
 let keyOrg = "own-org";
@@ -39,6 +41,11 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
     (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const url = String(input);
       calls.push({ url, body: init?.body as string | undefined });
+      const { pathname } = new URL(url);
+      versions.push({
+        request: `${init?.method ?? "GET"} ${pathname}`,
+        version: new Headers(init?.headers).get("Polar-Version"),
+      });
       if (url.includes("/v1/orders/")) {
         return response({
           id: url.split("/").at(-1),
@@ -363,4 +370,20 @@ test("signed paid-order webhooks accept exact bodies and reject tampering and st
   );
   expect(expiresAt).toBe("2031-01-01T00:00:00.000Z");
   process.env.POLAR_WEBHOOK_SECRET = undefined;
+});
+
+test("every request to Polar names API version 2026-10", () => {
+  expect(versions.filter(({ version }) => version !== "2026-10")).toEqual([]);
+  // All the endpoints the server calls were exercised above.
+  expect([...new Set(versions.map(({ request }) => request))].sort()).toEqual([
+    "GET /v1/customer-portal/license-keys/",
+    "GET /v1/customers/",
+    "GET /v1/customers/own-customer/state",
+    "GET /v1/license-keys/",
+    "GET /v1/license-keys/own-key",
+    "GET /v1/orders/order-1",
+    "PATCH /v1/license-keys/own-key",
+    "POST /v1/customer-portal/license-keys/deactivate",
+    "POST /v1/customer-sessions/",
+  ]);
 });

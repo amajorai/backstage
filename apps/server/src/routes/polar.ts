@@ -5,6 +5,7 @@ import { renewUpdates } from "./polar/renew-updates";
 import {
   backstageBenefitIds,
   POLAR_BASE,
+  polarHeaders,
   verifiedCustomerEmail,
 } from "./polar/shared";
 
@@ -38,7 +39,7 @@ polarRouter.get("/ownership", async (c) => {
     return c.json({ error: "Billing is unavailable" }, 503);
   }
   const email = session.user.email.trim().toLowerCase();
-  const headers = { Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}` };
+  const headers = polarHeaders(env.POLAR_ACCESS_TOKEN);
 
   const customersRes = await fetch(
     `${POLAR_BASE}/v1/customers/?email=${encodeURIComponent(email)}&limit=2`,
@@ -85,7 +86,7 @@ async function portalSession(
 > {
   const customersRes = await fetch(
     `${POLAR_BASE}/v1/customers/?email=${encodeURIComponent(email)}&limit=2`,
-    { headers: { Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}` } }
+    { headers: polarHeaders(env.POLAR_ACCESS_TOKEN) }
   );
   if (!customersRes.ok) {
     return { ok: false, status: 502, error: "Failed to reach Polar" };
@@ -108,7 +109,7 @@ async function portalSession(
   const sessionRes = await fetch(`${POLAR_BASE}/v1/customer-sessions/`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}`,
+      ...polarHeaders(env.POLAR_ACCESS_TOKEN),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ customer_id: customer.id }),
@@ -198,7 +199,7 @@ polarRouter.post("/transfer", async (c) => {
   const keysRes = await fetch(
     `${POLAR_BASE}/v1/customer-portal/license-keys/?limit=100`,
     {
-      headers: { Authorization: `Bearer ${session.token}` },
+      headers: polarHeaders(session.token),
     }
   );
   if (!keysRes.ok) {
@@ -232,7 +233,7 @@ polarRouter.post("/transfer", async (c) => {
   const keyDetailRes = await fetch(
     `${POLAR_BASE}/v1/license-keys/${matchedKey.id}`,
     {
-      headers: { Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}` },
+      headers: polarHeaders(env.POLAR_ACCESS_TOKEN),
     }
   );
   if (!keyDetailRes.ok) {
@@ -250,7 +251,7 @@ polarRouter.post("/transfer", async (c) => {
     activations.map((activation) =>
       fetch(`${POLAR_BASE}/v1/customer-portal/license-keys/deactivate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...polarHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
           key: licenseKey,
           organization_id: organizationId,

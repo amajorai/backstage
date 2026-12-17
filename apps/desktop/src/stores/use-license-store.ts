@@ -2,6 +2,7 @@ import { load } from "@tauri-apps/plugin-store";
 import { create } from "zustand";
 import { logger } from "@/lib/logger";
 import { POLAR_CONFIG } from "@/lib/polar-config";
+import { postToPolar } from "@/lib/polar-request";
 
 const LICENSE_STORE_NAME = "license.json";
 const LICENSE_KEY_FIELD = "license_key";
@@ -67,7 +68,9 @@ let resumeAfterGate: (() => void) | null = null;
 
 /** Returns true when the update window is set and has passed. */
 export function isUpdateWindowExpired(data: ValidatedLicenseData): boolean {
-  if (!data.expiresAt) return false;
+  if (!data.expiresAt) {
+    return false;
+  }
   return new Date(data.expiresAt) < new Date();
 }
 
@@ -76,25 +79,24 @@ async function activateLicenseKey(
 ): Promise<ValidatedLicenseData | null> {
   const deviceLabel = `Desktop-${Date.now()}`;
 
-  const response = await fetch(
-    `${POLAR_CONFIG.apiUrl}/v1/customer-portal/license-keys/activate`,
+  const response = await postToPolar(
+    "/v1/customer-portal/license-keys/activate",
     {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        key,
-        organization_id: POLAR_CONFIG.organizationId,
-        label: deviceLabel,
-      }),
+      key,
+      organization_id: POLAR_CONFIG.organizationId,
+      label: deviceLabel,
     }
   );
 
   if (!response.ok) {
-    if (response.status === 404) throw new Error("License key not found");
-    if (response.status === 403)
+    if (response.status === 404) {
+      throw new Error("License key not found");
+    }
+    if (response.status === 403) {
       throw new Error(
         "This license is already activated on another device. Deactivate it from your account portal first, then try again."
       );
+    }
     if (response.status === 422) {
       const errorData = await response.json();
       throw new Error(errorData.detail?.[0]?.msg || "Invalid license key");
@@ -104,8 +106,9 @@ async function activateLicenseKey(
 
   const data = await response.json();
 
-  if (data.license_key?.status !== "granted")
+  if (data.license_key?.status !== "granted") {
     throw new Error(`License is ${data.license_key?.status || "invalid"}`);
+  }
 
   return {
     id: data.license_key.id,
@@ -140,23 +143,20 @@ async function validateLicenseKey(
   key: string,
   activationId: string
 ): Promise<ValidatedLicenseData | null> {
-  const response = await fetch(
-    `${POLAR_CONFIG.apiUrl}/v1/customer-portal/license-keys/validate`,
+  const response = await postToPolar(
+    "/v1/customer-portal/license-keys/validate",
     {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        key,
-        organization_id: POLAR_CONFIG.organizationId,
-        activation_id: activationId,
-      }),
+      key,
+      organization_id: POLAR_CONFIG.organizationId,
+      activation_id: activationId,
     }
   );
 
   if (!response.ok) {
     // 4xx → definitive auth failure (revoked / not found / bad request)
-    if (response.status === 404)
+    if (response.status === 404) {
       throw new LicenseAuthError("License key not found");
+    }
     if (response.status === 422) {
       const errorData = await response.json();
       throw new LicenseAuthError(
@@ -175,8 +175,9 @@ async function validateLicenseKey(
   const data = await response.json();
 
   // Revoked / disabled is a definitive auth failure
-  if (data.status !== "granted")
+  if (data.status !== "granted") {
     throw new LicenseAuthError(`License is ${data.status}`);
+  }
 
   // Revoked / disabled status is still a hard block.
   // An expired expiresAt is intentionally NOT a hard block here —
@@ -203,16 +204,12 @@ async function deactivateLicenseKey(
   key: string,
   activationId: string
 ): Promise<void> {
-  const response = await fetch(
-    `${POLAR_CONFIG.apiUrl}/v1/customer-portal/license-keys/deactivate`,
+  const response = await postToPolar(
+    "/v1/customer-portal/license-keys/deactivate",
     {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        key,
-        organization_id: POLAR_CONFIG.organizationId,
-        activation_id: activationId,
-      }),
+      key,
+      organization_id: POLAR_CONFIG.organizationId,
+      activation_id: activationId,
     }
   );
 
@@ -222,6 +219,27 @@ async function deactivateLicenseKey(
       "[License] Deactivation API returned non-success"
     );
   }
+}
+
+/** The stored key with its cached validation, or null when missing or too old. */
+async function readCachedLicense(): Promise<{
+  key: string;
+  data: ValidatedLicenseData;
+} | null> {
+  try {
+    const store = await load(LICENSE_STORE_NAME, {
+      autoSave: false,
+      defaults: {},
+    });
+    const key = await store.get<string>(LICENSE_KEY_FIELD);
+    const data = await store.get<ValidatedLicenseData>(VALIDATED_DATA_FIELD);
+    if (key && data && Date.now() - data.validatedAt < CACHE_MAX_AGE_MS) {
+      return { key, data };
+    }
+  } catch {
+    // An unreadable store counts as no cache.
+  }
+  return null;
 }
 
 /**
@@ -266,7 +284,9 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
     try {
       logger.info("[License] Activating license key...");
       const validatedData = await activateLicenseKey(key);
-      if (!validatedData) throw new Error("Activation returned no data");
+      if (!validatedData) {
+        throw new Error("Activation returned no data");
+      }
 
       const store = await load(LICENSE_STORE_NAME, {
         autoSave: true,
@@ -320,7 +340,9 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
         storedKey,
         storedActivationId
       );
-      if (!validatedData) throw new Error("Stored license validation failed");
+      if (!validatedData) {
+        throw new Error("Stored license validation failed");
+      }
 
       // Refresh the cache with the latest validated data
       const writeStore = await load(LICENSE_STORE_NAME, {
@@ -368,35 +390,21 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
       // Transient error (network / 5xx) — fall back to cached validatedData
       // so the user can keep using the app offline. The cache is refreshed on
       // every successful validation, so it should usually be current.
-      try {
-        const store = await load(LICENSE_STORE_NAME, {
-          autoSave: false,
-          defaults: {},
+      const cached = await readCachedLicense();
+      if (cached) {
+        logger.warn(
+          { err: error, cachedAgeMs: Date.now() - cached.data.validatedAt },
+          "[License] Transient validation error, using cached license data"
+        );
+        set({
+          isValidated: true,
+          isValidating: false,
+          usingCachedValidation: true,
+          licenseKey: cached.key,
+          validatedData: cached.data,
+          error: null,
         });
-        const storedKey = await store.get<string>(LICENSE_KEY_FIELD);
-        const cachedData =
-          await store.get<ValidatedLicenseData>(VALIDATED_DATA_FIELD);
-        if (
-          cachedData &&
-          storedKey &&
-          Date.now() - cachedData.validatedAt < CACHE_MAX_AGE_MS
-        ) {
-          logger.warn(
-            { err: error, cachedAgeMs: Date.now() - cachedData.validatedAt },
-            "[License] Transient validation error, using cached license data"
-          );
-          set({
-            isValidated: true,
-            isValidating: false,
-            usingCachedValidation: true,
-            licenseKey: storedKey,
-            validatedData: cachedData,
-            error: null,
-          });
-          return;
-        }
-      } catch {
-        // fall through to plain error state
+        return;
       }
 
       logger.warn(
