@@ -223,6 +223,15 @@ case "find", "click":
   if args[1] == "click" { click(hit.x, hit.y) }
 case "clickxy":
   click(Double(args[2]) ?? 0, Double(args[3]) ?? 0)
+case "scroll":
+  // scroll <x> <y> <lines>: moves the pointer to x,y, then scrolls the view
+  // under it; a positive count moves the content up (shows what is below).
+  guard args.count >= 5, let lines = Int32(args[4]) else { exit(64) }
+  let p = CGPoint(x: Double(args[2]) ?? 0, y: Double(args[3]) ?? 0)
+  post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left))
+  for _ in 0..<abs(lines) {
+    post(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines > 0 ? -3 : 3, wheel2: 0, wheel3: 0))
+  }
 case "type":
   type(args[2])
 case "key":

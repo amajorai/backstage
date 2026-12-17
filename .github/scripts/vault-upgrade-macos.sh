@@ -97,6 +97,17 @@ HASH="$(printf '%s' "$VAULT" | shasum -a 256 | cut -d' ' -f1)"
 ACCOUNT="encryption-key-$HASH"
 security delete-generic-password -s Backstage -a "$ACCOUNT" >/dev/null 2>&1 || true
 
+# gemini_connected <ocr file>: true when "Google Gemini" and "Connected" are read
+# on one row (OCR lines are "x y text"; the badge can come as its own line).
+gemini_connected() {
+  awk '{ y = $2; $1 = $2 = ""; sub(/^ +/, "") }
+       /Google Gemini.*Connected/ { hit = 1 }
+       /^Google Gemini/ { g[++ng] = y }
+       /^Connected/ { c[++nc] = y }
+       END { for (i = 1; i <= ng; i++) for (j = 1; j <= nc; j++) if (g[i] - c[j] < 14 && c[j] - g[i] < 14) hit = 1
+             exit !hit }' "$1"
+}
+
 for round in 1 2; do
   launch
   shot "1${round}-new-launch-$round"
@@ -110,15 +121,22 @@ for round in 1 2; do
   # did not open the palette on the runner.
   log "click Settings gear: $(ui clickxy 954 683 2>&1)"; sleep 4
   if ui find "AI" >/dev/null 2>&1; then click "AI" 3; else click "Al" 3; fi
+  # The API keys list sits below the AI features: scroll down to the Google
+  # Gemini row, whose badge reads "Connected" when its key is in the vault.
+  ai_text="$OUT/1${round}-new-settings-ai-$round.ocr.txt"
+  for step in 1 2 3 4 5 6; do
+    screen_text "1${round}-new-settings-ai-$round"
+    gemini_connected "$ai_text" && break
+    ui scroll 600 450 5; sleep 1
+  done
   shot "1${round}-new-settings-ai-$round"
-  screen_text "1${round}-new-settings-ai-$round"
   click "Discovery" 3
   shot "1${round}-new-settings-discovery-$round"
   screen_text "1${round}-new-settings-discovery-$round"
   quit_app
   vault_listing "1${round}-new-$round"
-  check "round $round: Gemini key reads back (Settings AI shows Remove, not the key field)" \
-    grep -q "Remove" "$OUT/1${round}-new-settings-ai-$round.ocr.txt"
+  check "round $round: Gemini key reads back (Settings AI shows Google Gemini as Connected)" \
+    gemini_connected "$ai_text"
   check "round $round: YouTube key reads back (Settings Discovery shows Remove, not the key field)" \
     grep -q "Remove" "$OUT/1${round}-new-settings-discovery-$round.ocr.txt"
   check "round $round: .mk removed after the move to the keychain" test ! -e "$VAULT/.mk"
