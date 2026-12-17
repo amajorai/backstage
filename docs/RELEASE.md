@@ -125,3 +125,13 @@ so macOS asked for the login password after every update.
       subject that says what the release is about.
 - [ ] After the release: install from the GitHub release page on Windows and
       check that the previous version offers the update (in-app updater).
+
+## Exceptions to the checklist
+
+Every exception needs the owner's go and is written here and in its issue.
+
+- **v2.0.19 (17 Dec 2026):** tagged while the Windows half of the 1.5.3 vault
+  upgrade check failed: a YouTube key saved in 1.5.3 is still on disk but is
+  not read back after the upgrade (#142). v2.0.18, already released, fails the
+  same way and the code involved did not change, so holding v2.0.19 protected
+  no one. macOS passed. The check stays in force for the next release.
