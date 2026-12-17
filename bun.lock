@@ -23,7 +23,7 @@
     },
     "apps/desktop": {
       "name": "desktop",
-      "version": "2.0.18",
+      "version": "2.0.19",
       "dependencies": {
         "@ai-sdk/amazon-bedrock": "4.0.217",
         "@ai-sdk/anthropic": "3.0.143",
