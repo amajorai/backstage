@@ -124,10 +124,10 @@ for round in 1 2; do
   # The API keys list sits below the AI features: scroll down to the Google
   # Gemini row, whose badge reads "Connected" when its key is in the vault.
   ai_text="$OUT/1${round}-new-settings-ai-$round.ocr.txt"
-  for step in 1 2 3 4 5 6; do
+  for step in $(seq 1 24); do
     screen_text "1${round}-new-settings-ai-$round"
     gemini_connected "$ai_text" && break
-    ui scroll 600 450 5; sleep 1
+    ui scroll 600 450 1; sleep 1
   done
   shot "1${round}-new-settings-ai-$round"
   click "Discovery" 3
