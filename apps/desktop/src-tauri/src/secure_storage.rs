@@ -5,7 +5,7 @@ use crate::security::*;
 /// Uses AES-256-GCM encryption with SHA-256 key derivation.
 use aes_gcm::{
     aead::{Aead, KeyInit, OsRng},
-    Aes256Gcm, Key, Nonce,
+    Aes256Gcm, Key,
 };
 use base64::{engine::general_purpose, Engine as _};
 use rand::RngCore;
@@ -63,9 +63,22 @@ pub struct EncryptedData {
 pub struct SecureStorageManager {
     /// Master key for encryption
     master_key: Key<Aes256Gcm>,
+    /// A second key that only opens entries, never seals them: the `.mk`
+    /// file's key while it still opens entries the vault key does not
+    /// (`storage_key::MasterKeys::fallback`).
+    fallback_key: Option<Key<Aes256Gcm>>,
     /// Storage directory
     storage_dir: PathBuf,
 }
+
+// Opening entries with a given key, and the #142 re-seal of the entries only
+// the key file's key opens.
+#[path = "secure_storage_keys.rs"]
+mod sealing;
+#[cfg(test)]
+pub(crate) use sealing::entry_file_for_test;
+pub(crate) use sealing::key_opens_entry;
+use sealing::{aes_key, decrypt_with};
 
 impl SecureStorageManager {
     /// Initialize secure storage with a persistent random master key.
@@ -75,20 +88,18 @@ impl SecureStorageManager {
             return Err(SecureStorageError::IoError(e));
         }
 
-        let master_key = Self::load_or_create_master_key(app_name, &storage_dir)?;
-
-        Ok(Self {
-            master_key,
-            storage_dir,
-        })
-    }
-
-    /// Keep the key outside the ciphertext directory and preserve legacy secrets.
-    fn load_or_create_master_key(app_name: &str, storage_dir: &PathBuf) -> SecureStorageResult<Key<Aes256Gcm>> {
-        let bytes = crate::storage_key::master_key(app_name, storage_dir)
+        let keys = crate::storage_key::master_key(app_name, &storage_dir)
             .map_err(SecureStorageError::SystemInfoError)?;
-        #[allow(deprecated)]
-        Ok(*Key::<Aes256Gcm>::from_slice(&bytes))
+
+        let mut manager = Self {
+            master_key: aes_key(&keys.primary),
+            fallback_key: keys.fallback.as_deref().map(aes_key),
+            storage_dir,
+        };
+        if let Some(file_key) = keys.fallback.as_deref() {
+            manager.retire_fallback_key(file_key);
+        }
+        Ok(manager)
     }
 
     /// Encrypt sensitive data
@@ -125,30 +136,14 @@ impl SecureStorageManager {
     /// * `Ok(String)` if decryption succeeds
     /// * `Err(SecureStorageError)` if decryption fails
     pub fn decrypt(&self, encrypted_data: &EncryptedData) -> SecureStorageResult<String> {
-        let cipher = Aes256Gcm::new(&self.master_key);
-
-        let ciphertext = general_purpose::STANDARD
-            .decode(&encrypted_data.ciphertext)
-            .map_err(|e| {
-                SecureStorageError::DecryptionFailed(format!("Invalid base64 in ciphertext: {}", e))
-            })?;
-
-        let nonce_bytes = general_purpose::STANDARD
-            .decode(&encrypted_data.nonce)
-            .map_err(|e| {
-                SecureStorageError::DecryptionFailed(format!("Invalid base64 in nonce: {}", e))
-            })?;
-
-        #[allow(deprecated)]
-        let nonce = Nonce::from_slice(&nonce_bytes);
-
-        let plaintext = cipher.decrypt(&nonce, ciphertext.as_slice()).map_err(|e| {
-            SecureStorageError::DecryptionFailed(format!("Decryption failed: {}", e))
-        })?;
-
-        String::from_utf8(plaintext).map_err(|e| {
-            SecureStorageError::DecryptionFailed(format!("Invalid UTF-8 in decrypted data: {}", e))
-        })
+        match decrypt_with(&self.master_key, encrypted_data) {
+            // An entry written with the older key: it opens with that one.
+            Err(error) => match &self.fallback_key {
+                Some(fallback) => decrypt_with(fallback, encrypted_data).map_err(|_| error),
+                None => Err(error),
+            },
+            opened => opened,
+        }
     }
 
     /// Store encrypted data to a file
@@ -404,7 +399,13 @@ pub async fn secure_storage_exists(
     // Ensure secure storage is initialized
     let storage = get_secure_storage().ok_or("Secure storage not initialized")?;
 
-    storage.exists(&key).map_err(|e| e.to_string())
+    // An entry counts only when it opens: a file the key cannot open is no
+    // saved key, and Settings must not show it as one (#142). The value stays
+    // in Rust; the window learns only yes or no.
+    storage
+        .retrieve(&key)
+        .map(|value| value.is_some())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
