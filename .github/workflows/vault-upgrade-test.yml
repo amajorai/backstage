@@ -2,10 +2,11 @@ name: Vault upgrade test
 
 # Release checklist item (docs/RELEASE.md, Security 2 Dec): saved logins in the
 # credential vault must survive the upgrade from the last release. This run
-# installs the old release on a macOS runner, saves two API keys through the
-# app's own onboarding screens, installs the new build over it and checks in
-# the new build's Settings that both keys still read back. Screenshots and the
-# vault file listings are uploaded as the "vault-upgrade-macos" artifact.
+# installs the old release on a macOS and a Windows runner, saves two API keys
+# through the app's own onboarding screens, installs the new build over it and
+# checks in the new build's Settings that both keys still read back.
+# Screenshots and the vault file listings are uploaded as the
+# "vault-upgrade-macos" and "vault-upgrade-windows" artifacts.
 
 on:
   workflow_dispatch:
@@ -15,7 +16,11 @@ on:
         default: v1.5.3
         required: true
       build_run_id:
-        description: Build run to take the new macOS arm64 installer from (empty = newest green master Build)
+        description: Build run to take the new installers from (empty = newest green master Build)
+        default: ""
+        required: false
+      new_tag:
+        description: Published release to upgrade to, for example v2.0.20 (empty = the Build run above)
         default: ""
         required: false
   # workflow_dispatch only works once this file is on master; until then a
@@ -45,6 +50,7 @@ jobs:
           REPO: ${{ github.repository }}
           OLD_TAG: ${{ inputs.old_tag || 'v1.5.3' }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          NEW_TAG: ${{ inputs.new_tag }}
           OUT: ${{ runner.temp }}/vault-upgrade
         run: bash .github/scripts/vault-upgrade-macos.sh
 
@@ -53,6 +59,55 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vault-upgrade-macos
+          path: ${{ runner.temp }}/vault-upgrade
+          retention-days: 14
+          if-no-files-found: warn
+
+  windows:
+    name: Vault upgrade (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Download the old and the new installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD_TAG: ${{ inputs.old_tag || 'v1.5.3' }}
+          NEW_TAG: ${{ inputs.new_tag }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          gh release download "$OLD_TAG" -R "$GITHUB_REPOSITORY" -p '*x64-setup.exe' -D "$RUNNER_TEMP/old"
+          if [ -n "$NEW_TAG" ]; then
+            echo "new build: release $NEW_TAG"
+            gh release download "$NEW_TAG" -R "$GITHUB_REPOSITORY" -p '*x64-setup.exe' -D "$RUNNER_TEMP/new"
+          else
+            if [ -z "$BUILD_RUN_ID" ]; then
+              BUILD_RUN_ID="$(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --branch master --event push --status success -L 1 --json databaseId -q '.[0].databaseId')"
+            fi
+            echo "new build: Build run $BUILD_RUN_ID"
+            gh run download "$BUILD_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'backstage-*-windows-x64' -D "$RUNNER_TEMP/new"
+          fi
+          old=$(find "$RUNNER_TEMP/old" -name '*setup.exe' | head -1)
+          new=$(find "$RUNNER_TEMP/new" -name '*setup.exe' | head -1)
+          sha256sum "$old" "$new"
+          echo "OLD_SETUP=$old" >> "$GITHUB_ENV"
+          echo "NEW_SETUP=$new" >> "$GITHUB_ENV"
+
+      - name: Run the upgrade test
+        shell: pwsh
+        run: ./.github/scripts/vault-upgrade-windows.ps1 -OldSetup $env:OLD_SETUP -NewSetup $env:NEW_SETUP -Out "$env:RUNNER_TEMP/vault-upgrade"
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-upgrade-windows
           path: ${{ runner.temp }}/vault-upgrade
           retention-days: 14
           if-no-files-found: warn

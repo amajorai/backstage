@@ -85,11 +85,16 @@ check "old release keeps its vault key in .mk" test -s "$VAULT/.mk"
 enc_sums >"$WORK/before.sums" || true
 
 # ---------- 2. New build over it ----------
-if [ -z "${BUILD_RUN_ID:-}" ]; then
-  BUILD_RUN_ID="$(gh run list -R "$REPO" --workflow build.yml --branch master --event push --status success -L 1 --json databaseId -q '.[0].databaseId')"
+if [ -n "${NEW_TAG:-}" ]; then
+  log "new build from release $NEW_TAG"
+  gh release download "$NEW_TAG" -R "$REPO" -p "Backstage_${NEW_TAG#v}_aarch64.dmg" -D "$WORK/new"
+else
+  if [ -z "${BUILD_RUN_ID:-}" ]; then
+    BUILD_RUN_ID="$(gh run list -R "$REPO" --workflow build.yml --branch master --event push --status success -L 1 --json databaseId -q '.[0].databaseId')"
+  fi
+  log "new build from Build run $BUILD_RUN_ID"
+  gh run download "$BUILD_RUN_ID" -R "$REPO" -p 'backstage-*-macos-arm64' -D "$WORK/new"
 fi
-log "new build from Build run $BUILD_RUN_ID"
-gh run download "$BUILD_RUN_ID" -R "$REPO" -p 'backstage-*-macos-arm64' -D "$WORK/new"
 NEW_DMG="$(find "$WORK/new" -name '*.dmg' | head -1)"
 install_dmg "$NEW_DMG"
 
