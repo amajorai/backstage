@@ -1,6 +1,6 @@
 [package]
 name = "backstage"
-version = "2.0.21"
+version = "2.0.22"
 description = "Backstage"
 authors = ["A Major Pte. Ltd."]
 homepage = "https://backstage.amajor.ai"
