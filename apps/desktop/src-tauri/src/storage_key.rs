@@ -38,16 +38,19 @@ fn vault_entry(app_name: &str, directory: &Path) -> Result<keyring::Entry, Strin
 
 pub(crate) fn master_key(app_name: &str, directory: &Path) -> Result<MasterKeys, String> {
     let entry = vault_entry(app_name, directory)?;
-    load_key(
-        directory,
-        || match entry.get_secret() {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(error) => Err(error.to_string()),
-        },
-        |bytes| entry.set_secret(bytes).map_err(|e| e.to_string()),
-    )
-    .inspect(|keys| OLD_APP_KEY_CHECK.call_once(|| remove_old_app_key(directory, &keys.primary)))
+    let read = || match entry.get_secret() {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(error.to_string()),
+    };
+    let write = |bytes: &[u8]| entry.set_secret(bytes).map_err(|e| e.to_string());
+    // macOS (#150): through Backstage Keychain (`vault_helper`).
+    #[cfg(target_os = "macos")]
+    let vault = crate::vault_helper::HelperItem::new(app_name, directory);
+    #[cfg(target_os = "macos")]
+    let (read, write) = (|| vault.read(&read), |bytes: &[u8]| vault.write(bytes, &write));
+    load_key(directory, read, write)
+        .inspect(|keys| OLD_APP_KEY_CHECK.call_once(|| remove_old_app_key(directory, &keys.primary)))
 }
 
 /// The old app's copy of the key file (`<data>/pub.youtube.desktop/

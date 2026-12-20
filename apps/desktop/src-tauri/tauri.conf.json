@@ -85,6 +85,9 @@
     "macOS": {
       "entitlements": "Entitlements.plist",
       "hardenedRuntime": false,
+      "files": {
+        "Helpers/Backstage Keychain": "macos/keychain-helper/backstage-keychain"
+      },
       "dmg": {
         "background": "macos/dmg-background.tiff",
         "windowSize": {

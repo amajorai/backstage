@@ -27,7 +27,7 @@ visible_windows() { # "process: window title; ..." for every window on screen
   osascript <<'OSA' 2>/dev/null || true
 set out to ""
 tell application "System Events"
-  repeat with p in (every process whose visible is true)
+  repeat with p in (every process whose visible is true or name is "SecurityAgent")
     set n to name of p
     repeat with w in (every window of p)
       set out to out & n & ": " & (name of w) & "; "
@@ -105,6 +105,10 @@ check "the installed app is $TO_VERSION after the restart" test "$(app_version)"
 check "the app is running again with a window" test "$back" = 1
 check "no installer or password window was on screen" \
   bash -c '! grep -Eiq "SecurityAgent|Installer:|osascript" "$0"' "$TIMELINE/windows.log"
+# The keychain prompt (#150) belongs to SecurityAgent, which System Events may
+# not list: its text on screen after the restart counts too.
+check "no keychain password prompt after the restart" \
+  bash -c '! grep -Eiq "wants to (use|access).*keychain|in your keychain|keychain password" "$0"' "$OUT/03-after-restart.ocr.txt"
 
 quit_app
 cp -R "$HOME/Library/Logs/$BUNDLE_ID" "$OUT/app-logs" 2>/dev/null || true

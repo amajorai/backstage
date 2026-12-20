@@ -99,8 +99,11 @@ NEW_DMG="$(find "$WORK/new" -name '*.dmg' | head -1)"
 install_dmg "$NEW_DMG"
 
 HASH="$(printf '%s' "$VAULT" | shasum -a 256 | cut -d' ' -f1)"
-ACCOUNT="encryption-key-$HASH"
+# From 2.0.21 the key is in the item of Backstage Keychain (#150); 2.0.20 and
+# older kept it in an item of the app's own, encryption-key-<hash>.
+ACCOUNT="vault-key-$HASH"
 security delete-generic-password -s Backstage -a "$ACCOUNT" >/dev/null 2>&1 || true
+security delete-generic-password -s Backstage -a "encryption-key-$HASH" >/dev/null 2>&1 || true
 
 # gemini_connected <ocr file>: true when "Google Gemini" and "Connected" are read
 # on one row (OCR lines are "x y text"; the badge can come as its own line).

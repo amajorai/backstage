@@ -91,8 +91,20 @@ so macOS asked for the login password after every update.
 - The p12 and its password are kept on the Mac mini in `~/.backstage-signing`
   (owner only). Never commit them and never make a new certificate: a new one
   changes the requirement and brings the prompt back for every Mac user.
-- Updating from 2.0.13 or older (ad-hoc signed) asks one last time; after
-  "Always Allow" the item trusts the certificate for good.
+- The certificate alone was not enough (#150): the keychain also keeps a
+  partition list on each item, and a program with no Apple Team ID is on it
+  by its cdhash, which changes with every build. So from 2.0.21 the vault key
+  lives in an item owned by Backstage Keychain
+  (`Contents/Helpers/Backstage Keychain`, source in
+  `apps/desktop/src-tauri/macos/keychain-helper`), a small program that is the
+  same signed binary in every release and serves only Backstage. The
+  committed binary is shipped as it is; never rebuild or re-sign it.
+  `.github/scripts/macos-keychain-helper-check.sh` (run by
+  `macos-signature-check.sh`) fails a build whose helper does not have the
+  pinned cdhashes, and `keychain-helper.yml` tests it on a runner.
+- Updating from 2.0.20 or older asks one last time: the app reads its old
+  item (`encryption-key-<hash>`) once and copies the key to the helper's item
+  (`vault-key-<hash>`, service `Backstage`). Updates after that ask nothing.
 
 ## Checklist before the tag
 

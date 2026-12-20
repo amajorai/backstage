@@ -13,6 +13,7 @@ on:
     paths:
       - apps/desktop/src-tauri/macos/keychain-helper/**
       - .github/scripts/keychain-helper-*
+      - .github/scripts/macos-keychain-helper-check.sh
       - .github/workflows/keychain-helper.yml
       - .github/actions/macos-signing/**
   workflow_dispatch:
@@ -74,6 +75,10 @@ jobs:
           path: ${{ runner.temp }}/keychain-helper-build/
           retention-days: 30
           if-no-files-found: error
+
+      - name: The committed binary is the pinned one
+        shell: bash
+        run: bash .github/scripts/macos-keychain-helper-check.sh apps/desktop/src-tauri/macos/keychain-helper/backstage-keychain
 
       - name: Test the helper
         shell: bash

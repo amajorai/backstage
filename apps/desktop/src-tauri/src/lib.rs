@@ -19,6 +19,7 @@ mod secure_entry;
 pub mod secure_storage;
 mod secure_storage_status;
 mod storage_key;
+mod vault_helper;
 mod data_migration;
 mod image_header;
 mod private_settings;

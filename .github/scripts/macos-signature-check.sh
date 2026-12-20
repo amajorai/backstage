@@ -24,3 +24,5 @@ if [ "$ACTUAL" != "$EXPECTED_ROOT" ] && [ "$ACTUAL" != "$EXPECTED_LEAF" ]; then
   echo "::error::Backstage.app has the wrong designated requirement. Expected: $EXPECTED_ROOT"
   exit 1
 fi
+# The vault key's keychain helper (#150) must be the pinned binary, as it is.
+bash "$(dirname "$0")/macos-keychain-helper-check.sh" "$APP/Contents/Helpers/Backstage Keychain"
