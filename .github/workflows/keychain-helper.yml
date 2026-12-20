@@ -1,0 +1,86 @@
+name: Keychain helper (macOS)
+
+# The macOS keychain helper (#150, apps/desktop/src-tauri/macos/keychain-helper):
+# builds it from source (artifact "backstage-keychain-build"), says whether
+# that build matches the committed binary, and tests the committed binary
+# (the source build while there is none) with the Backstage certificate: a
+# key saved by one build of the app reads back for another with nothing
+# asking, and nobody else gets it (.github/scripts/keychain-helper-test.sh).
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - apps/desktop/src-tauri/macos/keychain-helper/**
+      - .github/scripts/keychain-helper-*
+      - .github/workflows/keychain-helper.yml
+      - .github/actions/macos-signing/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  helper:
+    name: Keychain helper (macOS)
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+            apps/desktop/src-tauri/macos/keychain-helper
+
+      - name: macOS signing identity
+        uses: ./.github/actions/macos-signing
+        with:
+          certificate: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          password: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          required: "true"
+
+      - name: Build the helper from source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=apps/desktop/src-tauri/macos/keychain-helper
+          out="$RUNNER_TEMP/keychain-helper-build"
+          mkdir -p "$out"
+          xcodebuild -version
+          clang -std=c11 -Os -Wall -Wextra -Werror -arch arm64 -arch x86_64 \
+            -mmacosx-version-min=10.13 -framework Security -framework CoreFoundation \
+            -o "$out/backstage-keychain" "$src/main.c"
+          lipo -info "$out/backstage-keychain"
+          shasum -a 256 "$out/backstage-keychain"
+          if [ -f "$src/backstage-keychain" ]; then
+            if cmp -s "$src/backstage-keychain" "$out/backstage-keychain"; then
+              echo "The source build is byte for byte the committed binary."
+            else
+              echo "::notice::The source build differs from the committed binary (another toolchain). Releases use the committed binary."
+            fi
+            echo "HELPER_BIN=$src/backstage-keychain" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No committed binary yet: testing the source build."
+            echo "HELPER_BIN=$out/backstage-keychain" >> "$GITHUB_ENV"
+          fi
+
+      - name: Upload the source build
+        uses: actions/upload-artifact@v4
+        with:
+          name: backstage-keychain-build
+          path: ${{ runner.temp }}/keychain-helper-build/backstage-keychain
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Test the helper
+        shell: bash
+        run: bash .github/scripts/keychain-helper-test.sh "$HELPER_BIN"
+
+      - name: Remove the signing keychain
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${BACKSTAGE_SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$BACKSTAGE_SIGNING_KEYCHAIN" || true
+          fi
