@@ -112,7 +112,9 @@ so macOS asked for the login password after every update.
       one login, upgrade to the new build, and check that the saved logins are
       still listed and still sign in. The vault key moved from the `.mk` file
       to the OS keyring (`src-tauri/src/storage_key.rs`), so this is the step
-      most likely to lose data. Do not tag until both platforms pass.
+      most likely to lose data. Do not tag until both platforms pass. The
+      "Vault upgrade test" workflow runs both on GitHub runners, on a Build
+      run or, with `new_tag`, on a published release.
 - [ ] The released build takes no browser switches from the environment
       (Security, 3 Dec): `webview_args` is compiled into debug builds only.
       On the release commit, `git grep -n -B1 webview_args -- apps/desktop/src-tauri/src/lib.rs`
