@@ -1,9 +1,9 @@
 name: Keychain helper (macOS)
 
 # The macOS keychain helper (#150, apps/desktop/src-tauri/macos/keychain-helper):
-# builds it from source (artifact "backstage-keychain-build"), says whether
-# that build matches the committed binary, and tests the committed binary
-# (the source build while there is none) with the Backstage certificate: a
+# builds and signs it from source (artifact "backstage-keychain-build"), says
+# whether that build matches the committed signed binary, and tests the
+# committed binary (the source build while there is none): a
 # key saved by one build of the app reads back for another with nothing
 # asking, and nobody else gets it (.github/scripts/keychain-helper-test.sh).
 
@@ -40,7 +40,7 @@ jobs:
           password: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
           required: "true"
 
-      - name: Build the helper from source
+      - name: Build and sign the helper from source
         shell: bash
         run: |
           set -euo pipefail
@@ -50,12 +50,14 @@ jobs:
           xcodebuild -version
           clang -std=c11 -Os -Wall -Wextra -Werror -arch arm64 -arch x86_64 \
             -mmacosx-version-min=10.13 -framework Security -framework CoreFoundation \
-            -o "$out/backstage-keychain" "$src/main.c"
-          lipo -info "$out/backstage-keychain"
-          shasum -a 256 "$out/backstage-keychain"
+            -o "$out/unsigned" "$src/main.c"
+          lipo -info "$out/unsigned"
+          bash "$src/sign.sh" "$out/unsigned" "$out/backstage-keychain"
+          shasum -a 256 "$out/unsigned" "$out/backstage-keychain"
           if [ -f "$src/backstage-keychain" ]; then
-            if cmp -s "$src/backstage-keychain" "$out/backstage-keychain"; then
-              echo "The source build is byte for byte the committed binary."
+            cdhashes() { for a in arm64 x86_64; do codesign -d -vvv --arch "$a" "$1" 2>&1 | grep '^CDHash='; done; }
+            if [ "$(cdhashes "$src/backstage-keychain")" = "$(cdhashes "$out/backstage-keychain")" ]; then
+              echo "The source build signs to the committed binary's cdhashes."
             else
               echo "::notice::The source build differs from the committed binary (another toolchain). Releases use the committed binary."
             fi
@@ -69,7 +71,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backstage-keychain-build
-          path: ${{ runner.temp }}/keychain-helper-build/backstage-keychain
+          path: ${{ runner.temp }}/keychain-helper-build/
           retention-days: 30
           if-no-files-found: error
 

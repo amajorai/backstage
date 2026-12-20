@@ -11,10 +11,10 @@
 #   3. other programs still cannot read the helper's item without the user;
 #   4. the bug itself: an item the app made on its own (2.0.20 and older)
 #      cannot be read by the next build without the user.
-#   keychain-helper-test.sh <helper binary>
+#   keychain-helper-test.sh <signed helper binary>
 set -euo pipefail
 
-HELPER_BIN="${1:?helper binary}"
+HELPER_BIN="${1:?signed helper binary}"
 : "${APPLE_SIGNING_IDENTITY:?the Backstage certificate, from .github/actions/macos-signing}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$(mktemp -d)"
@@ -38,9 +38,12 @@ reads() { # reads <hex> <command...>: the command prints the key and succeeds
 }
 cdhash() { codesign -d -vvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
 
+# Copied as it is, like the app build does: never signed again.
 HELPER="$WORK/Backstage Keychain"
-bash "$ROOT/apps/desktop/src-tauri/macos/keychain-helper/sign.sh" "$HELPER_BIN" "$HELPER"
+cp "$HELPER_BIN" "$HELPER"
 codesign -d -r- "$HELPER" 2>&1 | grep '^designated'
+check "the helper is signed with the Backstage certificate" \
+  codesign --verify --strict -R='identifier "com.backstage.desktop.keychain" and certificate leaf = H"be8cf1fa5317836a7257d7d45e056414fc718334"' "$HELPER"
 
 for build in build1 build2 stranger; do
   clang -O2 -Wall -DVARIANT="\"$build\"" -framework Security \
