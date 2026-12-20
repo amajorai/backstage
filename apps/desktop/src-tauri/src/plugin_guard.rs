@@ -140,7 +140,7 @@ impl<R: Runtime, P: Plugin<R>> Plugin<R> for Guarded<P> {
 /// attaches or vacuums.
 unsafe extern "C" fn no_attached_databases(
     db: *mut ffi::sqlite3,
-    _error: *mut *const c_char,
+    _error: *mut *mut c_char,
     _api: *const ffi::sqlite3_api_routines,
 ) -> c_int {
     unsafe { ffi::sqlite3_limit(db, ffi::SQLITE_LIMIT_ATTACHED, 0) };

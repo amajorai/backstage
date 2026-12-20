@@ -15,7 +15,7 @@
     "@backstage/config": "workspace:*"
   },
   "dependencies": {
-    "mongoose": "^8.14.0",
+    "mongoose": "^9.13.6",
     "dotenv": "catalog:",
     "zod": "catalog:",
     "@backstage/env": "workspace:*"

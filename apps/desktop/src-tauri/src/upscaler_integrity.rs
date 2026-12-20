@@ -85,7 +85,7 @@ pub fn install(bytes: &[u8], directory: &Path, expected: &Manifest) -> Result<()
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name();
+        let name = entry.name().map_err(|error| error.to_string())?.into_owned();
         let base = name.rsplit('/').next().ok_or("Invalid release entry")?;
         let target = if name.contains("/models/") || name.starts_with("models/") {
             format!("models/{base}")

@@ -153,7 +153,8 @@ fn open_archive(path: &Path) -> Result<zip::ZipArchive<std::fs::File>, String> {
     let mut total = 0u64;
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|e| e.to_string())?;
-        let name = entry.name().trim_end_matches('/');
+        let name = entry.name().map_err(|e| e.to_string())?;
+        let name = name.trim_end_matches('/');
         safe_name(name)?;
         if !names.insert(name.to_string()) {
             return Err("Duplicate backup entry".into());
@@ -235,7 +236,7 @@ pub fn restore(
     // Stage and validate every entry before overwriting any existing data.
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-        let name = entry.name().trim_end_matches('/').to_string();
+        let name = entry.name().map_err(|e| e.to_string())?.trim_end_matches('/').to_string();
         let relative = safe_name(&name)?;
         reject_destination_links(destination, &relative)?;
         if entry.is_dir() {
