@@ -105,6 +105,8 @@ Say "data files before the update: $($before.Count)"
 # clicked until its prompt shows.
 $found = $null; $t = Get-Date
 while (((Get-Date) - $t).TotalSeconds -lt 400) { $found = Find "^$([regex]::Escape($Prompt))$"; if ($found) { break }; Start-Sleep 2 }
+# The prompt slides in; the screenshot waits for it to settle (it stays 20 s).
+Start-Sleep -Milliseconds 1500
 Shot '02-prompt'; Dump '02-prompt'
 Check "the app shows `"$Prompt`" by itself" ([bool]$found)
 Check "the prompt names $ToVersion" ([bool](Find "Backstage $([regex]::Escape($ToVersion)) is ready"))
@@ -117,8 +119,16 @@ while (((Get-Date) - $t).TotalSeconds -lt 300) {
   if ((Version) -eq $ToVersion -and (Proc)) { $back = $true; break }
   Start-Sleep 2
 }
-Start-Sleep 12; Front
+Start-Sleep 12
+# Other windows (the runner's console) can open on top; put the app in front.
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+$p = Proc; if ($p) { [void][U]::ShowWindow($p.MainWindowHandle, 9) }; Front; Start-Sleep 2
 Shot "03-after-restart-$(Version)"; Dump '03-after-restart'
+# Settings, Updates shows the version the running app reports.
+$e = WaitFor '^Settings$' 12 'Button'; if ($e) { ClickEl $e }; Start-Sleep 2
+$e = WaitFor '^Updates$' 12 'TabItem'; if ($e) { ClickEl $e }; Start-Sleep 2
+$shown = [bool](WaitFor "Current version: $([regex]::Escape($ToVersion))$" 15)
+Shot '04-settings-updates'; Dump '04-settings-updates'
 New-Item -ItemType File $stop -Force | Out-Null; Wait-Job $job -Timeout 30 | Out-Null; Remove-Job $job -Force
 $after = @(DataFiles | Sort-Object)
 $after | Set-Content "$Out\data-after.txt"
@@ -127,6 +137,7 @@ if ($missing) { Say "missing after the update: $($missing -join ', ')" }
 
 Check "the installed app is $ToVersion after the restart" ((Version) -eq $ToVersion)
 Check 'the app is running again with a window' $back
+Check "Settings, Updates shows Current version: $ToVersion" $shown
 Check "the user's data files are all still there ($($before.Count) before, $($after.Count) after)" ($before.Count -gt 0 -and $missing.Count -eq 0)
 $log = Get-Content "$timeline\windows.log" -Raw -EA SilentlyContinue
 Check 'no installer or UAC window was on screen' ($log -and $log -notmatch 'windows: [^|]*(Setup|Install|User Account Control|consent)')
