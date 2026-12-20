@@ -13,6 +13,7 @@ checklist to tick before the tag goes out.
 | `release.yml` (Release) | a `v*` tag, or a push to a `release/v*` branch | signed updater artifacts, the GitHub release with notes, `latest.json` for the in-app updater, sha256 files |
 | `e2e-tests.yml` (E2E Tests) | nightly, by hand, or called from another workflow | WebDriver specs against a debug build on Windows |
 | `update-release-notes.yml` | by hand | rewrites the notes of an existing release |
+| `update-proof-windows.yml`, `update-proof-macos.yml` (Update proof) | by hand, after a release | installs the release before it, lets the app find the new one and clicks its own "Update ready" prompt; checks the version after the restart (screenshots as artifacts) |
 
 The 4 targets (runner, Rust target, `tauri build` arguments) live in one
 place, `.github/actions/desktop-targets/targets.json`. Bun, Rust, the Linux
@@ -125,8 +126,11 @@ so macOS asked for the login password after every update.
       is known and written in the pull request of the release commit.
 - [ ] Release notes: the generated list is readable; write a one line tag
       subject that says what the release is about.
-- [ ] After the release: install from the GitHub release page on Windows and
-      check that the previous version offers the update (in-app updater).
+- [ ] After the release: the previous version offers the update and installs
+      it, on Windows AND on macOS. Run "Update proof (Windows)" and "Update
+      proof (macOS)" with `from_tag` set to the previous release; both must
+      pass. Also run "Launch proof" with the new tag (the published Windows
+      installer starts) and "Vault upgrade test" with `new_tag`.
 
 ## Exceptions to the checklist
 

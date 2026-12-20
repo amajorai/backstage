@@ -1,0 +1,80 @@
+name: Update proof (Windows)
+
+# Proof that the in-app update works on Windows: installs a released build
+# with its NSIS setup on a Windows runner, lets it find the newer release,
+# clicks the app's own prompt and checks the version after the restart, with
+# no installer window and the user's data files in place. Screenshots (also
+# one every 3 seconds through the update) and the list of all windows on
+# screen are uploaded as the "update-proof-windows" artifact.
+# Release checklist (docs/RELEASE.md): run it after a release, from the
+# release before it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: Release to update from
+        required: true
+      prompt:
+        description: Text of the app's update prompt
+        default: Update ready
+        required: true
+      button:
+        description: Text of the prompt's button
+        default: Restart
+        required: true
+      to_version:
+        description: Version expected after the update (empty = the latest release)
+        default: ""
+        required: false
+      update_endpoint:
+        description: latest.json of another release of this repo (empty = the app's own endpoint)
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: In-app update (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Download the old installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM_TAG: ${{ inputs.from_tag }}
+          TO_VERSION: ${{ inputs.to_version }}
+        run: |
+          set -euo pipefail
+          gh release download "$FROM_TAG" -R "$GITHUB_REPOSITORY" -p '*x64-setup.exe' -D "$RUNNER_TEMP/old"
+          old=$(find "$RUNNER_TEMP/old" -name '*setup.exe' | head -1)
+          sha256sum "$old"
+          to="${TO_VERSION:-$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)}"
+          echo "OLD_SETUP=$old" >> "$GITHUB_ENV"
+          echo "FROM_VERSION=${FROM_TAG#v}" >> "$GITHUB_ENV"
+          echo "TO_VERSION=${to#v}" >> "$GITHUB_ENV"
+
+      - name: Run the update
+        shell: pwsh
+        env:
+          PROMPT: ${{ inputs.prompt }}
+          BUTTON: ${{ inputs.button }}
+          UPDATE_ENDPOINT: ${{ inputs.update_endpoint }}
+        run: ./.github/scripts/update-proof-windows.ps1 -OldSetup $env:OLD_SETUP -FromVersion $env:FROM_VERSION -ToVersion $env:TO_VERSION -Prompt $env:PROMPT -Button $env:BUTTON -UpdateEndpoint "$env:UPDATE_ENDPOINT" -Out "$env:RUNNER_TEMP/update-proof"
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-proof-windows
+          path: ${{ runner.temp }}/update-proof
+          retention-days: 30
+          if-no-files-found: warn
