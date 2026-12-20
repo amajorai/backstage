@@ -121,8 +121,8 @@ while (((Get-Date) - $t).TotalSeconds -lt 300) {
 }
 Start-Sleep 12
 # Other windows (the runner's console) can open on top; put the app in front.
-(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
-$p = Proc; if ($p) { [void][U]::ShowWindow($p.MainWindowHandle, 9) }; Front; Start-Sleep 2
+Get-Process -EA SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -ne 'backstage' } | ForEach-Object { [void][U]::ShowWindow($_.MainWindowHandle, 6) }
+Start-Sleep 1; Front; Start-Sleep 2
 Shot "03-after-restart-$(Version)"; Dump '03-after-restart'
 # Settings, Updates shows the version the running app reports.
 $e = WaitFor '^Settings$' 12 'Button'; if ($e) { ClickEl $e }; Start-Sleep 2
