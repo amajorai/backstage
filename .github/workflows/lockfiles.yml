@@ -1,0 +1,71 @@
+# Rebuilds bun.lock on GitHub Actions for dependency bumps, so nobody runs an
+# install on their own machine to update it. Run it by hand with the bumps;
+# download the "lockfiles" artifact and commit the package.json files and
+# bun.lock it holds together with the change that needs them.
+name: Lockfiles
+
+on:
+  workflow_dispatch:
+    inputs:
+      bumps:
+        description: "Space-separated <workspace dir>:<package>@<range>, for example apps/web:mongodb@~7.9.0 (empty: only bring bun.lock up to date)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bun-lock:
+    name: bun.lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # Each bump sets the range of a package the workspace already lists, in
+      # the dependency group it is in now. Nothing in the input reaches a shell.
+      - name: Apply the bumps
+        env:
+          BUMPS: ${{ inputs.bumps }}
+        run: |
+          bun -e '
+            const { readFileSync, writeFileSync } = require("node:fs");
+            const pattern = /^([A-Za-z0-9._\/-]+):((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)@([~^]?\d[0-9A-Za-z.+-]*)$/;
+            for (const bump of (process.env.BUMPS ?? "").split(/\s+/).filter(Boolean)) {
+              const match = pattern.exec(bump);
+              if (!match || match[1].includes("..")) throw new Error(`Not <dir>:<package>@<range>: ${bump}`);
+              const [, dir, name, range] = match;
+              const file = `${dir}/package.json`;
+              const manifest = JSON.parse(readFileSync(file, "utf8"));
+              const group = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+                .find((key) => manifest[key]?.[name] !== undefined);
+              if (!group) throw new Error(`${file} does not list ${name}`);
+              manifest[group][name] = range;
+              writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+              console.log(`${file}: ${group}.${name} = ${range}`);
+            }
+          '
+
+      - name: Update bun.lock
+        run: bun install --ignore-scripts
+
+      - name: What changed
+        run: git status --short && git diff --stat
+
+      - name: Upload the lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: lockfiles
+          path: |
+            bun.lock
+            **/package.json
+            !**/node_modules/**
+          retention-days: 7
