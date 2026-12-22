@@ -1,6 +1,7 @@
 import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import { Instrument_Sans } from "next/font/google";
+import { preload } from "react-dom";
 
 import { DocsSearchDialog } from "@/components/search-dialog";
 import { appDescription, appName, siteUrl } from "@/lib/shared";
@@ -8,13 +9,8 @@ import { appDescription, appName, siteUrl } from "@/lib/shared";
 import "./global.css";
 
 // The website's two faces (apps/web/src/components/landing/fonts.ts):
-// Bricolage Grotesque for headings, Instrument Sans for text.
-const display = Bricolage_Grotesque({
-  axes: ["opsz", "wdth"],
-  display: "swap",
-  subsets: ["latin"],
-  variable: "--font-bs-display",
-});
+// Bricolage Grotesque for headings (styles/fonts.css), Instrument Sans for
+// text.
 const body = Instrument_Sans({
   display: "swap",
   subsets: ["latin"],
@@ -57,12 +53,13 @@ export const viewport: Viewport = {
 };
 
 export default function Layout({ children }: LayoutProps<"/">) {
+  preload("/fonts/bricolage-label-1.woff2", {
+    as: "font",
+    crossOrigin: "anonymous",
+    type: "font/woff2",
+  });
   return (
-    <html
-      className={`${display.variable} ${body.variable}`}
-      lang="en"
-      suppressHydrationWarning
-    >
+    <html className={body.variable} lang="en" suppressHydrationWarning>
       <head>
         {/* Page views go to our own Plausible (data.amajor.ai): no cookies, live site only. */}
         {process.env.NODE_ENV === "production" && (

@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { detectPlatform } from "@/app/download/platforms";
 import { download as playDownload } from "@/lib/sounds";
+import { useOnDemand } from "@/lib/use-on-demand";
 import { AgentsSection } from "./home/agents";
 import { Asks } from "./home/asks";
 import { DesignSection } from "./home/design";
@@ -16,12 +17,25 @@ import { Promises } from "./home/promises";
 import { RecordSection } from "./home/record";
 import { Toolkit } from "./home/toolkit";
 import { Watching } from "./site/cast";
-import { DownloadEmailDialog } from "./site/download-dialog";
 import { SiteFrame } from "./site/site-frame";
+
+const loadEmailDialog = () =>
+  import("./site/download-dialog").then((m) => m.DownloadEmailDialog);
+
+const neverChanges = () => () => undefined;
 
 /** The home page: the product in four chapters, then the price. */
 export default function LandingPage() {
   const [showDownload, setShowDownload] = useState(false);
+
+  // Only a visitor who cannot install the app ever opens the email form, so
+  // only they fetch it, once the page has loaded.
+  const needsEmail = useSyncExternalStore(
+    neverChanges,
+    () => !detectPlatform(),
+    () => false
+  );
+  const [EmailDialog, loadDialog] = useOnDemand(loadEmailDialog, needsEmail);
 
   const router = useRouter();
 
@@ -34,7 +48,14 @@ export default function LandingPage() {
       router.push("/download");
       return;
     }
-    setShowDownload(true);
+    if (EmailDialog) {
+      setShowDownload(true);
+      return;
+    }
+    loadDialog().then(
+      () => setShowDownload(true),
+      () => router.push("/download")
+    );
   };
 
   return (
@@ -54,7 +75,9 @@ export default function LandingPage() {
           <LastCall onDownload={openDownload} />
         </Watching>
       </SiteFrame>
-      <DownloadEmailDialog onOpenChange={setShowDownload} open={showDownload} />
+      {EmailDialog ? (
+        <EmailDialog onOpenChange={setShowDownload} open={showDownload} />
+      ) : null}
     </>
   );
 }

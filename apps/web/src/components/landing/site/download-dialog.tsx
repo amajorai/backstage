@@ -64,6 +64,7 @@ function SuccessCheck() {
 }
 
 // ─── Download email dialog ────────────────────────────────────────────
+// Browser only: the home page loads it on demand (landing/index.tsx).
 export function DownloadEmailDialog({
   open,
   onOpenChange,
@@ -82,10 +83,8 @@ export function DownloadEmailDialog({
   const doneRef = useRef<HTMLParagraphElement>(null);
   // The form mounts inside the site frame, so it wears the site's colours
   // and follows the light switch.
-  const siteRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    siteRef.current = document.querySelector<HTMLElement>(".bh");
-  }, []);
+  const [site] = useState(() => document.querySelector<HTMLElement>(".bh"));
+  const siteRef = useRef(site);
 
   // Once the link is sent the form is gone, so focus moves to the message.
   useEffect(() => {
@@ -94,12 +93,13 @@ export function DownloadEmailDialog({
     }
   }, [submitState]);
 
-  const didMountRef = useRef(false);
+  // It can arrive already open: the page loads it on demand.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
+    if (open === wasOpen.current) {
       return;
     }
+    wasOpen.current = open;
     if (open) {
       playDialogOpen();
     } else {

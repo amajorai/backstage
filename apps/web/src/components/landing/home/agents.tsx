@@ -62,7 +62,7 @@ function AgentRun() {
           <span className="bh-app-spacer" />
           <span className="bh-ag-who">
             {/* Claude Code's own mark, from svgl. */}
-            <LogoImage name="claude-code" size={16} />
+            <LogoImage lazy name="claude-code" size={16} />
             Claude Code
           </span>
         </>
@@ -142,7 +142,7 @@ function WorksWith() {
         {WORKS_WITH.map(([name, logo]) => (
           <li key={name}>
             <span className="bh-ag-logo">
-              <LogoImage name={logo} size={16} />
+              <LogoImage lazy name={logo} size={16} />
             </span>
             {name}
           </li>

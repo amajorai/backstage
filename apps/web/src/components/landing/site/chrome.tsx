@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  DropDrawer,
-  DropDrawerContent,
-  DropDrawerItem,
-  DropDrawerTrigger,
-} from "@repo/ui/dropdrawer";
 import { useIsMobile } from "@repo/ui/hooks/use-mobile";
 import { Menu, Moon, Star, Sun, X } from "lucide-react";
 import type { Route } from "next";
@@ -14,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import "./chrome.css";
 import { Skeleton } from "@/components/skeleton";
 import { click as playClick } from "@/lib/sounds";
+import { useOnDemand } from "@/lib/use-on-demand";
 import { DOCS_URL, GITHUB_URL } from "../content";
 import { BackstageMark } from "./icons";
 import type { HouseLights } from "./use-house-lights";
@@ -40,6 +35,8 @@ const NAV_LINKS = [
   ["/#pricing", "Pricing"],
   [DOCS_HOME, "Docs"],
 ] as const;
+
+const loadPhoneMenu = () => import("./phone-menu").then((m) => m.PhoneMenu);
 
 const FOOTER_COLUMNS = [
   {
@@ -171,10 +168,14 @@ export function Nav({
   const [menuOpen, setMenuOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const isMobile = useIsMobile();
+  // The drawer is code of its own that only phones fetch, after the page.
+  const [PhoneMenu, loadMenu] = useOnDemand(loadPhoneMenu, isMobile);
+  const [noDrawer, setNoDrawer] = useState(false);
+  const drawer = isMobile && !noDrawer;
 
   useEffect(() => {
     // The drawer closes itself on Escape and on a tap outside it.
-    if (!menuOpen || isMobile) {
+    if (!menuOpen || drawer) {
       return;
     }
     const onKey = (event: KeyboardEvent) => {
@@ -193,9 +194,9 @@ export function Nav({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPointer);
     };
-  }, [menuOpen, isMobile]);
+  }, [menuOpen, drawer]);
 
-  const MenuIcon = menuOpen ? X : Menu;
+  const MenuIcon = menuOpen && !drawer ? X : Menu;
 
   return (
     <header className="bh-nav" ref={header}>
@@ -212,53 +213,33 @@ export function Nav({
         <LightsButton lights={lights} />
         <StarsLink stars={stars} />
         <CtaButton cta={cta} />
-        {isMobile ? (
-          <DropDrawer onOpenChange={setMenuOpen} open={menuOpen}>
-            <DropDrawerTrigger
-              aria-label="Open the menu"
-              className="bh-nav-icon bh-nav-menu-btn"
-              onClick={playClick}
-            >
-              <Menu aria-hidden="true" size={19} />
-            </DropDrawerTrigger>
-            <DropDrawerContent title="Menu">
-              {NAV_LINKS.map(([href, label]) => (
-                <DropDrawerItem
-                  key={href}
-                  onClick={(event) => {
-                    playClick();
-                    // On iOS the drawer holds the page still while it is
-                    // open and puts the scroll back as it closes, which
-                    // would undo the jump to a section. The jump waits for
-                    // the drawer to let go of the page.
-                    event.preventDefault();
-                    window.setTimeout(() => window.location.assign(href), 120);
-                  }}
-                  // biome-ignore lint/a11y/useAnchorContent: the item's label below is the link's text
-                  render={<a href={href} />}
-                >
-                  {label}
-                </DropDrawerItem>
-              ))}
-            </DropDrawerContent>
-          </DropDrawer>
-        ) : (
-          <button
-            aria-controls="bh-nav-menu"
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Close the menu" : "Open the menu"}
-            className="bh-nav-icon bh-nav-menu-btn"
-            onClick={() => {
-              playClick();
-              setMenuOpen((open) => !open);
-            }}
-            type="button"
-          >
-            <MenuIcon aria-hidden="true" size={19} />
-          </button>
-        )}
+        <button
+          aria-controls={drawer ? undefined : "bh-nav-menu"}
+          aria-expanded={menuOpen}
+          aria-haspopup={drawer ? "menu" : undefined}
+          aria-label={menuOpen && !drawer ? "Close the menu" : "Open the menu"}
+          className="bh-nav-icon bh-nav-menu-btn"
+          onClick={() => {
+            playClick();
+            setMenuOpen((open) => !open);
+            if (drawer && !PhoneMenu) {
+              // Without the drawer the links still open under the bar.
+              loadMenu().catch(() => setNoDrawer(true));
+            }
+          }}
+          type="button"
+        >
+          <MenuIcon aria-hidden="true" size={19} />
+        </button>
+        {drawer && PhoneMenu ? (
+          <PhoneMenu
+            links={NAV_LINKS}
+            onOpenChange={setMenuOpen}
+            open={menuOpen}
+          />
+        ) : null}
       </div>
-      {menuOpen && !isMobile ? (
+      {menuOpen && !drawer ? (
         <nav
           aria-label="Menu"
           className="bh-wrap bh-glass bh-nav-menu"

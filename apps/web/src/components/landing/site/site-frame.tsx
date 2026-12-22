@@ -6,7 +6,7 @@ import "./tokens.css";
 import "./base.css";
 import "./motion.css";
 import "./toaster.css";
-import { stageFonts } from "../fonts";
+import { preloadHeadlineFont, stageFonts } from "../fonts";
 import { Footer, Nav, type NavCta } from "./chrome";
 import { useGitHubStars } from "./use-github-stars";
 import { useHouseLights } from "./use-house-lights";
@@ -24,6 +24,7 @@ export function SiteFrame({
   cta: NavCta;
   children: ReactNode;
 }) {
+  preloadHeadlineFont();
   const lights = useHouseLights();
   const stars = useGitHubStars();
 

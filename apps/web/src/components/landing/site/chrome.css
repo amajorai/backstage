@@ -20,12 +20,22 @@
   padding: 0 9px 0 20px;
   border-radius: 999px;
 }
+/* The name beside the mark, at the one size and weight it has: only its own
+   letters (apps/web/scripts/display-fonts.py), so it never flashes. */
+@font-face {
+  font-family: "Backstage Wordmark";
+  font-weight: 680;
+  font-display: block;
+  src: url("data:font/woff2;base64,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")
+    format("woff2");
+}
 .bh-brand {
   display: inline-flex;
   align-items: center;
   gap: 9px;
   margin-right: 22px;
-  font-family: var(--font-bs-display), ui-sans-serif, sans-serif;
+  font-family:
+    "Backstage Wordmark", var(--font-bs-display), ui-sans-serif, sans-serif;
   font-weight: 680;
   font-size: 1.18rem;
   letter-spacing: -0.035em;

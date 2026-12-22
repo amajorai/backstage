@@ -120,18 +120,19 @@ async function tap(page, slug) {
     const tab = await browser.newPage();
     const flow = await startFlow(tab, { flags: { logLevel: "error" } });
     await flow.navigate(page.url);
+    await pause(1000);
     const pressed = [];
     for (const target of page.taps) {
-      const element = target === "Escape" ? null : await tab.$(target);
-      if (!(element || target === "Escape")) {
+      if (!(target === "Escape" || (await tab.$(target)))) {
         console.log(`${page.name}: no ${target} to press`);
         continue;
       }
       await flow.startTimespan({ name: target });
-      if (element) {
-        await element.tap();
-      } else {
+      // Looked up again: the page may have drawn the part anew by now.
+      if (target === "Escape") {
         await tab.keyboard.press("Escape");
+      } else {
+        await tab.tap(target);
       }
       await pause(1500);
       await flow.endTimespan();

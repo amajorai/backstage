@@ -32,6 +32,19 @@ const nextConfig: NextConfig = {
     "/api/client-errors": [`./.next/${CLIENT_MAPS_DIR}/**/*`],
   },
   experimental: { serverSourceMaps: true },
+  headers: () =>
+    Promise.resolve([
+      {
+        // A changed font gets a new name (scripts/display-fonts.py).
+        source: "/fonts/:file*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ]),
   // The docs live on their own host. /docs here, where people type it, goes
   // there, page for page.
   redirects: () =>

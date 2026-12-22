@@ -19,15 +19,24 @@ const FILES: Record<LogoFile, string> = {
 };
 
 export function LogoImage({
+  lazy = false,
   name,
   size = 24,
 }: {
+  /** Fetch it only when it is about to be seen: for logos down the page. */
+  lazy?: boolean;
   name: LogoFile;
   size?: number;
 }) {
   return (
     // biome-ignore lint/performance/noImgElement: a tiny static logo needs no image optimiser.
-    <img alt="" height={size} src={FILES[name]} width={size} />
+    <img
+      alt=""
+      height={size}
+      loading={lazy ? "lazy" : undefined}
+      src={FILES[name]}
+      width={size}
+    />
   );
 }
 

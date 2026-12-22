@@ -15,6 +15,20 @@ const config = {
     // on the deploy host.
     cpus: 2,
   },
+  headers() {
+    return Promise.resolve([
+      {
+        // A changed font gets a new name (apps/web/scripts/display-fonts.py).
+        source: "/fonts/:file*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ]);
+  },
   // Pages for developers were cut on 9 Dec 2026. Each old address, before
   // and after its short stay under /docs/developers, goes straight to the
   // user page that replaces it. The list is in removed-pages.mjs.
