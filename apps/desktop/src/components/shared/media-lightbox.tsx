@@ -1,4 +1,5 @@
 import {
+  createHandle,
   Backdrop as LightboxBackdrop,
   Caption as LightboxCaption,
   Close as LightboxClose,
@@ -26,6 +27,7 @@ import {
 } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useOutsideClose } from "./outside-close";
 
 /** The button that opens a MediaLightbox on one of its items. */
 export const LightboxTrigger = Trigger;
@@ -34,8 +36,9 @@ export const LightboxTrigger = Trigger;
  * The app's one full-screen image viewer, built on ramka
  * (https://ramka.dev). Wrap the thumbnails in it and give each one a
  * `LightboxTrigger` whose `itemId` is an item's `id`: a click (or Enter)
- * opens that image, arrows and swipes move through the rest, Escape, the
- * backdrop or a pull down closes it, and pinch, double click or +/- zoom.
+ * opens that image, arrows and swipes move through the rest, Escape, a click
+ * beside the image or a pull down closes it, and pinch, double click or +/-
+ * zoom.
  */
 export interface MediaLightboxItem {
   /** Stable id: the `itemId` of the Trigger that opens it. */
@@ -76,8 +79,10 @@ export function MediaLightbox({
   onOpenChange,
 }: MediaLightboxProps) {
   const many = items.length > 1;
+  const [handle] = useState(() => createHandle());
+  const outsideClose = useOutsideClose(handle);
   return (
-    <LightboxRoot onOpenChange={onOpenChange}>
+    <LightboxRoot handle={handle} onOpenChange={onOpenChange}>
       {children}
       <LightboxPortal>
         <LightboxBackdrop
@@ -88,6 +93,7 @@ export function MediaLightbox({
         <LightboxContent
           aria-label={label}
           className="group fixed inset-0 z-[100] flex flex-col overflow-hidden text-foreground outline-none"
+          {...outsideClose}
         >
           <LightboxSlides
             aria-label={label}

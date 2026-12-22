@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  createHandle,
   Backdrop as LightboxBackdrop,
   Caption as LightboxCaption,
   Close as LightboxClose,
@@ -17,7 +18,8 @@ import {
   ZoomOut as LightboxZoomOut,
 } from "@ramka/react/lightbox";
 import { Minus, Plus, X } from "lucide-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { useOutsideClose } from "./outside-close";
 
 /** True while the page shows the dark theme (fumadocs puts `dark` on <html>). */
 function subscribeTheme(onChange: () => void) {
@@ -41,7 +43,8 @@ const control =
 /**
  * The anatomy screenshot. Clicking it (or Enter on it) opens the shot full
  * screen in ramka (https://ramka.dev), in the theme the page shows: pinch,
- * double click or +/- zoom in, and Escape, the backdrop or a pull down close.
+ * double click or +/- zoom in, and Escape, a click beside the shot or a pull
+ * down close.
  */
 export function AnatomyShot({
   alt,
@@ -61,8 +64,10 @@ export function AnatomyShot({
 }) {
   const darkTheme = useDarkTheme();
   const src = darkTheme ? dark : light;
+  const [handle] = useState(() => createHandle());
+  const outsideClose = useOutsideClose(handle);
   return (
-    <LightboxRoot>
+    <LightboxRoot handle={handle}>
       <LightboxTrigger
         aria-label="View the screenshot full screen"
         className="bs-anatomy-shot"
@@ -99,6 +104,7 @@ export function AnatomyShot({
         <LightboxContent
           aria-label="Screenshot"
           className="group fixed inset-0 z-[100] flex flex-col overflow-hidden text-fd-foreground outline-none"
+          {...outsideClose}
         >
           <LightboxSlides
             aria-label="Screenshot"
@@ -141,7 +147,7 @@ export function AnatomyShot({
               <X aria-hidden="true" className="size-5" />
             </LightboxClose>
           </div>
-          <LightboxCaption className="pointer-events-none absolute inset-x-4 bottom-3 z-10 line-clamp-2 text-center text-fd-muted-foreground text-sm transition-opacity duration-200 group-data-[pull-dismissing]:opacity-0 group-data-[pulling]:opacity-0" />
+          <LightboxCaption className="pointer-events-none absolute inset-x-4 bottom-3 z-10 mx-auto line-clamp-2 w-fit text-center text-fd-muted-foreground text-sm transition-opacity duration-200 group-data-[pull-dismissing]:opacity-0 group-data-[pulling]:opacity-0" />
         </LightboxContent>
       </LightboxPortal>
     </LightboxRoot>
