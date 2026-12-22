@@ -2,7 +2,7 @@
 // mid-range phone (slow 4G, a 4 times slower processor), several cold loads of
 // each page, the middle one reported. Then it presses the parts every page has
 // (the menu, the light switch, the Download button) and reports the slowest
-// answer, and times each server route a few times from this runner.
+// answer, keeps pictures of the pages, and times each server route a few times from this runner.
 //
 // Run by .github/workflows/site-speed.yml, which installs lighthouse and
 // puppeteer-core next to a copy of this file. Reads only; changes nothing.
@@ -69,7 +69,7 @@ const launch = () =>
   });
 
 /** One cold load in a fresh browser: the numbers the table needs. */
-async function load(page, run) {
+async function load(page, run, slug) {
   const browser = await launch();
   try {
     const result = await lighthouse(
@@ -83,7 +83,6 @@ async function load(page, run) {
       undefined
     );
     const { lhr } = result;
-    const slug = page.name.toLowerCase().replaceAll(" ", "-");
     writeFileSync(`${OUT}/${slug}-${run}.json`, JSON.stringify(lhr));
     if (lhr.runtimeError) {
       throw new Error(lhr.runtimeError.message);
@@ -114,34 +113,104 @@ async function load(page, run) {
   }
 }
 
-/** The slowest answer to a tap, in ms, on the same slowed-down phone. */
-async function tap(page) {
+/** The answer to each tap, in ms, on the same slowed-down phone. */
+async function tap(page, slug) {
   const browser = await launch();
   try {
     const tab = await browser.newPage();
     const flow = await startFlow(tab, { flags: { logLevel: "error" } });
     await flow.navigate(page.url);
-    await flow.startTimespan();
+    const pressed = [];
     for (const target of page.taps) {
-      if (target === "Escape") {
-        await tab.keyboard.press("Escape");
+      const element = target === "Escape" ? null : await tab.$(target);
+      if (!(element || target === "Escape")) {
+        console.log(`${page.name}: no ${target} to press`);
+        continue;
+      }
+      await flow.startTimespan({ name: target });
+      if (element) {
+        await element.tap();
       } else {
-        const element = await tab.$(target);
-        if (element) {
-          await element.tap();
-        } else {
-          console.log(`${page.name}: no ${target} to press`);
-        }
+        await tab.keyboard.press("Escape");
       }
       await pause(1500);
+      await flow.endTimespan();
+      pressed.push(target);
     }
-    await flow.endTimespan();
     const { steps } = await flow.createFlowResult();
-    const { audits } = steps.at(-1).lhr;
-    return {
-      cls: audits["cumulative-layout-shift"]?.numericValue,
-      inp: audits["interaction-to-next-paint"]?.numericValue,
-    };
+    writeFileSync(`${OUT}/${slug}-taps.json`, JSON.stringify(steps));
+    const answers = steps
+      .slice(1)
+      .map(
+        ({ lhr }) => lhr.audits["interaction-to-next-paint"]?.numericValue
+      );
+    for (const [index, target] of pressed.entries()) {
+      console.log(`${page.name}, ${target}: ${answers[index] ?? "-"} ms`);
+    }
+    const known = answers.filter((answer) => answer !== undefined);
+    return { inp: known.length ? Math.max(...known) : undefined };
+  } finally {
+    await browser.close();
+  }
+}
+
+/**
+ * Pictures of a page on a phone and on a computer, dark and light, so a
+ * change made for speed can be compared with how the page looked before.
+ * Motion is off, so two pictures of the same page are the same.
+ */
+async function picture(page, slug) {
+  const browser = await launch();
+  try {
+    for (const view of [
+      {
+        name: "phone",
+        width: 390,
+        height: 844,
+        isMobile: true,
+        hasTouch: true,
+      },
+      { name: "computer", width: 1280, height: 800 },
+    ]) {
+      for (const theme of ["dark", "light"]) {
+        const tab = await browser.newPage();
+        await tab.setViewport(view);
+        await tab.emulateMediaFeatures([
+          { name: "prefers-color-scheme", value: theme },
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ]);
+        await tab.goto(page.url, { waitUntil: "load" });
+        // Down the page and back, so what loads on sight has loaded.
+        await tab.evaluate(async () => {
+          const step = window.innerHeight;
+          for (let y = 0; y < document.body.scrollHeight; y += step) {
+            window.scrollTo(0, y);
+            await new Promise((done) => setTimeout(done, 120));
+          }
+          window.scrollTo(0, 0);
+          await document.fonts.ready;
+        });
+        await pause(1500);
+        const file = `${OUT}/${slug}-${view.name}-${theme}`;
+        await tab.screenshot({ path: `${file}.png`, fullPage: true });
+        if (view.isMobile && theme === "dark" && page.taps.length) {
+          for (const [part, target] of [
+            ["menu", ".bh-nav-menu-btn"],
+            ["download", ".bh-nav-cta"],
+          ]) {
+            const element = await tab.$(target);
+            if (element) {
+              await element.tap();
+              await pause(1500);
+              await tab.screenshot({ path: `${file}-${part}.png` });
+              await tab.keyboard.press("Escape");
+              await pause(800);
+            }
+          }
+        }
+        await tab.close();
+      }
+    }
   } finally {
     await browser.close();
   }
@@ -159,9 +228,10 @@ print(
 print("|---|---|---|---|---|---|---|---|---|---|---|---|");
 for (const page of PAGES) {
   const runs = [];
+  const slug = page.name.toLowerCase().replaceAll(" ", "-");
   for (let run = 1; run <= RUNS; run += 1) {
     try {
-      runs.push(await load(page, run));
+      runs.push(await load(page, run, slug));
     } catch (error) {
       console.log(`${page.name}, load ${run}: ${error.message}`);
     }
@@ -175,9 +245,16 @@ for (const page of PAGES) {
   let pressed = {};
   if (page.taps.length) {
     try {
-      pressed = await tap(page);
+      pressed = await tap(page, slug);
     } catch (error) {
       console.log(`${page.name}, taps: ${error.message}`);
+    }
+  }
+  if (page.name !== "Live demo app") {
+    try {
+      await picture(page, slug);
+    } catch (error) {
+      console.log(`${page.name}, pictures: ${error.message}`);
     }
   }
   const { bytes } = middle;
