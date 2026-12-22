@@ -76,7 +76,7 @@ const fetchAppEarly = (): Plugin => ({
         (file) => file.type === "chunk"
       );
       const app = chunks.find((chunk) =>
-        APP_MODULE.test((chunk.facadeModuleId ?? "").replaceAll("\\", "/"))
+        chunk.moduleIds.some((id) => APP_MODULE.test(id.replaceAll("\\", "/")))
       );
       const files = app ? [app.fileName, ...app.imports] : [];
       return files.map((file) => ({

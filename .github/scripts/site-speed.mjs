@@ -156,6 +156,38 @@ async function tap(page, slug) {
 }
 
 /**
+ * What a visitor sees right after a jump down the page, with no time for it to
+ * settle, and after opening a link to a section. The place is in the file's
+ * name, so each picture can be laid over the picture of the whole page.
+ */
+async function sights(browser, page, view, file) {
+  const tab = await browser.newPage();
+  await tab.setViewport(view);
+  await tab.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: "dark" },
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ]);
+  for (const part of ["design", "pricing"]) {
+    await tab.goto("about:blank");
+    await tab.goto(`${page.url}#${part}`, { waitUntil: "load" });
+    await pause(1500);
+    const y = await tab.evaluate(() => Math.round(window.scrollY));
+    await tab.screenshot({ path: `${file}-link-${part}-${y}.png` });
+  }
+  await tab.goto(page.url, { waitUntil: "load" });
+  await pause(3000);
+  for (const part of [0.9, 0.3, 0.7, 0.5]) {
+    const y = await tab.evaluate((share) => {
+      const top = Math.round(document.body.scrollHeight * share);
+      window.scrollTo({ top, behavior: "instant" });
+      return Math.round(window.scrollY);
+    }, part);
+    await tab.screenshot({ path: `${file}-jump-${y}.png` });
+  }
+  await tab.close();
+}
+
+/**
  * Pictures of a page on a phone and on a computer, dark and light, so a
  * change made for speed can be compared with how the page looked before.
  * Motion is off, so two pictures of the same page are the same.
@@ -192,13 +224,16 @@ async function picture(page, slug) {
           await document.fonts.ready;
         });
         await pause(1500);
-        if (page.name === "Home" && theme === "dark") {
-          const heights = await tab.$$eval("main > div > *", (sections) =>
-            sections.map((section) => Math.round(section.offsetHeight))
-          );
-          console.log(`Home, sections on a ${view.name}: ${heights.join(", ")}`);
-        }
         const file = `${OUT}/${slug}-${view.name}-${theme}`;
+        if (page.name === "Home" && theme === "dark") {
+          await sights(browser, page, view, file);
+        }
+        // The home page leaves sections far from the screen undrawn
+        // (later.css), and a picture of a whole page does not move the screen.
+        await tab.addStyleTag({
+          content: "main * { content-visibility: visible !important; }",
+        });
+        await pause(500);
         await tab.screenshot({ path: `${file}.png`, fullPage: true });
         if (view.isMobile && theme === "dark" && page.taps.length) {
           for (const [part, target] of [

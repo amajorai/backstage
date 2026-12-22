@@ -8,9 +8,11 @@ const sounds = createSounds(getSoundsEnabled);
  * half a second. So a sound comes just after the press it answers, and what
  * the press changes on the page is not kept waiting for it.
  */
-const justAfter = (play: PlaySound): PlaySound => () => {
-  setTimeout(play, 0);
-};
+const justAfter =
+  (play: PlaySound): PlaySound =>
+  () => {
+    setTimeout(play, 0);
+  };
 
 export const click = justAfter(sounds.click);
 export const success = justAfter(sounds.success);
