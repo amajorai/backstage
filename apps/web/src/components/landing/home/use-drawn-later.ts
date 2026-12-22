@@ -18,12 +18,26 @@ const idle = () =>
     }
   });
 
+// Whether this page has been on screen before since the site was opened.
+let seenBefore = false;
+
+/** Back and Reload return to a place on the page, so its height must be real. */
+const returnsToAPlace = () => {
+  const [visit] = performance.getEntriesByType("navigation");
+  const again = seenBefore;
+  seenBefore = true;
+  return (
+    again ||
+    (visit instanceof PerformanceNavigationTiming && visit.type !== "navigate")
+  );
+};
+
 /**
  * Teaches the browser the real height of every section that is drawn later,
  * so the scroll bar, a link to a section and Back all land where they would
  * on a fully drawn page. Each section is drawn once, one at a time while the
  * page is idle, and the browser remembers its size from then on. A link to a
- * section does not wait for that: it draws them all before the page moves.
+ * section, Back and Reload do not wait for that: they draw them all first.
  */
 export function useDrawnLater() {
   useLayoutEffect(() => {
@@ -33,6 +47,7 @@ export function useDrawnLater() {
       (section) => getComputedStyle(section).contentVisibility === "auto"
     );
     if (!sections.length) {
+      seenBefore = true;
       return;
     }
     let gone = false;
@@ -81,7 +96,7 @@ export function useDrawnLater() {
       }
     };
 
-    if (window.location.hash) {
+    if (returnsToAPlace() || window.location.hash) {
       draw(sections);
       rest(sections);
     }

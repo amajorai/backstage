@@ -2,18 +2,72 @@
 /* The browser leaves a section undrawn, and its animations still, until it
    comes near the screen, so the first paint and every tap work on the part in
    view and not on the whole long page. The heights are stand-ins for the
-   first moments; useDrawnLater measures the real ones once the page is idle.
-   The margin keeps what reaches past a section's edge (a character's hop)
-   from being cut, and a browser without it draws everything, as before. */
+   first moments, taken at 390 and 1280 wide (the site speed run prints them);
+   useDrawnLater measures the real ones once the page is idle.
+   A page opened at a section (#pricing) draws everything, so it lands exactly
+   there. The margin keeps what reaches past a section's edge (a character's
+   hop) from being cut, and a browser without it draws everything too. */
 @supports (content-visibility: auto) and (overflow-clip-margin: 1px) {
   .bh-later > :not(.bh-hero) {
-    content-visibility: auto;
-    contain-intrinsic-block-size: auto 1000px;
+    contain-intrinsic-block-size: auto var(--tall, 1000px);
     overflow-clip-margin: 240px;
+  }
+  .bh-later:not(:has(:target)) > :not(.bh-hero) {
+    content-visibility: auto;
+  }
+  /* Toolkit */
+  .bh-later > :nth-child(2) {
+    --tall: 1846px;
+    --tall-phone: 2925px;
+  }
+  /* Record */
+  .bh-later > :nth-child(3) {
+    --tall: 792px;
+    --tall-phone: 1095px;
+  }
+  /* Edit */
+  .bh-later > :nth-child(4) {
+    --tall: 1289px;
+    --tall-phone: 1400px;
+  }
+  /* Design */
+  .bh-later > :nth-child(5) {
+    --tall: 1096px;
+    --tall-phone: 1198px;
+  }
+  /* Agents */
+  .bh-later > :nth-child(6) {
+    --tall: 923px;
+    --tall-phone: 1490px;
+  }
+  /* Asks */
+  .bh-later > :nth-child(7) {
+    --tall: 656px;
+    --tall-phone: 553px;
+  }
+  /* Promises */
+  .bh-later > :nth-child(8) {
+    --tall: 751px;
+    --tall-phone: 1427px;
+  }
+  /* Pricing */
+  .bh-later > :nth-child(9) {
+    --tall: 855px;
+    --tall-phone: 1243px;
+  }
+  /* Faq */
+  .bh-later > :nth-child(10) {
+    --tall: 1245px;
+    --tall-phone: 1322px;
+  }
+  /* Last call */
+  .bh-later > :nth-child(11) {
+    --tall: 586px;
+    --tall-phone: 500px;
   }
   @media (max-width: 899px) {
     .bh-later > :not(.bh-hero) {
-      contain-intrinsic-block-size: auto 1350px;
+      contain-intrinsic-block-size: auto var(--tall-phone, 1350px);
     }
   }
 }

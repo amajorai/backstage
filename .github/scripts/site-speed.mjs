@@ -171,11 +171,39 @@ async function sights(browser, page, view, file) {
     await tab.goto("about:blank");
     await tab.goto(`${page.url}#${part}`, { waitUntil: "load" });
     await pause(1500);
-    const y = await tab.evaluate(() => Math.round(window.scrollY));
+    const [y, top] = await tab.evaluate(
+      (id) => [
+        Math.round(window.scrollY),
+        Math.round(document.getElementById(id).getBoundingClientRect().top),
+      ],
+      part
+    );
+    console.log(`Home on a ${view.name}: #${part} lands ${top}px from the top`);
     await tab.screenshot({ path: `${file}-link-${part}-${y}.png` });
   }
+  await tab.goto("about:blank");
   await tab.goto(page.url, { waitUntil: "load" });
   await pause(3000);
+  const heights = await tab.$$eval("main > div > *", (sections) =>
+    sections.map((section) => Math.round(section.offsetHeight))
+  );
+  console.log(`Home, sections on a ${view.name}: ${heights.join(", ")}`);
+  // Down to the fine print, away, and Back.
+  const place = () =>
+    tab.$eval("#promises", (section) =>
+      Math.round(section.getBoundingClientRect().top)
+    );
+  await tab.$eval("#promises", (section) =>
+    section.scrollIntoView({ behavior: "instant" })
+  );
+  await pause(500);
+  const left = await place();
+  await tab.goto(`${page.url}download`, { waitUntil: "load" });
+  await tab.goBack({ waitUntil: "load" });
+  await pause(1500);
+  console.log(
+    `Home on a ${view.name}: left at ${left}px, Back at ${await place()}px`
+  );
   for (const part of [0.9, 0.3, 0.7, 0.5]) {
     const y = await tab.evaluate((share) => {
       const top = Math.round(document.body.scrollHeight * share);
