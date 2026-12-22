@@ -115,7 +115,7 @@ interface TestablePlugin {
 }
 
 describe("LiteRT build step", () => {
-  test("ships every runtime file of the installed package", () => {
+  test("ships the runtime files the SDK can load", () => {
     const plugin = litertWasm(desktopRoot) as unknown as TestablePlugin;
     plugin.configResolved({ base: "/" });
     const emitted: EmittedFile[] = [];

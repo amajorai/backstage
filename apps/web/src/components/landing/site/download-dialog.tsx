@@ -151,7 +151,9 @@ export function DownloadEmailDialog({
           {submitState === "success" ? (
             <div className="flex flex-col items-center gap-4 py-4 text-center">
               {/* The dialog keeps a name once the form's title is gone. */}
-              <CredenzaTitle className="sr-only">Download link sent</CredenzaTitle>
+              <CredenzaTitle className="sr-only">
+                Download link sent
+              </CredenzaTitle>
               <SuccessCheck />
               <div>
                 <p

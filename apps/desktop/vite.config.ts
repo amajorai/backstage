@@ -1,12 +1,35 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { litertWasm } from "./vite-litert-wasm";
 
 const host = process.env.TAURI_DEV_HOST;
 
+const UNUSED_RUNTIME = /ort-wasm-simd-threaded\.asyncify-[^/]*\.wasm$/;
+
+/**
+ * Leaves out a 27 MB file the app never opens: ONNX Runtime's `asyncify`
+ * WebAssembly. Only the background removal package imports the script that
+ * names it, and that package always loads its own copy of the runtime
+ * (`env.wasm.wasmPaths`).
+ */
+const withoutUnusedRuntime = (): Plugin => ({
+  name: "backstage-without-unused-runtime",
+  enforce: "post",
+  generateBundle: {
+    order: "post",
+    handler(_options, bundle) {
+      for (const name of Object.keys(bundle)) {
+        if (UNUSED_RUNTIME.test(name)) {
+          Reflect.deleteProperty(bundle, name);
+        }
+      }
+    },
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), litertWasm(__dirname)],
+  plugins: [react(), litertWasm(__dirname), withoutUnusedRuntime()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

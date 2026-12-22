@@ -131,3 +131,10 @@ tower = { version = "0.5", features = ["util"] }
 # The secret folder tests match with the options tauri's fs scope uses
 # (MatchOptions). glob is already in the tree through tauri.
 glob = "0.3"
+
+# The installed app: optimised across crates and without symbol tables, for a
+# smaller download and a smaller program to read at start.
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "symbols"

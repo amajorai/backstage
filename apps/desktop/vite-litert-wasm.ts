@@ -19,16 +19,16 @@ export const LITERT_WASM_FOLDER = "litert-wasm";
 /** The reviewed `@litertjs/core` version. */
 export const LITERT_VERSION = "2.6.0";
 
-/** Every file of the package's `wasm/` folder. Nothing else is served. */
+/**
+ * The two runtimes the SDK can load: the normal one, and the one for webviews
+ * without relaxed SIMD. The package's `threaded` and `jspi` runtimes load only
+ * with options the SDK never passes, so they stay out of the installer.
+ */
 export const LITERT_WASM_FILES = [
   "litert_wasm_compat_internal.js",
   "litert_wasm_compat_internal.wasm",
   "litert_wasm_internal.js",
   "litert_wasm_internal.wasm",
-  "litert_wasm_jspi_internal.js",
-  "litert_wasm_jspi_internal.wasm",
-  "litert_wasm_threaded_internal.js",
-  "litert_wasm_threaded_internal.wasm",
 ] as const;
 
 const contentType = (name: string): string =>
