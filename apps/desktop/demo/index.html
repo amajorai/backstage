@@ -42,6 +42,8 @@
       background: #161616;
     }
     </style>
+    <link rel="preload" as="fetch" type="application/wasm" crossorigin href="%BASE_URL%vendor/sql-wasm.wasm">
+    <link rel="preload" as="fetch" type="application/json" crossorigin href="%BASE_URL%seed/manifest.json">
     <script src="%BASE_URL%vendor/sql-wasm.js"></script>
   </head>
   <body>

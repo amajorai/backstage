@@ -16,6 +16,7 @@ import { Pricing } from "./home/pricing";
 import { Promises } from "./home/promises";
 import { RecordSection } from "./home/record";
 import { Toolkit } from "./home/toolkit";
+import { DRAWN_LATER, useDrawnLater } from "./home/use-drawn-later";
 import { Watching } from "./site/cast";
 import { SiteFrame } from "./site/site-frame";
 
@@ -27,6 +28,7 @@ const neverChanges = () => () => undefined;
 /** The home page: the product in four chapters, then the price. */
 export default function LandingPage() {
   const [showDownload, setShowDownload] = useState(false);
+  useDrawnLater();
 
   // Only a visitor who cannot install the app ever opens the email form, so
   // only they fetch it, once the page has loaded.
@@ -61,7 +63,7 @@ export default function LandingPage() {
   return (
     <>
       <SiteFrame cta={{ label: "Download", onClick: openDownload }}>
-        <Watching>
+        <Watching className={DRAWN_LATER}>
           <Hero onDownload={openDownload} />
           <Toolkit />
           <RecordSection />

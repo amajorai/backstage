@@ -69,6 +69,35 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return scriptLoad;
 }
 
+/**
+ * Resolves when the page has loaded and gone quiet, or at the visitor's first
+ * press or key if that comes sooner. Cloudflare's check is over 1 MB, so it
+ * waits until the form is on screen and ready to type in.
+ */
+function pageIsQuiet(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const start = () => {
+      window.removeEventListener("pointerdown", start);
+      window.removeEventListener("keydown", start);
+      resolve();
+    };
+    const onLoad = () => {
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(start, { timeout: 2000 });
+      } else {
+        setTimeout(start, 200);
+      }
+    };
+    window.addEventListener("pointerdown", start, { passive: true });
+    window.addEventListener("keydown", start);
+    if (document.readyState === "complete") {
+      onLoad();
+    } else {
+      window.addEventListener("load", onLoad, { once: true });
+    }
+  });
+}
+
 export interface TurnstileHandle {
   /** Asks for a new token. A token works for one request only. */
   reset: () => void;
@@ -107,7 +136,8 @@ export function Turnstile({
 
   useEffect(() => {
     let gone = false;
-    loadTurnstile()
+    pageIsQuiet()
+      .then(loadTurnstile)
       .then((api) => {
         if (gone || !container.current) {
           return;

@@ -1,0 +1,19 @@
+/* ── Drawn when near: the sections below the first screen ─────────────── */
+/* The browser leaves a section undrawn, and its animations still, until it
+   comes near the screen, so the first paint and every tap work on the part in
+   view and not on the whole long page. The heights are stand-ins for the
+   first moments; useDrawnLater measures the real ones once the page is idle.
+   The margin keeps what reaches past a section's edge (a character's hop)
+   from being cut, and a browser without it draws everything, as before. */
+@supports (content-visibility: auto) and (overflow-clip-margin: 1px) {
+  .bh-later > :not(.bh-hero) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 1000px;
+    overflow-clip-margin: 240px;
+  }
+  @media (max-width: 899px) {
+    .bh-later > :not(.bh-hero) {
+      contain-intrinsic-block-size: auto 1350px;
+    }
+  }
+}

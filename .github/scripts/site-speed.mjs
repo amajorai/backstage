@@ -192,6 +192,12 @@ async function picture(page, slug) {
           await document.fonts.ready;
         });
         await pause(1500);
+        if (page.name === "Home" && theme === "dark") {
+          const heights = await tab.$$eval("main > div > *", (sections) =>
+            sections.map((section) => Math.round(section.offsetHeight))
+          );
+          console.log(`Home, sections on a ${view.name}: ${heights.join(", ")}`);
+        }
         const file = `${OUT}/${slug}-${view.name}-${theme}`;
         await tab.screenshot({ path: `${file}.png`, fullPage: true });
         if (view.isMobile && theme === "dark" && page.taps.length) {

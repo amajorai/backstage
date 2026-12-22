@@ -61,6 +61,37 @@ export default "";
   },
 });
 
+const APP_MODULE = /\/src\/App\.tsx$/;
+/**
+ * main.tsx asks for the app only once the example work is in place. These
+ * tags let the browser fetch the app's files in the meantime; nothing in them
+ * runs any earlier.
+ */
+const fetchAppEarly = (): Plugin => ({
+  name: "demo-fetch-app-early",
+  transformIndexHtml: {
+    order: "post",
+    handler(_html, { bundle }) {
+      const chunks = Object.values(bundle ?? {}).filter(
+        (file) => file.type === "chunk"
+      );
+      const app = chunks.find((chunk) =>
+        APP_MODULE.test((chunk.facadeModuleId ?? "").replaceAll("\\", "/"))
+      );
+      const files = app ? [app.fileName, ...app.imports] : [];
+      return files.map((file) => ({
+        tag: "link",
+        attrs: {
+          rel: "modulepreload",
+          crossorigin: true,
+          href: `/demo/${file}`,
+        },
+        injectTo: "head" as const,
+      }));
+    },
+  },
+});
+
 const demoRoot = import.meta.dirname;
 const desktopRoot = path.resolve(demoRoot, "..");
 const { version } = JSON.parse(
@@ -75,7 +106,7 @@ export default defineConfig(({ command }) => ({
   publicDir: path.resolve(demoRoot, "public"),
   cacheDir: path.resolve(desktopRoot, "node_modules/.vite-demo"),
   plugins: [
-    ...(command === "build" ? [desktopOnlyModules()] : []),
+    ...(command === "build" ? [desktopOnlyModules(), fetchAppEarly()] : []),
     react(),
     demoSeedWriter(path.resolve(demoRoot, "public/seed")),
   ],
