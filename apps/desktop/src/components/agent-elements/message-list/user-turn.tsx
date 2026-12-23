@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { useTimeZone } from "@/hooks/use-time-zone";
 import type { ChatSlots } from "../types";
 import { formatTimestamp, getTextFromParts } from "../utils/message-parts";
 import { type CopyHighlight, MessageToolbar } from "./message-toolbar";
@@ -25,6 +26,7 @@ export function UserTurn({
   showTimestamp: boolean;
   highlight: CopyHighlight;
 }) {
+  const timeZone = useTimeZone();
   const parts = message.parts ?? [];
   const text = getTextFromParts(parts, "");
   if (!text && parts.length === 0) return null;
@@ -32,7 +34,7 @@ export function UserTurn({
   const createdAt = (message as { createdAt?: Date | string }).createdAt;
   const timestamp =
     showTimestamp && createdAt
-      ? formatTimestamp(new Date(createdAt))
+      ? formatTimestamp(new Date(createdAt), timeZone)
       : undefined;
   // Render the toolbar only when it has content, otherwise a 28px empty row
   // inflates the gap to the assistant reply.

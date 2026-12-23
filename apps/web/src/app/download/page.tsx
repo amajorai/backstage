@@ -48,22 +48,6 @@ function sortFile(
   return null;
 }
 
-function formatDate(iso: string | undefined): string {
-  if (!iso) {
-    return "";
-  }
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date);
-}
-
 export default async function DownloadPage() {
   // Without a release the page still renders, with every door pointing at
   // GitHub.
@@ -95,7 +79,7 @@ export default async function DownloadPage() {
       <StageDoor
         githubUrl={GITHUB_URL}
         platforms={platforms}
-        released={formatDate(release?.published_at)}
+        released={release?.published_at ?? ""}
         version={release?.tag_name ?? ""}
       />
     </SiteFrame>

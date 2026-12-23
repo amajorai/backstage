@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import { useTimeZone } from "@/hooks/use-time-zone";
+import { formatDayInTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import type { ProjectMeta } from "@/stores/project-meta";
 
@@ -42,6 +44,7 @@ export function ProjectInfo({
   sizeBytes,
   nameClassName,
 }: ProjectInfoProps) {
+  const timeZone = useTimeZone();
   return (
     <div className="px-2 py-1.5">
       <p className={cn("font-medium text-sm", nameClassName)}>{project.name}</p>
@@ -51,10 +54,10 @@ export function ProjectInfo({
         </p>
       )}
       <p className="text-muted-foreground text-xs">
-        Updated {new Date(project.updatedAt).toLocaleDateString()}
+        Updated {formatDayInTimeZone(project.updatedAt, timeZone)}
       </p>
       <p className="text-muted-foreground text-xs">
-        Created {new Date(project.createdAt).toLocaleDateString()}
+        Created {formatDayInTimeZone(project.createdAt, timeZone)}
       </p>
       <p className="text-muted-foreground text-xs">{sizeLabel(sizeBytes)}</p>
     </div>

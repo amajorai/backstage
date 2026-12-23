@@ -107,13 +107,22 @@ describe("collectNestedTools", () => {
 });
 
 describe("formatTimestamp", () => {
-  const now = new Date(2026, 11, 1, 15, 0);
+  const now = new Date("2026-12-01T15:00:00Z");
 
   test("shows the time for today", () => {
-    expect(formatTimestamp(new Date(2026, 11, 1, 9, 5), now)).toBe("9:05 AM");
+    const sent = new Date("2026-12-01T09:05:00Z");
+    expect(formatTimestamp(sent, "UTC", now)).toBe("9:05 AM");
+    expect(formatTimestamp(sent, "Asia/Singapore", now)).toBe("5:05 PM");
   });
 
   test("shows the date for other days", () => {
-    expect(formatTimestamp(new Date(2026, 10, 3, 9, 5), now)).toBe("Nov 3");
+    const sent = new Date("2026-11-03T09:05:00Z");
+    expect(formatTimestamp(sent, "UTC", now)).toBe("Nov 3");
+  });
+
+  test("the zone decides which day it is", () => {
+    const sent = new Date("2026-11-30T20:00:00Z");
+    expect(formatTimestamp(sent, "UTC", now)).toBe("Nov 30");
+    expect(formatTimestamp(sent, "Asia/Singapore", now)).toBe("4:00 AM");
   });
 });

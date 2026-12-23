@@ -1,18 +1,16 @@
 import type { UIMessage } from "ai";
+import { formatInTimeZone, isSameDayInTimeZone } from "@/lib/time-zone";
 import type { ToolPart } from "../types";
 
 /** One user message and the assistant messages that answer it. */
 export type MessageTurn = { userMsg?: UIMessage; assistantMsgs: UIMessage[] };
 
-const timeFormatter = new Intl.DateTimeFormat("en-US", {
+const TIME: Intl.DateTimeFormatOptions = {
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
-});
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-});
+};
+const DATE: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -94,12 +92,13 @@ export function getLastUserMessageId(messages: UIMessage[]): string | null {
 }
 
 /** Time of day for today's messages, otherwise "Mon D". */
-export function formatTimestamp(date: Date, now = new Date()): string {
-  const isSameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-  return (isSameDay ? timeFormatter : dateFormatter).format(date);
+export function formatTimestamp(
+  date: Date,
+  timeZone: string,
+  now = new Date()
+): string {
+  const today = isSameDayInTimeZone(date, now, timeZone);
+  return formatInTimeZone(date, timeZone, today ? TIME : DATE, "en-US");
 }
 
 /** Groups flat messages into turns (user message + following assistant messages). */

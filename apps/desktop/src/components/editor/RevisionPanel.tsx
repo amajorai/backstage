@@ -13,7 +13,9 @@ import { toast } from "@yusufceng1z/ding-react";
 import { Clock, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
+import { useTimeZone } from "@/hooks/use-time-zone";
 import * as sounds from "@/lib/sounds";
+import { formatInTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 import { useRevisionStore } from "@/stores/use-revision-store";
@@ -25,6 +27,7 @@ interface RevisionPanelProps {
 
 export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
   const editorStore = useEditorStoreApi();
+  const timeZone = useTimeZone();
   const {
     revisions: allRevisions,
     isLoading,
@@ -103,7 +106,11 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
                   size={11}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate">{rev.name}</p>
+                  {/* `rev.name` is the same moment, written once in the zone of
+                      that day, so the time is made from the moment itself. */}
+                  <p className="truncate">
+                    {formatInTimeZone(rev.createdAt, timeZone)}
+                  </p>
                 </div>
                 {isLatest && (
                   <span className="shrink-0 text-[10px] text-primary/70">

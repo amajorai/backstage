@@ -1,7 +1,9 @@
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { GitBranch, ImageOff } from "lucide-react";
 import { SkeletonBox } from "@/components/shared/loading-skeleton";
+import { useTimeZone } from "@/hooks/use-time-zone";
 import type { AiGenerationNode } from "@/lib/ai-project-storage";
+import { formatInTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 
 /** The most images a node shows; the rest are in the side panel. */
@@ -81,6 +83,7 @@ function Tile({
 /** One generation in the tree: its images, prompt and time. */
 export function SessionNode({ data }: NodeProps<SessionFlowNode>) {
   const { node, images, pickedIndex, onPick } = data;
+  const timeZone = useTimeZone();
   const isActive = pickedIndex !== null;
   const shown = Math.min(node.imageCount, SHOWN);
   const prompt = label(node);
@@ -135,7 +138,7 @@ export function SessionNode({ data }: NodeProps<SessionFlowNode>) {
         </p>
       )}
       <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground/70">
-        {new Date(node.timestamp).toLocaleString(undefined, {
+        {formatInTimeZone(node.timestamp, timeZone, {
           dateStyle: "short",
           timeStyle: "short",
         })}

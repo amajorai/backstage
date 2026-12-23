@@ -25,6 +25,7 @@ type State = ReturnType<typeof useAppSettingsStore.getState>;
 
 /** Each setter, the key it writes on disk (never rename one), and a value. */
 const SETTERS: [keyof State, keyof State, string, unknown][] = [
+  ["setTimeZone", "timeZone", "time_zone", "Asia/Tokyo"],
   [
     "setSeasonalEffectsEnabled",
     "seasonalEffectsEnabled",
@@ -120,6 +121,7 @@ const SETTERS: [keyof State, keyof State, string, unknown][] = [
 ];
 
 const DEFAULTS: Partial<State> = {
+  timeZone: "auto",
   seasonalEffectsEnabled: true,
   theme: "dark",
   bgRemovalQuality: "balanced",

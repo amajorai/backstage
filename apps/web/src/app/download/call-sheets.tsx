@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import "./call-sheets.css";
 import { click as playClick, download as playDownload } from "@/lib/sounds";
 import {
@@ -78,7 +79,7 @@ export function CallSheets({
   githubUrl: string;
   platforms: DoorPlatform[];
   /** The line beside the heading: which release this is. */
-  summary: string;
+  summary: ReactNode;
   yours: PlatformId | null;
 }) {
   return (

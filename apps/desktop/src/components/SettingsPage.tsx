@@ -57,6 +57,7 @@ import { LocalAiSettings } from "@/components/settings/local-ai-settings";
 import { McpBridgeSettings } from "@/components/settings/mcp-bridge-settings";
 import { SemanticSearchSettings } from "@/components/settings/semantic-search-settings";
 import { SettingRow } from "@/components/settings/setting-row";
+import { TimeZoneSetting } from "@/components/settings/time-zone-setting";
 import { UpdateSettings } from "@/components/settings/update-settings";
 import { YoutubeAccountSettings } from "@/components/settings/youtube-account-settings";
 import { Skeleton } from "@/components/shared/loading-skeleton";
@@ -501,6 +502,7 @@ function AppearanceSettings() {
             }}
           />
         </SettingRow>
+        <TimeZoneSetting />
       </div>
       <p className="pl-2 font-medium text-muted-foreground text-xs">
         Appearance

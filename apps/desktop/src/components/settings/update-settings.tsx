@@ -7,7 +7,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ReleaseNotes } from "@/components/settings/release-notes";
 import { SettingRow } from "@/components/settings/setting-row";
 import { checkForUpdate } from "@/hooks/use-app-updater";
+import { useTimeZone } from "@/hooks/use-time-zone";
 import { click, switchOff, switchOn } from "@/lib/sounds";
+import { formatInTimeZone } from "@/lib/time-zone";
 import { restartToUpdate } from "@/lib/updates/update-runner";
 import {
   downloadProgress,
@@ -19,12 +21,15 @@ import {
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
 /** The release date in words, or null when the text is not a date. */
-const releaseDate = (date: string | undefined): string | null => {
+const releaseDate = (
+  date: string | undefined,
+  timeZone: string
+): string | null => {
   const parsed = date ? new Date(date) : null;
   if (!parsed || Number.isNaN(parsed.getTime())) {
     return null;
   }
-  return parsed.toLocaleDateString(undefined, {
+  return formatInTimeZone(parsed, timeZone, {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -39,6 +44,7 @@ const releaseDate = (date: string | undefined): string | null => {
 function PendingUpdate() {
   const phase = useUpdateStore((s) => s.phase);
   const available = useUpdateStore((s) => s.available);
+  const timeZone = useTimeZone();
   if (!available) {
     return null;
   }
@@ -49,6 +55,7 @@ function PendingUpdate() {
     return null;
   }
   const progress = downloadProgress(phase);
+  const released = releaseDate(available.date, timeZone);
 
   return (
     <div className="rounded-xl bg-[var(--bs-glass-solid)] p-4">
@@ -63,9 +70,7 @@ function PendingUpdate() {
             {ready || installing
               ? "Restart to update. Your work is saved first."
               : "The update downloads in the background. You can keep working."}
-            {releaseDate(available.date)
-              ? ` Released ${releaseDate(available.date)}.`
-              : ""}
+            {released ? ` Released ${released}.` : ""}
           </p>
         </div>
         {(ready || installing) && (
@@ -101,9 +106,11 @@ function PendingUpdate() {
 /** A beta, or a release from inside an ended update window: a download link. */
 function ManualUpdateRow() {
   const manualUpdate = useUpdateStore((s) => s.manualUpdate);
+  const timeZone = useTimeZone();
   if (!manualUpdate) {
     return null;
   }
+  const released = releaseDate(manualUpdate.date, timeZone);
   return (
     <div className="rounded-xl bg-[var(--bs-glass-solid)] p-4">
       <div className="flex items-start justify-between gap-4">
@@ -118,10 +125,8 @@ function ManualUpdateRow() {
               </span>
             )}
           </div>
-          {releaseDate(manualUpdate.date) && (
-            <p className="text-muted-foreground text-xs">
-              Released {releaseDate(manualUpdate.date)}
-            </p>
+          {released && (
+            <p className="text-muted-foreground text-xs">Released {released}</p>
           )}
         </div>
         <Button

@@ -19,8 +19,10 @@ import {
 } from "recharts";
 import { YoutubeProblemNotice } from "@/components/explore/youtube-problem-notice";
 import { Skeleton } from "@/components/shared/loading-skeleton";
+import { useTimeZone } from "@/hooks/use-time-zone";
 import { logger } from "@/lib/logger";
 import { click } from "@/lib/sounds";
+import { formatInTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import {
   type DailyViews,
@@ -79,6 +81,16 @@ export function formatDuration(seconds: number): string {
   const s = whole % 60;
   return `${m}m ${String(s).padStart(2, "0")}s`;
 }
+
+/** "Dec 1, 2026, 09:05" */
+const UPLOADED_AT: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+};
 
 /** "8.1K h" style watch time from minutes. */
 function formatWatchTime(minutes: number): string {
@@ -335,6 +347,7 @@ function ThumbnailHistory({
 }: {
   history: ThumbnailHistoryEntry[] | null;
 }) {
+  const timeZone = useTimeZone();
   if (history === null) {
     return (
       <p className="text-muted-foreground text-sm">
@@ -369,7 +382,12 @@ function ThumbnailHistory({
           )}
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-foreground text-xs">
-              {format(new Date(entry.uploadedAt), "MMM d, yyyy, HH:mm")}
+              {formatInTimeZone(
+                entry.uploadedAt,
+                timeZone,
+                UPLOADED_AT,
+                "en-US"
+              )}
             </span>
             <span className="text-muted-foreground text-xs">
               {entry.projectId ? "From a project" : "From a file"}

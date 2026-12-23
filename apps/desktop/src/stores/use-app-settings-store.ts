@@ -1,6 +1,7 @@
 import { load } from "@tauri-apps/plugin-store";
 import { create } from "zustand";
 import { logger } from "@/lib/logger";
+import { AUTO_TIME_ZONE } from "@/lib/time-zone";
 import type { AcpAgent } from "./acp-agent";
 
 const SETTINGS_STORE_NAME = "settings.json";
@@ -53,6 +54,8 @@ export const BG_REMOVAL_MODEL_MAP: Record<BgRemovalQuality, string> = {
 
 /** Every saved setting, as the app sees it. */
 interface SavedSettings {
+  /** A zone picked by hand, or "auto" for the computer's. See lib/time-zone. */
+  timeZone: string;
   seasonalEffectsEnabled: boolean;
   theme: AppTheme;
   bgRemovalQuality: BgRemovalQuality;
@@ -90,6 +93,7 @@ type SettingName = keyof SavedSettings;
 const FIELDS: {
   [K in SettingName]: { key: string; initial: SavedSettings[K] };
 } = {
+  timeZone: { key: "time_zone", initial: AUTO_TIME_ZONE },
   seasonalEffectsEnabled: { key: "seasonal_effects_enabled", initial: true },
   theme: { key: "app_theme", initial: "dark" },
   bgRemovalQuality: { key: "bg_removal_quality", initial: "balanced" },
@@ -140,6 +144,7 @@ interface AppSettingsState extends SavedSettings {
   setPreviewSeasonTheme: (
     theme: import("@/components/snow-flakes").SeasonalTheme | null
   ) => void;
+  setTimeZone: (timeZone: string) => Promise<void>;
   setSeasonalEffectsEnabled: (enabled: boolean) => Promise<void>;
   setTheme: (theme: AppTheme) => Promise<void>;
   setBgRemovalQuality: (quality: BgRemovalQuality) => Promise<void>;
@@ -237,6 +242,7 @@ export const useAppSettingsStore = create<AppSettingsState>()((set) => {
 
     setPreviewSeasonTheme: (theme) => set({ previewSeasonTheme: theme }),
 
+    setTimeZone: (timeZone) => save("timeZone", timeZone),
     setSeasonalEffectsEnabled: (enabled) =>
       save("seasonalEffectsEnabled", enabled),
     setTheme: (theme) => save("theme", theme, () => applyTheme(theme)),

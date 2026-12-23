@@ -9,6 +9,7 @@ import {
   detectPlatform,
   type PlatformId,
 } from "./platforms";
+import { ReleaseDay, releaseDay } from "./release-day";
 
 /**
  * The download page below the nav: the big button, every file and the
@@ -23,6 +24,7 @@ export function StageDoor({
 }: {
   githubUrl: string;
   platforms: DoorPlatform[];
+  /** When the release came out, as GitHub writes it; "" when unknown. */
   released: string;
   version: string;
 }) {
@@ -45,9 +47,13 @@ export function StageDoor({
         githubUrl={githubUrl}
         platforms={platforms}
         summary={
-          hasRelease && released
-            ? `${version}, released ${released}`
-            : "Every file in the release"
+          hasRelease && releaseDay(released) ? (
+            <>
+              {version}, released <ReleaseDay iso={released} />
+            </>
+          ) : (
+            "Every file in the release"
+          )
         }
         yours={yours}
       />
