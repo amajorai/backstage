@@ -1,0 +1,73 @@
+# Builds the image of the docs site (docs-backstage.amajor.ai) with
+# apps/fumadocs/Dockerfile. Run it by hand with the commit to ship. The image is
+# kept as the artifact backstage-docs-<sha10> for 14 days; the server downloads
+# and starts it, nothing is built there. No secrets are used, nothing is
+# deployed from here.
+name: Docs image
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit sha on master to build (empty = the branch head)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-image-${{ inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Docs image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          TAG=$(git rev-parse HEAD | cut -c1-10)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build --progress=plain -f apps/fumadocs/Dockerfile \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            -t "backstage-docs-uxlisz:$TAG" .
+
+      # The same start the server does: the page and its stylesheet must answer.
+      - name: Start it and open a page
+        run: |
+          set -euo pipefail
+          docker run -d --name docs -p 3002:3002 "backstage-docs-uxlisz:$TAG"
+          for _ in $(seq 30); do
+            curl -fsSL -o page.html http://127.0.0.1:3002/docs && break
+            sleep 1
+          done
+          CSS=$(grep -oE '/_next/static/[^"]+\.css' page.html | head -1)
+          curl -fsS -o style.css "http://127.0.0.1:3002$CSS"
+          echo "/docs $(wc -c < page.html) bytes, $CSS $(wc -c < style.css) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker rm -f docs
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          docker save "backstage-docs-uxlisz:$TAG" | zstd -T0 -3 -q > "$RUNNER_TEMP/out/backstage-docs.tar.zst"
+          ls -lh "$RUNNER_TEMP/out"
+
+      - name: Keep the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: backstage-docs-${{ env.TAG }}
+          path: ${{ runner.temp }}/out/backstage-docs.tar.zst
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
