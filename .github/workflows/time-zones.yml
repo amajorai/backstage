@@ -1,0 +1,53 @@
+# Opens live pages in browsers set to two far apart time zones and checks that
+# every date on them is the reader's own, from the first frame on. The zones
+# are 25 hours apart, so the same moment is always a different day. Run it by
+# hand after a change to how the site shows dates. The table is in the run's
+# summary, the pictures are in its artifact.
+name: Dates in two time zones
+
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: Addresses to open, separated by spaces
+        default: https://backstage.amajor.ai/download
+      storage:
+        description: A saved time zone choice to set first, as key=zone (optional)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the live pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Install the browser driver
+        run: |
+          mkdir -p "$RUNNER_TEMP/zones"
+          cp .github/scripts/time-zones.mjs "$RUNNER_TEMP/zones/"
+          cd "$RUNNER_TEMP/zones"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund puppeteer-core@24.16.0
+
+      - name: Check
+        working-directory: ${{ runner.temp }}/zones
+        env:
+          PAGES: ${{ inputs.pages }}
+          STORAGE: ${{ inputs.storage }}
+        run: node time-zones.mjs
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-zones
+          path: ${{ runner.temp }}/zones/pictures
+          retention-days: 30
