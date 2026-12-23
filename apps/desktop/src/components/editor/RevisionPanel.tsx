@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   Credenza,
   CredenzaAction,
@@ -8,7 +9,6 @@ import {
   CredenzaHeader,
   CredenzaTitle,
 } from "@repo/ui/credenza";
-import { Button } from "@repo/ui/button";
 import { toast } from "@yusufceng1z/ding-react";
 import { Clock, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -117,7 +117,7 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
                     latest
                   </span>
                 )}
-                <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
+                <div className="flex shrink-0 gap-0.5 opacity-0 pointer-coarse:opacity-100 transition-opacity group-hover:opacity-100">
                   <Button
                     className="h-5 w-5 text-primary/70 hover:bg-transparent hover:text-primary"
                     onClick={() => {

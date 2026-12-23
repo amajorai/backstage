@@ -3,7 +3,10 @@ import { formatInTimeZone, isSameDayInTimeZone } from "@/lib/time-zone";
 import type { ToolPart } from "../types";
 
 /** One user message and the assistant messages that answer it. */
-export type MessageTurn = { userMsg?: UIMessage; assistantMsgs: UIMessage[] };
+export interface MessageTurn {
+  assistantMsgs: UIMessage[];
+  userMsg?: UIMessage;
+}
 
 const TIME: Intl.DateTimeFormatOptions = {
   hour: "numeric",
@@ -34,7 +37,9 @@ export function isErrorPart(
 
 /** AI SDK v5 tool part: "dynamic-tool" or "tool-<Name>". */
 export function isV5ToolPart(part: unknown): part is ToolPart {
-  if (!isRecord(part)) return false;
+  if (!isRecord(part)) {
+    return false;
+  }
   const partType = part.type;
   return (
     partType === "dynamic-tool" ||
@@ -58,11 +63,14 @@ export function getTextFromParts(parts: unknown[], joiner: string): string {
 export function normalizeMessages(messages: UIMessage[]): UIMessage[] {
   let changed = false;
   const normalized = messages.map((message) => {
-    if (Array.isArray(message.parts) && message.parts.length > 0)
+    if (Array.isArray(message.parts) && message.parts.length > 0) {
       return message;
+    }
     const raw = message as { content?: string; text?: string };
     const content = raw.content ?? raw.text;
-    if (typeof content !== "string" || !content) return message;
+    if (typeof content !== "string" || !content) {
+      return message;
+    }
     changed = true;
     return {
       ...message,
@@ -74,7 +82,9 @@ export function normalizeMessages(messages: UIMessage[]): UIMessage[] {
 
 function findLastByRole(messages: UIMessage[], role: UIMessage["role"]) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
-    if (messages[i]?.role === role) return messages[i];
+    if (messages[i]?.role === role) {
+      return messages[i];
+    }
   }
   return undefined;
 }
@@ -108,14 +118,20 @@ export function groupMessagesIntoTurns(messages: UIMessage[]): MessageTurn[] {
 
   for (const msg of messages) {
     if (msg.role === "user") {
-      if (current) turns.push(current);
+      if (current) {
+        turns.push(current);
+      }
       current = { userMsg: msg, assistantMsgs: [] };
     } else if (msg.role === "assistant") {
-      if (!current) current = { assistantMsgs: [] };
+      if (!current) {
+        current = { assistantMsgs: [] };
+      }
       current.assistantMsgs.push(msg);
     }
   }
-  if (current) turns.push(current);
+  if (current) {
+    turns.push(current);
+  }
   return turns;
 }
 
@@ -135,10 +151,16 @@ export function collectNestedTools(parts: unknown[]) {
   const nestedIds = new Set<string>();
 
   for (const part of toolParts) {
-    if (part.type === "tool-TaskOutput") continue;
-    if (!part.toolCallId?.includes(":")) continue;
+    if (part.type === "tool-TaskOutput") {
+      continue;
+    }
+    if (!part.toolCallId?.includes(":")) {
+      continue;
+    }
     const parentId = part.toolCallId.split(":")[0];
-    if (!subagentIds.has(parentId)) continue;
+    if (!subagentIds.has(parentId)) {
+      continue;
+    }
     byParent.set(parentId, [...(byParent.get(parentId) ?? []), part]);
     nestedIds.add(part.toolCallId);
   }

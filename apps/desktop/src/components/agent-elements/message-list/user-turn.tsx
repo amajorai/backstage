@@ -5,11 +5,11 @@ import { formatTimestamp, getTextFromParts } from "../utils/message-parts";
 import { type CopyHighlight, MessageToolbar } from "./message-toolbar";
 
 /** The user message component and the props MessageList passes to it. */
-export type UserMessageOptions = {
+export interface UserMessageOptions {
   UserMessage: ChatSlots["UserMessage"];
   className?: string;
   enableImagePreview: boolean;
-};
+}
 
 /** A user message with its timestamp and copy toolbar. */
 export function UserTurn({
@@ -29,7 +29,9 @@ export function UserTurn({
   const timeZone = useTimeZone();
   const parts = message.parts ?? [];
   const text = getTextFromParts(parts, "");
-  if (!text && parts.length === 0) return null;
+  if (!text && parts.length === 0) {
+    return null;
+  }
 
   const createdAt = (message as { createdAt?: Date | string }).createdAt;
   const timestamp =

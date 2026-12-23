@@ -29,8 +29,7 @@ export const formatInTimeZone = (
   timeZone: string,
   options: Intl.DateTimeFormatOptions = {},
   locale?: string
-): string =>
-  new Date(moment).toLocaleString(locale, { ...options, timeZone });
+): string => new Date(moment).toLocaleString(locale, { ...options, timeZone });
 
 const DAY: Intl.DateTimeFormatOptions = {
   year: "numeric",

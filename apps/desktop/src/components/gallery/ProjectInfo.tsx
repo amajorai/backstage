@@ -25,8 +25,12 @@ export function useProjectSize(id: string) {
 }
 
 function sizeLabel(bytes: number | null): string {
-  if (bytes === null) return "Calculating size…";
-  if (bytes === 0) return "No data stored";
+  if (bytes === null) {
+    return "Calculating size…";
+  }
+  if (bytes === 0) {
+    return "No data stored";
+  }
   return `${(bytes / BYTES_PER_MB).toFixed(1)} MB on disk`;
 }
 

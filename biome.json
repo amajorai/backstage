@@ -61,6 +61,7 @@
         "apps/desktop/src/components/gallery/GalleryEmptyState.tsx",
         "apps/desktop/src/components/gallery/GalleryFolderBar.tsx",
         "apps/desktop/src/components/gallery/GallerySearchBar.tsx",
+        "apps/desktop/src/components/gallery/ProjectInfo.tsx",
         "apps/desktop/src/components/gallery/VirtuosoGridComponents.tsx",
         "apps/desktop/src/components/shared/PageLayout.tsx",
         "apps/desktop/src/components/workspace/ImageTabPane.tsx",

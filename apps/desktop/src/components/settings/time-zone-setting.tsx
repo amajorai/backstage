@@ -6,11 +6,7 @@ import {
   CommandItem,
   CommandList,
 } from "@repo/ui/command";
-import {
-  Credenza,
-  CredenzaContent,
-  CredenzaTrigger,
-} from "@repo/ui/credenza";
+import { Credenza, CredenzaContent, CredenzaTrigger } from "@repo/ui/credenza";
 import { ChevronsUpDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { SettingRow } from "@/components/settings/setting-row";
