@@ -1,0 +1,69 @@
+# Builds the image of the account server (backstage-api.amajor.ai) with
+# apps/server/Dockerfile. Run it by hand with the commit to ship. The image is
+# kept as the artifact backstage-server-<sha10> for 14 days; the server
+# downloads and starts it, nothing is built there. No secrets are used, nothing
+# is deployed from here.
+name: Server image
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit sha on master to build (empty = the branch head)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-image-${{ inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Server image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          TAG=$(git rev-parse HEAD | cut -c1-10)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build --progress=plain -f apps/server/Dockerfile \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            -t "backstage-server-6kujjd:$TAG" .
+
+      # The server needs its settings and a database to start, so only the
+      # bundle is checked here: it is in the image and Bun can parse it. The
+      # start is checked on the server before traffic moves.
+      - name: Check the bundle
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint sh "backstage-server-6kujjd:$TAG" -c \
+            'ls -l server.js && bun build --target=bun --outfile=/tmp/check.js server.js' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          docker save "backstage-server-6kujjd:$TAG" | zstd -T0 -3 -q > "$RUNNER_TEMP/out/backstage-server.tar.zst"
+          ls -lh "$RUNNER_TEMP/out"
+
+      - name: Keep the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: backstage-server-${{ env.TAG }}
+          path: ${{ runner.temp }}/out/backstage-server.tar.zst
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
