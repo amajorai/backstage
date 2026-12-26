@@ -21,6 +21,8 @@ const application = path.resolve(
 
 // tauri-driver listens here; every spec file starts its own copy
 const DRIVER_PORT = 4444;
+// tauri-driver starts msedgedriver on this port (its default)
+const NATIVE_DRIVER_PORT = 4445;
 
 // WebDriver instance
 let driver = null;
@@ -58,10 +60,10 @@ export function buildApp() {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** True when something accepts connections on the tauri-driver port. */
-function portOpen() {
+/** True when something accepts connections on the port. */
+function portOpen(port) {
   return new Promise((resolve) => {
-    const socket = net.connect(DRIVER_PORT, "127.0.0.1");
+    const socket = net.connect(port, "127.0.0.1");
     const done = (open) => {
       socket.destroy();
       resolve(open);
@@ -73,10 +75,10 @@ function portOpen() {
 }
 
 /** Wait until the port is open (want true) or free (want false). */
-async function waitForPort(want, timeoutMs) {
+async function waitForPort(port, want, timeoutMs) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
-    if ((await portOpen()) === want) {
+    if ((await portOpen(port)) === want) {
       return true;
     }
     await sleep(250);
@@ -91,8 +93,11 @@ export async function startTauriDriver() {
   // The tauri-driver of the spec before may still hold the port for a moment
   // after it was stopped; a new one then fails with "can not listen to
   // address: 127.0.0.1:4444" and the spec cannot connect (13 Dec).
-  if (!(await waitForPort(false, 15_000))) {
-    console.error(`Port ${DRIVER_PORT} is still in use; starting anyway.`);
+  // The same goes for its msedgedriver on 4445 (25 Dec).
+  for (const port of [DRIVER_PORT, NATIVE_DRIVER_PORT]) {
+    if (!(await waitForPort(port, false, 15_000))) {
+      console.error(`Port ${port} is still in use; starting anyway.`);
+    }
   }
   console.log("Starting tauri-driver...");
 
@@ -129,7 +134,7 @@ export async function startTauriDriver() {
   });
 
   // Wait until tauri-driver answers instead of a fixed pause
-  if (!(await waitForPort(true, 20_000))) {
+  if (!(await waitForPort(DRIVER_PORT, true, 20_000))) {
     console.error(`tauri-driver did not open port ${DRIVER_PORT} in 20 s.`);
   }
 }
@@ -183,10 +188,20 @@ export async function cleanup() {
       proc.exitCode === null && proc.signalCode === null
         ? new Promise((resolve) => proc.once("exit", resolve))
         : Promise.resolve();
-    proc.kill();
-    // Let it exit and free its port before the next spec starts its own
+    // proc.kill() ends only tauri-driver and can leave its msedgedriver running
+    // on port 4445, so end the whole process tree
+    const killed = spawnSync(
+      "taskkill",
+      ["/PID", String(proc.pid), "/T", "/F"],
+      { stdio: "ignore" }
+    );
+    if (killed.status !== 0) {
+      proc.kill();
+    }
+    // Let them exit and free their ports before the next spec starts its own
     await Promise.race([exited, sleep(10_000)]);
-    await waitForPort(false, 10_000);
+    await waitForPort(DRIVER_PORT, false, 10_000);
+    await waitForPort(NATIVE_DRIVER_PORT, false, 10_000);
     console.log("tauri-driver stopped.");
   }
 }
