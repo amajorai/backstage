@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build-icons.mjs"
+    "build": "bun build-icons.mjs",
+    "installer": "bun installer-art.mjs"
   },
   "dependencies": {
     "sharp": "0.35.5"

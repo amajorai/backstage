@@ -23,6 +23,22 @@ const hooks = readFileSync(
   "utf8"
 );
 
+const theme = readFileSync(join(TAURI, "windows/installer-theme.nsh"), "utf8");
+
+// The sizes the sidebar's place has on Setup's pages at each Windows scale
+// (scripts/windows-icons/installer-art.mjs).
+const SIDEBARS = [
+  ["", "164 314"],
+  ["-191x386", "191 386"],
+  ["-218x386", "218 386"],
+  ["-245x458", "245 458"],
+  ["-245x483", "245 483"],
+  ["-273x555", "273 555"],
+  ["-300x579", "300 579"],
+  ["-327x603", "327 603"],
+  ["-327x627", "327 627"],
+] as const;
+
 /** "BM <width>x<height>" for a BMP, from its file and info headers. */
 const bmpSize = (path: string) => {
   const data = readFileSync(join(TAURI, path));
@@ -61,5 +77,16 @@ describe("Windows bundle metadata", () => {
     expect(bmpSize(nsis.sidebarImage)).toBe("BM 164x314");
     expect(bmpSize(wix.bannerPath)).toBe("BM 493x58");
     expect(bmpSize(wix.dialogImagePath)).toBe("BM 493x312");
+  });
+
+  test("Setup has light and dark art for every Windows scale", () => {
+    expect(hooks).toContain("installer-theme.nsh");
+    for (const [name, size] of SIDEBARS) {
+      expect(theme).toContain(`!insertmacro \${DO} "${name}" ${size}\n`);
+      for (const scheme of ["", "-dark"]) {
+        const file = `windows/installer-sidebar${scheme}${name}.bmp`;
+        expect(bmpSize(file)).toBe(`BM ${size.replace(" ", "x")}`);
+      }
+    }
   });
 });

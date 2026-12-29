@@ -24,33 +24,10 @@ VIAddVersionKey "CompanyName" "A Major Pte. Ltd."
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x0000, p 0, p 0)'
 !macroend
 
-; The welcome and finish pages' sidebar art (bundle.windows.nsis.sidebarImage,
-; installer-sidebar.bmp, 164x314). MUI stretches that one bitmap to the page's
-; size, so at 125%, 150% or 200% display scale it would come out blocky. MUI's
-; .onGUIInit unpacks it to $PLUGINSDIR\modern-wizard.bmp and then calls this
-; function, which swaps in the copy drawn at the window's scale. Only the UI
-; runs .onGUIInit, so /S installs skip it. On Windows without GetDpiForWindow
-; (before 10 1607) the call yields no number and the 1x art stays.
+; Light or dark, with the matching art (installer-sidebar*.bmp) at the size it
+; has on the page. MUI's .onGUIInit unpacks bundle.windows.nsis.sidebarImage and then
+; calls this function. Only the UI runs .onGUIInit, so /S installs skip it.
+!include "${__FILEDIR__}\installer-theme.nsh"
 !ifndef MUI_CUSTOMFUNCTION_GUIINIT
-  !define MUI_CUSTOMFUNCTION_GUIINIT BackstageSidebarForScale
+  !define MUI_CUSTOMFUNCTION_GUIINIT BackstageTheme
 !endif
-
-Function BackstageSidebarForScale
-  Push $0
-  System::Call "user32::GetDpiForWindow(p $HWNDPARENT) i .r0"
-  ; 96 dpi is 100%. Halfway points pick the nearest drawn scale.
-  IntCmp $0 168 sidebar200 0 sidebar200
-  IntCmp $0 132 sidebar150 0 sidebar150
-  IntCmp $0 108 sidebar125 0 sidebar125
-  Goto done
-  sidebar200:
-    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "${__FILEDIR__}\installer-sidebar-200.bmp"
-    Goto done
-  sidebar150:
-    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "${__FILEDIR__}\installer-sidebar-150.bmp"
-    Goto done
-  sidebar125:
-    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "${__FILEDIR__}\installer-sidebar-125.bmp"
-  done:
-  Pop $0
-FunctionEnd
