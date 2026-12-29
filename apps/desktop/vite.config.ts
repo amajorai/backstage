@@ -33,6 +33,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // Its build that loads its own .wasm file; the default one needs a
+      // bundler plugin for WebAssembly modules.
+      "loro-crdt": "loro-crdt/browser",
     },
   },
   worker: {
@@ -47,6 +50,7 @@ export default defineConfig({
     exclude: [
       "@desert-ant-labs/core",
       "@desert-ant-labs/uhm",
+      "loro-crdt",
       "onnxruntime-web",
       "parakeet.js",
     ],

@@ -12,7 +12,7 @@ import type { VideoEdit } from "@/studio/types";
  * `fallback` is what the editor shows while the document is still empty (a
  * guest before the host's snapshot arrives). Until then the editor is read
  * only: a guest must never write its own copy of the project into the
- * session (see `editToDoc`).
+ * session (see `editToDoc`). A viewer's document is read only for good.
  */
 export const createSharedEditEngine = (
   document: CollabDocument,
@@ -55,7 +55,7 @@ export const createSharedEditEngine = (
       return document.history.inTransaction;
     },
     apply: (recipe, label) => {
-      if (!document.hasContent) {
+      if (document.readOnly || !document.hasContent) {
         return false;
       }
       const before = document.edit;

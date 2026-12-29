@@ -10,7 +10,12 @@ import {
   RESTORED_CLIP_ID,
 } from "@/collab/normalize";
 import { applyEditDiff, docToEdit, editToDoc } from "@/collab/schema";
-import type { VideoEdit } from "@/studio/types";
+import {
+  DEFAULT_AUDIO_SETTINGS,
+  DEFAULT_CAMERA_SETTINGS,
+  DEFAULT_FRAME_STYLE,
+  type VideoEdit,
+} from "@/studio/types";
 
 /** What a merge of two concurrent splits/trims of clip-b can look like. */
 const mergedMess = (): VideoEdit => ({
@@ -109,6 +114,20 @@ describe("normalizeEdit", () => {
     expect(edit.clips.map((clip) => clip.id)).toEqual(["clip-a", "clip-b"]);
     expect(edit.zooms[0].focus).toEqual({ mode: "cursor" });
     expect(edit.cursor.size).toBeGreaterThan(0);
+  });
+
+  test("a setting of another type gets its default, the others stay", () => {
+    const written = {
+      ...sampleEdit(),
+      frame: { ...sampleEdit().frame, padding: "wide", radius: 0.1 },
+      audio: { ...sampleEdit().audio, muted: "yes" },
+      camera: 7,
+    } as unknown as VideoEdit;
+    const edit = normalizeEdit(written, DURATION_MS);
+    expect(edit.frame.padding).toBe(DEFAULT_FRAME_STYLE.padding);
+    expect(edit.frame.radius).toBe(0.1);
+    expect(edit.audio.muted).toBe(DEFAULT_AUDIO_SETTINGS.muted);
+    expect(edit.camera).toEqual(DEFAULT_CAMERA_SETTINGS);
   });
 });
 

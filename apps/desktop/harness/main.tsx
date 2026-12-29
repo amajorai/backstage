@@ -152,6 +152,7 @@ window.__harness.localAi = {
 
 const start = async (): Promise<void> => {
   const { VideoEditor } = await import("../src/studio/components/VideoEditor");
+  const { Toaster } = await import("../src/components/ui/toaster");
   const rootElement = document.getElementById("root");
   if (!rootElement) {
     throw new Error("Root element not found");
@@ -175,6 +176,7 @@ const start = async (): Promise<void> => {
           }
           projectDir={projectDir}
         />
+        <Toaster />
       </div>
     </StrictMode>
   );

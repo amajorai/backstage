@@ -1,10 +1,12 @@
 import { Button } from "@repo/ui/button";
 import { ArrowLeft, Download, Redo2, Undo2, Users } from "lucide-react";
 import { useRef, useState } from "react";
+import { isCollabFeatureEnabled } from "@/collab/feature";
 import { ProjectModeSwitch } from "@/components/editor/project-mode-switch";
 import { TitleBar } from "@/components/TitleBar";
 import * as sounds from "@/lib/sounds";
 import { CollabPeers } from "@/studio/components/CollabPeers";
+import { CollabSessionButton } from "@/studio/components/collab-session-button";
 import { SaveIndicator } from "@/studio/components/SaveIndicator";
 import {
   useVideoEditor,
@@ -78,6 +80,7 @@ export const VideoEditorHeader = ({
           />
           <span aria-hidden className="mx-1 h-4 w-px bg-border" />
           <CollabPeers />
+          {isCollabFeatureEnabled() && <CollabSessionButton />}
           {onOpenDemo && (
             <Button
               className="mr-1"

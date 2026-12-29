@@ -39,7 +39,8 @@ export interface VideoEditorCollabOptions {
   hostPeerId?: string;
   /**
    * Guests: a snapshot saved earlier (`handle.document.snapshot()`), to
-   * rejoin with offline edits. Hosts always start from the open project.
+   * rejoin with offline edits. Hosts always start from the open project, and
+   * viewers and commenters have no edits of their own.
    */
   savedSnapshot?: Uint8Array | null;
   clock?: Clock;
@@ -74,6 +75,19 @@ const presenceOf = (
 });
 
 /**
+ * The document of a guest. One that may not edit gets a read-only document,
+ * so its editor refuses the change instead of showing something the host
+ * will never accept. The host enforces the same rule on its side.
+ */
+const guestDocument = (
+  { transport, savedSnapshot }: VideoEditorCollabOptions,
+  documentOptions: CollabDocumentOptions
+): CollabDocument =>
+  transport.accessOf(transport.localPeerId) === "editor"
+    ? CollabDocument.load(savedSnapshot ?? null, documentOptions)
+    : CollabDocument.load(null, { ...documentOptions, readOnly: true });
+
+/**
  * Starts a session for `store`. Throws `CollabUnavailableError` when the
  * feature switch is off or the license does not allow it.
  */
@@ -94,7 +108,7 @@ export const startVideoEditorCollab = (
           initial.project.sources.display.durationMs,
           documentOptions
         )
-      : CollabDocument.load(options.savedSnapshot ?? null, documentOptions);
+      : guestDocument(options, documentOptions);
   const session = new CollabSession({
     document,
     transport: options.transport,

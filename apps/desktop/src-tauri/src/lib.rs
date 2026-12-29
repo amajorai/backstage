@@ -9,6 +9,7 @@ pub mod backup;
 pub mod background_removal;
 pub mod acp;
 pub mod embeddings;
+mod collab;
 pub mod http_bridge;
 mod http_auth;
 mod folder_picks;
@@ -228,6 +229,8 @@ pub fn run() {
             // Studio (recording, media tools, export): one state for all
             // `studio_*` commands. Nothing runs until a command asks for it.
             app.manage(studio::StudioState::new());
+            // Editing together: no socket opens until a session starts.
+            app.manage(collab::CollabState::default());
             // Capture toolbar: system-wide shortcuts from the saved settings,
             // and the toolbar and overlay windows created hidden 1.5 s later.
             studio::capture_shortcuts::start(app.handle());
@@ -271,6 +274,12 @@ pub fn run() {
             telemetry::log_ingest,
             telemetry::telemetry_set_enabled,
             telemetry::problem_report::problem_report_send,
+            collab::collab_host,
+            collab::collab_invite,
+            collab::collab_revoke,
+            collab::collab_join,
+            collab::collab_send,
+            collab::collab_leave,
             tools::agent_tools_set_domains,
             tools::agent_tools_list,
             tools::permissions::agent_permission_respond,
@@ -417,6 +426,7 @@ pub fn run() {
                     // running with no main window; close them too.
                     studio::capture_windows::close_all(window.app_handle());
                     studio::shutdown_blocking(window.app_handle());
+                    collab::shutdown_blocking(window.app_handle());
                 }
             }
         })
@@ -431,6 +441,7 @@ pub fn run() {
             // jobs, so no ffmpeg process outlives Backstage.
             if let tauri::RunEvent::Exit = event {
                 studio::shutdown_blocking(app_handle);
+                collab::shutdown_blocking(app_handle);
             }
         });
 }

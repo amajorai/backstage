@@ -4,7 +4,11 @@
 // exactly when messages arrive and every run is the same.
 
 import type { Clock } from "@/collab/clock";
-import type { PeerConnectionEvent, Transport } from "@/collab/transport";
+import type {
+  PeerAccess,
+  PeerConnectionEvent,
+  Transport,
+} from "@/collab/transport";
 
 export interface InMemoryNetworkOptions {
   /** Base delay of every message (ms). Default 0. */
@@ -49,6 +53,8 @@ export class InMemoryNetwork {
   private readonly endpoints = new Map<string, Endpoint>();
   /** Connected links and their generation; a reconnect starts a new one. */
   private readonly links = new Map<string, number>();
+  /** What each peer may do; editor unless a test says otherwise. */
+  private readonly access = new Map<string, PeerAccess>();
   private generation = 0;
   /** Messages sent so far, delivered or not. */
   sentCount = 0;
@@ -60,6 +66,11 @@ export class InMemoryNetwork {
     this.latencyMs = Math.max(0, options.latencyMs ?? 0);
     this.jitterMs = Math.max(0, options.jitterMs ?? 0);
     this.random = createRandom(options.seed ?? 1);
+  }
+
+  /** Sets what a peer may do, as its invite would. Before it connects. */
+  setAccess(peerId: string, access: PeerAccess): void {
+    this.access.set(peerId, access);
   }
 
   /** Creates the transport of a new peer. Peer ids must be unique. */
@@ -75,6 +86,7 @@ export class InMemoryNetwork {
     return {
       localPeerId: peerId,
       peers: () => this.peersOf(peerId),
+      accessOf: (id) => this.access.get(id) ?? "editor",
       send: (to, bytes) => this.send(peerId, to, bytes),
       onMessage: (handler) => {
         endpoint.messageHandlers.add(handler);

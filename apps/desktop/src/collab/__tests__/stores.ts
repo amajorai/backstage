@@ -12,6 +12,7 @@ import { COLORS } from "@/collab/__tests__/peers";
 import { ManualClock } from "@/collab/clock";
 import { InMemoryNetwork } from "@/collab/memory-transport";
 import { normalizeEdit } from "@/collab/normalize";
+import type { PeerAccess } from "@/collab/transport";
 import {
   startVideoEditorCollab,
   type VideoEditorCollab,
@@ -73,14 +74,24 @@ export interface StorePeer {
   collab: VideoEditorCollab;
 }
 
-/** A host and guests, each a video editor store, on one network. */
-export const createStoreSession = (guestCount: number, seed = 7) => {
+/**
+ * A host and guests, each a video editor store, on one network. `access` says
+ * what a guest may do, by its id; an editor when it is not named.
+ */
+export const createStoreSession = (
+  guestCount: number,
+  seed = 7,
+  access: Readonly<Record<string, PeerAccess>> = {}
+) => {
   const clock = new ManualClock();
   const network = new InMemoryNetwork(clock, {
     latencyMs: 20,
     jitterMs: 40,
     seed,
   });
+  for (const [id, granted] of Object.entries(access)) {
+    network.setAccess(id, granted);
+  }
   const makePeer = (index: number): StorePeer => {
     const id = index === 0 ? "host" : `guest-${index}`;
     const store = makeStore();

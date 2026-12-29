@@ -1,8 +1,10 @@
-# collab: shared video edit (P0)
+# collab: shared video edit
 
 Peer-to-peer multiplayer for the video editor (spec: `docs/collab/SPEC.md`).
-TypeScript only, not wired into the UI yet. Tests: `bun test src/collab` in
-`apps/desktop`.
+Behind the switch `VITE_BACKSTAGE_COLLAB=1` (`feature.ts`): without it nothing
+in the app starts a session or shows a way to one, and the solo editor never
+loads Loro. Tests: `bun test src/collab` in `apps/desktop`, and `cargo test
+collab` in `src-tauri` for the network side.
 
 | File | What |
 |---|---|
@@ -14,7 +16,12 @@ TypeScript only, not wired into the UI yet. Tests: `bun test src/collab` in
 | `session.ts` | `CollabSession`: host / guest sync and presence |
 | `peer-gate.ts` | Which peers the session talks to; messages held until hello |
 | `presence.ts` | Roster of the other peers and this user's throttled presence |
-| `transport.ts` | `Transport` interface (P1: iroh via Tauri) |
+| `session-types.ts`, `session-outbox.ts` | Events and options of the session; what still has to be sent |
+| `change-owners.ts`, `shared-paths.ts`, `limits.ts` | What the host accepts from a guest: their own changes, known fields, sizes and rates |
+| `shared-edit-engine.ts`, `video-editor-collab.ts` | The session behind the video editor's store |
+| `transport.ts` | `Transport` interface |
+| `iroh-transport.ts`, `tauri-calls.ts` | The network between computers: the `collab_` commands of `src-tauri/src/collab` |
+| `fake-iroh.ts` | Those commands without a network, for tests and the browser harness |
 | `memory-transport.ts`, `clock.ts` | In-memory network and manual clock for tests |
 
 ## Model
@@ -24,50 +31,33 @@ independently; the same property is last-writer-wins. After every merge each
 peer runs the same validator, so all peers reach the same valid edit (see the
 comments at the top of `schema.ts` and `normalize.ts`).
 
-## How the store will use it
+## Host, invites, guests
+One person's app is the host and every guest is connected to it only. The
+app's one session lives in `studio/stores/collab-session-store.ts`; the way in
+is `studio/components/collab-session-button.tsx`.
 
-**P1 (transport) / P2 (UI).** `video-editor-store.ts` keeps its API. When a
-session starts it swaps its `UndoHistory` for a `CollabDocument`:
-
-```ts
-// Host: from the open project.
-const shared = CollabDocument.create(project.edit, sources.display.durationMs);
-// Guest: empty until the host's snapshot arrives (or a saved snapshot).
-const shared = CollabDocument.load(savedBytesOrNull);
-
-// applyEdit / begin / end / undo / redo delegate 1:1:
-applyEdit: (recipe, label) => shared.applyEdit(recipe, label),
-begin: () => shared.begin(),
-end: (label) => shared.end(label),
-undo: () => shared.undo(),
-
-// Every change (local, remote, undo) lands in the store:
-shared.subscribe((edit) => set({ edit, ...flagsFrom(shared.history) }));
-```
-
-The session runs next to it:
-
-```ts
-const session = new CollabSession({
-  document: shared,
-  transport, // P1: iroh transport over Tauri commands/events
-  role: "host", // or "guest" with hostPeerId from the invite ticket
-  user: { name, color },
-});
-session.start();
-session.subscribe((event) => /* status, peers + presence, errors */);
-session.setPresence({ playheadMs, selection, cursor }); // throttled to ~15/s
-```
-
-Notes for P1:
-- Guests must start from the host's document, never from `editToDoc` on
-  their own copy of `project.json`.
-- Save `shared.snapshot()` next to `project.json` so a peer can reopen,
-  edit offline and merge on reconnect (`CollabDocument.load(bytes)`).
-- `project.json` stays the source for solo editing; write `shared.edit`
-  into it as today.
-- `loro-crdt` ships WebAssembly. Before the webview imports it, check the
-  Vite setup (the package's `browser` build, or `vite-plugin-wasm`).
+- An invite link holds the host's key and addresses and a secret. It lets in
+  one app, as editor or viewer. Rust (`src-tauri/src/collab`) checks it before
+  the session hears of the guest, and says who may do what.
+- A lost connection is made again by the guest's side; edits from meanwhile
+  merge. The host's end, a removed invite or another version ends it for good.
+- Guests start from the host's document, never from their own `project.json`.
+  Their own edit is kept in `before-session.json` in the project folder first
+  (`studio/lib/own-version.ts`), and the dialog brings it back.
+- `project.json` stays the source for solo editing: everyone's app saves the
+  shared edit into its own copy as it always does.
 - Peers must use the same `COLLAB_PROTOCOL_VERSION` and
   `COLLAB_DOC_SCHEMA_VERSION`; otherwise both sides get a `CollabVersionError`
   with a message for the user.
+
+Not there yet: a relay for people who cannot reach the host directly, media
+sent by the host (everyone needs a copy of the recording folder), joining by
+a click on the link, comments, and the license check.
+
+`loro-crdt` ships WebAssembly. Vite uses the package's `browser` build
+(`vite.config.ts`), which loads its `.wasm` file next to its own script.
+
+## In the browser
+`VITE_BACKSTAGE_COLLAB=1 bun x vite --config harness/vite.config.ts`, then the
+video editor in two tabs: `harness/collab-mocks.ts` joins them. In a guest's
+tab `__harness.collab.cut()` and `.reconnect()` play a break.

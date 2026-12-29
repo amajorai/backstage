@@ -30,7 +30,11 @@ export default defineConfig({
     litertWasm(desktopRoot),
   ],
   resolve: {
-    alias: { "@": path.resolve(desktopRoot, "./src") },
+    alias: {
+      "@": path.resolve(desktopRoot, "./src"),
+      // As in the app's own config.
+      "loro-crdt": "loro-crdt/browser",
+    },
   },
   worker: { format: "es" },
   // Local AI: the Desert Ant SDK uses top-level await, and it and ONNX
@@ -42,6 +46,7 @@ export default defineConfig({
     exclude: [
       "@desert-ant-labs/core",
       "@desert-ant-labs/uhm",
+      "loro-crdt",
       "onnxruntime-web",
       "parakeet.js",
     ],

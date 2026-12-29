@@ -1,6 +1,12 @@
 # Backstage Together: peer-to-peer multiplayer editing
 
-Status: draft spec, 2026-11-29. Branch `claude/collab`. Not part of 1.6.0.
+Status: 2026-12-30. P0 is done; the first part of P1 and P2 is in the app behind `VITE_BACKSTAGE_COLLAB=1`, off in every release (see "State").
+
+## State
+- **There:** start a session, invite links (one person each, edit or watch), join, live edits with each person's own undo, playheads and names, reconnecting, leaving, the host's end, removing a guest. The guest's own version of the recording is kept and can come back.
+- **Network:** iroh 1.7.0 with no relay, no lookup service and nothing of n0. It works on the same network or VPN, or when the host's computer can be reached directly (the router is asked to open a port). When nobody can reach the host directly, joining fails with a message.
+- **Invite link:** our own short format (host key, addresses, secret) in place of iroh's `EndpointTicket`. When the host's addresses change or a guest's app restarts, a new invite is needed.
+- **Not there:** relays, media from the host (P3: everyone needs a copy of the recording folder), opening the link with a click, comments, the license check (P4), P5 to P7.
 
 ## Decisions (owner, 2026-11-29)
 - Multiplayer goes ahead.

@@ -74,6 +74,10 @@ fastembed = { version = "5", optional = true }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "net", "time", "io-util", "process", "sync"] }
 axum = { version = "0.8" }
 subtle = "2"
+# Editing one project together (`collab`): a direct, encrypted connection
+# between two apps. Without the default features: no usage metrics and no
+# private Apple network calls, and TLS on ring like the rest of the app.
+iroh = { version = "1.7", default-features = false, features = ["portmapper", "tls-ring"] }
 tauri-plugin-deep-link = "2"
 # System-wide recorder hotkeys, registered from Rust only while a recording
 # runs.

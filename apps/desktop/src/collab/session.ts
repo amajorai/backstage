@@ -10,9 +10,14 @@
 // Messages that arrive from a peer before its `hello` are held and handled
 // after it (`peer-gate.ts`), so a transport that reorders messages loses
 // nothing. Presence is ephemeral (`presence.ts`): never in the document.
+//
+// The host decides what a guest may do (`Transport.accessOf`, from the invite
+// the guest used). Changes from a viewer or commenter are dropped here: they
+// are not imported and not passed on, whatever the guest's app does.
 
-import { type Clock, systemClock } from "@/collab/clock";
-import { CollabDocument } from "@/collab/document";
+import { ChangeOwners } from "@/collab/change-owners";
+import { systemClock } from "@/collab/clock";
+import { CollabDocument, ForgedChangesError } from "@/collab/document";
 import { PeerGate } from "@/collab/peer-gate";
 import {
   LocalPresence,
@@ -22,50 +27,31 @@ import {
 } from "@/collab/presence";
 import {
   type CollabMessage,
+  CollabProtocolError,
   CollabVersionError,
   checkHello,
   decodeMessage,
-  encodeMessage,
   errorOfReject,
-  helloMessage,
   type PeerIdentity,
   type PresenceState,
   rejectMessageFor,
   type SessionRole,
 } from "@/collab/protocol";
-import type { PeerConnectionEvent, Transport } from "@/collab/transport";
+import { SessionOutbox } from "@/collab/session-outbox";
+import type {
+  CollabSessionOptions,
+  SessionEvent,
+  SessionListener,
+  SessionStatus,
+} from "@/collab/session-types";
+import type {
+  PeerAccess,
+  PeerConnectionEvent,
+  Transport,
+} from "@/collab/transport";
 
 /** Presence is sent at most this often (about 15 per second). */
 export const PRESENCE_INTERVAL_MS = Math.round(1000 / 15);
-
-export type SessionStatus =
-  /** Waiting for the host (guest) or for guests (host). */
-  | "connecting"
-  /** Handshake done: edits flow live. */
-  | "connected"
-  /** The host went away. Editing goes on locally and merges on return. */
-  | "offline"
-  /** The other side runs an incompatible version. See `error`. */
-  | "rejected"
-  | "closed";
-
-export interface CollabSessionOptions {
-  document: CollabDocument;
-  transport: Transport;
-  role: SessionRole;
-  user: PeerIdentity;
-  /** Guests: the host's peer id (from the invite ticket). */
-  hostPeerId?: string;
-  clock?: Clock;
-  presenceIntervalMs?: number;
-}
-
-type SessionEvent =
-  | { type: "status"; status: SessionStatus }
-  | { type: "peers"; peers: RemotePeer[] }
-  | { type: "error"; error: Error; peerId: string | null };
-
-type SessionListener = (event: SessionEvent) => void;
 
 type HelloMessage = Extract<CollabMessage, { type: "hello" }>;
 
@@ -78,10 +64,12 @@ export class CollabSession {
   private readonly listeners = new Set<SessionListener>();
   private readonly unsubscribers: (() => void)[] = [];
 
-  private readonly gate = new PeerGate();
+  private readonly gate: PeerGate;
   /** Everyone this peer knows about, with their presence. */
   private readonly roster = new PresenceRoster();
   private readonly localPresence: LocalPresence;
+  private readonly owners: ChangeOwners;
+  private readonly outbox: SessionOutbox;
 
   private currentStatus: SessionStatus = "connecting";
   private lastError: Error | null = null;
@@ -96,8 +84,19 @@ export class CollabSession {
     this.user = options.user;
     this.hostPeerId =
       options.role === "guest" ? (options.hostPeerId ?? null) : null;
+    const clock = options.clock ?? systemClock;
+    this.gate = new PeerGate(clock);
+    this.owners = new ChangeOwners(this.document);
+    this.outbox = new SessionOutbox({
+      document: this.document,
+      transport: this.transport,
+      gate: this.gate,
+      role: this.role,
+      user: this.user,
+      onError: (error, peerId) => this.reportError(error, peerId),
+    });
     this.localPresence = new LocalPresence(
-      options.clock ?? systemClock,
+      clock,
       options.presenceIntervalMs ?? PRESENCE_INTERVAL_MS,
       () => this.flushPresence()
     );
@@ -105,6 +104,13 @@ export class CollabSession {
 
   get peerId(): string {
     return this.transport.localPeerId;
+  }
+
+  /** What this app may do in the session, as the host gave it. */
+  get access(): PeerAccess {
+    return this.role === "host"
+      ? "editor"
+      : this.transport.accessOf(this.peerId);
   }
 
   get status(): SessionStatus {
@@ -134,11 +140,14 @@ export class CollabSession {
       this.document.onLocalUpdate((bytes) => this.broadcastLocal(bytes)),
       this.document.onImport((applied, source) =>
         this.relayApplied(applied, source)
+      ),
+      this.document.onImportError((error, source) =>
+        this.importFailed(source, error)
       )
     );
     if (this.role === "guest" && this.hostPeerId) {
       if (this.transport.peers().includes(this.hostPeerId)) {
-        this.sendHello(this.hostPeerId);
+        this.outbox.sendHello(this.hostPeerId);
       } else {
         this.setStatus("offline");
       }
@@ -158,14 +167,13 @@ export class CollabSession {
     if (this.currentStatus === "closed") {
       return;
     }
-    for (const peerId of this.gate.accepted) {
-      this.send(peerId, { type: "bye", peerId: this.peerId });
-    }
+    this.outbox.sendToAll({ type: "bye", peerId: this.peerId });
     this.localPresence.stop();
     for (const unsubscribe of this.unsubscribers.splice(0)) {
       unsubscribe();
     }
     this.gate.clear();
+    this.owners.clear();
     this.roster.clear();
     this.setStatus("closed");
   }
@@ -174,21 +182,10 @@ export class CollabSession {
   // Sending
   // -------------------------------------------------------------------------
 
-  private send(peerId: string, message: CollabMessage): void {
-    this.transport.send(peerId, encodeMessage(message));
-  }
-
-  private sendHello(peerId: string): void {
-    this.send(
-      peerId,
-      helloMessage(this.role, this.user, this.document.version())
-    );
-  }
-
   /** Every local commit goes to the host, or (host) to every guest. */
   private broadcastLocal(bytes: Uint8Array): void {
-    for (const peerId of this.gate.accepted) {
-      this.send(peerId, { type: "update", origin: this.peerId, bytes });
+    if (this.access === "editor") {
+      this.outbox.sendToAll({ type: "update", origin: this.peerId, bytes });
     }
   }
 
@@ -206,7 +203,7 @@ export class CollabSession {
   }
 
   private sendPresence(peerId: string, record: PresenceRecord): void {
-    this.send(peerId, { type: "presence", ...record });
+    this.outbox.send(peerId, { type: "presence", ...record });
   }
 
   // -------------------------------------------------------------------------
@@ -222,7 +219,7 @@ export class CollabSession {
       this.gate.reconnected(peerId);
       if (this.role === "guest" && peerId === this.hostPeerId) {
         this.setStatus("connecting");
-        this.sendHello(peerId);
+        this.outbox.sendHello(peerId);
       }
       return;
     }
@@ -248,15 +245,20 @@ export class CollabSession {
     if (this.role === "guest" && from !== this.hostPeerId) {
       return;
     }
-    let message: CollabMessage;
     try {
-      message = decodeMessage(bytes);
+      this.dispatch(from, decodeMessage(bytes));
     } catch (error) {
       if (error instanceof CollabVersionError) {
         this.reject(from, error);
       } else {
         this.reportError(error, from);
       }
+    }
+  }
+
+  private dispatch(from: string, message: CollabMessage): void {
+    // The host relays everyone's presence, so only guests are counted.
+    if (this.role === "host" && !this.gate.allows(from, message.type)) {
       return;
     }
     if (message.type === "hello") {
@@ -264,12 +266,22 @@ export class CollabSession {
       return;
     }
     if (message.type === "reject") {
-      this.handleReject(from, message);
+      this.refuse(from, errorOfReject(message));
       return;
     }
-    if (!this.gate.hold(from, message)) {
-      this.handle(from, message);
+    if (this.mayNotSend(from, message) || this.gate.hold(from, message)) {
+      return;
     }
+    this.handle(from, message);
+  }
+
+  /** Host: a change from a guest whose invite does not allow changes. */
+  private mayNotSend(from: string, message: CollabMessage): boolean {
+    return (
+      this.role === "host" &&
+      (message.type === "update" || message.type === "snapshot") &&
+      this.transport.accessOf(from) !== "editor"
+    );
   }
 
   private handleHello(from: string, hello: HelloMessage): void {
@@ -278,39 +290,30 @@ export class CollabSession {
       this.reject(from, incompatible);
       return;
     }
-    const held = this.gate.accept(from);
+    if (!CollabDocument.isVersion(hello.version)) {
+      throw new CollabProtocolError("Collaboration hello is damaged");
+    }
+    const { held, lost } = this.gate.accept(from);
     this.rememberPeer(from, hello.user);
     if (this.role === "host") {
+      this.owners.claim(from, hello.docPeerId);
       // Answer, then send what the guest lacks: a snapshot for a newcomer.
-      this.sendHello(from);
-      if (CollabDocument.isEmptyVersion(hello.version)) {
-        this.send(from, {
-          type: "snapshot",
-          bytes: this.document.exportSince(null),
-        });
-      } else {
-        this.send(from, {
-          type: "update",
-          origin: this.peerId,
-          bytes: this.document.exportSince(hello.version),
-        });
-      }
+      this.outbox.sendHello(from);
+      this.outbox.sendMissing(from, hello.version);
       this.sendRosterTo(from);
-      this.setStatus("connected");
     } else {
       // Send what the host lacks (edits made while offline).
-      if (this.document.hasContent) {
-        this.send(from, {
-          type: "update",
-          origin: this.peerId,
-          bytes: this.document.exportSince(hello.version),
-        });
+      if (this.document.hasContent && this.access === "editor") {
+        this.outbox.sendMissing(from, hello.version);
       }
       this.sendOwnPresence(from);
-      this.setStatus("connected");
     }
+    this.setStatus("connected");
     for (const message of held) {
       this.handle(from, message);
+    }
+    if (lost) {
+      this.outbox.requestMissing(from);
     }
   }
 
@@ -329,7 +332,7 @@ export class CollabSession {
         this.importFrom(from, message.bytes);
         return;
       case "snapshot-request":
-        this.send(from, {
+        this.outbox.send(from, {
           type: "snapshot",
           bytes: this.document.exportSince(message.version),
         });
@@ -347,14 +350,22 @@ export class CollabSession {
 
   private importFrom(from: string, bytes: Uint8Array): void {
     try {
+      this.owners.check(from, bytes);
       this.document.import(bytes, from);
     } catch (error) {
-      this.reportError(error, from);
-      // Ask for everything again rather than stay behind.
-      this.send(from, {
-        type: "snapshot-request",
-        version: this.document.version(),
-      });
+      this.importFailed(from, error);
+    }
+  }
+
+  private importFailed(from: string | null, error: unknown): void {
+    if (from === null) {
+      return;
+    }
+    this.reportError(error, from);
+    // Ask for everything again rather than stay behind. Not for forged
+    // changes: the same ones would come back.
+    if (!(error instanceof ForgedChangesError)) {
+      this.outbox.requestMissing(from);
     }
   }
 
@@ -369,15 +380,10 @@ export class CollabSession {
     if (this.role !== "host") {
       return;
     }
-    for (const peerId of this.gate.accepted) {
-      if (peerId !== source) {
-        this.send(peerId, {
-          type: "update",
-          origin: source ?? this.peerId,
-          bytes: applied,
-        });
-      }
-    }
+    this.outbox.sendToAll(
+      { type: "update", origin: source ?? this.peerId, bytes: applied },
+      source
+    );
   }
 
   private handlePresence(
@@ -394,11 +400,7 @@ export class CollabSession {
     }
     this.emitPeers();
     if (this.role === "host") {
-      for (const other of this.gate.accepted) {
-        if (other !== from) {
-          this.send(other, { ...message, peerId });
-        }
-      }
+      this.outbox.sendToAll({ ...message, peerId }, from);
     }
   }
 
@@ -422,16 +424,9 @@ export class CollabSession {
     }
   }
 
-  private handleReject(
-    from: string,
-    message: Extract<CollabMessage, { type: "reject" }>
-  ): void {
-    this.refuse(from, errorOfReject(message));
-  }
-
   /** Refuses an incompatible peer and tells it why. */
   private reject(peerId: string, error: CollabVersionError): void {
-    this.send(peerId, rejectMessageFor(error));
+    this.outbox.send(peerId, rejectMessageFor(error));
     this.refuse(peerId, error);
   }
 
@@ -457,9 +452,7 @@ export class CollabSession {
   /** Host: drops a guest and tells the others. */
   private forgetPeer(peerId: string): void {
     const known = this.roster.delete(peerId);
-    for (const other of this.gate.accepted) {
-      this.send(other, { type: "bye", peerId });
-    }
+    this.outbox.sendToAll({ type: "bye", peerId });
     if (known) {
       this.emitPeers();
     }

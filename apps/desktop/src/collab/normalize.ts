@@ -11,6 +11,7 @@
 
 import type { LoroDoc } from "loro-crdt";
 import { applyEditDiff, docToEdit, readDocMeta } from "@/collab/schema";
+import { withSharedPaths } from "@/collab/shared-paths";
 import { sanitizeCaptionSettings } from "@/studio/lib/caption-settings";
 import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
@@ -128,6 +129,28 @@ const normalizeZoomList = (
 };
 
 /**
+ * Settings of the right kind: a missing value, one of another type or a
+ * number that is not finite gets its default. Another peer wrote them.
+ */
+const settingsLike = <T extends object>(
+  defaults: T,
+  value: Partial<T> | undefined
+): T => {
+  const result = { ...defaults, ...value };
+  for (const key of Object.keys(defaults) as (keyof T)[]) {
+    const own = result[key];
+    if (
+      typeof own !== typeof defaults[key] ||
+      own === null ||
+      (typeof own === "number" && !Number.isFinite(own))
+    ) {
+      result[key] = defaults[key];
+    }
+  }
+  return result;
+};
+
+/**
  * Makes a merged edit valid again. Deterministic and idempotent:
  * - Clips: sorted by source time, inside the recording, speed in range, no
  *   overlap (the earlier clip keeps its range, the later one gives way), none
@@ -137,7 +160,9 @@ const normalizeZoomList = (
  *   Zooms over a cut stay (they are in source time and come back when the
  *   cut is undone), as in the single-user editor.
  * - Entries without a usable range are dropped (orphans).
- * - Missing settings get their defaults, as when a project file is read.
+ * - Missing or unusable settings get their defaults, as when a project file
+ *   is read.
+ * - Files are named inside the project folder only (`shared-paths.ts`).
  * - Caption settings keep the editor's limits (`sanitizeCaptionSettings`).
  */
 export const normalizeEdit = (
@@ -145,32 +170,35 @@ export const normalizeEdit = (
   sourceDurationMs: number
 ): VideoEdit => {
   const partial = edit as Partial<VideoEdit>;
-  return {
+  return withSharedPaths({
     ...edit,
-    frame: { ...DEFAULT_FRAME_STYLE, ...partial.frame },
-    zoom: { ...DEFAULT_ZOOM_SETTINGS, ...partial.zoom },
-    cursor: { ...DEFAULT_CURSOR_SETTINGS, ...partial.cursor },
-    camera: { ...DEFAULT_CAMERA_SETTINGS, ...partial.camera },
-    audio: { ...DEFAULT_AUDIO_SETTINGS, ...partial.audio },
+    frame: settingsLike(DEFAULT_FRAME_STYLE, partial.frame),
+    zoom: settingsLike(DEFAULT_ZOOM_SETTINGS, partial.zoom),
+    cursor: settingsLike(DEFAULT_CURSOR_SETTINGS, partial.cursor),
+    camera: settingsLike(DEFAULT_CAMERA_SETTINGS, partial.camera),
+    audio: settingsLike(DEFAULT_AUDIO_SETTINGS, partial.audio),
     // A document written before captions existed reads the defaults.
     captions: sanitizeCaptionSettings(partial.captions),
     clips: normalizeClipList(partial.clips ?? [], sourceDurationMs),
     zooms: normalizeZoomList(partial.zooms ?? [], sourceDurationMs),
-  };
+  });
 };
 
 /**
  * Reads the document, validates it and, only when something had to be
  * fixed, writes the fixes back as one commit with `NORMALIZE_ORIGIN`.
- * Returns the valid edit and whether a fix was written.
+ * Returns the valid edit and whether a fix was written. With `readOnly` the
+ * fixes stay in the returned edit: a viewer writes nothing, an editor's app
+ * makes the same fix.
  */
 export const normalizeDoc = (
-  doc: LoroDoc
+  doc: LoroDoc,
+  readOnly = false
 ): { edit: VideoEdit; fixed: boolean } => {
   const raw = docToEdit(doc);
   const { sourceDurationMs } = readDocMeta(doc);
   const edit = normalizeEdit(raw, sourceDurationMs);
-  if (deepEqual(raw, edit)) {
+  if (readOnly || deepEqual(raw, edit)) {
     return { edit, fixed: false };
   }
   applyEditDiff(doc, raw, edit);

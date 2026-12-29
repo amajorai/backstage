@@ -21,7 +21,7 @@ import {
 import { createStore, type StoreApi, useStore } from "zustand";
 import type { RemotePeer } from "@/collab/presence";
 import type { PeerIdentity } from "@/collab/protocol";
-import type { SessionStatus } from "@/collab/session";
+import type { SessionStatus } from "@/collab/session-types";
 import { replaceTranscript } from "@/studio/ai/transcript";
 import { type CursorSampler, createCursorSampler } from "@/studio/lib/cursor";
 import {
