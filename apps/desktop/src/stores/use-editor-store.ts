@@ -1,5 +1,4 @@
 import { createStore, type StoreApi } from "zustand";
-import { planSetAsBackground } from "@/lib/layer-background";
 import {
   type AlignEdge,
   type DistributeAxis,
@@ -7,7 +6,8 @@ import {
   planAlign,
   planDistribute,
   planTranslate,
-} from "@/lib/layer-geometry";
+} from "@/lib/layer-arrange";
+import { planSetAsBackground } from "@/lib/layer-background";
 import { planRemoveFromGroup } from "@/lib/layer-group-move";
 import {
   buildParentMap,

@@ -4,130 +4,31 @@
 // `bun test` with the real editor store and fakes for the rest. The real host
 // is in `app-host.ts`.
 
-import type { EditorState, Layer } from "@/stores/use-editor-store";
+import type { Layer } from "@/stores/use-editor-store";
+import type { EditorApi, ImageToolHost } from "./image-host";
+import { createRenderHandlers } from "./image-render";
 import { readImageSource } from "./image-source";
 import {
   checkLayerUpdates,
   describeLayer,
   isFullCanvasRect,
-  layerBounds,
-  SCREENSHOT_DEFAULT_EDGE,
-  screenshotSize,
 } from "./layer-info";
 import {
-  bool,
   errorMessage,
   fail,
   num,
   obj,
   ok,
-  okWithImage,
   pick,
   str,
   strList,
   type ToolArgs,
   type ToolHandlerTable,
-  type ToolImageMimeType,
   type ToolOutcome,
 } from "./types";
 
-export type EditorApi = EditorState;
-
-export interface ProjectSummary {
-  canvasHeight: number;
-  canvasWidth: number;
-  createdAt: unknown;
-  id: string;
-  name: string;
-  updatedAt: unknown;
-}
-
-export interface ActiveProject {
-  id: string;
-  name: string;
-}
-
-export type ImageSource =
-  | { kind: "path"; path: string }
-  | { kind: "url"; url: string }
-  | { kind: "base64"; base64: string; mimeType: string };
-
-export interface LoadedImage {
-  dataUrl: string;
-  height: number;
-  width: number;
-}
-
-export interface BoundsBox {
-  height: number;
-  label: string;
-  rotation: number;
-  width: number;
-  x: number;
-  y: number;
-}
-
-export interface RenderRequest {
-  /** Boxes in canvas pixels, drawn on top with their label. */
-  boxes?: BoundsBox[];
-  canvasHeight: number;
-  canvasWidth: number;
-  /**
-   * The image becomes an exported file: the host adds the free-version
-   * badge when the user has no license (lib/watermark.ts).
-   */
-  forExport?: boolean;
-  format: "png" | "jpeg";
-  layers: readonly Layer[];
-  outputHeight: number;
-  outputWidth: number;
-  /** JPEG quality, 0 to 1. */
-  quality: number;
-}
-
-export interface RenderedImage {
-  /** Base64 without a `data:` prefix. */
-  base64: string;
-  height: number;
-  mimeType: ToolImageMimeType;
-  width: number;
-}
-
-export interface WrittenExport {
-  bytes: number;
-  path: string;
-}
-
-/** Everything the image tools need from the app. */
-export interface ImageToolHost {
-  activeProject: () => ActiveProject | null;
-  /** Creates a blank project, opens it, returns its id. */
-  createProject: (
-    name: string,
-    width: number,
-    height: number
-  ) => Promise<string>;
-  editor: () => EditorApi;
-  listProjects: () => ProjectSummary[];
-  /** Reads an image from one source and measures it. Throws with a reason. */
-  loadImage: (source: ImageSource) => Promise<LoadedImage>;
-  navigate: (page: string) => void;
-  /** False when no project has this id. */
-  openProject: (projectId: string) => boolean;
-  render: (request: RenderRequest) => Promise<RenderedImage>;
-  /** Saves the active project and returns its id. Throws when none is open. */
-  saveActiveProject: () => Promise<string>;
-  /** Writes into Backstage's export folder; the name is only a hint. */
-  writeExport: (
-    image: RenderedImage,
-    fileName: string
-  ) => Promise<WrittenExport>;
-}
-
 const DEFAULT_CANVAS_WIDTH = 1280;
 const DEFAULT_CANVAS_HEIGHT = 720;
-const DEFAULT_JPEG_QUALITY = 0.8;
-const MAX_BOXES = 60;
 
 const TEXT_CREATE_KEYS = [
   "x",
@@ -169,6 +70,7 @@ const IMAGE_CREATE_KEYS = ["x", "y", "name"] as const;
 
 export const createImageHandlers = (host: ImageToolHost): ToolHandlerTable => {
   const editor = (): EditorApi => host.editor();
+  const { exportCanvas, screenshotCanvas } = createRenderHandlers(host);
 
   /** An error when `projectId` is given and is not the active project. */
   const wrongProject = (args: ToolArgs): ToolOutcome | null => {
@@ -210,23 +112,6 @@ export const createImageHandlers = (host: ImageToolHost): ToolHandlerTable => {
     const { layers } = editor();
     const layer = layers.find((candidate) => candidate.id === layerId);
     return layer ? describeLayer(layer, layers) : null;
-  };
-
-  const pageLayers = (
-    args: ToolArgs
-  ): { layers: readonly Layer[]; pageIndex: number } | ToolOutcome => {
-    const state = editor();
-    const pageIndex = num(args, "pageIndex");
-    if (pageIndex === undefined || pageIndex === state.activePageIndex) {
-      return { layers: state.layers, pageIndex: state.activePageIndex };
-    }
-    const page = state.pages[pageIndex];
-    if (!page) {
-      return fail(
-        `There is no page ${pageIndex}. The project has ${state.pages.length} page(s), counted from 0.`
-      );
-    }
-    return { layers: page.layers, pageIndex };
   };
 
   const getProjects = (): ToolOutcome => ok({ projects: host.listProjects() });
@@ -538,89 +423,6 @@ export const createImageHandlers = (host: ImageToolHost): ToolHandlerTable => {
     }
     editor().redo();
     return ok({ canUndo: editor().canUndo(), canRedo: editor().canRedo() });
-  };
-
-  const exportCanvas = async (args: ToolArgs): Promise<ToolOutcome> => {
-    const page = pageLayers(args);
-    if ("isError" in page) {
-      return page;
-    }
-    const { canvasWidth, canvasHeight } = editor();
-    const image = await host.render({
-      layers: page.layers,
-      canvasWidth,
-      canvasHeight,
-      outputWidth: canvasWidth,
-      outputHeight: canvasHeight,
-      format: "png",
-      quality: 1,
-      forExport: true,
-    });
-    const fileName =
-      str(args, "fileName") ?? host.activeProject()?.name ?? "export";
-    const written = await host.writeExport(image, fileName);
-    return ok({
-      path: written.path,
-      bytes: written.bytes,
-      width: image.width,
-      height: image.height,
-      mimeType: image.mimeType,
-      pageIndex: page.pageIndex,
-    });
-  };
-
-  const screenshotCanvas = async (args: ToolArgs): Promise<ToolOutcome> => {
-    const page = pageLayers(args);
-    if ("isError" in page) {
-      return page;
-    }
-    const { canvasWidth, canvasHeight } = editor();
-    const size = screenshotSize(
-      canvasWidth,
-      canvasHeight,
-      num(args, "maxEdge") ?? SCREENSHOT_DEFAULT_EDGE
-    );
-
-    const wantedIds = strList(args, "layerIds");
-    const showBounds = bool(args, "showLayerBounds") ?? false;
-    const boxed = showBounds
-      ? page.layers
-          .filter(
-            (layer) =>
-              layer.visible && (!wantedIds || wantedIds.includes(layer.id))
-          )
-          .slice(-MAX_BOXES)
-      : [];
-    const labels = boxed.map((layer, index) => ({
-      label: String(index + 1),
-      layerId: layer.id,
-      name: layer.name,
-      type: layer.type,
-      bounds: layerBounds(layer, page.layers),
-    }));
-
-    const image = await host.render({
-      layers: page.layers,
-      canvasWidth,
-      canvasHeight,
-      outputWidth: size.width,
-      outputHeight: size.height,
-      format: str(args, "format") === "png" ? "png" : "jpeg",
-      quality: num(args, "quality") ?? DEFAULT_JPEG_QUALITY,
-      boxes: labels.map((entry) => ({ label: entry.label, ...entry.bounds })),
-    });
-    return okWithImage(
-      {
-        canvasWidth,
-        canvasHeight,
-        imageWidth: image.width,
-        imageHeight: image.height,
-        scale: size.scale,
-        pageIndex: page.pageIndex,
-        ...(showBounds ? { boxes: labels } : {}),
-      },
-      { data: image.base64, mimeType: image.mimeType }
-    );
   };
 
   const guarded =

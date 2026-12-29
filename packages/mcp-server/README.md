@@ -2,13 +2,13 @@
 
 Stdio MCP server that forwards tool calls to the Backstage bridge on this computer. It is for MCP clients that
 only speak stdio. A client that speaks HTTP MCP does not need it: point it at `http://127.0.0.1:37842/mcp` with
-the token, as shown in Backstage under Settings, AI, Agent bridge.
+the token, as shown in Backstage under Settings, MCP bridge.
 
 ## What the bridge asks for
 
-- Backstage must be running with experimental features on. The bridge is off otherwise.
+- Backstage must be running with the bridge switched on in Settings, MCP bridge. It is off by default.
 - Every request needs `Authorization: Bearer <token>`. This proxy reads the token from `BACKSTAGE_MCP_TOKEN`
-  (or `BACKSTAGE_API_TOKEN`). Copy it from Settings, AI, Agent bridge, and keep it private: anyone who has it can
+  (or `BACKSTAGE_API_TOKEN`). Copy it from Settings, MCP bridge, and keep it private: anyone who has it can
   drive Backstage. If you replace the token there, update it here too.
 - The bridge only accepts the hosts `127.0.0.1:<port>` and `localhost:<port>`.
 

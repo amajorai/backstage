@@ -20,14 +20,6 @@
   "apps/desktop/src/components/ImageEditor.tsx": 2185,
   "apps/desktop/src/components/OnboardingPage.tsx": 1466,
   "apps/desktop/src/components/SettingsPage.tsx": 3357,
-  "apps/desktop/src/lib/__tests__/layer-geometry.test.ts": 551,
-  "apps/desktop/src/lib/agent-tools/image.ts": 682,
-  "apps/desktop/src/lib/layer-geometry.ts": 782,
-  "apps/desktop/src/stores/use-app-settings-store.ts": 689,
   "apps/desktop/src/stores/use-editor-store.ts": 1618,
-  "apps/desktop/src/stores/use-tabs-store.ts": 844,
-  "apps/desktop/src/studio/lib/__tests__/player.test.ts": 533,
-  "apps/desktop/src/studio/lib/compositor.ts": 767,
-  "apps/desktop/src/studio/lib/player.ts": 601,
-  "apps/desktop/src/studio/stores/__tests__/video-editor-store.test.ts": 631
+  "apps/desktop/src/stores/use-tabs-store.ts": 844
 }

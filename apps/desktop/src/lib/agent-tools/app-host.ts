@@ -27,7 +27,7 @@ import type {
   RenderedImage,
   RenderRequest,
   WrittenExport,
-} from "./image";
+} from "./image-host";
 
 const DEFAULT_CANVAS_WIDTH = 1280;
 const DEFAULT_CANVAS_HEIGHT = 720;

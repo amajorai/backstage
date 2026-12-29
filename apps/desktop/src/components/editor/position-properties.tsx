@@ -21,13 +21,15 @@ import {
   countArrangeUnits,
   type DistributeAxis,
   type DistributeMode,
-  frameToLayerUpdate,
-  getLayerFrame,
   getSelectionBounds,
-  type LayerFrame,
   type LayerMoves,
   MIN_UNITS_TO_DISTRIBUTE,
   planTranslate,
+} from "@/lib/layer-arrange";
+import {
+  frameToLayerUpdate,
+  getLayerFrame,
+  type LayerFrame,
   resizeFrame,
 } from "@/lib/layer-geometry";
 import { click as playClick } from "@/lib/sounds";

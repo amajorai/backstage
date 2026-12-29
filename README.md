@@ -69,9 +69,9 @@ cd apps/desktop
 bunx tauri build -- --features bria
 ```
 
-To let an agent drive Backstage, switch on Experimental features in Settings, General, then start
-the Agent bridge in Settings, AI. It is experimental and off by default. MCP clients that only
-speak stdio can use the proxy in [`packages/mcp-server`](./packages/mcp-server).
+To let an agent drive Backstage, open Settings, MCP bridge, and switch on **Allow agents to
+connect**. It is off by default. MCP clients that only speak stdio can use the proxy in
+[`packages/mcp-server`](./packages/mcp-server).
 
 ## How Backstage compares
 

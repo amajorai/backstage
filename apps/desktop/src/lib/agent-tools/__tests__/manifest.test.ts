@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  createImageHandlers,
-  type ImageToolHost,
-} from "@/lib/agent-tools/image";
+import { createImageHandlers } from "@/lib/agent-tools/image";
+import type { ImageToolHost } from "@/lib/agent-tools/image-host";
 import {
   allTools,
   TOOL_MANIFEST_SCHEMA_VERSION,

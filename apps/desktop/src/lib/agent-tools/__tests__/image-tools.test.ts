@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import {
-  createImageHandlers,
-  type ImageSource,
-  type ImageToolHost,
-  type RenderRequest,
-} from "@/lib/agent-tools/image";
+import { createImageHandlers } from "@/lib/agent-tools/image";
+import type {
+  ImageSource,
+  ImageToolHost,
+  RenderRequest,
+} from "@/lib/agent-tools/image-host";
 import { screenshotSize } from "@/lib/agent-tools/layer-info";
 import type {
   ToolArgs,

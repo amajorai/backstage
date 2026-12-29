@@ -1,4 +1,4 @@
-import type { AlignEdge, LayerMoves } from "@/lib/layer-geometry";
+import type { AlignEdge, LayerMoves } from "@/lib/layer-arrange";
 import type { EditorState, Layer, Page } from "@/stores/use-editor-store";
 
 // Pure helpers of the editor store: no state, no store access.

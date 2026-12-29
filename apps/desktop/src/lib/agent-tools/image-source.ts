@@ -1,7 +1,7 @@
 // Reads the `source` argument of backstage_add_image_layer: one of a file
 // path, an http(s) URL or base64 data with its MIME type.
 
-import type { ImageSource } from "./image";
+import type { ImageSource } from "./image-host";
 import { obj, str, type ToolArgs } from "./types";
 
 const HTTP_URL = /^https?:\/\//i;
