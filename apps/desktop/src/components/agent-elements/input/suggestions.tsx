@@ -3,13 +3,13 @@
 import type { ReactNode } from "react";
 import { cn } from "../utils/cn";
 
-export type SuggestionItem = {
+export interface SuggestionItem {
   id: string;
   label: string;
   value?: string;
   icon?: ReactNode;
   className?: string;
-};
+}
 
 /** Suggestion chips as a plain list, or with class overrides. */
 export type InputSuggestions =
@@ -26,7 +26,9 @@ export function resolveSuggestions(suggestions: InputSuggestions | undefined): {
   className?: string;
   itemClassName?: string;
 } {
-  if (Array.isArray(suggestions)) return { items: suggestions };
+  if (Array.isArray(suggestions)) {
+    return { items: suggestions };
+  }
   return {
     items: suggestions?.items ?? [],
     className: suggestions?.className,
@@ -34,13 +36,13 @@ export function resolveSuggestions(suggestions: InputSuggestions | undefined): {
   };
 }
 
-export type SuggestionsProps = {
+export interface SuggestionsProps {
   items: SuggestionItem[];
   onSelect: (item: SuggestionItem) => void;
   disabled?: boolean;
   className?: string;
   itemClassName?: string;
-};
+}
 
 export function Suggestions({
   items,
@@ -58,7 +60,7 @@ export function Suggestions({
       {items.map((item) => (
         <button
           className={cn(
-            "inline-flex h-7 items-center gap-1 rounded-[6px] border border-border bg-transparent px-2 text-an-foreground-muted text-sm transition-colors hover:bg-an-background-secondary/40 hover:text-an-foreground disabled:pointer-events-none disabled:opacity-50",
+            "inline-flex h-7 in-drawer:h-12 items-center gap-1 rounded-[6px] border border-border bg-transparent px-2 text-an-foreground-muted text-sm transition-colors hover:bg-an-background-secondary/40 hover:text-an-foreground disabled:pointer-events-none disabled:opacity-50",
             itemClassName,
             item.className
           )}

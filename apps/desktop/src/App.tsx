@@ -639,8 +639,7 @@ export default function App() {
               )}
             </WorkspacePane>
 
-            {/* Image editors: one per image tab, each stays mounted while
-              its tab is open; right panel for AI generate */}
+            {/* Image editors: one per image tab, mounted while its tab is open */}
             {imageTabs.map((tab) => {
               const thumbnail = thumbnails.find(
                 (t) => t.id === tab.thumbnailId
@@ -776,6 +775,7 @@ export default function App() {
         </div>
         {RELEASE_FEATURES.assistant && (
           <Sidebar
+            aria-label="Assistant"
             className="border-l opacity-100 transition-[right,width,opacity] duration-200 ease-out group-data-[collapsible=offcanvas]:opacity-0"
             collapsible="offcanvas"
             side="right"

@@ -1,4 +1,5 @@
 import { Button } from "@repo/ui/button";
+import { useIsMobile } from "@repo/ui/hooks/use-mobile";
 import { BarChart2, Upload, Wand2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChannelOverviewHeader } from "@/components/explore/channel-overview-header";
@@ -16,6 +17,7 @@ import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { SAMPLE_MY_CHANNEL_VIDEOS } from "@/lib/skeleton-samples";
 import { click } from "@/lib/sounds";
+import { cn } from "@/lib/utils";
 import { SAMPLE_CHANNEL_OVERVIEW } from "@/lib/youtube-channel-samples";
 import type {
   MyChannelOverview,
@@ -199,24 +201,41 @@ function MyChannelVideoCard({
   onRemix,
   onAnalytics,
 }: MyChannelVideoCardProps) {
+  // A phone has no hover: the buttons are always there, at touch size.
+  const isMobile = useIsMobile();
+  const iconButton = isMobile
+    ? "flex size-12 items-center justify-center"
+    : undefined;
+
   return (
     <VideoCardFrame
       overlay={(hovered) =>
-        hovered &&
+        (hovered || isMobile) &&
         onUpload &&
         onAnalytics &&
         onRemix && (
           <>
             <div className="flex items-center gap-1">
-              <OverlayButton onClick={onUpload} title="Upload thumbnail">
+              <OverlayButton
+                className={iconButton}
+                onClick={onUpload}
+                title="Upload thumbnail"
+              >
                 <Upload className="size-3.5" />
               </OverlayButton>
-              <OverlayButton onClick={onAnalytics} title="Analytics">
+              <OverlayButton
+                className={iconButton}
+                onClick={onAnalytics}
+                title="Analytics"
+              >
                 <BarChart2 className="size-3.5" />
               </OverlayButton>
             </div>
             <OverlayButton
-              className="flex items-center gap-1.5 bg-primary px-2.5 py-1.5 text-primary-foreground text-xs hover:bg-primary/90"
+              className={cn(
+                "flex items-center gap-1.5 bg-primary px-2.5 py-1.5 text-primary-foreground text-xs hover:bg-primary/90",
+                isMobile && "min-h-12 px-4"
+              )}
               onClick={onRemix}
               title="Remix"
             >

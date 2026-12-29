@@ -140,9 +140,10 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
     <ModalBackdrop
       className="flex w-[800px] max-w-[90vw] flex-col overflow-hidden"
       onClose={onClose}
+      title="Extract Video Frames"
       tone="blur"
     >
-      <div className="flex items-center justify-between border-border border-b px-5 py-4">
+      <div className="flex in-drawer:hidden items-center justify-between border-border border-b px-5 py-4">
         <h2 className="font-semibold text-lg">Extract Video Frames</h2>
         <Button
           onClick={withClickSound(onClose)}
@@ -153,7 +154,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
         </Button>
       </div>
 
-      <div className="p-5">
+      <div className="p-5 in-drawer:px-0 in-drawer:py-2">
         {videoSrc ? (
           <>
             {previewFrame ? (
@@ -166,7 +167,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
                   src={previewFrame.dataUrl}
                 />
                 <button
-                  className="absolute top-2 right-2 flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-white text-xs hover:bg-black/80"
+                  className="absolute top-2 right-2 flex in-drawer:min-h-12 items-center gap-1 rounded bg-black/60 px-2 py-1 text-white text-xs hover:bg-black/80"
                   onClick={withClickSound(() => setPreviewFrame(null))}
                   type="button"
                 >
@@ -191,6 +192,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
             {!previewFrame && (
               <div className="mt-4">
                 <input
+                  aria-label="Position in the video"
                   className="h-2 w-full cursor-pointer appearance-none rounded-full [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
                   max={duration || 100}
                   min={0}
@@ -221,7 +223,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
       </div>
 
       {selectedFrames.length > 0 && (
-        <div className="border-border border-t px-5 py-3">
+        <div className="border-border border-t in-drawer:px-0 px-5 py-3">
           <p className="mb-2 text-muted-foreground text-xs">
             {frameCount(selectedFrames.length, "frame")} selected
           </p>
@@ -246,7 +248,8 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
                   />
                 </button>
                 <button
-                  className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100"
+                  aria-label={`Remove the frame at ${formatClock(frame.timestamp)}`}
+                  className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white opacity-0 pointer-coarse:opacity-100 transition-opacity group-hover:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     delete_();
@@ -254,6 +257,8 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
                   }}
                   type="button"
                 >
+                  {/* A finger needs more than the 16px that show. */}
+                  <span className="absolute top-0 right-0 in-drawer:size-12" />
                   <X className="size-2.5" />
                 </button>
                 <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-white text-xs">
@@ -265,7 +270,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
         </div>
       )}
 
-      <div className="flex items-center justify-between border-border border-t px-5 py-4">
+      <div className="flex in-drawer:flex-wrap items-center justify-between border-border border-t in-drawer:px-0 px-5 in-drawer:py-2 py-4 in-drawer:[&_button]:min-h-12">
         <div className="flex gap-2">
           {videoSrc && (
             <Button
@@ -276,7 +281,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
             </Button>
           )}
         </div>
-        <div className="flex gap-3">
+        <div className="flex in-drawer:flex-wrap gap-3">
           <Button onClick={withClickSound(onClose)} variant="ghost">
             Cancel
           </Button>

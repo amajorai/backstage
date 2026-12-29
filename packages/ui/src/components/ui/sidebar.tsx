@@ -11,19 +11,18 @@ import {
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "../../hooks/use-mobile";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "./sheet";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "./credenza";
 import {
   SIDEBAR_COOKIE_MAX_AGE,
   SIDEBAR_COOKIE_NAME,
   SIDEBAR_KEYBOARD_SHORTCUT,
   SIDEBAR_WIDTH,
   SIDEBAR_WIDTH_ICON,
-  SIDEBAR_WIDTH_MOBILE,
   SidebarContext,
   type SidebarContextProps,
   useSidebar,
@@ -44,7 +43,7 @@ export function SidebarProvider({
   onOpenChange?: (open: boolean) => void;
 }) {
   const isMobile = useIsMobile();
-  const [openMobile, setOpenMobile] = useState(false);
+  const [_openMobile, _setOpenMobile] = useState(false);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -60,15 +59,24 @@ export function SidebarProvider({
       }
 
       // This sets the cookie to keep the sidebar state.
+      // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing in older web views
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },
     [setOpenProp, open]
   );
 
+  // A phone starts with the drawer closed, whatever the saved state of the
+  // panel is. When the app holds the state, the drawer follows it too, so the
+  // app's own button opens the sidebar on every screen.
+  const isControlled = openProp !== undefined;
+  const openMobile = isControlled ? openProp : _openMobile;
+  const setOpenMobile = isControlled ? setOpen : _setOpenMobile;
+
   // Helper to toggle the sidebar.
-  const toggleSidebar = useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
-  }, [isMobile, setOpen]);
+  const toggleSidebar = useCallback(
+    () => (isMobile ? setOpenMobile(!openMobile) : setOpen(!open)),
+    [isMobile, open, openMobile, setOpen, setOpenMobile]
+  );
 
   // Adds a keyboard shortcut to toggle the sidebar.
   useEffect(() => {
@@ -100,7 +108,7 @@ export function SidebarProvider({
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
   );
 
   return (
@@ -158,27 +166,28 @@ export function Sidebar({
 
   if (isMobile) {
     return (
-      <Sheet onOpenChange={setOpenMobile} open={openMobile} {...props}>
-        <SheetContent
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+      <Credenza
+        onOpenChange={setOpenMobile}
+        open={openMobile}
+        side={side}
+        variant="sheet"
+      >
+        <CredenzaContent
+          className="p-0"
           data-mobile="true"
           data-sidebar="sidebar"
-          data-slot="sidebar"
           dir={dir}
-          side={side}
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as CSSProperties
-          }
+          {...props}
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
-          </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
-        </SheetContent>
-      </Sheet>
+          <CredenzaHeader className="sr-only">
+            <CredenzaTitle>{props["aria-label"] ?? "Sidebar"}</CredenzaTitle>
+            <CredenzaDescription>
+              Displays the mobile sidebar.
+            </CredenzaDescription>
+          </CredenzaHeader>
+          <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>
+        </CredenzaContent>
+      </Credenza>
     );
   }
 

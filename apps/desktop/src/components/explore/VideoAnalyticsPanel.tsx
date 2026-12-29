@@ -95,7 +95,9 @@ const UPLOADED_AT: Intl.DateTimeFormatOptions = {
 /** "8.1K h" style watch time from minutes. */
 function formatWatchTime(minutes: number): string {
   const hours = minutes / 60;
-  return hours < 10 ? `${hours.toFixed(1)} h` : `${formatCount(hours)} h`;
+  return hours < 10
+    ? `${hours.toFixed(1)} h`
+    : `${formatCount(Math.round(hours))} h`;
 }
 
 function dayLabel(day: string, pattern: string): string {
@@ -179,7 +181,7 @@ export function VideoAnalyticsPanel({
       variant="sheet"
     >
       <CredenzaContent className="overflow-x-hidden">
-        <CredenzaHeader className="flex flex-row items-start justify-between gap-3 border-border border-b pb-4">
+        <CredenzaHeader className="flex flex-row items-start justify-between gap-3 border-border border-b in-drawer:py-2 pb-4 group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">
           <div className="min-w-0">
             <CredenzaTitle>Analytics</CredenzaTitle>
             <CredenzaDescription className="mt-0.5 line-clamp-2 break-words">
@@ -189,7 +191,7 @@ export function VideoAnalyticsPanel({
           <CredenzaClose asChild>
             <button
               aria-label="Close analytics"
-              className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="in-drawer:flex in-drawer:size-12 shrink-0 in-drawer:items-center in-drawer:justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               onClick={() => click()}
               type="button"
             >
@@ -198,7 +200,7 @@ export function VideoAnalyticsPanel({
           </CredenzaClose>
         </CredenzaHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden p-4 in-drawer:[&_button]:min-h-12">
           <div className="flex flex-wrap gap-2">
             {DATE_RANGE_OPTIONS.map((opt) => (
               <button

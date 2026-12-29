@@ -47,6 +47,13 @@ export function useDialogContainer<T>(container?: T) {
 const isWindowContainer = (container: HTMLElement) =>
   container === document.body || container.dataset.dialogContainer === "window";
 
+/**
+ * Where a list opened inside a drawer mounts: an element of that drawer. An
+ * open drawer keeps the focus and the taps to itself, so a list on the
+ * document body could be seen but not used. Null outside a drawer.
+ */
+export const DrawerPopupContext = createContext<HTMLElement | null>(null);
+
 /** True when dialogs mount inside a pane, so they sit absolute, not fixed. */
 export function useHasDialogContainer() {
   const containerRef = useContext(DialogContainerContext);

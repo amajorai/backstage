@@ -1,9 +1,9 @@
 import { IconArrowUp, IconPlayerStopFilled } from "@tabler/icons-react";
 import { cn } from "../utils/cn";
 
-export type SendButtonProps = {
+export interface SendButtonProps {
   state: "idle" | "typing" | "streaming";
-};
+}
 
 export function SendButton({ state }: SendButtonProps) {
   const isStreaming = state === "streaming";
@@ -11,7 +11,7 @@ export function SendButton({ state }: SendButtonProps) {
 
   if (isStreaming) {
     return (
-      <div className="flex size-7 cursor-pointer items-center justify-center rounded-full bg-foreground">
+      <div className="flex in-drawer:size-12 size-7 cursor-pointer items-center justify-center rounded-full bg-foreground">
         <IconPlayerStopFilled className="size-4 text-background" />
       </div>
     );
@@ -20,7 +20,7 @@ export function SendButton({ state }: SendButtonProps) {
   return (
     <div
       className={cn(
-        "flex size-7 items-center justify-center rounded-full",
+        "flex in-drawer:size-12 size-7 items-center justify-center rounded-full",
         isTyping
           ? "cursor-pointer bg-an-send-button-bg"
           : "cursor-default bg-muted"

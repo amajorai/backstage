@@ -1,11 +1,14 @@
 "use client";
 
 import type * as React from "react";
-import { useContext } from "react";
+import { useContext, useInsertionEffect, useRef, useState } from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
-import { DialogContainerContext } from "../../lib/dialog-container";
+import {
+  DialogContainerContext,
+  DrawerPopupContext,
+} from "../../lib/dialog-container";
 
 function Drawer({
   ...props
@@ -104,27 +107,95 @@ const DRAWER_HEIGHT =
 const DRAWER_SIDES =
   "data-[vaul-drawer-direction=bottom]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=bottom]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=bottom]:[--initial-transform:calc(100%_+_var(--drawer-bottom))] data-[vaul-drawer-direction=top]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=top]:top-(--drawer-top) data-[vaul-drawer-direction=top]:[--initial-transform:calc(100%_+_var(--drawer-top))] data-[vaul-drawer-direction=left]:top-(--drawer-top) data-[vaul-drawer-direction=left]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=left]:left-(--drawer-gap) data-[vaul-drawer-direction=left]:[--initial-transform:calc(100%_+_var(--drawer-gap))] data-[vaul-drawer-direction=right]:top-(--drawer-top) data-[vaul-drawer-direction=right]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=right]:right-(--drawer-gap) data-[vaul-drawer-direction=right]:[--initial-transform:calc(100%_+_var(--drawer-gap))]";
 
+// A Select list that is open inside the drawer.
+const OPEN_LIST = '[data-slot="select-content"][data-open]';
+
+/**
+ * Notes what had the focus as the drawer opens. An insertion effect runs
+ * before an `autoFocus` field in the drawer can take the focus.
+ */
+function RememberOpener({
+  opener,
+}: {
+  opener: React.RefObject<Element | null>;
+}) {
+  useInsertionEffect(() => {
+    opener.current = document.activeElement;
+  }, [opener]);
+  return null;
+}
+
+/** Gives the focus back to `opener`; false when that is not possible. */
+function returnFocus(opener: Element | null) {
+  const { activeElement, body } = document;
+  if (activeElement && activeElement !== body) {
+    // Something that opened as the drawer closed has the focus already.
+    return true;
+  }
+  if (
+    !(opener instanceof HTMLElement && opener.isConnected) ||
+    opener === body
+  ) {
+    return false;
+  }
+  opener.focus({ preventScroll: true });
+  return true;
+}
+
 function DrawerContent({
   className,
   children,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
+  const opener = useRef<Element | null>(null);
+  const [popups, setPopups] = useState<HTMLElement | null>(null);
+
   return (
     <DrawerPortal data-slot="drawer-portal">
       <DrawerOverlay />
       <DrawerPrimitive.Content
         className={cn(
-          "group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden rounded-4xl border border-border bg-popover bg-clip-padding p-2 text-sm shadow-xl data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=left]:sm:max-w-sm data-[vaul-drawer-direction=right]:sm:max-w-sm",
+          "group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden rounded-4xl border border-border bg-popover bg-clip-padding p-2 text-sm shadow-xl outline-none data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=left]:sm:max-w-sm data-[vaul-drawer-direction=right]:sm:max-w-sm",
           DRAWER_CARD,
           DRAWER_HEIGHT,
           DRAWER_SIDES,
           className
         )}
         data-slot="drawer-content"
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          // Vaul only knows a DrawerTrigger. Most drawers are opened by a
+          // button of the page, which gets the focus back here.
+          if (!event.defaultPrevented && returnFocus(opener.current)) {
+            event.preventDefault();
+          }
+        }}
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event);
+          // Escape closes an open list first, then the drawer.
+          if (popups?.querySelector(OPEN_LIST)) {
+            event.preventDefault();
+          }
+        }}
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event);
+          // Vaul leaves the focus on the page behind. The drawer itself takes
+          // it, not its first field, so no phone keyboard pops up.
+          if (!event.defaultPrevented) {
+            (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+          }
+        }}
         {...props}
       >
+        <RememberOpener opener={opener} />
         <div className="mx-auto mt-4 hidden h-1.5 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
-        {children}
+        <DrawerPopupContext.Provider value={popups}>
+          {children}
+        </DrawerPopupContext.Provider>
+        <div className="contents" data-vaul-no-drag="" ref={setPopups} />
       </DrawerPrimitive.Content>
     </DrawerPortal>
   );

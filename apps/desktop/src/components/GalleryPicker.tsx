@@ -134,7 +134,7 @@ function FolderFilterButton({
   return (
     <button
       className={cn(
-        "flex items-center rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+        "flex in-drawer:min-h-12 in-drawer:shrink-0 items-center rounded-md in-drawer:px-3 px-2 py-1.5 text-left text-sm transition-colors",
         withIcon ? "gap-1.5" : "gap-2",
         active
           ? "bg-accent font-medium text-accent-foreground"
@@ -144,7 +144,7 @@ function FolderFilterButton({
       type="button"
     >
       {withIcon && <FolderOpen className="size-3.5 shrink-0" />}
-      <span className="truncate">{label}</span>
+      <span className="in-drawer:max-w-40 truncate">{label}</span>
       <span className="ml-auto text-xs opacity-60">{count}</span>
     </button>
   );
@@ -188,6 +188,7 @@ export function GalleryPicker({ onSelect, onClose }: GalleryPickerProps) {
       <ModalBackdrop
         className="w-100 p-6 text-center"
         onClose={onClose}
+        title="Add Image from Gallery"
         tone="dim"
       >
         <Image className="mx-auto size-12 text-muted-foreground opacity-50" />
@@ -203,18 +204,19 @@ export function GalleryPicker({ onSelect, onClose }: GalleryPickerProps) {
     <ModalBackdrop
       className="flex max-h-[80vh] w-170 flex-col overflow-hidden"
       onClose={onClose}
+      title="Add Image from Gallery"
       tone="dim"
     >
-      <div className="border-border border-b px-5 py-4">
+      <div className="in-drawer:hidden border-border border-b px-5 py-4">
         <h3 className="font-semibold">Add Image from Gallery</h3>
       </div>
 
       {/* Search bar */}
-      <div className="border-border border-b px-4 py-2">
+      <div className="border-border not-in-drawer:border-b not-in-drawer:px-4 py-2">
         <div className="relative">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="pl-9"
+            className="in-drawer:h-12 pl-9"
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search images..."
             value={searchInput}
@@ -222,10 +224,11 @@ export function GalleryPicker({ onSelect, onClose }: GalleryPickerProps) {
         </div>
       </div>
 
-      {/* Body: optional folder sidebar + grid */}
-      <div className="flex flex-1 overflow-hidden">
+      {/* Body: optional folder sidebar + grid. In a phone's drawer the folders
+          are a row above the grid, and the drawer does the scrolling. */}
+      <div className="flex flex-1 in-drawer:flex-none in-drawer:flex-col overflow-hidden">
         {folders.length > 0 && (
-          <div className="flex w-36 shrink-0 flex-col gap-0.5 overflow-y-auto border-border border-r p-2">
+          <div className="flex in-drawer:w-full w-36 shrink-0 in-drawer:flex-row flex-col gap-0.5 overflow-y-auto border-border not-in-drawer:border-r p-2 in-drawer:px-0">
             <FolderFilterButton
               active={selectedFolderId === null}
               count={thumbnails.length}
@@ -250,7 +253,7 @@ export function GalleryPicker({ onSelect, onClose }: GalleryPickerProps) {
         )}
 
         {/* Scrollable grid */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 in-drawer:flex-none not-in-drawer:overflow-y-auto p-4 in-drawer:px-0 in-drawer:py-2">
           {filteredThumbnails.length === 0 ? (
             <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
               {searchQuery.trim()
@@ -258,7 +261,7 @@ export function GalleryPicker({ onSelect, onClose }: GalleryPickerProps) {
                 : "No images in this folder"}
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 in-drawer:grid-cols-2 gap-2">
               {filteredThumbnails.map((thumb) => (
                 <PickerThumbnail
                   id={thumb.id}
@@ -273,7 +276,7 @@ export function GalleryPicker({ onSelect, onClose }: GalleryPickerProps) {
         </div>
       </div>
 
-      <div className="flex justify-end border-border border-t px-5 py-4">
+      <div className="flex justify-end border-border not-in-drawer:border-t not-in-drawer:px-5 not-in-drawer:py-4 in-drawer:[&_button]:min-h-12">
         <Button onClick={closeWithSound} variant="ghost">
           Cancel
         </Button>

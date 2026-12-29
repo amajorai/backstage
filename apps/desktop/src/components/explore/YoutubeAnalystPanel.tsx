@@ -12,6 +12,7 @@ import { useEffect } from "react";
 import { AgentChat } from "@/components/agent-elements/agent-chat";
 import { useChatTurns } from "@/hooks/use-chat-turns";
 import { acpPrompt } from "@/lib/acp-client";
+import { cn } from "@/lib/utils";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useYtMyChannelStore } from "@/stores/use-yt-my-channel-store";
 import { useYtOAuthStore } from "@/stores/use-yt-oauth-store";
@@ -101,14 +102,14 @@ Provide specific, actionable insights based on the data.`;
       variant="sheet"
     >
       <CredenzaContent className="overflow-x-hidden">
-        <CredenzaHeader className="flex flex-row items-center justify-between border-border border-b pb-4">
+        <CredenzaHeader className="flex flex-row items-center justify-between border-border border-b in-drawer:py-2 pb-4 group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
               <Bot className="size-4 text-primary" />
             </div>
             <div>
               <CredenzaTitle>YouTube AI Analyst</CredenzaTitle>
-              <CredenzaDescription className="mt-0.5">
+              <CredenzaDescription className="in-drawer:sr-only mt-0.5">
                 Ask questions about your channel performance and get AI-powered
                 insights.
               </CredenzaDescription>
@@ -117,7 +118,7 @@ Provide specific, actionable insights based on the data.`;
           <CredenzaClose asChild>
             <button
               aria-label="Close panel"
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="in-drawer:flex in-drawer:size-12 shrink-0 in-drawer:items-center in-drawer:justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               type="button"
             >
               <X className="size-4" />
@@ -127,7 +128,12 @@ Provide specific, actionable insights based on the data.`;
 
         {/* Message feed + composer (agent-elements) */}
         <AgentChat
-          className="min-h-0 flex-1"
+          // Half a phone screen can be shorter than the empty chat: it scrolls.
+          className={cn(
+            "min-h-0 flex-1",
+            chat.messages.length === 0 &&
+              "in-drawer:overflow-y-auto in-drawer:*:min-h-fit"
+          )}
           emptyStatePosition="center"
           {...chat}
           suggestions={[

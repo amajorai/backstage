@@ -16,6 +16,7 @@ import {
 } from "@/lib/agent-chat-adapter";
 import { sendToBackstageAgent } from "@/lib/ai-providers/backstage-agent-runtime";
 import { getProvider } from "@/lib/ai-providers/catalog";
+import { cn } from "@/lib/utils";
 import { useAiSettingsStore } from "@/stores/use-ai-settings-store";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
@@ -160,9 +161,9 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="bs-island bs-island-panel flex h-full flex-col overflow-hidden">
+    <div className="bs-island bs-island-panel flex h-full flex-col overflow-hidden in-drawer:rounded-none in-drawer:bg-transparent in-drawer:shadow-none in-drawer:backdrop-blur-none">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 px-4 in-drawer:py-1 py-3">
         <div className="flex items-center gap-2">
           <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
             <Bot className="size-4 text-primary" />
@@ -176,7 +177,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         </div>
         <button
           aria-label="Close assistant"
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="in-drawer:flex in-drawer:size-12 shrink-0 in-drawer:items-center in-drawer:justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={onClose}
           type="button"
         >
@@ -185,7 +186,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* Agent / model selector */}
-      <div className="flex items-center gap-2 px-4 py-2">
+      <div className="flex items-center gap-2 px-4 in-drawer:py-1 py-2">
         <span className="shrink-0 text-muted-foreground text-xs">Agent</span>
         <Select
           onValueChange={(v) => {
@@ -202,7 +203,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
               : (acpTextGenAgentId ?? "none")
           }
         >
-          <SelectTrigger className="w-full" size="sm">
+          <SelectTrigger className="in-drawer:min-h-12 w-full" size="sm">
             <SelectValue>
               {useBackstageAgent
                 ? backstageAgentLabel
@@ -230,10 +231,15 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
 
       {/* Message feed + composer (agent-elements) */}
       <AgentChat
-        className="min-h-0 flex-1"
+        // Half a phone screen can be shorter than the empty chat: it scrolls.
+        className={cn(
+          "min-h-0 flex-1",
+          messages.length === 0 &&
+            "in-drawer:overflow-y-auto in-drawer:*:min-h-fit"
+        )}
         emptyState={
           <div className="flex flex-col items-center gap-3 text-center">
-            <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/10">
+            <div className="flex in-drawer:hidden size-12 items-center justify-center rounded-2xl bg-primary/10">
               <Bot className="size-6 text-primary" />
             </div>
             <div className="space-y-1">
