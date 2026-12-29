@@ -1,5 +1,6 @@
 import { logs, SeverityNumber } from "@opentelemetry/api-logs";
 import type { MiddlewareHandler } from "hono";
+import { hideLinkToken } from "../lib/hide-link-token.js";
 
 const otelHonoLogger = logs.getLogger("hono");
 
@@ -19,16 +20,17 @@ export const otelLoggerMiddleware: MiddlewareHandler = async (c, next) => {
   await next();
   const duration = Date.now() - start;
   const status = c.res.status;
+  const path = hideLinkToken(c.req.path);
 
   const severity = severityOf(status);
 
   otelHonoLogger.emit({
     severityNumber: severity.number,
     severityText: severity.text,
-    body: `${c.req.method} ${c.req.path} ${status} ${duration}ms`,
+    body: `${c.req.method} ${path} ${status} ${duration}ms`,
     attributes: {
       "http.method": c.req.method,
-      "http.route": c.req.path,
+      "http.route": path,
       "http.status_code": status,
       "http.duration_ms": duration,
       "http.request_id": c.get("requestId"),

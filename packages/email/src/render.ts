@@ -6,6 +6,11 @@ import {
   type DownloadLinkEmailProps,
 } from "./emails/download-link-email";
 import {
+  RESET_SUBJECT,
+  ResetPasswordEmail,
+  type ResetPasswordEmailProps,
+} from "./emails/reset-password-email";
+import {
   VERIFY_SUBJECT,
   VerifyEmail,
   type VerifyEmailProps,
@@ -38,6 +43,12 @@ export function renderDownloadLinkEmail(
   props: DownloadLinkEmailProps
 ): Promise<RenderedEmail> {
   return renderEmail(DOWNLOAD_SUBJECT, createElement(DownloadLinkEmail, props));
+}
+
+export function renderResetPasswordEmail(
+  props: ResetPasswordEmailProps
+): Promise<RenderedEmail> {
+  return renderEmail(RESET_SUBJECT, createElement(ResetPasswordEmail, props));
 }
 
 export function renderVerifyEmail(

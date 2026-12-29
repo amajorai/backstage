@@ -15,6 +15,7 @@ import { chromium } from "playwright";
 import {
   type RenderedEmail,
   renderDownloadLinkEmail,
+  renderResetPasswordEmail,
   renderVerifyEmail,
 } from "../src/render";
 import { dark } from "../src/theme";
@@ -39,6 +40,14 @@ const samples: [string, Promise<RenderedEmail>][] = [
       expiresInSeconds: 3600,
       name: "Jia Wei",
       url: "https://backstage.amajor.ai/api/auth/verify-email?token=eyJhbGciOiJIUzI1NiJ9.eyJlbWFpbCI6Im93bmVyQGV4YW1wbGUuY29tIn0.k3Yd8wZ2&callbackURL=%2Fdashboard",
+    }),
+  ],
+  [
+    "reset-password",
+    renderResetPasswordEmail({
+      expiresInSeconds: 1800,
+      name: "Jia Wei",
+      url: "https://backstage.amajor.ai/api/auth/reset-password/k3Yd8wZ2pQ7rT1vX5nB9mC4f?callbackURL=https%3A%2F%2Fbackstage.amajor.ai%2Freset-password%2Fopen",
     }),
   ],
 ];

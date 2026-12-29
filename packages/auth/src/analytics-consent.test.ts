@@ -30,7 +30,12 @@ test("configured analytics cannot collect server auth events without account con
   await import("./index");
   expect(analyticsClients).toBe(0);
   expect(configuration.databaseHooks).toBeUndefined();
-  expect(configuration.emailAndPassword).toEqual({ enabled: true });
+  // A reset link lasts half an hour, and using it signs every device out.
+  expect(configuration.emailAndPassword).toMatchObject({
+    enabled: true,
+    resetPasswordTokenExpiresIn: 1800,
+    revokeSessionsOnPasswordReset: true,
+  });
   expect(configuration.trustedOrigins).toContain("https://frontend.example");
   // The verification link is checked against the session (verification-session.ts).
   expect(

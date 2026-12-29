@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { greeting } from "../greeting";
-import { renderDownloadLinkEmail, renderVerifyEmail } from "../render";
+import {
+  renderDownloadLinkEmail,
+  renderResetPasswordEmail,
+  renderVerifyEmail,
+} from "../render";
 import { LOGO_URL } from "../theme";
 import { describeDuration } from "./verify-email";
 
@@ -8,6 +12,8 @@ const DOWNLOAD_URL = "https://backstage.amajor.ai/download";
 const RELEASES_URL = "https://github.com/amajorai/backstage/releases/latest";
 const VERIFY_URL =
   "https://backstage.amajor.ai/api/auth/verify-email?token=abc.def&callbackURL=%2Fdashboard";
+const RESET_URL =
+  "https://backstage.amajor.ai/api/auth/reset-password/abcDEF123?callbackURL=https%3A%2F%2Fbackstage.amajor.ai%2Freset-password%2Fopen";
 const EM_DASH = String.fromCharCode(0x20_14);
 
 /** What every Backstage email must hold, whatever it says. */
@@ -80,6 +86,23 @@ describe("verification email", () => {
     expect(email.text).toContain(VERIFY_URL);
     expect(email.text).toContain("one hour");
     expect(email.text).toContain("Ignore this and nothing happens");
+  });
+});
+
+describe("password reset email", () => {
+  it("renders the link three ways, how long it lasts and what to do if you did not ask", async () => {
+    const email = await renderResetPasswordEmail({
+      expiresInSeconds: 1800,
+      name: "Sam",
+      url: RESET_URL,
+    });
+    expect(sharedProblems(email)).toEqual([]);
+    expect(email.subject).toBe("Set a new password for Backstage");
+    expect(email.html).toContain("Hey Sam,");
+    expect(email.html.split(`href="${RESET_URL}"`).length - 1).toBe(2);
+    expect(email.text).toContain(RESET_URL);
+    expect(email.text).toContain("works once, for 30 minutes");
+    expect(email.text).toContain("your password stays as it is");
   });
 });
 

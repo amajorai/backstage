@@ -2,11 +2,18 @@ import { client } from "@backstage/db";
 import { env } from "@backstage/env/server";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { createAuthMiddleware } from "better-auth/api";
 import { captcha } from "better-auth/plugins";
 import {
   sendAccountVerification,
   VERIFICATION_LINK_SECONDS,
 } from "./email-verification";
+import {
+  dropOtherResetLinks,
+  mailResetLink,
+  RESET_LINK_SECONDS,
+  requireMailForReset,
+} from "./password-reset";
 import { requireOwnSession } from "./verification-session";
 
 // Sign-up sends mail and sign-in checks passwords, so both need the human check.
@@ -24,6 +31,9 @@ const verifiedBySameAccount = requireOwnSession(
   new URL("/login?verify=sign-in", env.CORS_ORIGIN).href
 );
 
+const dropResetLinks: (data: { user: { id: string } }) => Promise<void> =
+  dropOtherResetLinks(async () => (await auth.$context).adapter);
+
 // Billing is not part of the auth server. Backstage shares its Polar
 // organization with other products, and Polar allows one external ID per
 // customer, so this account never writes its ID onto a Polar customer. The
@@ -35,7 +45,16 @@ export const auth = betterAuth({
   trustedOrigins: [env.CORS_ORIGIN],
   emailAndPassword: {
     enabled: true,
+    resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
+    // Whoever knew the old password is signed out everywhere.
+    revokeSessionsOnPasswordReset: true,
+    // The site's page for the new password (apps/web, reset-password/open).
+    sendResetPassword: mailResetLink(
+      new URL("/reset-password/open", env.CORS_ORIGIN).href
+    ),
+    onPasswordReset: dropResetLinks,
   },
+  hooks: { before: createAuthMiddleware(requireMailForReset) },
   emailVerification: {
     sendOnSignUp: true,
     sendOnSignIn: true,

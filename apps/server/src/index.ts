@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { requestId } from "hono/request-id";
+import { hideLinkToken } from "./lib/hide-link-token.js";
 import { posthog } from "./lib/posthog.js";
 import { otelMiddleware } from "./middleware/otel.js";
 import { otelLoggerMiddleware } from "./middleware/otel-logger.js";
@@ -26,7 +27,7 @@ const app = new Hono();
 // (the website passes on the one it gave the visitor's request), else a new
 // one. The response carries it back, and the log lines and traces name it.
 app.use(requestId());
-app.use(logger());
+app.use(logger((line) => console.log(hideLinkToken(line))));
 app.use(otelMiddleware);
 app.use(otelLoggerMiddleware);
 app.use(
@@ -57,7 +58,7 @@ app.onError((err, c) => {
       service: "backstage-server",
       requestId: id,
       method: c.req.method,
-      path: c.req.path,
+      path: hideLinkToken(c.req.path),
       message: `${err.name}: ${err.message}`.slice(0, 1000),
       stack: err.stack?.slice(0, 8000),
     })
