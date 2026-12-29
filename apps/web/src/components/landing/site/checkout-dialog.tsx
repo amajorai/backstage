@@ -6,9 +6,8 @@ import { createPortal } from "react-dom";
 import { SkeletonBox } from "@/components/skeleton";
 import { dialogClose as playDialogClose } from "@/lib/sounds";
 import { successPath } from "./checkout-redirect";
+import type { SiteTheme } from "./site-theme";
 import "./checkout-dialog.css";
-
-export type CheckoutTheme = "dark" | "light";
 
 // Polar's checkout page talks to the page around it with window messages.
 const POLAR_ORIGINS = ["https://polar.sh", "https://sandbox.polar.sh"];
@@ -28,18 +27,7 @@ interface PolarMessage {
   type?: string;
 }
 
-/** The theme the site shows right now: the light switch, else the system. */
-export function siteTheme(from: Element): CheckoutTheme {
-  const chosen = from.closest<HTMLElement>(".bh")?.dataset.theme;
-  if (chosen === "light" || chosen === "dark") {
-    return chosen;
-  }
-  return window.matchMedia("(prefers-color-scheme: light)").matches
-    ? "light"
-    : "dark";
-}
-
-function embedUrl(url: string, theme: CheckoutTheme): string {
+function embedUrl(url: string, theme: SiteTheme): string {
   const embed = new URL(url);
   embed.searchParams.set("embed", "true");
   embed.searchParams.set("embed_origin", window.location.origin);
@@ -106,7 +94,7 @@ export function CheckoutDialog({
   onClose: () => void;
   /** What opened the dialog. It gets the focus back in the end. */
   opener: HTMLElement;
-  theme: CheckoutTheme;
+  theme: SiteTheme;
   /** A Polar checkout link. */
   url: string;
 }) {

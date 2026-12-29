@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 /** Runs a job once the page has loaded and the browser has nothing to do. */
-function whenIdle(job: () => void): () => void {
+export function whenIdle(job: () => void): () => void {
   let idle: number | undefined;
   let timer: number | undefined;
   const schedule = () => {

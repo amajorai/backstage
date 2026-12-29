@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import z from "zod";
 import { authClient } from "@/lib/auth-client";
+import { lengthRule } from "@/lib/auth-rules";
 import { type AuthFieldSpec, AuthForm } from "./auth-form";
 import { AuthStage, BackToSignIn } from "./auth-stage";
 
@@ -14,10 +14,7 @@ const newPasswordField: AuthFieldSpec<"newPassword"> = {
   type: "password",
   // Password managers offer to make one, and to save it.
   autoComplete: "new-password",
-  rule: z
-    .string()
-    .min(8, "Use at least 8 characters")
-    .max(128, "Use at most 128 characters"),
+  rule: lengthRule(8, 128),
 };
 const FIELDS = [newPasswordField];
 

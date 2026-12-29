@@ -1,7 +1,7 @@
 "use client";
 
+import { clsx } from "clsx";
 import type { CSSProperties, ReactNode } from "react";
-import { cn } from "@/lib/utils";
 import { useInView } from "./use-in-view";
 
 /** Rises into place the first time it scrolls into view. */
@@ -20,7 +20,7 @@ export function Reveal({
 
   return (
     <div
-      className={cn("bh-reveal", className)}
+      className={clsx("bh-reveal", className)}
       data-in={inView ? "" : undefined}
       ref={ref}
       style={{ "--d": `${delay}ms` } as CSSProperties}

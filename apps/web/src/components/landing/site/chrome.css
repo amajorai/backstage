@@ -137,6 +137,25 @@
     color 0.2s ease,
     fill 0.2s ease;
 }
+/* Holds the count's place until GitHub answers, in the colours and the pace
+   of the Skullet skeletons (tokens.css). */
+.bh-nav-star-wait {
+  width: 1.2em;
+  height: 0.7em;
+  border-radius: 999px;
+  background: var(--skullet-base);
+  animation: bh-nav-star-wait 2s ease-in-out infinite;
+}
+@keyframes bh-nav-star-wait {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bh-nav-star-wait {
+    animation: none;
+  }
+}
 /* Amber 400, the star's colour on Alchemy. */
 .bh-nav-stars:hover .bh-nav-star {
   color: #fbbf24;

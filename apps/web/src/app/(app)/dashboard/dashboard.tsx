@@ -1,12 +1,12 @@
 "use client";
 
-import { env } from "@backstage/env/web";
 import { toast } from "@yusufceng1z/ding-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { priceAnchor } from "@/components/landing/price";
 import { usePrice } from "@/components/landing/price-provider";
 import { authClient } from "@/lib/auth-client";
+import { SERVER_URL } from "@/lib/server-url";
 import { click as playClick } from "@/lib/sounds";
 
 /**
@@ -30,15 +30,12 @@ const LOOKUP_FAILED = {
 /** Opens the Polar customer portal of the signed-in, verified account. */
 async function openPortal() {
   try {
-    const response = await fetch(
-      `${env.NEXT_PUBLIC_SERVER_URL}/api/polar/customer-session`,
-      {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      }
-    );
+    const response = await fetch(`${SERVER_URL}/api/polar/customer-session`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
     const body = response.ok
       ? ((await response.json()) as { customerPortalUrl?: unknown })
       : null;

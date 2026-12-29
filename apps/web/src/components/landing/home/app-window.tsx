@@ -2,11 +2,11 @@
 // the window, its inspector panel and the controls inside it. Each control
 // is a still picture until it is given a handler, and then it works.
 
+import { clsx } from "clsx";
 import type { LucideIcon } from "lucide-react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import "./app-window.css";
 import { click as playClick } from "@/lib/sounds";
-import { cn } from "@/lib/utils";
 import { TabsPill } from "../site/motion";
 import { BACKDROPS } from "./backdrops";
 
@@ -28,7 +28,7 @@ export function AppWindow({
   const picture = label ? { "aria-label": label, role: "img" } : null;
 
   return (
-    <div className={cn("bh-app", className)} ref={ref} {...picture}>
+    <div className={clsx("bh-app", className)} ref={ref} {...picture}>
       {bar ? <div className="bh-app-top">{bar}</div> : null}
       {children}
     </div>

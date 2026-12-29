@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { generateThumbnailName } from "@/lib/ai-providers/rename";
 import {
   createJobQueue,
   type JobItem,
@@ -31,7 +30,9 @@ async function runRenameJob(
   if (!fullImage) {
     throw new Error("Image not found");
   }
-  // Runs on the provider or agent chosen for text in Settings > AI.
+  // Runs on the provider or agent chosen for text in Settings > AI. The AI SDK
+  // behind it loads with the first job, not when the app starts.
+  const { generateThumbnailName } = await import("@/lib/ai-providers/rename");
   const generatedName = await generateThumbnailName(fullImage);
   await updateThumbnailName(item.thumbnailId, generatedName);
   return { result: generatedName };

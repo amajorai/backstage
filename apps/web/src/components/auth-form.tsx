@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { toast } from "@yusufceng1z/ding-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
-import z from "zod";
+import { type AuthRule, emailRule, lengthRule } from "@/lib/auth-rules";
 import {
   click as playClick,
   error as playError,
@@ -26,7 +26,7 @@ export interface AuthFieldSpec<Name extends string> {
   autoComplete: string;
   label: string;
   name: Name;
-  rule: z.ZodType<string, string>;
+  rule: AuthRule;
   type?: "email" | "password";
 }
 
@@ -35,7 +35,7 @@ export const emailField: AuthFieldSpec<"email"> = {
   label: "Email",
   type: "email",
   autoComplete: "email",
-  rule: z.email("Enter a valid email address"),
+  rule: emailRule,
 };
 
 export const passwordField: AuthFieldSpec<"password"> = {
@@ -43,7 +43,7 @@ export const passwordField: AuthFieldSpec<"password"> = {
   label: "Password",
   type: "password",
   autoComplete: "current-password",
-  rule: z.string().min(8, "Use at least 8 characters"),
+  rule: lengthRule(8),
 };
 
 /** What went wrong, from the account server or on the way to it. */
@@ -225,11 +225,6 @@ export function AuthForm<Name extends string>({
         },
       });
     },
-    validators: {
-      onSubmit: z.object(
-        Object.fromEntries(fields.map((field) => [field.name, field.rule]))
-      ),
-    },
     // A failed submit puts the cursor in the first field that needs a fix.
     onSubmitInvalid: ({ formApi }) => {
       const bad = fields.find(
@@ -263,12 +258,14 @@ export function AuthForm<Name extends string>({
               }}
             >
               {fields.map((spec) => (
-                <form.Field key={spec.name} name={spec.name as string}>
+                <form.Field
+                  key={spec.name}
+                  name={spec.name as string}
+                  validators={{ onSubmit: ({ value }) => spec.rule(value) }}
+                >
                   {(field) => (
                     <AuthInput
-                      error={field.state.meta.errors
-                        .map((error) => error?.message)
-                        .join(". ")}
+                      error={field.state.meta.errors.filter(Boolean).join(". ")}
                       onBlur={field.handleBlur}
                       onChange={field.handleChange}
                       real={real}

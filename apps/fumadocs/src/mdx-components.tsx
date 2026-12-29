@@ -10,10 +10,34 @@ import { Mermaid } from "@/components/mermaid";
 import { RememberedTabs } from "@/components/remembered-tabs";
 import { isOwnSite } from "@/lib/shared";
 
+/** A comment in the page's HTML, which React has no element for. */
+function HtmlComment({ text }: { text: "/email_off" | "email_off" }) {
+  return (
+    <span
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: one of two fixed words
+      dangerouslySetInnerHTML={{ __html: `<!--${text}-->` }}
+      hidden
+    />
+  );
+}
+
 /** A link in a docs page. Our own sites and email stay in this tab. */
 export function DocsLink({ external, ...props }: LinkProps) {
-  const sameTab = isOwnSite(props.href) || props.href?.startsWith("mailto:");
-  return <Link {...props} external={sameTab ? false : external} />;
+  if (props.href?.startsWith("mailto:")) {
+    // Cloudflare, in front of the docs, hides email addresses and adds a
+    // script that holds the page up to show them again. These comments tell
+    // it to leave the address between them alone.
+    return (
+      <>
+        <HtmlComment text="email_off" />
+        <Link {...props} external={false} />
+        <HtmlComment text="/email_off" />
+      </>
+    );
+  }
+  return (
+    <Link {...props} external={isOwnSite(props.href) ? false : external} />
+  );
 }
 
 /** Components every docs page can use without an import. */

@@ -1,7 +1,6 @@
 "use client";
 
 import { toast } from "@yusufceng1z/ding-react";
-import posthog from "posthog-js";
 import { useEffect, useState } from "react";
 import {
   getAnalyticsEnabled,
@@ -32,11 +31,18 @@ const SETTINGS: readonly Setting[] = [
     read: getAnalyticsEnabled,
     apply: (enabled) => {
       setAnalyticsEnabled(enabled);
-      if (enabled) {
-        posthog.opt_in_capturing();
-      } else {
-        posthog.opt_out_capturing();
-      }
+      // The saved choice counts from here on. This tells a PostHog that is
+      // already running; one that starts later reads the choice itself.
+      import("@/lib/posthog").then(
+        ({ posthog }) => {
+          if (getAnalyticsEnabled()) {
+            posthog.opt_in_capturing();
+          } else {
+            posthog.opt_out_capturing();
+          }
+        },
+        () => undefined
+      );
     },
   },
   {

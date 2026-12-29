@@ -3,13 +3,13 @@
 import { ArrowDownToLine } from "lucide-react";
 import { type MouseEvent, useCallback, useState } from "react";
 import { click as playClick } from "@/lib/sounds";
+import { useOnDemand } from "@/lib/use-on-demand";
 import { CHECKOUT_URL } from "../content";
 import { usePrice } from "../price-provider";
-import {
-  CheckoutDialog,
-  type CheckoutTheme,
-  siteTheme,
-} from "../site/checkout-dialog";
+import { type SiteTheme, siteTheme } from "../site/site-theme";
+
+const loadCheckoutDialog = () =>
+  import("../site/checkout-dialog").then((m) => m.CheckoutDialog);
 
 /** Opens the Polar checkout over the page. Grey unless it is the main act. */
 export function BuyButton({ main }: { main?: boolean }) {
@@ -18,8 +18,10 @@ export function BuyButton({ main }: { main?: boolean }) {
   // the site showed then.
   const [checkout, setCheckout] = useState<{
     opener: HTMLElement;
-    theme: CheckoutTheme;
+    theme: SiteTheme;
   } | null>(null);
+  // Most visits never open it, so its code comes after the page.
+  const [CheckoutDialog, loadDialog] = useOnDemand(loadCheckoutDialog, true);
   const close = useCallback(() => setCheckout(null), []);
 
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -31,6 +33,13 @@ export function BuyButton({ main }: { main?: boolean }) {
     event.preventDefault();
     const opener = event.currentTarget;
     setCheckout({ opener, theme: siteTheme(opener) });
+    if (!CheckoutDialog) {
+      loadDialog().catch(() => {
+        // Without the dialog the link works as links do.
+        setCheckout(null);
+        window.location.assign(CHECKOUT_URL);
+      });
+    }
   };
 
   return (
@@ -43,7 +52,7 @@ export function BuyButton({ main }: { main?: boolean }) {
       >
         Buy for ${price}
       </a>
-      {checkout ? (
+      {checkout && CheckoutDialog ? (
         <CheckoutDialog
           onClose={close}
           opener={checkout.opener}

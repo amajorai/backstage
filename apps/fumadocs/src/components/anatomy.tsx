@@ -1,4 +1,4 @@
-import { AnatomyShot } from "./anatomy-shot";
+import { AnatomyShot } from "./anatomy-shot-later";
 
 export interface AnatomyPoint {
   /** Left edge to the pin, in percent of the shot's width. */

@@ -3,7 +3,26 @@
 @import "@repo/ui/tailwind.css";
 @import "@repo/ui/theme.css";
 @import "@repo/ui/download-button.css";
-@source "../../../packages/ui/src";
+/* The files of the UI kit this site uses, one by one: their classes go into
+   the stylesheet every page waits for, and the whole kit's would be 25 KB more
+   on the wire. lib/ui-sources.test.ts fails when one is missing. */
+@source "../../../packages/ui/src/components/ui/alert-dialog.tsx";
+@source "../../../packages/ui/src/components/ui/button.tsx";
+@source "../../../packages/ui/src/components/ui/credenza-context.tsx";
+@source "../../../packages/ui/src/components/ui/credenza-parts.tsx";
+@source "../../../packages/ui/src/components/ui/credenza.tsx";
+@source "../../../packages/ui/src/components/ui/dialog.tsx";
+@source "../../../packages/ui/src/components/ui/download-button.tsx";
+@source "../../../packages/ui/src/components/ui/drawer.tsx";
+@source "../../../packages/ui/src/components/ui/dropdrawer-context.tsx";
+@source "../../../packages/ui/src/components/ui/input.tsx";
+@source "../../../packages/ui/src/components/ui/popover.tsx";
+@source "../../../packages/ui/src/hooks/use-mobile.ts";
+@source "../../../packages/ui/src/lib/as-child.ts";
+@source "../../../packages/ui/src/lib/dialog-container.ts";
+@source "../../../packages/ui/src/lib/download-state.ts";
+@source "../../../packages/ui/src/lib/sounds.ts";
+@source "../../../packages/ui/src/lib/utils.ts";
 
 /* Tauri drag spacer: only the explicit spacer drags, nothing else. */
 [data-tauri-drag-region] {

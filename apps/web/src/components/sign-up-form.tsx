@@ -1,5 +1,5 @@
-import z from "zod";
 import { authClient } from "@/lib/auth-client";
+import { lengthRule } from "@/lib/auth-rules";
 import {
   type AuthFieldSpec,
   AuthForm,
@@ -12,7 +12,7 @@ const nameField: AuthFieldSpec<"name"> = {
   name: "name",
   label: "Name",
   autoComplete: "name",
-  rule: z.string().min(2, "Use at least 2 characters"),
+  rule: lengthRule(2),
 };
 
 const FIELDS = [

@@ -1,6 +1,6 @@
-import { env } from "@backstage/env/web";
 import { createAuthClient } from "better-auth/react";
+import { SERVER_URL } from "./server-url";
 
 export const authClient = createAuthClient({
-  baseURL: env.NEXT_PUBLIC_SERVER_URL,
+  baseURL: SERVER_URL,
 });

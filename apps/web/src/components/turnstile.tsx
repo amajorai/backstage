@@ -1,4 +1,3 @@
-import { env } from "@backstage/env/web";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 
 /**
@@ -7,7 +6,7 @@ import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
  * account server, as TURNSTILE_SECRET_KEY.
  */
 export const TURNSTILE_SITE_KEY =
-  env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "0x4AAAAAAGiaycLqZ2Kna-Yy";
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "0x4AAAAAAGiaycLqZ2Kna-Yy";
 
 /** The request header the account server reads the check's token from. */
 export const CAPTCHA_HEADER = "x-captcha-response";

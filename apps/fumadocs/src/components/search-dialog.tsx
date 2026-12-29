@@ -1,50 +1,39 @@
 "use client";
 
-import { useDocsSearch } from "fumadocs-core/search/client";
-import { fetchClient } from "fumadocs-core/search/client/fetch";
-import {
-  SearchDialog,
-  SearchDialogClose,
-  SearchDialogContent,
-  SearchDialogHeader,
-  SearchDialogIcon,
-  SearchDialogInput,
-  SearchDialogList,
-  SearchDialogOverlay,
-  type SharedProps,
-} from "fumadocs-ui/components/dialog/search";
-import { useState } from "react";
+import type { SharedProps } from "fumadocs-ui/components/dialog/search";
+import { type ComponentType, useCallback, useEffect, useState } from "react";
+import { whenIdle } from "@/lib/when-idle";
 
 /**
- * Fumadocs' search dialog with names on its box and its result list, so
- * phone-drawers.css can turn it into a bottom drawer on a phone: the search
- * row stays at the top of the drawer and the results scroll under it. On
- * an iPad or a wider window it is Fumadocs' own centred dialog.
+ * The search dialog, kept out of the first download of every page. Its code
+ * comes once the page has loaded and gone quiet, or right away when the
+ * visitor opens the search before that.
  */
-export function DocsSearchDialog({ open, onOpenChange }: SharedProps) {
-  const [client] = useState(() => fetchClient({ api: "/api/search" }));
-  const { search, setSearch, query } = useDocsSearch({ client });
+export function DocsSearchDialog(props: SharedProps) {
+  const { onOpenChange, open } = props;
+  const [Panel, setPanel] = useState<ComponentType<SharedProps> | null>(null);
 
-  return (
-    <SearchDialog
-      isLoading={query.isLoading}
-      onOpenChange={onOpenChange}
-      onSearchChange={setSearch}
-      open={open}
-      search={search}
-    >
-      <SearchDialogOverlay />
-      <SearchDialogContent className="bs-search">
-        <SearchDialogHeader>
-          <SearchDialogIcon />
-          <SearchDialogInput />
-          <SearchDialogClose />
-        </SearchDialogHeader>
-        <SearchDialogList
-          className="bs-search-list"
-          items={query.data === "empty" ? null : query.data}
-        />
-      </SearchDialogContent>
-    </SearchDialog>
+  const load = useCallback(async () => {
+    const { SearchPanel } = await import("./search-panel");
+    // Wrapped, because React calls a bare function given to a setter.
+    setPanel(() => SearchPanel);
+  }, []);
+
+  useEffect(
+    () =>
+      whenIdle(() => {
+        // Asked for again when the search is opened.
+        load().catch(() => undefined);
+      }),
+    [load]
   );
+
+  useEffect(() => {
+    if (open && !Panel) {
+      // Closed again when it cannot be had, so the next press tries anew.
+      load().catch(() => onOpenChange(false));
+    }
+  }, [load, onOpenChange, open, Panel]);
+
+  return Panel ? <Panel {...props} /> : null;
 }

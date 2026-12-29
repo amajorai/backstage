@@ -6,7 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import "./chrome.css";
-import { Skeleton } from "@/components/skeleton";
+import { afterPress } from "@/lib/after-press";
 import { click as playClick } from "@/lib/sounds";
 import { useOnDemand } from "@/lib/use-on-demand";
 import { DOCS_URL, GITHUB_URL } from "../content";
@@ -109,7 +109,9 @@ function githubLabel(stars: string | null | undefined): string {
 
 /**
  * The star pill, as on the Alchemy header: a star and the repo's star count,
- * with no GitHub mark. Without a count it reads "Star", never a zero.
+ * with no GitHub mark. Without a count it reads "Star", never a zero. Until
+ * the count is in, a bar holds its place: the one loading state that is not
+ * drawn with Skullet, whose code every page would have to fetch for it.
  */
 function StarsLink({ stars }: { stars: string | null | undefined }) {
   return (
@@ -122,13 +124,11 @@ function StarsLink({ stars }: { stars: string | null | undefined }) {
       target="_blank"
     >
       <Star aria-hidden="true" className="bh-nav-star" size={14} />
-      <Skeleton
-        data={stars === undefined ? undefined : (stars ?? "Star")}
-        label="Loading star count"
-        sample="12"
-      >
-        {(label) => <span>{label}</span>}
-      </Skeleton>
+      {stars === undefined ? (
+        <span aria-hidden="true" className="bh-nav-star-wait" />
+      ) : (
+        <span>{stars ?? "Star"}</span>
+      )}
     </a>
   );
 }
@@ -221,7 +221,9 @@ export function Nav({
           className="bh-nav-icon bh-nav-menu-btn"
           onClick={() => {
             playClick();
-            setMenuOpen((open) => !open);
+            // The menu is a lot of work for a slow phone, so the button shows
+            // its press first.
+            afterPress(() => setMenuOpen((open) => !open));
             if (drawer && !PhoneMenu) {
               // Without the drawer the links still open under the bar.
               loadMenu().catch(() => setNoDrawer(true));

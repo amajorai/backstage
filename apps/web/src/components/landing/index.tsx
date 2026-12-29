@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { detectPlatform } from "@/app/download/platforms";
+import { afterPress } from "@/lib/after-press";
 import { download as playDownload } from "@/lib/sounds";
 import { useOnDemand } from "@/lib/use-on-demand";
 import { AgentsSection } from "./home/agents";
@@ -51,7 +53,10 @@ export default function LandingPage() {
       return;
     }
     if (EmailDialog) {
-      setShowDownload(true);
+      // The form is a lot of work for a slow phone, so the button shows its
+      // press first. Drawn at once then, while Safari still counts it as part
+      // of the press and opens the keyboard for the first field.
+      afterPress(() => flushSync(() => setShowDownload(true)));
       return;
     }
     loadDialog().then(

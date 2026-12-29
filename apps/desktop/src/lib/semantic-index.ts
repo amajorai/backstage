@@ -3,11 +3,7 @@
 // gallery catches up once per session, and all of them go through here so
 // they index the same way.
 
-import {
-  type EmbeddingProviderStatus,
-  embedQueryText,
-  getEmbeddingProviderStatus,
-} from "@/lib/embedding-provider";
+import type { EmbeddingProviderStatus } from "@/lib/embedding-provider";
 import { searchSimilarEmbeddings } from "@/lib/semantic-search";
 import type { EmbeddingProgress } from "@/stores/use-embedding-store";
 
@@ -16,11 +12,15 @@ const SEARCH_LIMIT = 100;
 
 export type IndexProgress = EmbeddingProgress;
 
+/** The AI SDK behind the providers, loaded when search needs it, not at start. */
+const loadProvider = () => import("@/lib/embedding-provider");
+
 /**
  * Why search cannot index right now (no key for the chosen provider, the
  * on-device model not downloaded yet), or null when it can.
  */
 export async function searchNotReadyReason(): Promise<string | null> {
+  const { getEmbeddingProviderStatus } = await loadProvider();
   const status = await getEmbeddingProviderStatus();
   if (status.ready) {
     return null;
@@ -93,6 +93,7 @@ export async function searchProjectsByMeaning(
   if (notReady) {
     throw new Error(notReady);
   }
+  const { embedQueryText } = await loadProvider();
   const embedding = await embedQueryText(query.trim());
   return await searchSimilarEmbeddings(embedding, SEARCH_LIMIT);
 }
@@ -113,6 +114,8 @@ export async function searchFailedOffline(): Promise<boolean> {
   if (navigator.onLine) {
     return false;
   }
-  const status = await getEmbeddingProviderStatus().catch(() => null);
+  const status = await loadProvider()
+    .then(({ getEmbeddingProviderStatus }) => getEmbeddingProviderStatus())
+    .catch(() => null);
   return failedOffline(false, status);
 }

@@ -1,8 +1,4 @@
 import { create } from "zustand";
-import {
-  embedImageForIndex,
-  getEmbeddingProviderStatus,
-} from "@/lib/embedding-provider";
 import { logger } from "@/lib/logger";
 import {
   deleteEmbedding,
@@ -14,6 +10,9 @@ import {
 import { loadPreview } from "@/lib/thumbnail-storage";
 
 const CONCURRENCY = 3;
+
+/** The AI SDK behind the providers, loaded when search needs it, not at start. */
+const loadProvider = () => import("@/lib/embedding-provider");
 
 export interface EmbeddingProgress {
   current: number;
@@ -74,6 +73,7 @@ export const useEmbeddingStore = create<EmbeddingState>()((set, get) => {
     // The active provider must be ready before we try to embed anything: the
     // local model installed, or a key for the chosen cloud provider.
     try {
+      const { getEmbeddingProviderStatus } = await loadProvider();
       const status = await getEmbeddingProviderStatus();
       if (!status.ready) {
         logger.warn(
@@ -211,6 +211,7 @@ export const useEmbeddingStore = create<EmbeddingState>()((set, get) => {
           return `No image found for ${projectId}`;
         }
 
+        const { embedImageForIndex } = await loadProvider();
         const { embedding, modelVersion } =
           await embedImageForIndex(previewDataUrl);
         await storeEmbedding(projectId, embedding, modelVersion);

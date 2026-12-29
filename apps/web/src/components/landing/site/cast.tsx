@@ -5,6 +5,7 @@
 // small props they carry. Flat shapes, ink limbs and faces whose eyes follow
 // the pointer. Every drawing is decoration, so screen readers skip it.
 
+import { clsx } from "clsx";
 import {
   type CSSProperties,
   type ReactNode,
@@ -14,7 +15,6 @@ import {
 } from "react";
 import "./cast.css";
 import { click as playClick } from "@/lib/sounds";
-import { cn } from "@/lib/utils";
 import { PROPS } from "./cast-props";
 
 const INK = "var(--c-ink)";
@@ -210,7 +210,7 @@ export function Character({
   return (
     <span
       aria-hidden="true"
-      className={cn("cast", `cast-${name}`, className)}
+      className={clsx("cast", `cast-${name}`, className)}
       data-hop={hop}
       onPointerDown={() => {
         playClick();
@@ -236,7 +236,7 @@ export function Prop({
   return (
     <span
       aria-hidden="true"
-      className={cn("cast-prop", className)}
+      className={clsx("cast-prop", className)}
       style={style}
     >
       <svg aria-hidden="true" viewBox="0 0 60 60">
@@ -268,7 +268,7 @@ export function Scene({
   items: Placement[];
 }) {
   return (
-    <div aria-hidden="true" className={cn("cast-scene", className)}>
+    <div aria-hidden="true" className={clsx("cast-scene", className)}>
       {items.map((item) => {
         const style = {
           "--x": `${item.x}%`,
@@ -280,14 +280,14 @@ export function Scene({
         const key = `${item.name}-${item.x}-${item.y}`;
         return item.name in CHARACTERS ? (
           <Character
-            className={cn("cast-placed", `cast-is-${item.name}`)}
+            className={clsx("cast-placed", `cast-is-${item.name}`)}
             key={key}
             name={item.name as CastName}
             style={style}
           />
         ) : (
           <Prop
-            className={cn("cast-placed", `cast-is-${item.name}`)}
+            className={clsx("cast-placed", `cast-is-${item.name}`)}
             key={key}
             name={item.name as PropName}
             style={style}
