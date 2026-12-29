@@ -5,6 +5,7 @@ import { Tab } from "fumadocs-ui/components/tabs";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import { Anatomy } from "@/components/anatomy";
+import { DownloadFile, Downloads } from "@/components/download-file";
 import { Mermaid } from "@/components/mermaid";
 import { RememberedTabs } from "@/components/remembered-tabs";
 import { isOwnSite } from "@/lib/shared";
@@ -23,6 +24,8 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     Accordion,
     Accordions,
     Anatomy,
+    DownloadFile,
+    Downloads,
     Mermaid,
     Step,
     Steps,

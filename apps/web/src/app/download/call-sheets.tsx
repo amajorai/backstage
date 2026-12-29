@@ -1,3 +1,4 @@
+import { DownloadButton } from "@repo/ui/download-button";
 import type { ReactNode } from "react";
 import "./call-sheets.css";
 import { click as playClick, download as playDownload } from "@/lib/sounds";
@@ -7,23 +8,6 @@ import {
   PlatformIcon,
   type PlatformId,
 } from "./platforms";
-
-function DownloadGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="sd-file-glyph"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
-      <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
-    </svg>
-  );
-}
 
 function Sheet({
   platform,
@@ -54,11 +38,13 @@ function Sheet({
         <ul className="sd-files">
           {platform.files.map((file) => (
             <li key={file.url}>
-              <a href={file.url} onClick={playDownload}>
-                <span>{file.kind}</span>
-                <span className="sd-file-size">{megabytes(file.size)}</span>
-                <DownloadGlyph />
-              </a>
+              <DownloadButton
+                detail={megabytes(file.size)}
+                href={file.url}
+                onClick={playDownload}
+              >
+                {file.kind}
+              </DownloadButton>
             </li>
           ))}
         </ul>

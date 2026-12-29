@@ -1,4 +1,5 @@
-import { Check, Download, X } from "lucide-react";
+import { DownloadButton } from "@repo/ui/download-button";
+import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { download as playDownload } from "@/lib/sounds";
 import type { KitFile } from "./kit";
@@ -14,17 +15,17 @@ export function Files({
   return (
     <div className="bk-files">
       {files.map(([label, href]) => (
-        <a
+        <DownloadButton
           aria-label={`Download ${what} as ${label}`}
           className="bk-file"
           download
           href={href}
           key={href}
           onClick={playDownload}
+          startedLabel={null}
         >
-          <Download aria-hidden="true" size={14} />
           {label}
-        </a>
+        </DownloadButton>
       ))}
     </div>
   );

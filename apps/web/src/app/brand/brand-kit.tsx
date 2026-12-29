@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { DownloadButton } from "@repo/ui/download-button";
 import {
   Character,
   type Placement,
@@ -17,17 +17,17 @@ import { CONTACT, KIT } from "./kit";
 export function KitButton() {
   return (
     <div className="bk-get">
-      <a
+      <DownloadButton
         className="bh-btn"
         data-look="ink"
         download
         href={KIT.href}
+        note={`ZIP, ${KIT.note}`}
+        noteClassName="bk-get-note"
         onClick={playDownload}
       >
-        <Download aria-hidden="true" size={18} />
         Download the kit
-      </a>
-      <span className="bk-get-note">ZIP, {KIT.note}</span>
+      </DownloadButton>
     </div>
   );
 }

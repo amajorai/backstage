@@ -6,6 +6,7 @@
 @import "../styles/parts.css";
 @import "../styles/phone-drawers.css";
 @import "../../../../packages/ui/src/springs.css";
+@import "@repo/ui/download-button.css";
 
 /*
  * Accordions (fumadocs <Accordions>, on Radix) open and close on the springs

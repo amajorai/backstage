@@ -1,3 +1,4 @@
+import { DownloadButton } from "@repo/ui/download-button";
 import { ArrowDownToLine } from "lucide-react";
 import "./download-hero.css";
 import { type Placement, Scene } from "@/components/landing/site/cast";
@@ -46,22 +47,17 @@ function MainButton({
     );
   }
   return (
-    <>
-      <a
-        className="bh-btn dh-main"
-        data-look="ink"
-        href={first.url}
-        onClick={playDownload}
-      >
-        <span className="dh-icon">
-          <PlatformIcon id={platform.id} />
-        </span>
-        Download for {platform.label}
-      </a>
-      <p className="dh-file">
-        {first.kind}, {megabytes(first.size)}
-      </p>
-    </>
+    <DownloadButton
+      className="bh-btn dh-main"
+      data-look="ink"
+      href={first.url}
+      icon={<PlatformIcon id={platform.id} />}
+      note={`${first.kind}, ${megabytes(first.size)}`}
+      noteClassName="dh-file"
+      onClick={playDownload}
+    >
+      Download for {platform.label}
+    </DownloadButton>
   );
 }
 

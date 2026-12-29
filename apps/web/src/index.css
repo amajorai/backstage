@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "@repo/ui/tailwind.css";
 @import "@repo/ui/theme.css";
+@import "@repo/ui/download-button.css";
 @source "../../../packages/ui/src";
 
 /* Tauri drag spacer: only the explicit spacer drags, nothing else. */

@@ -105,8 +105,12 @@
   text-decoration: none;
   transition: background-color 0.2s ease;
 }
-.sd-files a > span:first-child {
+.sd-files [data-slot="download-label"] {
   flex: 1;
+}
+/* The arrow closes the row, after the size. */
+.sd-files [data-slot="download-icon"] {
+  order: 1;
 }
 .sd-files a:hover {
   background: rgb(255 255 255 / 0.9);
@@ -115,22 +119,14 @@
   outline: 2px solid var(--c-ink);
   outline-offset: 2px;
 }
-.sd-file-size {
+.sd-files [data-slot="download-detail"] {
   flex: none;
+  justify-items: end;
   white-space: nowrap;
   font-size: 0.86rem;
   font-weight: 550;
   font-variant-numeric: tabular-nums;
   opacity: 0.66;
-}
-.sd-file-glyph {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  transition: transform 0.3s var(--ease);
-}
-.sd-files a:hover .sd-file-glyph {
-  transform: translateY(2px);
 }
 .sd-sheet-none {
   margin: 0;

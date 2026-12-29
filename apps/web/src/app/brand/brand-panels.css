@@ -337,9 +337,12 @@
   color: rgb(28 26 26 / 0.74);
 }
 .bk-set .bk-get {
-  justify-content: center;
+  /* The line lies under the button: beside it, the room kept for the help
+     would push the button off the middle. */
+  flex-direction: column;
 }
 .bk-set .bk-get-note {
+  justify-items: center;
   color: rgb(28 26 26 / 0.62);
 }
 .bk-set .bk-set-ask {

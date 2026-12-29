@@ -88,6 +88,60 @@ kbd {
   font-family: var(--font-sans);
 }
 
+/* Download buttons (download-file.tsx): the website's pills. The shape and
+   the motion come from the shared button in packages/ui. */
+.bs-downloads {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 1.25rem 0 1.5rem;
+}
+
+.bs-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  background: var(--color-fd-secondary);
+  color: var(--color-fd-foreground);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+}
+
+.bs-download:hover {
+  background: color-mix(
+    in oklab,
+    var(--color-fd-secondary) 92%,
+    var(--color-fd-foreground)
+  );
+}
+
+.bs-download:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 3px;
+}
+
+.bs-download[data-look="ink"] {
+  background: var(--color-fd-foreground);
+  color: var(--color-fd-background);
+}
+
+.bs-download[data-look="ink"]:hover {
+  background: color-mix(
+    in oklab,
+    var(--color-fd-foreground) 84%,
+    var(--color-fd-background)
+  );
+}
+
 /* Anatomy: a real screenshot with numbered pins, and the key below. */
 .bs-anatomy {
   margin: 1.75rem 0;

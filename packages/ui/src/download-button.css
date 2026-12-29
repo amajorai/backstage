@@ -1,0 +1,183 @@
+/*
+ * The shape and the motion of the shared download button
+ * (components/ui/download-button.tsx), for the website and the docs. No
+ * colours, sizes or type: those come from each site's own class. Plain CSS
+ * in the components layer, so any site rule wins.
+ */
+@layer components {
+  /* Texts that take turns lie on top of each other, so the place is always
+     as wide and as tall as the largest one and nothing around it moves. */
+  [data-slot="download-icon"],
+  [data-slot="download-label"],
+  [data-slot="download-detail"],
+  [data-slot="download-note"] {
+    display: inline-grid;
+    align-items: center;
+  }
+
+  [data-slot="download-icon"] {
+    flex: none;
+    justify-items: center;
+  }
+
+  [data-slot="download-icon"] > *,
+  [data-slot="download-label"] > *,
+  [data-slot="download-detail"] > *,
+  [data-slot="download-note"] > * {
+    grid-area: 1 / 1;
+    transition: opacity 0.18s ease;
+  }
+
+  :is(
+      [data-slot="download-label"],
+      [data-slot="download-detail"],
+      [data-slot="download-note"]
+    )
+    > :not([data-shown]) {
+    opacity: 0;
+  }
+
+  /* The hidden help has a link in it, which must not take the focus. */
+  [data-slot="download-note"] > :not([data-shown]) {
+    visibility: hidden;
+  }
+
+  [data-slot="download-note"] a {
+    /* A taller target for a thumb, without a taller line. */
+    padding-block: 0.6em;
+    color: inherit;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  [data-slot="download-note"] a:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  [data-slot="download-status"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The icon. A site's own picture stands in for the tray until a press. */
+  [data-part="glyph"] {
+    width: var(--download-glyph, 18px);
+    height: var(--download-glyph, 18px);
+    /* A press draws it anew. Were it what the pointer hit, scripts that look
+       up from there for the link would find nothing. */
+    pointer-events: none;
+  }
+
+  [data-part="own"] {
+    display: grid;
+    place-items: center;
+  }
+
+  [data-state="ready"] > * > [data-part="own"] + [data-part="glyph"],
+  :is([data-state="started"], [data-state="offline"]) > * > [data-part="own"] {
+    opacity: 0;
+  }
+
+  [data-part="arrow"] {
+    transition: translate 0.3s ease;
+  }
+
+  [data-part="check"] {
+    opacity: 0;
+    stroke-dasharray: 1;
+    stroke-width: 2.75;
+  }
+
+  [data-part="alert"] {
+    opacity: 0;
+    stroke-width: 2.75;
+  }
+
+  /* Started: the arrow drops into the tray twice, then a check is drawn. The
+     check says the browser has the download, not that it is finished. */
+  [data-state="started"] [data-part="arrow"] {
+    animation: download-drop 0.45s ease-in 2 forwards;
+  }
+
+  [data-state="started"] [data-part="tray"] {
+    opacity: 0;
+    transition: opacity 0.2s ease 0.85s;
+  }
+
+  [data-state="started"] [data-part="check"] {
+    opacity: 1;
+    animation: download-check 0.35s ease-out 0.9s backwards;
+  }
+
+  [data-state="offline"] :is([data-part="arrow"], [data-part="tray"]) {
+    opacity: 0;
+  }
+
+  [data-state="offline"] [data-part="alert"] {
+    opacity: 1;
+  }
+
+  [data-slot="download-button"][data-state="ready"]:hover [data-part="arrow"] {
+    translate: 0 2px;
+  }
+
+  /* Reduced motion: every state still shows, without moving. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot^="download-"] > *,
+    [data-slot="download-button"] [data-part],
+    [data-slot="download-button"][data-state="started"] [data-part="tray"] {
+      transition: none;
+    }
+
+    [data-slot="download-button"][data-state="ready"]:hover
+      [data-part="arrow"] {
+      translate: none;
+    }
+
+    [data-slot="download-button"][data-state="started"] [data-part="arrow"] {
+      animation: none;
+      opacity: 0;
+    }
+
+    [data-slot="download-button"][data-state="started"] [data-part="check"] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes download-drop {
+  0% {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+  45% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+
+@keyframes download-check {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}

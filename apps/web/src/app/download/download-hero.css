@@ -24,8 +24,8 @@
   padding: 0 1.8rem 0 0.7rem;
   font-size: 1.08rem;
 }
-.dh-icon {
-  display: grid;
+.dh-main [data-slot="download-icon"] {
+  --download-glyph: 20px;
   place-items: center;
   width: 42px;
   height: 42px;
@@ -33,12 +33,13 @@
   background: #fff;
   color: var(--c-ink);
 }
-.dh-icon :is(svg, img) {
+.dh-main [data-part="own"] :is(svg, img) {
   width: 20px;
   height: 20px;
   object-fit: contain;
 }
 .dh-file {
+  justify-items: center;
   margin: 12px 0 0;
   color: var(--fg-3);
   font-size: 0.9rem;

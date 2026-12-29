@@ -13,6 +13,9 @@
     "./tailwind.css": {
       "default": "./src/tailwind.css"
     },
+    "./download-button.css": {
+      "default": "./src/download-button.css"
+    },
     "./utils": {
       "default": "./src/lib/utils.ts"
     },

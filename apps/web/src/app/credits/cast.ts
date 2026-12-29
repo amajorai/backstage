@@ -122,6 +122,7 @@ export const SITE_LIBRARIES: Billing[] = [
   ["Polar Checkout", "Apache-2.0", "https://github.com/polarsource/polar"],
   ["TanStack Form and Query", "MIT", "https://tanstack.com"],
   ["Zod", "MIT", "https://zod.dev"],
+  ["beUI", "MIT", "https://beui.dev"],
 ];
 
 export const TYPEFACES: Billing[] = [

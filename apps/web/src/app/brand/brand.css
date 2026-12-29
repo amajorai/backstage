@@ -129,10 +129,25 @@
     --s: 94px;
   }
   .bk-grid[data-cols="4"] .bk-file {
+    position: relative;
     padding: 0 12px;
   }
-  .bk-grid[data-cols="4"] .bk-file svg {
-    display: none;
+  /* No room for the icon here. A press shows it in place of the words. */
+  .bk-grid[data-cols="4"] .bk-file [data-slot="download-icon"] {
+    position: absolute;
+    inset: 0;
+    justify-content: center;
+    opacity: 0;
+  }
+  .bk-grid[data-cols="4"]
+    .bk-file:not([data-state="ready"])
+    [data-slot="download-icon"] {
+    opacity: 1;
+  }
+  .bk-grid[data-cols="4"]
+    .bk-file:not([data-state="ready"])
+    [data-slot="download-label"] {
+    opacity: 0;
   }
   .bk-grid[data-cols="4"] .bk-rule-art {
     height: 136px;
@@ -254,6 +269,7 @@
   padding-top: 18px;
 }
 .bk-file {
+  --download-glyph: 14px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
