@@ -1,7 +1,8 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the shared components are PascalCase files; renaming this one pulls its importers into an unrelated change
 import { Button } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import type { ComponentProps, ReactNode } from "react";
-import * as sounds from "@/lib/sounds";
+import { click as playClick, delete_ as playDelete } from "@/lib/sounds";
 
 type TooltipButtonProps = Omit<ComponentProps<typeof Button>, "onClick"> & {
   tooltip: ReactNode;
@@ -17,16 +18,23 @@ export function TooltipButton({
   sound = "click",
   ...buttonProps
 }: TooltipButtonProps) {
+  // An icon has no text, so its tooltip is also its name for screen readers.
+  const iconLabel =
+    typeof tooltip === "string" && buttonProps.size?.startsWith("icon")
+      ? tooltip
+      : undefined;
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
+          aria-label={iconLabel}
           {...buttonProps}
           onClick={() => {
             if (sound === "delete") {
-              sounds.delete_();
+              playDelete();
             } else {
-              sounds.click();
+              playClick();
             }
             onClick();
           }}

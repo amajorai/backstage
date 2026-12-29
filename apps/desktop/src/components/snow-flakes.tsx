@@ -103,7 +103,9 @@ export function getCurrentSeason(date = new Date()): SeasonConfig | null {
 
 /** Returns the display emoji for a season (uses displayEmoji if set, else first emoji) */
 export function getSeasonDisplayEmoji(season: SeasonConfig): string {
-  if (season.displayEmoji) return season.displayEmoji;
+  if (season.displayEmoji) {
+    return season.displayEmoji;
+  }
   return Array.isArray(season.emoji) ? season.emoji[0] : season.emoji;
 }
 
@@ -199,6 +201,7 @@ export function SnowfallBackground({
   useEffect(() => {
     setMounted(true);
 
+    const emojis = emojiKey.split(",");
     const flakes: SnowflakeProps[] = [];
     for (let i = 0; i < count; i++) {
       flakes.push({
@@ -207,13 +210,12 @@ export function SnowfallBackground({
         left: Math.random() * 100,
         animationDuration: (Math.random() * 3 + 2) / speed,
         opacity: Math.random() * (maxOpacity - minOpacity) + minOpacity,
-        emoji: pickEmoji(emoji),
+        emoji: pickEmoji(emojis),
         color,
       });
     }
     setSnowflakes(flakes);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, emojiKey, speed, minSize, maxSize, minOpacity, maxOpacity]);
+  }, [count, emojiKey, color, speed, minSize, maxSize, minOpacity, maxOpacity]);
 
   useEffect(() => {
     if (!mounted) {
@@ -248,8 +250,11 @@ export function SnowfallBackground({
 
   return (
     <div
+      aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 overflow-hidden",
+        // It never stops falling, so it is gone for people who ask for less
+        // motion.
+        "pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden",
         fadeBottom &&
           "[mask-image:linear-gradient(to_bottom,black_0%,black_60%,transparent_100%)]",
         className

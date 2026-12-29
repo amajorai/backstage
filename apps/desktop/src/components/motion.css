@@ -34,6 +34,15 @@
   --modal-close-dur: var(--duration-quick);
   --modal-scale: var(--scale-large);
   --modal-ease: var(--ease-smooth-out);
+  /* Menus: they come in over what you point at, so they leave quicker than
+     they arrive. */
+  --menu-open-dur: var(--duration-quick);
+  --menu-close-dur: 100ms;
+  --menu-scale: var(--scale-large);
+  --menu-ease: var(--ease-smooth-out);
+  /* A panel that opens at the side of a page */
+  --side-in-dur: var(--duration-fast);
+  --side-in-distance: var(--distance-base);
   /* Cards: hover lift and the first appear */
   --card-lift: 2px;
   --card-in-dur: var(--duration-medium);
@@ -48,8 +57,10 @@
 /* ---------- Page enter ---------- */
 
 /* A hidden pane is display: none, so the animation plays each time its tab
-   comes on screen, and not while a split only moves it. */
-.bs-pane {
+   comes on screen, and not while a split only moves it. The panel under a
+   row of tabs (Settings, the icon picker) comes in the same way. */
+.bs-pane,
+[data-slot="tabs-content"]:not([data-ending-style]) {
   animation: bs-page-in var(--page-in-dur) var(--ease-smooth-out);
 }
 
@@ -57,6 +68,18 @@
   from {
     opacity: 0;
     transform: translateY(var(--page-in-distance));
+  }
+}
+
+/* A side panel comes in from its edge. */
+.bs-side-in {
+  animation: bs-side-in var(--side-in-dur) var(--ease-smooth-out);
+}
+
+@keyframes bs-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--side-in-distance));
   }
 }
 
@@ -89,6 +112,71 @@
 [data-slot="alert-dialog-overlay"][data-closed] {
   --tw-duration: var(--modal-close-dur);
   --tw-ease: var(--modal-ease);
+}
+
+/* ---------- Menus ---------- */
+
+/* The shared menus have no motion of their own: a fade on the menu itself
+   switches off the glass blur behind it. So the menu only grows from its
+   trigger, and its fill, its blur and its items fade, each on its own. */
+[data-slot*="-menu-"][data-slot$="-content"],
+[data-slot="select-content"] {
+  --menu-dur: var(--menu-open-dur);
+  transform-origin: var(--transform-origin);
+  transition-property: scale, background-color, box-shadow;
+  transition-duration: var(--menu-dur);
+  transition-timing-function: var(--menu-ease);
+}
+
+[data-slot*="-menu-"][data-slot$="-content"]::before,
+[data-slot="select-content"]::before,
+[data-slot*="-menu-"][data-slot$="-content"] > *,
+[data-slot="select-content"] > * {
+  transition: opacity var(--menu-dur) var(--menu-ease);
+}
+
+[data-slot*="-menu-"][data-slot$="-content"][data-starting-style],
+[data-slot="select-content"][data-starting-style],
+[data-slot*="-menu-"][data-slot$="-content"][data-ending-style],
+[data-slot="select-content"][data-ending-style] {
+  scale: var(--menu-scale);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+[data-slot*="-menu-"][data-slot$="-content"][data-starting-style]::before,
+[data-slot="select-content"][data-starting-style]::before,
+[data-slot*="-menu-"][data-slot$="-content"][data-starting-style] > *,
+[data-slot="select-content"][data-starting-style] > *,
+[data-slot*="-menu-"][data-slot$="-content"][data-ending-style]::before,
+[data-slot="select-content"][data-ending-style]::before,
+[data-slot*="-menu-"][data-slot$="-content"][data-ending-style] > *,
+[data-slot="select-content"][data-ending-style] > * {
+  opacity: 0;
+}
+
+[data-slot*="-menu-"][data-slot$="-content"][data-ending-style],
+[data-slot="select-content"][data-ending-style] {
+  --menu-dur: var(--menu-close-dur);
+}
+
+/* Opened from the keyboard or closed with Escape: at once. */
+[data-slot*="-menu-"][data-slot$="-content"][data-instant] {
+  --menu-dur: 0ms;
+}
+
+/* The menu library takes a right click or a long press for a key press, so a
+   context menu that opens always gets its motion. */
+[data-slot="context-menu-content"][data-instant="click"]:not(
+    [data-ending-style]
+  ) {
+  --menu-dur: var(--menu-open-dur);
+}
+
+/* A select lies over its trigger, with the chosen item on the same line, so
+   it only fades. */
+[data-slot="select-content"][data-align-trigger="true"] {
+  --menu-scale: 1;
 }
 
 /* ---------- Cards ---------- */
@@ -150,9 +238,11 @@
 
 /* ---------- Reduced motion ---------- */
 
-/* Nothing moves; pages, cards and islands only fade. */
+/* Nothing moves; pages, panels, popups, cards and islands only fade. */
 @media (prefers-reduced-motion: reduce) {
   .bs-pane,
+  .bs-side-in,
+  [data-slot="tabs-content"]:not([data-ending-style]),
   [data-cards-intro] .bs-card-in,
   .bs-tab-bar > .bs-island,
   [data-tauri-decorum-tb] {
@@ -163,10 +253,41 @@
     animation-delay: 0ms;
   }
 
-  [data-slot="dialog-content"]:is([data-open], [data-closed]),
-  [data-slot="alert-dialog-content"]:is([data-open], [data-closed]) {
+  /* Dialogs, popovers, tooltips and everything else that comes in through
+     tw-animate-css. */
+  .animate-in,
+  [data-slot$="-content"]:is([data-open], [data-closed]) {
     --tw-enter-scale: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
     --tw-exit-scale: 1;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
+  }
+
+  /* Menus */
+  [data-slot*="-menu-"][data-slot$="-content"],
+  [data-slot="select-content"] {
+    --menu-scale: 1;
+  }
+
+  /* The side sheet and the sidebar slide with a transition. */
+  [data-slot="sheet-content"] {
+    translate: none;
+  }
+
+  [data-slot="sidebar-container"],
+  [data-slot="sidebar-gap"] {
+    transition-property: opacity;
+  }
+
+  /* Drawers: the drawer library sets its slide after this file. */
+  [data-vaul-drawer][data-state="open"]:not([data-vaul-animate="false"]) {
+    animation-name: bs-motion-fade-in !important;
+  }
+
+  [data-vaul-drawer][data-state="closed"]:not([data-vaul-animate="false"]) {
+    animation-name: bs-motion-fade-out !important;
   }
 
   .bs-card-lift,
@@ -178,10 +299,22 @@
   .bs-gallery-grid [data-thumbnail-id]:hover {
     translate: none;
   }
+
+  /* Selecting shows on a card's ring; the cards do not shake. */
+  .bs-gallery-grid .animate-wiggle,
+  .bs-gallery-grid .animate-wiggle-delayed {
+    animation: none;
+  }
 }
 
 @keyframes bs-motion-fade-in {
   from {
+    opacity: 0;
+  }
+}
+
+@keyframes bs-motion-fade-out {
+  to {
     opacity: 0;
   }
 }

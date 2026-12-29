@@ -96,7 +96,7 @@ export function ImageTabPane({
 
           {rightPanel && (
             <ResizablePanel
-              className="bs-island bs-island-panel mr-3 mb-3 ml-1"
+              className="bs-island bs-island-panel bs-side-in mr-3 mb-3 ml-1"
               defaultWidth={600}
               maxWidth={1100}
               minWidth={400}

@@ -64,6 +64,7 @@ export function ThumbnailActionButtons({
     >
       <Tooltip>
         <TooltipTrigger
+          aria-label="Auto Rename with AI"
           className={ACTION_BUTTON_CLASS}
           onClick={async (e) => {
             e.stopPropagation();
@@ -77,6 +78,7 @@ export function ThumbnailActionButtons({
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
+          aria-label="Remove Background"
           className={ACTION_BUTTON_CLASS}
           onClick={(e) => {
             clickSound();
@@ -89,6 +91,7 @@ export function ThumbnailActionButtons({
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
+          aria-label="Export"
           className={ACTION_BUTTON_CLASS}
           onClick={(e) => {
             e.stopPropagation();

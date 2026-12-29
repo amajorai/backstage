@@ -1,14 +1,4 @@
 import {
-  Credenza,
-  CredenzaAction,
-  CredenzaCancel,
-  CredenzaContent,
-  CredenzaDescription,
-  CredenzaFooter,
-  CredenzaHeader,
-  CredenzaTitle,
-} from "@repo/ui/credenza";
-import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -19,6 +9,16 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@repo/ui/context-menu";
+import {
+  Credenza,
+  CredenzaAction,
+  CredenzaCancel,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@repo/ui/credenza";
 import {
   DropDrawer,
   DropDrawerContent,
@@ -155,11 +155,11 @@ function TabCloseSlot({
   return (
     <span className="relative -mr-1.5 flex size-4 shrink-0 items-center justify-center">
       {dirty && (
-        <span className="size-1.5 rounded-full bg-amber-400 transition-opacity group-focus-within:opacity-0 group-hover:opacity-0 pointer-coarse:opacity-0" />
+        <span className="size-1.5 rounded-full bg-amber-400 pointer-coarse:opacity-0 transition-opacity group-focus-within:opacity-0 group-hover:opacity-0" />
       )}
       <button
         aria-label={`Close ${label}`}
-        className={`absolute inset-0 flex items-center justify-center rounded transition-opacity hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 ${resting}`}
+        className={`absolute inset-0 flex items-center justify-center rounded pointer-coarse:opacity-100 transition-opacity hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 ${resting}`}
         onClick={(e) => {
           e.stopPropagation();
           sounds.click();
@@ -842,10 +842,12 @@ export function TabBar({
           <>
             {/* Logo */}
             <button
+              aria-hidden="true"
               className="bs-over-drag relative flex shrink-0 cursor-pointer items-center px-1.5 outline-none"
               onClick={() => setBounceKey((k) => k + 1)}
               onMouseDown={(e) => e.stopPropagation()}
               style={noDrag}
+              tabIndex={-1}
               type="button"
             >
               <BackstageMark
