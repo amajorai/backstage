@@ -81,7 +81,19 @@ jobs:
         run: bash .github/scripts/tsc-baseline.sh
       - name: Lint changed code
         if: ${{ !cancelled() }}
+        id: lint
         run: bash .github/scripts/lint-changed.sh
+      # What the linter can repair by itself, to apply to the change.
+      - name: Repairs of the linter
+        if: ${{ !cancelled() && steps.lint.outcome == 'failure' }}
+        run: |
+          git diff -z --name-only --diff-filter=ACMR "$BASE_SHA" -- '*.js' '*.jsx' '*.mjs' '*.ts' '*.tsx' '*.json' '*.jsonc' '*.css' |
+            xargs -0 bun x biome check --write --no-errors-on-unmatched > /dev/null 2>&1 || true
+          git diff > "$RUNNER_TEMP/lint-fix.patch"
+          git checkout -q -- .
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.lint.outcome == 'failure' }}
+        with: { name: lint-fix-desktop, path: "${{ runner.temp }}/lint-fix.patch", retention-days: 5 }
       - name: Unit tests
         if: ${{ !cancelled() }}
         working-directory: apps/desktop
@@ -106,7 +118,19 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Lint changed code
         if: ${{ !cancelled() }}
+        id: lint
         run: bash .github/scripts/lint-changed.sh
+      # What the linter can repair by itself, to apply to the change.
+      - name: Repairs of the linter
+        if: ${{ !cancelled() && steps.lint.outcome == 'failure' }}
+        run: |
+          git diff -z --name-only --diff-filter=ACMR "$BASE_SHA" -- '*.js' '*.jsx' '*.mjs' '*.ts' '*.tsx' '*.json' '*.jsonc' '*.css' |
+            xargs -0 bun x biome check --write --no-errors-on-unmatched > /dev/null 2>&1 || true
+          git diff > "$RUNNER_TEMP/lint-fix.patch"
+          git checkout -q -- .
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.lint.outcome == 'failure' }}
+        with: { name: lint-fix-site, path: "${{ runner.temp }}/lint-fix.patch", retention-days: 5 }
       - name: Site types
         if: ${{ !cancelled() }}
         working-directory: apps/web
