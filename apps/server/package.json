@@ -13,6 +13,7 @@
     "@backstage/auth": "workspace:*",
     "@backstage/db": "workspace:*",
     "@backstage/env": "workspace:*",
+    "@backstage/social": "workspace:*",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/api-logs": "^0.217.0",
     "@opentelemetry/exporter-logs-otlp-http": "^0.217.0",

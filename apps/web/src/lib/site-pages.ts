@@ -2,7 +2,7 @@
 // page's metadata, structured data and llms.txt use, what the sitemap lists,
 // and which source files make each page, so its date is the last commit that
 // changed them. Account pages (/dashboard, /forgot-password, /login,
-// /reset-password, /success) and API routes stay out.
+// /reset-password, /social, /success) and API routes stay out.
 
 import { SEO_DESCRIPTION, SEO_TITLE } from "@/components/landing/content";
 

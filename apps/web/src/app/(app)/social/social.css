@@ -1,0 +1,445 @@
+/* Scheduled social posts: the accounts, the form, the list and the calendar.
+   Cards, fields and buttons come from account.css and the site's base. */
+
+.so-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  max-width: 820px;
+  padding-block: clamp(32px, 5vw, 64px) clamp(72px, 9vw, 120px);
+}
+.so-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 26px;
+}
+.bh-btn[data-look="quiet"][aria-current="page"] {
+  background: color-mix(in oklab, currentColor 20%, transparent);
+}
+.bh-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.so-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.so-quiet {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: 0.92rem;
+}
+.so-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.so-link:hover {
+  text-decoration: underline;
+}
+.so-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* A message about the page as a whole. */
+.so-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--c-red) 14%, var(--bg));
+  font-weight: 550;
+}
+.so-note[data-kind="good"] {
+  background: color-mix(in oklab, var(--c-green) 18%, var(--bg));
+}
+.so-note p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.so-note p:has(+ button) {
+  flex: 1 1 200px;
+}
+.so-wide {
+  grid-column: 1 / -1;
+}
+
+/* ── Choosing between a few: which posts, list or calendar, now or later ── */
+.so-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.so-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--bg-2);
+}
+.ac-card .so-choice {
+  background: color-mix(in oklab, var(--fg) 6%, var(--bg-2));
+}
+.so-choice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.so-choice button:hover {
+  color: var(--fg);
+}
+.so-choice button[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.so-choice button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.so-count {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--c-red);
+  color: var(--c-ink);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* ── Posts ─────────────────────────────────────────────────────────────── */
+.so-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.so-posts,
+.so-targets,
+.so-picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.so-post {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: clamp(18px, 2.5vw, 26px);
+  border-radius: 20px;
+  background: var(--bg-2);
+}
+.so-post-head,
+.so-post-text {
+  margin: 0;
+}
+.so-post-head {
+  font-weight: 650;
+}
+.so-post-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.so-post-text,
+.so-target-text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.so-post-text {
+  display: -webkit-box;
+  flex: 1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+.so-thumb {
+  flex: none;
+  width: 112px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: var(--bg-3);
+  object-fit: cover;
+}
+.so-targets > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--fg) 4%, var(--bg-2));
+}
+.so-targets > li > .ac-field {
+  width: 100%;
+}
+.so-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+}
+.so-target strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+.so-target .so-link {
+  margin-left: auto;
+}
+.so-target-text,
+.so-target-error {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.so-target-text {
+  color: var(--fg-2);
+}
+.so-target-error {
+  color: var(--accent);
+  font-weight: 550;
+}
+.so-target-error:empty {
+  display: none;
+}
+/* Every state has its words. The colour only helps to find it. */
+.so-state {
+  --state: var(--fg-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.so-state::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--state);
+  content: "";
+}
+[data-state="scheduled"] {
+  --state: var(--c-blue);
+}
+[data-state="sending"] {
+  --state: var(--c-violet);
+}
+[data-state="posted"] {
+  --state: var(--c-green);
+}
+[data-state="failed"] {
+  --state: var(--c-red);
+}
+[data-state="unknown"] {
+  --state: var(--c-yellow);
+}
+.so-older {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--fg-2);
+}
+.so-older p {
+  margin: 0;
+}
+
+/* ── Calendar ──────────────────────────────────────────────────────────── */
+.so-calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.so-month {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.so-month h2 {
+  flex: 1;
+}
+.so-turn {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.so-week,
+.so-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.so-week span {
+  color: var(--fg-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+}
+.so-days button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 104px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg-2);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.so-days button[data-other] {
+  background: color-mix(in oklab, var(--bg-2) 50%, var(--bg));
+}
+.so-days button[data-other] .so-day-number {
+  color: var(--fg-2);
+}
+.so-days button:hover {
+  background: var(--bg-3);
+}
+.so-days button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+.so-days button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.so-day-number {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+[aria-current="date"] .so-day-number {
+  background: var(--fg);
+  color: var(--bg);
+}
+.so-days button[data-other][aria-current="date"] .so-day-number {
+  color: var(--bg);
+}
+.so-day-posts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+.so-day-posts > span {
+  overflow: hidden;
+  padding: 1px 6px;
+  border-left: 3px solid var(--state, var(--fg-3));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  /* No room for words in a day: a dot for each post, its words below. */
+  .so-days button {
+    align-items: center;
+    min-height: 54px;
+    padding: 6px 2px;
+  }
+  .so-day-posts {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .so-day-posts > span {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--state, var(--fg-3));
+    color: transparent;
+    font-size: 0;
+  }
+  .so-day-posts small {
+    font-size: 0.68rem;
+  }
+}
+
+/* ── Accounts ──────────────────────────────────────────────────────────── */
+.so-accounts li {
+  gap: 14px;
+}
+.so-accounts li > div {
+  min-width: 0;
+}
+.so-accounts strong {
+  overflow-wrap: anywhere;
+}
+.so-accounts p[data-bad] {
+  color: var(--accent);
+}
+
+/* Dialogs sit in the site frame and wear its colours, in light and in dark.
+   The names on the left are the ones the shared parts read. */
+.bh .so-modal {
+  --popover: light-dark(var(--bg), var(--bg-2));
+  --popover-foreground: var(--fg);
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --muted: var(--bg-3);
+  --muted-foreground: var(--fg-2);
+  --secondary: var(--bg-3);
+  --secondary-foreground: var(--fg);
+  --border: var(--line);
+  --ring: var(--fg);
+  --destructive: var(--accent);
+  color: var(--fg);
+}
+.so-link-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.so-link-form > .so-link {
+  justify-self: start;
+}
+@media (max-width: 767px) {
+  .bh .so-modal [data-slot="button"] {
+    height: 44px;
+  }
+}

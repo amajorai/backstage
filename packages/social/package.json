@@ -1,0 +1,19 @@
+{
+  "name": "@backstage/social",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./check": "./src/check.ts",
+    "./count": "./src/count.ts",
+    "./networks": "./src/networks.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@backstage/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "typescript": "^5"
+  }
+}

@@ -6,10 +6,11 @@ import {
   keepSourceMapsPrivate,
 } from "./src/lib/private-source-maps";
 
-// The account server (apps/server: better-auth and the Polar routes) runs on its
-// own host. The site proxies /api/auth and /api/polar to it, so the session
-// cookie belongs to this origin and the dashboard can read it on the server.
-// NEXT_PUBLIC_SERVER_URL is then this site's own address.
+// The account server (apps/server: better-auth, the Polar and the social
+// routes) runs on its own host. The site proxies /api/auth, /api/polar and
+// /api/social to it, so the session cookie belongs to this origin and the
+// dashboard can read it on the server. NEXT_PUBLIC_SERVER_URL is then this
+// site's own address.
 const ACCOUNT_SERVER_ORIGIN = (
   process.env.ACCOUNT_SERVER_ORIGIN || "https://backstage-api.amajor.ai"
 ).replace(/\/+$/, "");
@@ -69,6 +70,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/polar/:path*",
         destination: `${ACCOUNT_SERVER_ORIGIN}/api/polar/:path*`,
+      },
+      {
+        source: "/api/social/:path*",
+        destination: `${ACCOUNT_SERVER_ORIGIN}/api/social/:path*`,
       },
     ]),
 };

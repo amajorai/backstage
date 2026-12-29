@@ -4,8 +4,8 @@ import { REQUEST_ID_HEADER, resolveRequestId } from "@/lib/tracing";
 // Every page and API request gets a request id (lib/tracing.ts): the
 // caller's x-request-id when well formed, else a new one. Route handlers and
 // the server error log (instrumentation.ts) read it from the request, the
-// response carries it back, and /api/auth and /api/polar pass it on to the
-// account server, whose log lines carry the same id.
+// response carries it back, and /api/auth, /api/polar and /api/social pass it
+// on to the account server, whose log lines carry the same id.
 export function proxy(request: NextRequest) {
   const requestId = resolveRequestId(request.headers.get(REQUEST_ID_HEADER));
   const headers = new Headers(request.headers);

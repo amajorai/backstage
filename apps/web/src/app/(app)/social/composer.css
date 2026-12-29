@@ -1,0 +1,185 @@
+/* The form for a social post. */
+.so-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.so-field {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+/* A legend sits on the edge of its fieldset, out of the grid. */
+.so-field > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 0;
+}
+.so-field > legend + * {
+  clear: both;
+}
+.ac-field textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--fg) 7%, var(--bg-2));
+  color: var(--fg);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  font-weight: 500;
+  line-height: 1.5;
+  resize: vertical;
+}
+.ac-field textarea:hover {
+  background: color-mix(in oklab, var(--fg) 10%, var(--bg-2));
+}
+.ac-field textarea:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 2px var(--fg);
+}
+.ac-field textarea[aria-invalid] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ac-field textarea[aria-invalid]:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 4px var(--fg);
+}
+.ac-field input[type="datetime-local"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 320px;
+}
+.so-picks {
+  gap: 8px;
+}
+.so-picks > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--fg) 4%, var(--bg-2));
+}
+.so-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 60px;
+  cursor: pointer;
+}
+.so-pick:has(input:disabled) {
+  cursor: not-allowed;
+}
+.so-pick:has(input:disabled) > :not(input) {
+  opacity: 0.6;
+}
+.so-pick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--fg);
+}
+.so-pick input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.so-pick > span {
+  display: grid;
+  min-width: 0;
+}
+.so-pick strong {
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.so-pick small {
+  color: var(--fg-2);
+  font-size: 0.86rem;
+}
+.so-length {
+  color: var(--fg-2);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.so-length[data-over] {
+  color: var(--accent);
+  font-weight: 650;
+}
+.so-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 30px 20px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--fg) 5%, var(--bg-2));
+  text-align: center;
+  cursor: pointer;
+}
+.so-drop:hover,
+.so-drop[data-over] {
+  background: color-mix(in oklab, var(--fg) 10%, var(--bg-2));
+}
+.so-drop:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.so-drop > span {
+  max-width: 30em;
+  color: var(--fg-2);
+  font-size: 0.92rem;
+}
+.so-upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+}
+.so-upload > p:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+}
+.so-upload strong {
+  overflow-wrap: anywhere;
+}
+.so-upload progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--c-green);
+}
+.so-preview {
+  width: 100%;
+  height: auto;
+  max-height: 380px;
+  border-radius: 14px;
+  background: var(--bg-3);
+  object-fit: contain;
+}
+.so-problems:focus {
+  outline: none;
+}
+.so-problems:not(:has(.so-note)) {
+  position: absolute;
+}
+.so-submit {
+  justify-self: start;
+}
+@media (max-width: 560px) {
+  .so-submit {
+    width: 100%;
+  }
+}

@@ -10,6 +10,7 @@ const ACCOUNT = [
   "/forgot-password",
   "/login",
   "/reset-password",
+  "/social",
   "/success",
 ];
 

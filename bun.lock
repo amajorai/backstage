@@ -169,6 +169,7 @@
         "@backstage/auth": "workspace:*",
         "@backstage/db": "workspace:*",
         "@backstage/env": "workspace:*",
+        "@backstage/social": "workspace:*",
         "@opentelemetry/api": "^1.9.1",
         "@opentelemetry/api-logs": "^0.217.0",
         "@opentelemetry/exporter-logs-otlp-http": "^0.217.0",
@@ -201,6 +202,7 @@
         "@axiomhq/react": "^0.2.1",
         "@backstage/email": "workspace:*",
         "@backstage/env": "workspace:*",
+        "@backstage/social": "workspace:*",
         "@opentelemetry/exporter-trace-otlp-http": "^0.217.0",
         "@posthog/next": "^0.1.0",
         "@repo/ui": "workspace:*",
@@ -309,6 +311,15 @@
       },
       "devDependencies": {
         "@types/node": "^22",
+        "typescript": "^5",
+      },
+    },
+    "packages/social": {
+      "name": "@backstage/social",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@backstage/config": "workspace:*",
+        "@types/bun": "catalog:",
         "typescript": "^5",
       },
     },
@@ -459,6 +470,8 @@
     "@backstage/env": ["@backstage/env@workspace:packages/env"],
 
     "@backstage/mcp-server": ["@backstage/mcp-server@workspace:packages/mcp-server"],
+
+    "@backstage/social": ["@backstage/social@workspace:packages/social"],
 
     "@base-ui/react": ["@base-ui/react@1.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.2", "@base-ui/utils": "0.2.9", "@floating-ui/react-dom": "^2.1.8", "@floating-ui/utils": "^0.2.11", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "@date-fns/tz": "^1.2.0", "@types/react": "^17 || ^18 || ^19", "date-fns": "^4.0.0", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@date-fns/tz", "@types/react", "date-fns"] }, "sha512-z1gSAlced1yY+iM+mHDEtIkD8UI3Ebs52MuBPxvV6f5hRutk+xvCH/wuB7hDqDzK9JG5FoMz5nhrqtSs1wjt1A=="],
 

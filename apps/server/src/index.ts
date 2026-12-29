@@ -3,6 +3,7 @@ import { initTracing } from "./tracing.js";
 initTracing();
 
 import { auth } from "@backstage/auth";
+import { client } from "@backstage/db";
 import { env } from "@backstage/env/server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -10,9 +11,15 @@ import { logger } from "hono/logger";
 import { requestId } from "hono/request-id";
 import { hideLinkToken } from "./lib/hide-link-token.js";
 import { posthog } from "./lib/posthog.js";
+import { onShutdown } from "./lib/shutdown.js";
 import { otelMiddleware } from "./middleware/otel.js";
 import { otelLoggerMiddleware } from "./middleware/otel-logger.js";
 import { polarRouter } from "./routes/polar.js";
+import { socialRouter } from "./routes/social.js";
+import { readSocialConfig } from "./social/config.js";
+import { personOf } from "./social/person.js";
+import { startScheduler } from "./social/scheduler.js";
+import { openSocial, prepareSocial } from "./social/store.js";
 
 const ALLOWED_ORIGINS = [
   env.CORS_ORIGIN,
@@ -43,6 +50,23 @@ app.use(
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api/polar", polarRouter);
+
+const socialConfig = readSocialConfig(env);
+const social = socialConfig ? openSocial(client, socialConfig) : null;
+app.route(
+  "/api/social",
+  socialRouter(social, (request) =>
+    personOf(
+      request,
+      (headers) => auth.api.getSession({ headers }),
+      ALLOWED_ORIGINS
+    )
+  )
+);
+if (social) {
+  await prepareSocial(social);
+  onShutdown(startScheduler(social).stop);
+}
 
 app.get("/", (c) => {
   return c.text("OK");

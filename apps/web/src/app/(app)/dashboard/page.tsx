@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { lookUpSocial } from "@/lib/social/server";
 import Dashboard, { type Ownership } from "./dashboard";
 import { SettingsTab } from "./settings-tab";
+import { SocialCard } from "./social-card";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -48,9 +50,10 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const ownership = session.user.emailVerified
-    ? await lookUpOwnership((await headers()).get("cookie"))
-    : "unverified";
+  const cookie = (await headers()).get("cookie");
+  const [ownership, social] = session.user.emailVerified
+    ? await Promise.all([lookUpOwnership(cookie), lookUpSocial()])
+    : (["unverified", "unverified"] as const);
 
   const firstName = session.user.name.split(" ")[0] || session.user.name;
 
@@ -68,6 +71,9 @@ export default async function DashboardPage() {
       <div className="bh-wrap ac-room">
         <Dashboard ownership={ownership} />
         <SettingsTab />
+        {typeof social === "string" ? null : (
+          <SocialCard linked={social.accounts.length} />
+        )}
       </div>
     </>
   );

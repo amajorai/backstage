@@ -8,6 +8,7 @@ import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
 } from "@opentelemetry/semantic-conventions";
+import { onShutdown } from "./lib/shutdown.js";
 
 export function initTracing() {
   const token = process.env.AXIOM_TOKEN;
@@ -46,7 +47,5 @@ export function initTracing() {
 
   sdk.start();
 
-  process.on("SIGTERM", () => {
-    sdk.shutdown().finally(() => process.exit(0));
-  });
+  onShutdown(() => sdk.shutdown());
 }

@@ -65,7 +65,9 @@ export default function PrivacyPage() {
               <p>
                 Your recordings, video projects, images, exports, transcripts
                 and captions are files on your own disk. We have no server that
-                stores them, and the app never uploads them on its own.
+                stores them, and the app never uploads them on its own. Only a
+                file you add to a scheduled post on this site comes to us, as
+                told under your account.
               </p>
               <p>
                 Transcription, captions, silence cuts and filler word cuts run
@@ -316,6 +318,15 @@ export default function PrivacyPage() {
                   address and password are kept in our database. The password is
                   stored as a hash, never as plain text. We email you a link to
                   confirm the address.
+                </li>
+                <li>
+                  <strong>Scheduled social posts.</strong> When you link a
+                  social account here, we keep its login encrypted, and delete
+                  it when you unlink the account. We keep the captions and the
+                  picture or video of a post to send them to the accounts you
+                  chose at the time you chose. The file is deleted about a week
+                  after the post went out, and about a month after one that did
+                  not.
                 </li>
                 <li>
                   <strong>The download link by email.</strong> If you ask for

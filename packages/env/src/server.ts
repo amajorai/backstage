@@ -16,6 +16,16 @@ export const env = createEnv({
     // Cloudflare Turnstile secret for the human check on sign-up and sign-in.
     // Required when NODE_ENV is production (packages/auth refuses to start without it).
     TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+    // Scheduled social posts (apps/server/src/social/config.ts). Without the
+    // key, or without a single network, the whole feature stays hidden.
+    SOCIAL_TOKEN_KEY: z.string().min(1).optional(),
+    SOCIAL_BLUESKY_SERVICE: z.url().optional(),
+    SOCIAL_MASTODON_SERVERS: z.string().min(1).optional(),
+    SOCIAL_X_CLIENT_ID: z.string().min(1).optional(),
+    SOCIAL_X_CLIENT_SECRET: z.string().min(1).optional(),
+    SOCIAL_LINKEDIN_CLIENT_ID: z.string().min(1).optional(),
+    SOCIAL_LINKEDIN_CLIENT_SECRET: z.string().min(1).optional(),
+    SOCIAL_STORAGE_GB: z.coerce.number().positive().optional(),
     CORS_ORIGIN: z.url(),
     NODE_ENV: z
       .enum(["development", "production", "test"])
