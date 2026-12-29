@@ -92,6 +92,10 @@ jobs:
     if: contains(inputs.parts, 'site')
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
     steps:
       - uses: actions/checkout@v4
       - name: Apply the change
@@ -107,12 +111,12 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: apps/web
         run: bun run check-types
-      - name: Account server types
-        if: ${{ !cancelled() }}
-        working-directory: apps/server
-        run: bun run check-types
       - name: Tests
         if: ${{ !cancelled() }}
+        env:
+          # The tests that need a real database; without it they fail or skip.
+          POLAR_TEST_MONGO_URL: mongodb://127.0.0.1:27017/backstage_polar_test
+          QUOTA_TEST_MONGO_URL: mongodb://127.0.0.1:27017
         run: |
           rc=0
           for dir in apps/web apps/server packages/auth packages/email packages/mcp-server packages/ui; do
@@ -121,6 +125,11 @@ jobs:
             echo "::endgroup::"
           done
           exit $rc
+      # After the tests: it writes compiled copies of them to dist.
+      - name: Account server types
+        if: ${{ !cancelled() }}
+        working-directory: apps/server
+        run: bun run check-types
       - name: Build the site
         if: ${{ !cancelled() }}
         working-directory: apps/web
@@ -175,7 +184,7 @@ jobs:
   walk:
     name: Walk
     if: contains(inputs.parts, 'walk')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright has no Chromium for 26.04 yet
     timeout-minutes: 30
     services:
       mongo:
