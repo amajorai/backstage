@@ -272,17 +272,20 @@ jobs:
       run: { shell: bash }
     env:
       INSTALLER: ${{ contains(inputs.parts, 'installer') }}
-      OUT: ${{ github.workspace }}/../out
     steps:
       - uses: actions/checkout@v4
       - name: Apply the change
         env: { GH_TOKEN: "${{ github.token }}", PATCH: "${{ inputs.patch }}" }
         run: bash .github/scripts/apply-patch.sh "$PATCH"
       - uses: ./.github/actions/setup-desktop
+      # Not a path with "..": upload-artifact refuses those.
+      - name: Folder for the results
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"
       - name: Build
         working-directory: apps/desktop
         run: |
-          mkdir -p "$OUT"
           if [ "$INSTALLER" = true ]; then
             config="$RUNNER_TEMP/unsigned.conf.json"
             echo '{"bundle":{"createUpdaterArtifacts":false}}' > "$config"
@@ -306,6 +309,6 @@ jobs:
         if: always()
         with:
           name: windows
-          path: ${{ github.workspace }}/../out
+          path: ${{ runner.temp }}/out
           retention-days: 14
           if-no-files-found: warn
