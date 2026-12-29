@@ -12,10 +12,16 @@
 //! (`gate.rs`): the page reports each switch (`telemetry_set_enabled`), and
 //! until it has, the switch saved in `settings.json` decides. Each kind also
 //! has a per-minute limit, besides the cap on requests in flight.
+//!
+//! Errors and panics go to our own site instead (`problem_report.rs`).
 
 mod axiom;
 mod gate;
+mod os_name;
+mod panic_note;
 mod posthog;
+pub mod problem_report;
+mod report_files;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
@@ -54,11 +60,16 @@ pub(super) fn is_timestamp(text: &str) -> bool {
             .all(|b| b.is_ascii_digit() || matches!(b, b'-' | b':' | b'.' | b'T' | b'Z' | b'+'))
 }
 
+/// Whether the user's switch for this kind of telemetry is on.
+fn is_switched_on(app: &AppHandle, kind: TelemetryKind) -> bool {
+    let saved = |key: &str| app.store(SETTINGS_STORE).ok()?.get(key);
+    gate::switch(kind).is_on(saved)
+}
+
 /// Whether the user lets this kind of telemetry leave, and it is within its
 /// per-minute limit. `Ok(false)` means it is off: nothing is sent.
 fn may_send(app: &AppHandle, kind: TelemetryKind) -> Result<bool, &'static str> {
-    let saved = |key: &str| app.store(SETTINGS_STORE).ok()?.get(key);
-    if !gate::switch(kind).is_on(saved) {
+    if !is_switched_on(app, kind) {
         return Ok(false);
     }
     if !gate::rate(kind).allow(Instant::now()) {

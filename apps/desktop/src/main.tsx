@@ -3,8 +3,12 @@ import "./lib/zod-no-eval";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { AppErrorBoundary } from "./components/app-error-boundary";
 import "./index.css";
+import { startErrorCapture } from "./lib/error-capture";
 import { startGlassCheck } from "./lib/glass";
+
+startErrorCapture();
 
 // Disable right-click context menu for native desktop feel
 document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -18,6 +22,8 @@ startGlassCheck();
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </StrictMode>
 );

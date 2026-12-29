@@ -10,6 +10,7 @@ import { defineConfig } from "vite";
 import { litertWasm } from "../vite-litert-wasm";
 import { harnessExportServer } from "./export-server";
 import { harnessFsServer } from "./fs-server";
+import { harnessReportServer } from "./report-server";
 
 const desktopRoot = path.resolve(__dirname, "..");
 const scratch =
@@ -25,6 +26,7 @@ export default defineConfig({
     react(),
     harnessExportServer(),
     harnessFsServer(publicDir),
+    harnessReportServer(),
     litertWasm(desktopRoot),
   ],
   resolve: {

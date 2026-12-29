@@ -1,7 +1,7 @@
 //! The window's Content Security Policy (`tauri.conf.json`).
 //!
-//! Analytics, logs and Hugging Face downloads go through Rust (`telemetry`,
-//! `hf`), so the window must not reach those hosts itself: an injected
+//! Analytics, logs, problem reports and Hugging Face downloads go through
+//! Rust (`telemetry`, `hf`), so the window must not reach those hosts itself: an injected
 //! script could send data there under a key of its own. And the page runs
 //! no `eval`, since zod is set to jitless at start (`src/lib/zod-no-eval.ts`).
 
@@ -9,10 +9,16 @@ use serde_json::Value;
 
 const CONFIG: &str = include_str!("../tauri.conf.json");
 
-/// Hosts the window must not reach: Rust talks to the first four, and
+/// Hosts the window must not reach: Rust talks to the first five, and
 /// license.desertant.com is no longer used at all since 2.0.11.
-const RUST_ONLY_HOSTS: &[&str] =
-    &["posthog", "huggingface", "hf.co", "axiom", "license.desertant.com"];
+const RUST_ONLY_HOSTS: &[&str] = &[
+    "posthog",
+    "huggingface",
+    "hf.co",
+    "axiom",
+    "backstage.amajor.ai",
+    "license.desertant.com",
+];
 
 fn directive(name: &str) -> Vec<String> {
     let config: Value = serde_json::from_str(CONFIG).expect("tauri.conf.json is JSON");

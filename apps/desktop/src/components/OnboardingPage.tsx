@@ -832,7 +832,7 @@ function PrivacyStep() {
           <div className="flex-1 pr-4">
             <p className="font-medium text-sm">Diagnostic logs</p>
             <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-              Stored locally only, never shared automatically
+              Sends app logs and error reports, so we can fix what breaks
             </p>
           </div>
           <Switch

@@ -165,6 +165,8 @@ pub fn run() {
             // First: keep the window's file access out of the secret folders
             // in any letter case (`secret_folders`).
             secret_folders::deny_window_access(app.handle())?;
+            // Keeps a crash for the next start, and sends one from before.
+            telemetry::problem_report::start(app.handle());
 
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             {
@@ -268,6 +270,7 @@ pub fn run() {
             telemetry::analytics_capture,
             telemetry::log_ingest,
             telemetry::telemetry_set_enabled,
+            telemetry::problem_report::problem_report_send,
             tools::agent_tools_set_domains,
             tools::agent_tools_list,
             tools::permissions::agent_permission_respond,

@@ -9,6 +9,8 @@
 //   ?ffmpeg=missing   the recorder asks to download ffmpeg first
 //   ?exportfail=1     the video export fails right after it starts
 //   ?update=ready     an update downloads and asks to restart (update-mocks.ts)
+//   ?reports=1         errors go to the local site, like in the app with
+//                     Diagnostic Logging on (report-mocks.ts)
 //   ?yt=...           YouTube sign-in and API states (channel-mocks.ts)
 
 import { channelCommand, installChannelFetch } from "./channel-mocks";

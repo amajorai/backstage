@@ -20,20 +20,26 @@ const start = async (): Promise<void> => {
   await sessionsMocks;
   const [
     { default: App },
+    { AppErrorBoundary },
+    { startErrorCapture },
     { useTabsStore },
     { useGalleryStore },
     { useRecordingsStore },
     { useLicenseStore },
     { useAppSettingsStore },
+    { useSettingsDialogStore },
     studioUi,
     { recorderStore },
   ] = await Promise.all([
     import("../src/App"),
+    import("../src/components/app-error-boundary"),
+    import("../src/lib/error-capture"),
     import("../src/stores/use-tabs-store"),
     import("../src/stores/use-gallery-store"),
     import("../src/stores/use-recordings-store"),
     import("../src/stores/use-license-store"),
     import("../src/stores/use-app-settings-store"),
+    import("../src/stores/use-settings-dialog-store"),
     import("../src/studio/stores/studio-ui-store"),
     import("../src/studio/stores/recorder-store"),
   ]);
@@ -43,6 +49,7 @@ const start = async (): Promise<void> => {
     recordings: useRecordingsStore,
     license: useLicenseStore,
     settings: useAppSettingsStore,
+    settingsDialog: useSettingsDialogStore,
     studioUi,
     recorder: recorderStore,
   };
@@ -50,9 +57,12 @@ const start = async (): Promise<void> => {
   if (!rootElement) {
     throw new Error("Root element not found");
   }
+  startErrorCapture();
   createRoot(rootElement).render(
     <StrictMode>
-      <App />
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
     </StrictMode>
   );
 };

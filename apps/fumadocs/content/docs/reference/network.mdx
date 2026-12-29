@@ -19,6 +19,7 @@ flowchart LR
   end
   pc -- "Product Analytics,<br/>until you switch it off" --> PH["PostHog"]
   pc -- "Diagnostic Logging,<br/>until you switch it off" --> AX["Axiom"]
+  pc -- "Error reports, until you switch off Diagnostic Logging,<br/>and problems you report" --> BS["backstage.amajor.ai"]
   pc -- "License check at start,<br/>with a license" --> PO["Polar"]
   pc -- "Update check,<br/>none of your data" --> GH["GitHub"]
   pc -- "AI images, edits, rename and search,<br/>with your own key" --> GE["Your AI providers"]
@@ -27,7 +28,7 @@ flowchart LR
   classDef here fill:#6fd9a5,stroke:#6fd9a5,color:#1c1a1a
   classDef out fill:#ffd66b,stroke:#ffd66b,color:#1c1a1a
   class L1,L2,L3,L4,L5 here
-  class PH,AX,PO,GH,GE,YT,DL out
+  class PH,AX,BS,PO,GH,GE,YT,DL out
 ```
 
 ## Turn off analytics and logging
@@ -38,6 +39,7 @@ Open **Settings**, then **Privacy**, and switch off **Product Analytics** and **
 | --- | --- | --- |
 | **Product Analytics** | PostHog | Which pages of the app you open, and the clicks PostHog records by default. Session recording is off. Transcript text is excluded. |
 | **Diagnostic Logging** | Axiom | The app's log messages and error reports. These can include your license customer ID, folder names and file paths. |
+| **Diagnostic Logging** | `backstage.amajor.ai` | A report when the app crashes or runs into an error it did not expect: what failed and where in our code, the app version, your system, the page and the last steps. Passwords, keys, email addresses and file paths are taken out first. A crash is sent the next time Backstage runs. |
 
 Builds made without the PostHog or Axiom service keys send nothing to these services. A few log messages at startup can be sent before your saved choice loads.
 
@@ -58,6 +60,7 @@ Builds made without the PostHog or Axiom service keys send nothing to these serv
 | YouTube channel sign-in, thumbnail upload and analytics | Google | Your sign-in, and the thumbnail you upload |
 | **Logo Picker** search | `api.svgl.app` | Your search words |
 | Animated emoji | GitHub | Nothing but the request for the emoji file |
+| **Report a problem** in **Settings** | `backstage.amajor.ai` | Your words, the app version, your system, the page and the last steps. The app log only if you attach it, with passwords, keys, email addresses and file paths taken out. Kept for 30 days. |
 | Activate, deactivate or buy a license | Polar | Your license key, or your payment details in Polar's checkout |
 
 ## One-time downloads

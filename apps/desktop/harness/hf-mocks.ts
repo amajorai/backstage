@@ -5,6 +5,8 @@
 // telemetry commands (`src-tauri/src/telemetry`) are answered too: the
 // harness build has no analytics or logging, so they accept and send nothing.
 
+import { sendReport } from "./report-mocks";
+
 interface ProgressChannel {
   onmessage: (message: { received: number; total: number | null }) => void;
 }
@@ -220,6 +222,8 @@ const answer = async (
       return { value: null };
     case "telemetry_status":
       return { value: { analytics: false, logging: false } };
+    case "problem_report_send":
+      return { value: await sendReport(record.report) };
     case "telemetry_set_enabled":
     case "analytics_capture":
     case "log_ingest":

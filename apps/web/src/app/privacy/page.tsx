@@ -14,7 +14,7 @@ import { StagePlan } from "./stage-plan";
 // Every fact on this page was checked against the app's code on master
 // (2 December 2026). When the app changes what it sends, change this page
 // and the date below.
-const UPDATED = "16 December 2026";
+const UPDATED = "30 December 2026";
 
 const PAGE = sitePage("/privacy");
 
@@ -233,6 +233,25 @@ export default function PrivacyPage() {
                   error reports, so we can find bugs. The text the local models
                   write is never logged. On by default. Switch it off in the
                   same place.
+                </li>
+                <li>
+                  <strong>Error reports</strong>, to this site: when the app
+                  crashes or runs into an error it did not expect, it sends what
+                  failed and where in our code, the app version, your system,
+                  the page of the app and the last steps before it. A crash is
+                  sent the next time the app runs. They follow the Diagnostic
+                  logging switch: when it is off, none are sent.
+                </li>
+                <li>
+                  <strong>Report a problem</strong>, to this site, only when you
+                  press Send: your words, with the app version, your system, the
+                  page of the app and the last steps. The app log goes with it
+                  only if you attach it, and the app shows you the log first.
+                </li>
+                <li>
+                  Passwords, keys, email addresses and the paths of your files
+                  are taken out of both kinds of report before they leave your
+                  computer. We delete them after 30 days.
                 </li>
               </ul>
               <h3>On this site</h3>

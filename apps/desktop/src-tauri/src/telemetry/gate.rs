@@ -65,6 +65,12 @@ impl Switch {
         }
         self.state.load(Ordering::SeqCst) == ON
     }
+
+    /// Whether the switch is off as far as is known, without reading the
+    /// saved value.
+    pub(super) fn is_known_off(&self) -> bool {
+        self.state.load(Ordering::SeqCst) == OFF
+    }
 }
 
 struct Window {
@@ -80,7 +86,7 @@ pub(crate) struct RateLimit {
 }
 
 impl RateLimit {
-    const fn new(per_minute: u32) -> Self {
+    pub(super) const fn new(per_minute: u32) -> Self {
         Self { per_minute, window: Mutex::new(None) }
     }
 
@@ -157,7 +163,9 @@ mod tests {
     #[test]
     fn the_page_word_is_kept_without_reading_the_file() {
         let switch = Switch::new("analytics_enabled");
+        assert!(!switch.is_known_off());
         switch.set(false);
+        assert!(switch.is_known_off());
         assert!(!switch.is_on(|_| panic!("the saved value is not needed")));
     }
 

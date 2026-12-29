@@ -11,7 +11,6 @@ import {
 } from "@repo/ui/credenza";
 import { DialogContainerContext } from "@repo/ui/dialog-container";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Bot,
   Cable,
@@ -20,7 +19,6 @@ import {
   Cpu,
   HardDrive,
   Lock,
-  MessageSquareText,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
@@ -34,8 +32,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { SettingsHelpLinks } from "@/components/settings/settings-help-links";
 import { PageFallback } from "@/components/workspace/PageFallback";
-import { FEEDBACK_URL } from "@/lib/feedback";
 import {
   type SettingsTabId,
   shownSettingsTab,
@@ -183,23 +181,7 @@ export function SettingsDialog() {
                   </div>
                 ))}
               </TabsList>
-              <Button
-                aria-label="Feedback"
-                className="mt-auto h-8 justify-start @max-[34rem]/settings:justify-center gap-2.5 rounded-lg @max-[34rem]/settings:px-0 px-2.5 font-normal text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  playClick();
-                  // The feedback board opens in the system browser: no
-                  // remote script runs inside the app window.
-                  openUrl(FEEDBACK_URL);
-                }}
-                size="sm"
-                title="Report a bug or suggest a feature"
-                type="button"
-                variant="ghost"
-              >
-                <MessageSquareText className="size-4" />
-                <span className="@max-[34rem]/settings:hidden">Feedback</span>
-              </Button>
+              <SettingsHelpLinks />
             </div>
 
             <div className="bs-settings-pane flex min-w-0 flex-1 flex-col overflow-hidden">
