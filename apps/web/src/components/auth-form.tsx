@@ -1,15 +1,14 @@
 import { useForm } from "@tanstack/react-form";
 import { toast } from "@yusufceng1z/ding-react";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import z from "zod";
-import { authClient } from "@/lib/auth-client";
 import {
   click as playClick,
   error as playError,
   success as playSuccess,
 } from "@/lib/sounds";
-import { type Placement, Scene } from "./landing/site/cast";
+import { AuthStage } from "./auth-stage";
 import { Skeleton } from "./skeleton";
 import { CAPTCHA_HEADER, Turnstile, type TurnstileHandle } from "./turnstile";
 
@@ -47,67 +46,156 @@ export const passwordField: AuthFieldSpec<"password"> = {
   rule: z.string().min(8, "Use at least 8 characters"),
 };
 
+/** What went wrong, from the account server or on the way to it. */
+export interface AuthError {
+  code?: string;
+  message?: string;
+  statusText: string;
+}
+
 /** The fetch options handed to the better-auth call. */
 export interface AuthCallbacks {
   /** Carries the human check's token to the account server. */
   headers: Record<string, string>;
-  onError: (context: {
-    error: { message?: string; statusText: string };
-  }) => void;
+  onError: (context: { error: AuthError }) => void;
   onSuccess: () => void;
 }
 
 interface AuthFormProps<Name extends string> {
+  /** Shown between the fields and the button, such as a link or an error. */
+  aside?: ReactNode;
   /** One line under the title, in the box office window. */
   blurb: ReactNode;
   fields: readonly AuthFieldSpec<Name>[];
-  onSwitch: () => void;
+  /** Under the form: the way to the other forms. */
+  footer: ReactNode;
+  /** Runs the human check. Off where the account server asks for none. */
+  humanCheck?: boolean;
+  /** What the fields hold at the start. */
+  initial?: Partial<Record<Name, string>>;
+  /** Shows the error. Without it, the error is a toast. */
+  onError?: (error: AuthError) => void;
+  /** Where success leads. Without it, to the dashboard. */
+  onSuccess?: () => void;
   submit: (
     values: Record<Name, string>,
     callbacks: AuthCallbacks
   ) => Promise<unknown>;
   submitLabel: string;
-  successTitle: string;
-  switchLabel: string;
+  /** The toast on success. */
+  successTitle?: string;
   title: ReactNode;
 }
 
-// Rec and Bot wait by the box office window, with a few props.
-const BOX_OFFICE: Placement[] = [
-  { name: "rec", size: "clamp(88px, 9vw, 120px)", x: 30, y: 52, rot: -5 },
-  { name: "bot", size: "clamp(70px, 7vw, 96px)", x: 62, y: 60, delay: 0.8 },
-  { name: "play", size: "40px", x: 84, y: 26, rot: 12, delay: 1.4 },
-  { name: "dot", size: "22px", x: 8, y: 20, delay: 0.4 },
-];
+// True once React runs the page in the browser, false in the server's HTML.
+const neverChanges = () => () => undefined;
+const isBrowser = () => true;
+const isServer = () => false;
 
 /**
- * The sign in and sign up page: a box office window with the title, and the
- * counter with a form of `fields`, validated on submit by their rules. Then
- * `submit` runs the auth call, with the token of the human check. Success goes
- * to the dashboard; either outcome shows a toast and plays a sound.
+ * One input with its label and error. The skeleton's copy is not `real`: it
+ * stays in the page while it fades, so it has no id or name that a label, a
+ * focus call or a password manager could take for the real input's.
+ */
+function AuthInput({
+  error,
+  onBlur,
+  onChange,
+  real,
+  spec,
+  value,
+}: {
+  error: string;
+  onBlur: () => void;
+  onChange: (value: string) => void;
+  real: boolean;
+  spec: AuthFieldSpec<string>;
+  value: string;
+}) {
+  if (!real) {
+    return (
+      <div className="ac-field">
+        <span>{spec.label}</span>
+        <input disabled />
+      </div>
+    );
+  }
+  const errorId = `${spec.name}-error`;
+  return (
+    <div className="ac-field">
+      <label htmlFor={spec.name}>{spec.label}</label>
+      <input
+        aria-describedby={error ? errorId : undefined}
+        aria-invalid={error ? true : undefined}
+        autoComplete={spec.autoComplete}
+        id={spec.name}
+        name={spec.name}
+        onBlur={onBlur}
+        onChange={(e) => onChange(e.target.value)}
+        required
+        type={spec.type ?? "text"}
+        value={value}
+        {...(spec.type === "email" ? EMAIL_HINTS : {})}
+      />
+      {error && <em id={errorId}>{error}</em>}
+    </div>
+  );
+}
+
+/** The quiet button under a form that swaps it for another one. */
+export function SwitchForm({
+  label,
+  onSwitch,
+}: {
+  label: string;
+  onSwitch: () => void;
+}) {
+  return (
+    <button
+      className="ac-switch"
+      onClick={() => {
+        playClick();
+        onSwitch();
+      }}
+      type="button"
+    >
+      {label}
+    </button>
+  );
+}
+
+/**
+ * An account form at the box office: `fields`, validated on submit by their
+ * rules. Then `submit` runs the auth call, with the token of the human check.
+ * Either outcome plays a sound. Success goes to the dashboard and an error is
+ * a toast, unless the page handles them itself.
  */
 export function AuthForm<Name extends string>({
+  aside,
   blurb,
   fields,
-  onSwitch,
+  footer,
+  humanCheck: checksHuman = true,
+  initial = {},
+  onError,
+  onSuccess,
   submit,
   submitLabel,
   successTitle,
-  switchLabel,
   title,
 }: AuthFormProps<Name>) {
   const router = useRouter();
-  const { isPending } = authClient.useSession();
+  const ready = useSyncExternalStore(neverChanges, isBrowser, isServer);
   // The human check's token: state for the button, a ref for the submit.
   const [humanCheck, setHumanCheck] = useState<"waiting" | "ready" | "failed">(
-    "waiting"
+    checksHuman ? "waiting" : "ready"
   );
   const captchaToken = useRef<string | null>(null);
   const captcha = useRef<TurnstileHandle>(null);
 
   const form = useForm({
     defaultValues: Object.fromEntries(
-      fields.map((field) => [field.name, ""])
+      fields.map((field) => [field.name, initial[field.name] ?? ""])
     ) as Record<string, string>,
     onSubmit: async ({ value }) => {
       await submit(value as Record<Name, string>, {
@@ -115,12 +203,22 @@ export function AuthForm<Name extends string>({
           ? { [CAPTCHA_HEADER]: captchaToken.current }
           : {},
         onSuccess: () => {
-          router.push("/dashboard");
-          toast.success(successTitle);
+          if (onSuccess) {
+            onSuccess();
+          } else {
+            router.push("/dashboard");
+          }
+          if (successTitle) {
+            toast.success(successTitle);
+          }
           playSuccess();
         },
-        onError: (error) => {
-          toast.error(error.error.message || error.error.statusText);
+        onError: ({ error }) => {
+          if (onError) {
+            onError(error);
+          } else {
+            toast.error(error.message || error.statusText);
+          }
           playError();
           // A token works once, so the next try needs a new one.
           captcha.current?.reset();
@@ -144,116 +242,80 @@ export function AuthForm<Name extends string>({
   });
 
   return (
-    <section className="ac-stage">
-      <div className="bh-wrap ac-box">
-        <div className="ac-window">
-          <Scene className="ac-cast" items={BOX_OFFICE} />
-          <span className="bh-eyebrow">Box office</span>
-          <h1 className="bh-display ac-title">{title}</h1>
-          <p className="ac-blurb">{blurb}</p>
-        </div>
-
-        <div className="ac-counter">
-          {/* While the session loads, the form is drawn as a skeleton of
-              itself; the human check only mounts once it is real. */}
-          <Skeleton label="Loading the sign in form" loading={isPending}>
-            <div className="ac-counter-body">
-              <form
-                className="ac-form"
-                noValidate
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  playClick();
-                  form.handleSubmit();
-                }}
-              >
-                {fields.map((spec) => {
-                  const name: string = spec.name;
-                  return (
-                    <form.Field key={name} name={name}>
-                      {(field) => {
-                        const errors = field.state.meta.errors;
-                        const errorId = `${field.name}-error`;
-                        return (
-                          <div className="ac-field">
-                            <label htmlFor={field.name}>{spec.label}</label>
-                            <input
-                              aria-describedby={
-                                errors.length > 0 ? errorId : undefined
-                              }
-                              aria-invalid={errors.length > 0 || undefined}
-                              autoComplete={spec.autoComplete}
-                              id={field.name}
-                              name={field.name}
-                              onBlur={field.handleBlur}
-                              onChange={(e) =>
-                                field.handleChange(e.target.value)
-                              }
-                              required
-                              type={spec.type ?? "text"}
-                              value={field.state.value}
-                              {...(spec.type === "email" ? EMAIL_HINTS : {})}
-                            />
-                            {errors.length > 0 && (
-                              <em id={errorId}>
-                                {errors
-                                  .map((error) => error?.message)
-                                  .join(". ")}
-                              </em>
-                            )}
-                          </div>
-                        );
-                      }}
-                    </form.Field>
-                  );
-                })}
-
-                {!isPending && (
-                  <Turnstile
-                    onError={() => setHumanCheck("failed")}
-                    onToken={(token) => {
-                      captchaToken.current = token;
-                      setHumanCheck(token ? "ready" : "waiting");
-                    }}
-                    ref={captcha}
-                  />
-                )}
-                {humanCheck === "failed" && (
-                  <p className="ac-captcha-note" role="alert">
-                    The check that you are human could not load. Turn off
-                    content blockers for this page, then reload it.
-                  </p>
-                )}
-
-                <form.Subscribe>
-                  {(state) => (
-                    <button
-                      className="bh-btn ac-submit"
-                      data-look="velvet"
-                      disabled={state.isSubmitting || humanCheck !== "ready"}
-                      type="submit"
-                    >
-                      {state.isSubmitting ? "One moment..." : submitLabel}
-                    </button>
+    <AuthStage blurb={blurb} title={title}>
+      {/* Until the page runs, the form is drawn as a skeleton of itself; the
+          human check only mounts once it is real. */}
+      <Skeleton
+        data={ready || undefined}
+        label="Loading the form"
+        sample={false}
+      >
+        {(real) => (
+          <div className="ac-counter-body">
+            <form
+              className="ac-form"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                playClick();
+                form.handleSubmit();
+              }}
+            >
+              {fields.map((spec) => (
+                <form.Field key={spec.name} name={spec.name as string}>
+                  {(field) => (
+                    <AuthInput
+                      error={field.state.meta.errors
+                        .map((error) => error?.message)
+                        .join(". ")}
+                      onBlur={field.handleBlur}
+                      onChange={field.handleChange}
+                      real={real}
+                      spec={spec}
+                      value={field.state.value}
+                    />
                   )}
-                </form.Subscribe>
-              </form>
+                </form.Field>
+              ))}
 
-              <button
-                className="ac-switch"
-                onClick={() => {
-                  playClick();
-                  onSwitch();
-                }}
-                type="button"
-              >
-                {switchLabel}
-              </button>
-            </div>
-          </Skeleton>
-        </div>
-      </div>
-    </section>
+              {checksHuman && real && (
+                <Turnstile
+                  onError={() => setHumanCheck("failed")}
+                  onToken={(token) => {
+                    captchaToken.current = token;
+                    setHumanCheck(token ? "ready" : "waiting");
+                  }}
+                  ref={captcha}
+                />
+              )}
+              {humanCheck === "failed" && (
+                <p className="ac-captcha-note" role="alert">
+                  The check that you are human could not load. Turn off content
+                  blockers for this page, then reload it.
+                </p>
+              )}
+
+              {aside}
+
+              <form.Subscribe>
+                {(state) => (
+                  <button
+                    className="bh-btn ac-submit"
+                    data-look="velvet"
+                    disabled={state.isSubmitting || humanCheck !== "ready"}
+                    type="submit"
+                  >
+                    {state.isSubmitting ? "One moment..." : submitLabel}
+                  </button>
+                )}
+              </form.Subscribe>
+            </form>
+
+            {footer}
+          </div>
+        )}
+      </Skeleton>
+    </AuthStage>
   );
 }

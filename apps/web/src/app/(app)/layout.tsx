@@ -3,7 +3,7 @@ import { SiteFrame } from "@/components/landing/site/site-frame";
 import Providers from "@/components/providers";
 import "./account.css";
 
-// Account pages (login, dashboard, checkout success) stay out of search.
+// Account pages (login, password reset, dashboard, checkout success) stay out of search.
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };

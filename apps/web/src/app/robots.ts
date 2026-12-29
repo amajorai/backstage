@@ -7,7 +7,14 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/dashboard", "/login", "/success"],
+        disallow: [
+          "/api/",
+          "/dashboard",
+          "/forgot-password",
+          "/login",
+          "/reset-password",
+          "/success",
+        ],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

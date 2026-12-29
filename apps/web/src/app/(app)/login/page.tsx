@@ -2,20 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SITE_NAME } from "@/components/landing/content";
-import SignInForm from "@/components/sign-in-form";
+import SignInForm, { type SignInReason } from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
 
 export default function LoginPage() {
   const [showSignIn, setShowSignIn] = useState(false);
-  // The account server sends a signed-out visitor here from the link in the
-  // verification mail (packages/auth/src/verification-session.ts).
-  const [confirmingEmail, setConfirmingEmail] = useState(false);
+  const [reason, setReason] = useState<SignInReason>("visit");
   const switched = useRef(false);
 
   useEffect(() => {
-    const verify = new URLSearchParams(window.location.search).get("verify");
-    if (verify === "sign-in") {
-      setConfirmingEmail(true);
+    const query = new URLSearchParams(window.location.search);
+    // The account server sends a signed-out visitor here from the link in the
+    // verification mail (packages/auth/src/verification-session.ts).
+    const confirming = query.get("verify") === "sign-in";
+    const reset = query.get("reset") === "done";
+    if (confirming) {
+      setReason("confirm-email");
+    } else if (reset) {
+      setReason("new-password");
+    }
+    if (confirming || reset || query.get("form") === "sign-in") {
       setShowSignIn(true);
     }
   }, []);
@@ -36,10 +42,7 @@ export default function LoginPage() {
   };
 
   return showSignIn ? (
-    <SignInForm
-      confirmingEmail={confirmingEmail}
-      onSwitchToSignUp={() => show(false)}
-    />
+    <SignInForm onSwitchToSignUp={() => show(false)} reason={reason} />
   ) : (
     <SignUpForm onSwitchToSignIn={() => show(true)} />
   );

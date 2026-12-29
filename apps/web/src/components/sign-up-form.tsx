@@ -5,6 +5,7 @@ import {
   AuthForm,
   emailField,
   passwordField,
+  SwitchForm,
 } from "./auth-form";
 
 const nameField: AuthFieldSpec<"name"> = {
@@ -29,7 +30,12 @@ export default function SignUpForm({
     <AuthForm
       blurb="Your account opens your receipts and license key in one place. The app itself never asks you to sign in."
       fields={FIELDS}
-      onSwitch={onSwitchToSignIn}
+      footer={
+        <SwitchForm
+          label="Already have an account? Sign in"
+          onSwitch={onSwitchToSignIn}
+        />
+      }
       submit={(value, callbacks) =>
         authClient.signUp.email(
           {
@@ -44,7 +50,6 @@ export default function SignUpForm({
       }
       submitLabel="Create account"
       successTitle="Your account is ready"
-      switchLabel="Already have an account? Sign in"
       title={
         <>
           Join the <em>company.</em>

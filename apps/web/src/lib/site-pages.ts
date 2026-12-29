@@ -1,8 +1,8 @@
 // The public pages of the site, in one place: the title and description each
 // page's metadata, structured data and llms.txt use, what the sitemap lists,
 // and which source files make each page, so its date is the last commit that
-// changed them. Signed-in pages (/dashboard, /login, /success) and API
-// routes stay out.
+// changed them. Account pages (/dashboard, /forgot-password, /login,
+// /reset-password, /success) and API routes stay out.
 
 import { SEO_DESCRIPTION, SEO_TITLE } from "@/components/landing/content";
 

@@ -5,7 +5,13 @@ import { COMMITTED_DATES } from "./page-dates";
 import { SITE_PAGES, sitePage } from "./site-pages";
 
 const appDir = path.join(import.meta.dir, "..", "..");
-const SIGNED_IN = ["/dashboard", "/login", "/success"];
+const ACCOUNT = [
+  "/dashboard",
+  "/forgot-password",
+  "/login",
+  "/reset-password",
+  "/success",
+];
 
 describe("public pages", () => {
   test("each one has a page file and real sources", () => {
@@ -20,9 +26,9 @@ describe("public pages", () => {
     }
   });
 
-  test("no signed-in page or API route is public", () => {
+  test("no account page or API route is public", () => {
     for (const page of SITE_PAGES) {
-      expect(SIGNED_IN).not.toContain(page.path);
+      expect(ACCOUNT).not.toContain(page.path);
       expect(page.path.startsWith("/api")).toBe(false);
     }
   });

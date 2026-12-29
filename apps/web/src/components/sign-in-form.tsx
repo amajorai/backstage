@@ -1,25 +1,68 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
-import { AuthForm, emailField, passwordField } from "./auth-form";
+import { AuthForm, emailField, passwordField, SwitchForm } from "./auth-form";
 
 const FIELDS = [emailField, passwordField];
 
+/**
+ * Why the visitor is here: to sign in, from the link in the verification mail
+ * while signed out, or right after setting a new password.
+ */
+export type SignInReason = "visit" | "confirm-email" | "new-password";
+
+const INTROS: Record<SignInReason, { blurb: string; title: ReactNode }> = {
+  visit: {
+    blurb: "Sign in to see what you own, your receipts and your license key.",
+    title: (
+      <>
+        Welcome <em>back.</em>
+      </>
+    ),
+  },
+  "confirm-email": {
+    blurb:
+      "Sign in on this device first. Then open the link in our email again, and your address is confirmed.",
+    title: (
+      <>
+        One more <em>step.</em>
+      </>
+    ),
+  },
+  "new-password": {
+    blurb:
+      "Your new password is set, and every device was signed out. Sign in with the new one.",
+    title: (
+      <>
+        Take it from <em>the top.</em>
+      </>
+    ),
+  },
+};
+
 export default function SignInForm({
-  confirmingEmail = false,
   onSwitchToSignUp,
+  reason = "visit",
 }: {
-  /** The visitor opened the link in the verification mail while signed out. */
-  confirmingEmail?: boolean;
   onSwitchToSignUp: () => void;
+  reason?: SignInReason;
 }) {
+  const { blurb, title } = INTROS[reason];
   return (
     <AuthForm
-      blurb={
-        confirmingEmail
-          ? "Sign in on this device first. Then open the link in our email again, and your address is confirmed."
-          : "Sign in to see what you own, your receipts and your license key."
+      aside={
+        <Link className="ac-forgot" href="/forgot-password">
+          Forgot password?
+        </Link>
       }
+      blurb={blurb}
       fields={FIELDS}
-      onSwitch={onSwitchToSignUp}
+      footer={
+        <SwitchForm
+          label="New here? Create an account"
+          onSwitch={onSwitchToSignUp}
+        />
+      }
       submit={(value, callbacks) =>
         authClient.signIn.email(
           { email: value.email, password: value.password },
@@ -28,18 +71,7 @@ export default function SignInForm({
       }
       submitLabel="Sign in"
       successTitle="Welcome back"
-      switchLabel="New here? Create an account"
-      title={
-        confirmingEmail ? (
-          <>
-            One more <em>step.</em>
-          </>
-        ) : (
-          <>
-            Welcome <em>back.</em>
-          </>
-        )
-      }
+      title={title}
     />
   );
 }
