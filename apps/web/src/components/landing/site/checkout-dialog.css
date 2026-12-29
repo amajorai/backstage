@@ -1,6 +1,6 @@
 /* The checkout: Polar's form as a dialog over the dimmed, blurred page.
-   Polar draws the card and its close button inside the frame. The frame is
-   see-through, so everything round the card is this page. */
+   Polar draws the card inside the frame. The frame is see-through, so
+   everything round the card is this page. */
 .bh-checkout {
   position: fixed;
   inset: 0;
@@ -51,6 +51,23 @@ body.bh-checkout-open {
   background: transparent;
 }
 
+/* Polar draws a round close button in this corner of its page and has no
+   setting to hide it. Ours lies over it, wide enough to cover it with and
+   without a scrollbar beside it, so the visitor sees one. */
+.bh-checkout-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 1rem;
+}
+.bh-checkout-close[aria-disabled="true"] {
+  color: var(--fg-3);
+  cursor: default;
+}
+
 /* The form's own shape while Polar loads, where the form will land. */
 .bh-checkout-loading {
   position: absolute;
@@ -85,6 +102,11 @@ body.bh-checkout-open {
 }
 
 @media (min-width: 768px) {
+  .bh-checkout-close {
+    top: 12px;
+    right: 12px;
+    min-height: 48px;
+  }
   .bh-checkout-loading {
     padding: 24px;
   }

@@ -14,9 +14,13 @@ import {
 /** Opens the Polar checkout over the page. Grey unless it is the main act. */
 export function BuyButton({ main }: { main?: boolean }) {
   const { price } = usePrice();
-  // The checkout is open while it has a theme: the one the site shows then.
-  const [theme, setTheme] = useState<CheckoutTheme | null>(null);
-  const close = useCallback(() => setTheme(null), []);
+  // Set while the checkout is open: the link that opened it, and the theme
+  // the site showed then.
+  const [checkout, setCheckout] = useState<{
+    opener: HTMLElement;
+    theme: CheckoutTheme;
+  } | null>(null);
+  const close = useCallback(() => setCheckout(null), []);
 
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     playClick();
@@ -25,7 +29,8 @@ export function BuyButton({ main }: { main?: boolean }) {
       return;
     }
     event.preventDefault();
-    setTheme(siteTheme(event.currentTarget));
+    const opener = event.currentTarget;
+    setCheckout({ opener, theme: siteTheme(opener) });
   };
 
   return (
@@ -38,8 +43,13 @@ export function BuyButton({ main }: { main?: boolean }) {
       >
         Buy for ${price}
       </a>
-      {theme ? (
-        <CheckoutDialog onClose={close} theme={theme} url={CHECKOUT_URL} />
+      {checkout ? (
+        <CheckoutDialog
+          onClose={close}
+          opener={checkout.opener}
+          theme={checkout.theme}
+          url={CHECKOUT_URL}
+        />
       ) : null}
     </>
   );

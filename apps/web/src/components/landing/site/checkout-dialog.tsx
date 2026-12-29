@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SkeletonBox } from "@/components/skeleton";
@@ -84,31 +85,68 @@ function CheckoutSkeleton() {
 
 /**
  * Polar's checkout as a dialog: its form in a see-through frame, over the
- * page dimmed and blurred. Polar draws the card and the close button inside
- * the frame; a click beside the card closes it.
+ * page dimmed and blurred. A click beside the card, Escape or the close button
+ * closes it.
+ *
+ * Escape cannot work while the cursor is inside the form. The browser gives a
+ * key press only to the page that has the focus, that page is on Polar's own
+ * origin, and Polar passes on no keys: its embed sends "loaded", "close" (its
+ * own close button or a click beside the card), "confirmed" and "success".
+ * So our close button is always on screen and comes right before the form in
+ * the tab order: Shift+Tab from the first field reaches it. Tab from the last
+ * field reaches Polar's own close button, under ours.
  */
 export function CheckoutDialog({
   onClose,
+  opener,
   theme,
   url,
 }: {
   /** Called once the dialog has faded out. Keep it stable between renders. */
   onClose: () => void;
+  /** What opened the dialog. It gets the focus back in the end. */
+  opener: HTMLElement;
   theme: CheckoutTheme;
   /** A Polar checkout link. */
   url: string;
 }) {
   const [loaded, setLoaded] = useState(false);
   const [closing, setClosing] = useState(false);
+  // Until Polar's page has arrived, a click on the empty frame must not take
+  // the focus: Escape would stop working.
+  const [arrived, setArrived] = useState(false);
+  // While Polar takes the payment: closing then would lose the result.
+  const [paying, setPaying] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  // Set while Polar takes the payment: closing then would lose the result.
-  const payingRef = useRef(false);
 
   const close = useCallback(() => {
-    if (!payingRef.current) {
+    if (!paying) {
       setClosing(true);
     }
-  }, []);
+  }, [paying]);
+
+  // Only the dialog can have the focus while it is open. It starts on the
+  // close button, not in the form, so Escape works until the visitor goes in.
+  useEffect(() => {
+    const behind = [...(rootRef.current?.parentElement?.children ?? [])].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement &&
+        element !== rootRef.current &&
+        !element.inert
+    );
+    for (const element of behind) {
+      element.inert = true;
+    }
+    closeRef.current?.focus();
+    return () => {
+      for (const element of behind) {
+        element.inert = false;
+      }
+      opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
 
   useEffect(() => {
     if (!closing) {
@@ -133,16 +171,19 @@ export function CheckoutDialog({
         case "loaded":
           window.clearTimeout(fadeId);
           fadeId = window.setTimeout(() => setLoaded(true), FORM_FADE_MS);
-          frameRef.current?.focus();
+          setArrived(true);
+          // Polar's result page says "loaded" too, also when it gave up
+          // waiting for the payment and never says "success".
+          setPaying(false);
           break;
         case "close":
           close();
           break;
         case "confirmed":
-          payingRef.current = true;
+          setPaying(true);
           break;
         case "success":
-          payingRef.current = false;
+          setPaying(false);
           if (data.redirect) {
             window.location.assign(successPath(data.successURL));
           }
@@ -171,22 +212,41 @@ export function CheckoutDialog({
 
   return createPortal(
     <div
+      aria-label="Checkout"
+      aria-modal="true"
       className="bh-checkout"
       data-closing={closing || undefined}
       data-theme={theme}
+      ref={rootRef}
+      role="dialog"
     >
+      {/* For the pointer; keyboards and screen readers use the button below. */}
       <button
-        aria-label="Close checkout"
+        aria-hidden="true"
         className="bh-checkout-veil"
         onClick={close}
         tabIndex={-1}
         type="button"
       />
       <div className="bh-checkout-box">
+        <button
+          aria-disabled={paying}
+          aria-label="Close checkout"
+          className="bh-btn bh-checkout-close"
+          onClick={close}
+          ref={closeRef}
+          type="button"
+        >
+          <X aria-hidden="true" size={18} strokeWidth={2.2} />
+          Close
+        </button>
         {loaded ? null : <CheckoutSkeleton />}
+        {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: only listens for the frame to finish loading. */}
         <iframe
           allow={FRAME_ALLOW}
           className="bh-checkout-frame"
+          inert={!arrived}
+          onLoad={() => setArrived(true)}
           ref={frameRef}
           src={embedUrl(url, theme)}
           title="Checkout"
