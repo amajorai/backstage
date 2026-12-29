@@ -28,7 +28,9 @@ export function ResizablePanel({
     (e: React.MouseEvent) => {
       isResizing.current = true;
       startX.current = e.clientX;
-      startWidth.current = width;
+      // The panel can be narrower than its set width in a narrow window; the
+      // drag starts from what is on screen.
+      startWidth.current = e.currentTarget.parentElement?.offsetWidth ?? width;
 
       const handleMouseMove = (e: MouseEvent) => {
         if (!isResizing.current) {

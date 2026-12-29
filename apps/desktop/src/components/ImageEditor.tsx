@@ -20,12 +20,11 @@ import { AddColorBackgroundDialog } from "@/components/editor/AddColorBackground
 import { ArtboardView } from "@/components/editor/ArtboardView";
 import { BgRemovalPreprocessDialog } from "@/components/editor/BgRemovalPreprocessDialog";
 import { CarouselGeneratorDialog } from "@/components/editor/CarouselGeneratorDialog";
-import {
-  EditorFooter,
-  type EditorViewMode,
-} from "@/components/editor/EditorFooter";
+import { EditorFooter } from "@/components/editor/EditorFooter";
 import { EditorToolbar } from "@/components/editor/EditorToolbar";
 import { EditorHeader } from "@/components/editor/editor-header";
+import { EditorSidePanel } from "@/components/editor/editor-side-panel";
+import type { EditorViewMode } from "@/components/editor/editor-view-menu";
 import { HistoryPanel } from "@/components/editor/HistoryPanel";
 import { HorizontalSlideView } from "@/components/editor/HorizontalSlideView";
 import { KonvaCanvas } from "@/components/editor/KonvaCanvas";
@@ -37,7 +36,6 @@ import { QuickAiEditDialog } from "@/components/editor/QuickAiEditDialog";
 import { RevisionPanel } from "@/components/editor/RevisionPanel";
 import { VerticalScrollView } from "@/components/editor/VerticalScrollView";
 import { GalleryPicker } from "@/components/GalleryPicker";
-import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { VerticalResizablePanel } from "@/components/ui/vertical-resizable-panel";
 import {
   type CanvasContext,
@@ -1746,7 +1744,7 @@ export function ImageEditor({
         onShowConfirmClose={() => setShowConfirmClose(true)}
         projectName={projectName}
       />
-      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
+      <div className="@container/editor flex min-h-0 flex-1 gap-3 overflow-hidden">
         <EditorToolbar
           isProcessing={isProcessing}
           onAddColorBackground={() => setShowColorBgDialog(true)}
@@ -1772,7 +1770,7 @@ export function ImageEditor({
           showLogoPicker={showLogoPicker}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+        <div className="flex min-w-38 flex-[1_1_22rem] flex-col gap-2 overflow-hidden">
           <div
             className="relative flex flex-1 overflow-hidden rounded-[1.15rem]"
             onMouseDown={(e) => {
@@ -1783,7 +1781,7 @@ export function ImageEditor({
             ref={containerRef}
           >
             {editorViewMode === "single" && (
-              <div className="relative flex h-full w-full items-center justify-center bg-neutral-900">
+              <div className="@container/canvas relative flex h-full w-full items-center justify-center bg-neutral-900">
                 {showRulers && (
                   <div
                     className="absolute top-0 left-0 z-[11]"
@@ -1985,12 +1983,7 @@ export function ImageEditor({
           />
         </div>
 
-        <ResizablePanel
-          defaultWidth={340}
-          maxWidth={500}
-          minWidth={200}
-          side="right"
-        >
+        <EditorSidePanel>
           <VerticalResizablePanel
             bottomPanel={<PropertiesPanel />}
             defaultTopHeight={45}
@@ -2056,7 +2049,7 @@ export function ImageEditor({
               </div>
             }
           />
-        </ResizablePanel>
+        </EditorSidePanel>
       </div>
 
       <AddColorBackgroundDialog
@@ -2096,7 +2089,11 @@ export function ImageEditor({
         />
       )}
 
-      <Credenza onOpenChange={setShowConfirmClose} open={showConfirmClose} variant="alert">
+      <Credenza
+        onOpenChange={setShowConfirmClose}
+        open={showConfirmClose}
+        variant="alert"
+      >
         <CredenzaContent>
           <CredenzaHeader>
             <CredenzaTitle>Unsaved Changes</CredenzaTitle>

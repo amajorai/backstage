@@ -63,7 +63,9 @@ export const ProjectModeSwitch = ({
             type="button"
           >
             <Icon className="size-3.5" />
-            {label}
+            <span className="group-data-[tight]/title-bar:sr-only">
+              {label}
+            </span>
           </button>
         );
       })}

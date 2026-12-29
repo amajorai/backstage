@@ -3,6 +3,7 @@ import { Layers, Square } from "lucide-react";
 import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
 import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import * as sounds from "@/lib/sounds";
+import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editor-store-context";
 
 function Divider() {
@@ -27,16 +28,17 @@ function SliderField({
   format?: (v: number) => string;
 }) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 items-center gap-1.5">
       <span className="shrink-0 text-muted-foreground text-xs">{label}</span>
-      <Slider
-        className="w-24"
-        max={max}
-        min={min}
-        onValueChange={([v]) => onChange(v)}
-        step={step}
-        value={[value]}
-      />
+      <div className="w-24 min-w-10 shrink">
+        <Slider
+          max={max}
+          min={min}
+          onValueChange={([v]) => onChange(v)}
+          step={step}
+          value={[value]}
+        />
+      </div>
       <span className="w-8 shrink-0 text-right text-xs tabular-nums">
         {format ? format(value) : value}
       </span>
@@ -55,9 +57,9 @@ function SelectOptions() {
   const activeLayer = layers.find((l) => activeLayerIds.includes(l.id));
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <button
-        className={`flex items-center gap-1.5 rounded px-2 py-0.5 text-xs transition-colors ${
+        className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-2 py-0.5 text-xs transition-colors ${
           selectActiveLayerOnly
             ? "bg-primary/15 text-primary"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -74,9 +76,11 @@ function SelectOptions() {
       {activeLayer && (
         <>
           <Divider />
-          <span className="flex items-center gap-1 text-muted-foreground text-xs">
-            <Square className="size-3" />
-            {activeLayer.name}
+          <span className="flex min-w-0 items-center gap-1 text-muted-foreground text-xs">
+            <Square className="size-3 shrink-0" />
+            <span className="max-w-48 truncate" title={activeLayer.name}>
+              {activeLayer.name}
+            </span>
           </span>
         </>
       )}
@@ -96,10 +100,10 @@ function BrushOptions({ withColor }: { withColor: boolean }) {
   } = useEditorStore();
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       {withColor && (
         <>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <span className="shrink-0 text-muted-foreground text-xs">
               Color
             </span>
@@ -141,7 +145,7 @@ function MagicSelectOptions() {
   const { magicSelectTolerance, setMagicSelectTolerance } = useEditorStore();
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <SliderField
         label="Tolerance"
         max={255}
@@ -186,13 +190,18 @@ export function ToolOptionsBar() {
   const options = renderOptions();
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="font-medium text-muted-foreground text-xs">
+    <div className="flex min-w-0 items-center gap-2">
+      <span
+        className={cn(
+          "shrink-0 whitespace-nowrap font-medium text-muted-foreground text-xs",
+          options && "group-data-[tight]/title-bar:sr-only"
+        )}
+      >
         {TOOL_LABELS[activeTool] ?? activeTool}
       </span>
       {options && (
         <>
-          <Divider />
+          <div className="w-2 shrink-0 group-data-[tight]/title-bar:hidden" />
           {options}
         </>
       )}

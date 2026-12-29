@@ -62,7 +62,7 @@ export function EditorHeader({
       center={<ToolOptionsBar />}
       showIcon={false}
       title={
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {/* hidden span to measure text width without field-sizing */}
           {!FITS_CONTENT && (
             <span
@@ -99,7 +99,7 @@ export function EditorHeader({
             />
           ) : (
             <button
-              className="min-w-0 cursor-text truncate text-left font-medium text-muted-foreground text-sm hover:text-foreground"
+              className="min-w-8 cursor-text truncate text-left font-medium text-muted-foreground text-sm hover:text-foreground"
               onClick={() => {
                 setEditValue(projectName);
                 setIsEditingName(true);

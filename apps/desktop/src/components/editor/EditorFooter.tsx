@@ -1,22 +1,18 @@
 ﻿import { Button } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import {
-  ChevronDown,
-  Copy,
-  Grid2X2,
-  Loader2,
-  Minus,
-  Plus,
-  Rows2,
-  Save,
-  Square,
-  TableOfContents,
-} from "lucide-react";
-import { useState } from "react";
+import { Minus, Plus } from "lucide-react";
+import { useRef, useState } from "react";
 import { CanvasSizeDialog } from "@/components/editor/CanvasSizeDialog";
+import { editorFooterFit } from "@/components/editor/editor-footer-fit";
+import { EditorSaveMenu } from "@/components/editor/editor-save-menu";
+import {
+  EditorViewMenu,
+  type EditorViewMode,
+  VIEW_MODES,
+} from "@/components/editor/editor-view-menu";
+import { useElementFit } from "@/hooks/use-element-fit";
 import * as sounds from "@/lib/sounds";
-
-export type EditorViewMode = "single" | "vertical" | "horizontal" | "artboard";
+import { cn } from "@/lib/utils";
 
 interface EditorFooterProps {
   canvasSize: { width: number; height: number };
@@ -34,33 +30,100 @@ interface EditorFooterProps {
   onEditorViewModeChange: (mode: EditorViewMode) => void;
 }
 
-const VIEW_MODES: {
-  mode: EditorViewMode;
-  icon: React.ReactNode;
-  label: string;
-}[] = [
-  {
-    mode: "single",
-    icon: <Square className="size-3.5" />,
-    label: "Single page",
-  },
-  {
-    mode: "vertical",
-    icon: <Rows2 className="size-3.5" />,
-    label: "Vertical scroll",
-  },
-  {
-    mode: "horizontal",
-    icon: <TableOfContents className="size-3.5" />,
-    label: "Slides (with thumbnails)",
-  },
-  {
-    mode: "artboard",
-    icon: <Grid2X2 className="size-3.5" />,
-    label: "Artboard canvas",
-  },
-];
+const PILL = "bs-island bs-island-pill flex h-11 shrink-0 items-center";
 
+/** The page view buttons: one page, a scroll, slides or an artboard. */
+function ViewModeSwitch({
+  onChange,
+  viewMode,
+}: {
+  onChange: (mode: EditorViewMode) => void;
+  viewMode: EditorViewMode;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-(--bs-glass-active) p-0.5">
+      {VIEW_MODES.map(({ mode, icon: Icon, label }) => {
+        const isActive = viewMode === mode;
+        return (
+          <Tooltip key={mode}>
+            <TooltipTrigger
+              aria-label={label}
+              aria-pressed={isActive}
+              className={cn(
+                "flex cursor-pointer items-center justify-center rounded px-1.5 py-1",
+                isActive
+                  ? "bg-[oklch(0.685_0.169_237.323)] text-white"
+                  : "text-muted-foreground"
+              )}
+              onClick={() => {
+                sounds.click();
+                onChange(mode);
+              }}
+              type="button"
+            >
+              <Icon className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>
+              {label}
+              {isActive ? " (active)" : ""}
+            </TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
+function ZoomButtons({
+  onZoomFit,
+  onZoomIn,
+  onZoomOut,
+  zoom,
+}: Pick<EditorFooterProps, "onZoomFit" | "onZoomIn" | "onZoomOut" | "zoom">) {
+  return (
+    <>
+      <Button
+        aria-label="Zoom Out"
+        onClick={() => {
+          sounds.click();
+          onZoomOut();
+        }}
+        size="icon-sm"
+        variant="ghost"
+      >
+        <Minus className="size-3" />
+      </Button>
+      <Button
+        className="min-w-12 text-xs"
+        onClick={() => {
+          sounds.click();
+          onZoomFit();
+        }}
+        size="sm"
+        variant="ghost"
+      >
+        {Math.round(zoom * 100)}%
+      </Button>
+      <Button
+        aria-label="Zoom In"
+        onClick={() => {
+          sounds.click();
+          onZoomIn();
+        }}
+        size="icon-sm"
+        variant="ghost"
+      >
+        <Plus className="size-3" />
+      </Button>
+    </>
+  );
+}
+
+/**
+ * Canvas size, page view, zoom, Export and Save under the canvas. The row
+ * never wraps: what does not fit moves into the menus (see editorFooterFit),
+ * and as a last step the canvas size is cut short, never Save.
+ */
 export function EditorFooter({
   canvasSize,
   onCanvasSizeChange,
@@ -77,78 +140,42 @@ export function EditorFooter({
   onEditorViewModeChange,
 }: EditorFooterProps) {
   const [showCanvasSizeDialog, setShowCanvasSizeDialog] = useState(false);
-  const [showSaveMenu, setShowSaveMenu] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const fit = useElementFit(rowRef, editorFooterFit, 844);
+  const showButtons = fit === "full";
+  const showExport = showButtons || fit === "compact";
+  const isMini = fit === "mini";
+  const isShort = fit === "tiny" || isMini;
 
   return (
-    <div className="flex shrink-0 items-center justify-between gap-3">
-      <div className="bs-island bs-island-pill flex h-11 items-center gap-3 px-3">
-        <Tooltip>
-          <TooltipTrigger
-            className="cursor-pointer text-muted-foreground text-xs hover:text-foreground"
-            onClick={() => {
-              sounds.click();
-              setShowCanvasSizeDialog(true);
-            }}
-            type="button"
-          >
-            {`${canvasSize.width} × ${canvasSize.height}`}
-          </TooltipTrigger>
-          <TooltipContent>Change Canvas Size</TooltipContent>
-        </Tooltip>
-
-        <div className="w-1" />
-
-        {/* View mode switcher */}
-        <div className="flex items-center gap-0.5 rounded-full bg-(--bs-glass-active) p-0.5">
-          {VIEW_MODES.map(({ mode, icon, label }) => {
-            const isActive = editorViewMode === mode;
-            return (
-              <Tooltip key={mode}>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={() => {
-                      sounds.click();
-                      onEditorViewModeChange(mode);
-                    }}
-                    style={
-                      isActive
-                        ? {
-                            background: "oklch(0.685 0.169 237.323)",
-                            color: "#fff",
-                            borderRadius: "0.25rem",
-                            padding: "4px 6px",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            border: "none",
-                            cursor: "pointer",
-                          }
-                        : {
-                            background: "transparent",
-                            color: "var(--muted-foreground)",
-                            borderRadius: "0.25rem",
-                            padding: "4px 6px",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            border: "none",
-                            cursor: "pointer",
-                          }
-                    }
-                    type="button"
-                  >
-                    {icon}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {label}
-                  {isActive ? " (active)" : ""}
-                </TooltipContent>
-              </Tooltip>
-            );
-          })}
+    <div
+      className="flex shrink-0 items-center justify-between gap-2"
+      data-fit={fit}
+      ref={rowRef}
+    >
+      {!isShort && (
+        <div className={cn(PILL, "min-w-0 shrink gap-3 px-3")}>
+          <Tooltip>
+            <TooltipTrigger
+              className="min-w-0 cursor-pointer truncate text-muted-foreground text-xs hover:text-foreground"
+              onClick={() => {
+                sounds.click();
+                setShowCanvasSizeDialog(true);
+              }}
+              type="button"
+            >
+              {`${canvasSize.width} × ${canvasSize.height}`}
+            </TooltipTrigger>
+            <TooltipContent>Change Canvas Size</TooltipContent>
+          </Tooltip>
+          {showButtons && (
+            <ViewModeSwitch
+              onChange={onEditorViewModeChange}
+              viewMode={editorViewMode}
+            />
+          )}
         </div>
-      </div>
+      )}
 
       <CanvasSizeDialog
         currentSize={canvasSize}
@@ -157,121 +184,51 @@ export function EditorFooter({
         open={showCanvasSizeDialog}
       />
 
-      {/* Zoom controls */}
-      <div className="bs-island bs-island-pill flex h-11 items-center gap-0.5 px-1.5">
-        <Button
-          aria-label="Zoom Out"
-          onClick={() => {
-            sounds.click();
-            onZoomOut();
-          }}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <Minus className="size-3" />
-        </Button>
-        <Button
-          className="min-w-12 text-xs"
-          onClick={() => {
-            sounds.click();
-            onZoomFit();
-          }}
-          size="sm"
-          variant="ghost"
-        >
-          {Math.round(zoom * 100)}%
-        </Button>
-        <Button
-          aria-label="Zoom In"
-          onClick={() => {
-            sounds.click();
-            onZoomIn();
-          }}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <Plus className="size-3" />
-        </Button>
+      <div className={cn(PILL, "gap-0.5 px-1.5")}>
+        {showButtons ? (
+          <ZoomButtons
+            onZoomFit={onZoomFit}
+            onZoomIn={onZoomIn}
+            onZoomOut={onZoomOut}
+            zoom={zoom}
+          />
+        ) : (
+          <EditorViewMenu
+            canvasSize={canvasSize}
+            iconOnly={isMini}
+            onChangeCanvasSize={() => setShowCanvasSizeDialog(true)}
+            onViewModeChange={onEditorViewModeChange}
+            onZoomFit={onZoomFit}
+            onZoomIn={onZoomIn}
+            onZoomOut={onZoomOut}
+            viewMode={editorViewMode}
+            zoom={zoom}
+          />
+        )}
       </div>
 
-      {/* Save/Export */}
-      <div className="bs-island bs-island-pill flex h-11 items-center gap-2 px-1.5">
-        <Button
-          onClick={() => {
-            sounds.download();
-            onExport();
-          }}
-          size="sm"
-          variant="ghost"
-        >
-          Export
-        </Button>
-        <div className="relative">
+      <div className={cn(PILL, "gap-2 px-1.5")}>
+        {showExport && (
           <Button
-            className="gap-2"
-            disabled={isSaving}
             onClick={() => {
-              sounds.click();
-              setShowSaveMenu(!showSaveMenu);
+              sounds.download();
+              onExport();
             }}
             size="sm"
+            variant="ghost"
           >
-            {isSaving ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                Save
-                <ChevronDown className="size-3" />
-              </>
-            )}
+            Export
           </Button>
-          {hasUnsavedChanges && !isSaving && (
-            <span className="pointer-events-none absolute -top-1 -left-1 flex size-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
-              <span className="relative inline-flex size-3 rounded-full bg-orange-500" />
-            </span>
-          )}
-          {showSaveMenu && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setShowSaveMenu(false)}
-                onKeyDown={() => {}}
-              />
-              <div className="absolute right-0 bottom-full z-50 mb-2 w-40 rounded-lg border border-border bg-card p-1 shadow-lg">
-                <Button
-                  className="w-full justify-start"
-                  onClick={() => {
-                    sounds.success();
-                    setShowSaveMenu(false);
-                    onSave();
-                  }}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <Save className="mr-2 size-4" />
-                  Save
-                </Button>
-                <Button
-                  className="w-full justify-start"
-                  onClick={() => {
-                    sounds.success();
-                    setShowSaveMenu(false);
-                    onSaveAsNew();
-                  }}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <Copy className="mr-2 size-4" />
-                  Save as New
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
+        )}
+        <EditorSaveMenu
+          hasUnsavedChanges={hasUnsavedChanges}
+          isSaving={isSaving}
+          onExport={onExport}
+          onSave={onSave}
+          onSaveAsNew={onSaveAsNew}
+          showExport={!showExport}
+          spinnerOnly={isShort}
+        />
       </div>
     </div>
   );

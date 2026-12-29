@@ -32,7 +32,7 @@ export function PageCarousel() {
   };
 
   return (
-    <div className="bs-island bs-island-pill flex items-center gap-2 p-1.5">
+    <div className="bs-island bs-island-pill flex @max-[19rem]/canvas:flex-col items-center @max-[19rem]/canvas:gap-1 gap-2 p-1.5">
       <TooltipProvider>
         <div className="flex items-center gap-1">
           <Tooltip>
@@ -49,7 +49,7 @@ export function PageCarousel() {
             <TooltipContent>Previous Page</TooltipContent>
           </Tooltip>
 
-          <span className="min-w-[80px] text-center font-medium text-sm">
+          <span className="@max-[19rem]/canvas:min-w-16 min-w-[80px] whitespace-nowrap text-center font-medium text-sm">
             Page {activePageIndex + 1} / {pages.length}
           </span>
 
@@ -68,7 +68,7 @@ export function PageCarousel() {
           </Tooltip>
         </div>
 
-        <div className="mx-2 h-4 w-px bg-border" />
+        <div className="mx-2 @max-[19rem]/canvas:hidden h-4 w-px bg-border" />
 
         <div className="flex items-center gap-1">
           <Tooltip>

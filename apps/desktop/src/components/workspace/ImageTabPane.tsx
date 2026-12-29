@@ -78,7 +78,7 @@ export function ImageTabPane({
       <EditorStoreProvider tabId={tab.id}>
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div
-            className="bs-stage min-w-0"
+            className="bs-stage min-w-0 basis-132"
             data-dialog-container={visible ? "active" : undefined}
           >
             <Suspense fallback={visible ? <PageFallback bare /> : null}>
@@ -96,7 +96,7 @@ export function ImageTabPane({
 
           {rightPanel && (
             <ResizablePanel
-              className="bs-island bs-island-panel bs-side-in mr-3 mb-3 ml-1"
+              className="bs-island bs-island-panel bs-side-in mr-3 mb-3 ml-1 min-w-[400px] shrink-[1000]"
               defaultWidth={600}
               maxWidth={1100}
               minWidth={400}
