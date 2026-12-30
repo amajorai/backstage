@@ -105,6 +105,9 @@ so macOS asked for the login password after every update.
 - Updating from 2.0.20 or older asks one last time: the app reads its old
   item (`encryption-key-<hash>`) once and copies the key to the helper's item
   (`vault-key-<hash>`, service `Backstage`). Updates after that ask nothing.
+  From 2.0.13 or older (no fixed certificate yet) macOS asks twice when the
+  user clicks Allow: once for the item's trusted apps, once for its partition
+  list. Always Allow at the first question answers both.
 
 ## Checklist before the tag
 

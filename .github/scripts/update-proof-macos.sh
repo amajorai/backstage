@@ -71,12 +71,17 @@ fi
 
 # Up to 2.0.20 the app kept its vault key in a keychain item that only its own
 # build may read. The first start after such an update has to copy that key, and
-# macOS asks for the keychain password once (#150); nothing can skip that. The
-# test answers as a user would, so it gives this machine a keychain of its own
-# with a password it knows.
+# macOS asks for the keychain password (#150); nothing can skip that. The test
+# answers as a user would, so it gives this machine a keychain of its own with a
+# password it knows. macOS checks the item's trusted apps first and its
+# partition list second. Up to 2.0.13 the app had no fixed certificate, so the
+# new build is on neither, and "Allow" (this one time) is asked at both; "Always
+# Allow" at the first would settle both. From 2.0.14 only the second asks.
 ASKS_ONCE=0
+QUESTIONS=1
 if [ "$(printf '%s\n' "$FROM_VERSION" 2.0.20 | sort -V | tail -1)" = 2.0.20 ]; then
   ASKS_ONCE=1
+  if [ "$(printf '%s\n' "$FROM_VERSION" 2.0.13 | sort -V | tail -1)" = 2.0.13 ]; then QUESTIONS=2; fi
   KEYCHAIN="$HOME/Library/Keychains/update-proof.keychain-db"
   KEYCHAIN_PASSWORD="update-proof-only"
   security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
@@ -153,7 +158,7 @@ check "the update starts after \"$BUTTON\"" test "$started" = 1
 back=0
 answered=0
 for _ in $(seq 1 150); do
-  if [ "$ASKS_ONCE" = 1 ] && [ "$answered" -lt 2 ] && password_window; then
+  if [ "$ASKS_ONCE" = 1 ] && [ "$answered" -lt 3 ] && password_window; then
     answered=$((answered + 1))
     sleep 2
     shot "02e-keychain-question-$answered"
@@ -179,7 +184,7 @@ check "the app is running again with a window" test "$back" = 1
 if [ "$ASKS_ONCE" = 1 ]; then
   check "no installer window was on screen" \
     bash -c '! grep -Eiq "Installer:|osascript" "$0"' "$TIMELINE/windows.log"
-  check "macOS asked for the keychain password once, as known for $FROM_VERSION" test "$answered" = 1
+  check "keychain password questions: $QUESTIONS, as known for $FROM_VERSION (asked: $answered)" test "$answered" = "$QUESTIONS"
 else
   check "no installer or password window was on screen" \
     bash -c '! grep -Eiq "SecurityAgent|Installer:|osascript" "$0"' "$TIMELINE/windows.log"
