@@ -5,7 +5,10 @@
 # the screen is read as a picture. PART is one of:
 #   ffmpeg   the picker in the record window refuses two files that are no
 #            ffmpeg and takes a real one
-#   image    an image from disk becomes a project, exported as PNG
+#   starts   many first starts, each without any data, all make the whole
+#            library database
+#   image    an image from disk becomes a project, exported as PNG, and is
+#            still there after a restart
 #   video    a video from disk becomes a project, exported as MP4
 #   capture  screenshots of the display and of an area, and a recording
 # What a test machine cannot do is reported as "not tested here", never as a
@@ -76,6 +79,28 @@ plistlib.dump(saved, open(path, "wb"))
 PY
 fi
 
+# The setup of the database once stopped in half of the first starts (#252),
+# so one start proves little.
+if [ "$PART" = starts ]; then
+  made() { # made: every table is there, and the setup stored its version
+    log "tables $(sqlite3 -readonly "$DATA/gallery.db" "select count(*) from sqlite_master where type='table'" 2>&1), version $(sqlite3 -readonly "$DATA/gallery.db" 'pragma user_version' 2>&1)"
+    [ "$(sqlite3 -readonly "$DATA/gallery.db" 'pragma user_version')" -ge 10 ] &&
+      sqlite3 -readonly "$DATA/gallery.db" 'select count(*) from thumbnails, recordings'
+  }
+  for n in $(seq 1 20); do
+    rm -rf "$DATA"
+    open "$APP"
+    for _ in $(seq 1 30); do [ -e "$DATA/gallery.db" ] && break; sleep 1; done
+    sleep 7
+    check "first start $n makes the whole library database" made
+    quit_app
+  done
+  log "starts: Backstage $VERSION, $FAILS failed"
+  echo "macOS, starts: Backstage $VERSION, $FAILS failed" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+  [ "$FAILS" -eq 0 ]
+  exit
+fi
+
 launch
 look 01-first
 quit_app
@@ -117,6 +142,10 @@ image)
   save_in "$MADE"
   check "the exported PNG is the image" right wait=60 photo "$MADE/*.png" PNG
   look image-exported
+  quit_app
+  launch
+  check "the image is still in the gallery after a restart" wait_text 30 SAMPLE
+  look image-restarted
   ;;
 video)
   add "Import Video to Edit"

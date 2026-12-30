@@ -26,7 +26,7 @@ on:
         required: true
       mac_parts:
         description: macOS parts to run, as a JSON list ([] = none)
-        default: '["ffmpeg", "image", "video", "capture"]'
+        default: '["starts", "ffmpeg", "image", "video", "capture"]'
         required: true
 
 permissions:
