@@ -230,6 +230,15 @@ webp)
   check "the image is in the library, with its size and colors" right wait=30 imported-photo "$DATA"
   check "the image shows in the gallery" wait_text 20 SAMPLE
   no_webp() { find "$MADE" "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" -iname '*.webp*' | tee -a "$OUT/checks.log" | grep -q . && return 1; return 0; }
+  message_gone() { # the message of an export lies over the Export button: move away and let it go
+    local end=$((SECONDS + 30))
+    ui move 60 400
+    while [ "$SECONDS" -lt "$end" ]; do
+      if ! ui findword failed >/dev/null 2>&1 && ! ui findword Exported >/dev/null 2>&1; then return 0; fi
+      sleep 2
+    done
+    return 1
+  }
   export_as() { # export_as <format>: from the menu of the image, into $MADE
     if ! ui find Resolution >/dev/null 2>&1; then ui rightclick SAMPLE >/dev/null 2>&1; sleep 2; word Export 4; fi
     word "$1"; look "webp-choice-$1"
@@ -245,9 +254,11 @@ webp)
   for file in "$MADE"/*; do if [ -f "$file" ]; then file "$file" | tee -a "$OUT/summary.txt"; fi; done
   check "no file named .webp is on the disk" no_webp
   check "the refused export left no other file" test -z "$(ls -A "$MADE")"
+  check "the message goes away by itself and frees the Export button" message_gone
+  look webp-message-gone
   export_as JPEG
   check "the export as JPEG is the image" right wait=60 photo "$MADE/*.jp*g" JPEG
-  look webp-jpeg; sleep 6
+  look webp-jpeg; message_gone
   export_as PNG
   check "the export as PNG is the image" right wait=60 photo "$MADE/*.png" PNG
   look webp-png
