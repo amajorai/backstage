@@ -69,6 +69,25 @@ if [ -n "${UPDATE_ENDPOINT:-}" ]; then
   log "update endpoint $UPDATE_ENDPOINT"
 fi
 
+# Up to 2.0.20 the app kept its vault key in a keychain item that only its own
+# build may read. The first start after such an update has to copy that key, and
+# macOS asks for the keychain password once (#150); nothing can skip that. The
+# test answers as a user would, so it gives this machine a keychain of its own
+# with a password it knows.
+ASKS_ONCE=0
+if [ "$(printf '%s\n' "$FROM_VERSION" 2.0.20 | sort -V | tail -1)" = 2.0.20 ]; then
+  ASKS_ONCE=1
+  KEYCHAIN="$HOME/Library/Keychains/update-proof.keychain-db"
+  KEYCHAIN_PASSWORD="update-proof-only"
+  security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+  security set-keychain-settings "$KEYCHAIN"
+  security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+  security list-keychains -d user -s "$KEYCHAIN"
+  security default-keychain -d user -s "$KEYCHAIN"
+  log "keychain of this test: $(security default-keychain -d user)"
+fi
+password_window() { visible_windows | grep -q SecurityAgent; }
+
 timeline &
 launch
 shot "01-started-$FROM_VERSION"
@@ -132,7 +151,17 @@ if [ "$started" = 0 ]; then
 fi
 check "the update starts after \"$BUTTON\"" test "$started" = 1
 back=0
+answered=0
 for _ in $(seq 1 150); do
+  if [ "$ASKS_ONCE" = 1 ] && [ "$answered" -lt 2 ] && password_window; then
+    answered=$((answered + 1))
+    sleep 2
+    shot "02e-keychain-question-$answered"
+    ui type "$KEYCHAIN_PASSWORD"; sleep 1
+    press Allow || true
+    sleep 5
+    shot "02f-keychain-answered-$answered"
+  fi
   if [ "$(app_version)" = "$TO_VERSION" ] && pgrep -f "$APP/Contents/MacOS" >/dev/null \
     && [ "$(windows)" -gt 0 ] 2>/dev/null; then back=1; break; fi
   sleep 2
@@ -147,8 +176,14 @@ wait || true
 
 check "the installed app is $TO_VERSION after the restart" test "$(app_version)" = "$TO_VERSION"
 check "the app is running again with a window" test "$back" = 1
-check "no installer or password window was on screen" \
-  bash -c '! grep -Eiq "SecurityAgent|Installer:|osascript" "$0"' "$TIMELINE/windows.log"
+if [ "$ASKS_ONCE" = 1 ]; then
+  check "no installer window was on screen" \
+    bash -c '! grep -Eiq "Installer:|osascript" "$0"' "$TIMELINE/windows.log"
+  check "macOS asked for the keychain password once, as known for $FROM_VERSION" test "$answered" = 1
+else
+  check "no installer or password window was on screen" \
+    bash -c '! grep -Eiq "SecurityAgent|Installer:|osascript" "$0"' "$TIMELINE/windows.log"
+fi
 # The keychain prompt (#150) belongs to SecurityAgent, which System Events may
 # not list: its text on screen after the restart counts too.
 check "no keychain password prompt after the restart" \
@@ -159,6 +194,13 @@ if [ "$ONE_ICON" = 1 ]; then
   check "one icon in the Dock after the restart" test "$ICONS" = 1
 else
   log "Dock icons not checked: $FROM_VERSION restarts without mac_restart.sh"
+fi
+if [ "$ASKS_ONCE" = 1 ] && [ "$back" = 1 ]; then
+  quit_app
+  launch
+  shot "04-second-start"
+  check "the next start opens the app again" test "$(windows)" -gt 0
+  check "the next start asks for no password" bash -c '! grep -q SecurityAgent <<<"$0"' "$(visible_windows)"
 fi
 if [ "${DOCK_CHECK:-}" = true ]; then dock_check; fi
 
