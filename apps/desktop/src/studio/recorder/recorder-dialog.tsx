@@ -14,7 +14,7 @@ import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { CaptureGate, captureBlocked } from "@/studio/recorder/CaptureGate";
 import { CountdownView } from "@/studio/recorder/CountdownView";
 import { FfmpegSetup } from "@/studio/recorder/FfmpegSetup";
-import { RecorderSetup } from "@/studio/recorder/RecorderSetup";
+import { RecorderSetup } from "@/studio/recorder/recorder-setup";
 import { useRecorderReadiness } from "@/studio/recorder/use-recorder-readiness";
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
 

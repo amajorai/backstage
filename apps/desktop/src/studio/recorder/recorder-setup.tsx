@@ -3,7 +3,7 @@ import { Kbd } from "@repo/ui/kbd";
 import { Switch } from "@repo/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { Mic, RotateCcw, TriangleAlert, Video, Volume2 } from "lucide-react";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import {
   SegmentedField,
   type SegmentedOption,
@@ -129,7 +129,7 @@ export const RecorderSetup = ({
           <p className="flex-1 text-foreground leading-snug">{error}</p>
           <Button
             onClick={() => {
-              sounds.click();
+              playClick();
               actions.openSetup();
             }}
             size="xs"
@@ -223,7 +223,7 @@ export const RecorderSetup = ({
           className="shrink-0 gap-2 rounded-full bg-red-600 pr-2.5 pl-4 text-white shadow-[0_0_0_4px_rgb(239_68_68/0.16)] hover:bg-red-700 disabled:shadow-none"
           disabled={!canStart}
           onClick={() => {
-            sounds.click();
+            playClick();
             onStart();
           }}
           size="lg"
