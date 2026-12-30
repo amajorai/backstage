@@ -25,7 +25,9 @@ foreach ($try in @('GIF', 'fifteen.gif', 15), @('GIF', 'thirty.gif', 30), @('MP4
 
 $file = 'C:\data-care\long.gif'; Moving 'DC Long' 'GIF' $file
 # Windows does not list the message while the Export window is open, so it is read from the picture.
-Shot '43-running'; $early = -not (Test-Path $file); Keys '{ESC}'; Start-Sleep 2; Shot '43-cancelled'
+Shot '43-running'; $early = -not (Test-Path $file); Keys '{ESC}'
+# The window closes after the step that is running, such as packing the pictures.
+foreach ($i in 1..15) { Start-Sleep 1; if (-not (Find '^Export Image$')) { break } }; Say "the window closed after $i s"; Shot '43-cancelled'
 $read = python $helper read 'Preparing|Capturing|Encoding' "$Out\43-running.png" | ConvertFrom-Json; Say "message when Escape was pressed: $($read.text)"
 Check 'the long GIF was being made when Escape was pressed' ($early -and $read.found -and -not (Test-Path $file) -and -not (Find '^Export Image$'))
 Menu 'DC Moving' 'Export'; Check 'another Export window opens' ([bool](WaitFor '^Export Image$' 20))
