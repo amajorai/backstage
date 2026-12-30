@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { record, screenshot } from "@/capture/hud/hud-actions";
+import { DisplayPicker } from "@/capture/hud/display-picker";
+import { record, screenshot, send } from "@/capture/hud/hud-actions";
 import { HudBar } from "@/capture/hud/hud-bar";
 import { handleHudKey } from "@/capture/hud/hud-keys";
 import { hudViewOf } from "@/capture/hud/hud-model";
@@ -50,12 +51,27 @@ export const HudApp = () => {
   useHudWindowSize(contentRef, hud);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pickingDisplay, setPickingDisplay] = useState(false);
 
   const view = state ? hudViewOf(state.phase) : "idle";
   const now = useNow(
     hud.visible && (view === "live" || view === "finishing"),
     250
   );
+
+  // The display picker belongs to the visible toolbar's Display and Area
+  // modes and closes with them.
+  const canPickDisplay =
+    hud.presentation === "toolbar" &&
+    view === "idle" &&
+    state !== null &&
+    state.mode !== "window" &&
+    state.displays.length > 1;
+  useEffect(() => {
+    if (!canPickDisplay) {
+      setPickingDisplay(false);
+    }
+  }, [canPickDisplay]);
 
   useEffect(() => {
     if (!error) {
@@ -91,7 +107,15 @@ export const HudApp = () => {
   const keysRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
   keysRef.current = (event: KeyboardEvent) => {
     if (state) {
-      handleHudKey(event, { state, view, hud, busy, onRecord });
+      handleHudKey(event, {
+        state,
+        view,
+        hud,
+        busy,
+        pickingDisplay,
+        closeDisplayPicker: () => setPickingDisplay(false),
+        onRecord,
+      });
     }
   };
   useEffect(() => {
@@ -123,14 +147,25 @@ export const HudApp = () => {
       ) : null}
       {error ? <Notice text={error} tone="error" /> : null}
       {notice && !error ? <Notice text={notice} tone="info" /> : null}
+      {state && canPickDisplay && pickingDisplay ? (
+        <DisplayPicker
+          choice={state.displayChoice}
+          onChoose={(displayId) => {
+            send({ type: "setDisplay", displayId });
+            setPickingDisplay(false);
+          }}
+        />
+      ) : null}
       {state && !previewOnly ? (
         <div className={HUD_ENTER} key={view}>
           <HudBar
             busy={busy}
             now={now}
             onHide={hud.hide}
+            onPickDisplay={() => setPickingDisplay((open) => !open)}
             onRecord={onRecord}
             onScreenshot={onScreenshot}
+            pickingDisplay={pickingDisplay}
             state={state}
             view={view}
           />

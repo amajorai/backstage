@@ -1,8 +1,8 @@
 import { CountdownBar } from "@/capture/hud/CountdownBar";
 import { send } from "@/capture/hud/hud-actions";
 import { type HudView, hudElapsedMs } from "@/capture/hud/hud-model";
-import { IdleBar } from "@/capture/hud/IdleBar";
-import { LiveBar } from "@/capture/hud/LiveBar";
+import { IdleBar } from "@/capture/hud/idle-bar";
+import { LiveBar } from "@/capture/hud/live-bar";
 import type { CaptureHudState } from "@/capture/protocol";
 
 interface HudBarProps {
@@ -11,6 +11,9 @@ interface HudBarProps {
   /** Clock for the recorded time, ticking while recording. */
   now: number;
   busy: boolean;
+  /** The display picker is open above the toolbar. */
+  pickingDisplay: boolean;
+  onPickDisplay: () => void;
   onHide: () => void;
   onRecord: () => void;
   onScreenshot: () => void;
@@ -25,7 +28,9 @@ export const HudBar = ({
   view,
   now,
   busy,
+  pickingDisplay,
   onHide,
+  onPickDisplay,
   onRecord,
   onScreenshot,
 }: HudBarProps) => {
@@ -46,10 +51,13 @@ export const HudBar = ({
     return (
       <LiveBar
         actionError={state.actionError}
+        askDiscard={state.askDiscard}
+        discardShortcut={state.hotkeys.cancel}
         droppingFrames={state.droppingFrames}
         elapsedMs={hudElapsedMs(state.elapsed, now)}
         microphone={state.microphoneDeviceId !== null}
         onDiscard={() => send({ type: "discard" })}
+        onKeep={() => send({ type: "keepTake" })}
         onPause={() => send({ type: "pause" })}
         onRestart={() => send({ type: "restart" })}
         onResume={() => send({ type: "resume" })}
@@ -64,8 +72,10 @@ export const HudBar = ({
     <IdleBar
       busy={busy}
       onHide={onHide}
+      onPickDisplay={onPickDisplay}
       onRecord={onRecord}
       onScreenshot={onScreenshot}
+      pickingDisplay={pickingDisplay}
       state={state}
     />
   );

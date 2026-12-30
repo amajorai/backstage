@@ -2,7 +2,7 @@
 // conversions its controls need. Pure: covered by `__tests__/hud-model.test.ts`.
 
 import type { HudElapsedInputs } from "@/capture/protocol";
-import type { OverlayMode } from "@/studio/lib/capture-native";
+import type { DisplayChoice, OverlayMode } from "@/studio/lib/capture-native";
 import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
 import type { RecorderPhase } from "@/studio/recorder/recorder-phase";
 import { displayElapsedMs } from "@/studio/recorder/recording-math";
@@ -69,11 +69,21 @@ export const chosenDisplayId = (
   );
 };
 
-/** "Display 2, 2560 × 1440" with "Main display" for the primary one. */
 /** Short name of a display: "Main display" or "Display 2". */
 export const displayName = (display: CaptureDisplay, index: number): string =>
   display.isPrimary ? "Main display" : `Display ${index + 1}`;
 
+/** What the toolbar's display button says for the remembered choice. */
+export const displayChoiceLabel = (
+  displays: readonly CaptureDisplay[],
+  choice: DisplayChoice | null
+): string => {
+  const index = displays.findIndex((display) => display.id === choice?.chosen);
+  const chosen = displays[index];
+  return chosen ? displayName(chosen, index) : "Under the pointer";
+};
+
+/** "Display 2, 2560 × 1440" with "Main display" for the primary one. */
 export const displayLabel = (display: CaptureDisplay, index: number): string =>
   `${displayName(display, index)}, ${display.width} × ${display.height}`;
 

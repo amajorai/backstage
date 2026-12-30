@@ -4,8 +4,8 @@
 //
 // The shortcuts below work while a Backstage window has focus. While a
 // recording runs, Rust also registers system-wide keys for pause and stop
-// (`src-tauri/src/studio/global_hotkeys.rs`, Alt+Shift+P and Alt+Shift+R,
-// Option+Shift on macOS) and emits `studio-recorder-hotkey` when one is
+// (`src-tauri/src/studio/global_hotkeys.rs`, Alt+Shift+P and Alt+Shift+R
+// unless Settings, Capture says otherwise, Option+Shift on macOS) and emits `studio-recorder-hotkey` when one is
 // pressed; `globalHotkeyAction` maps that to an action. They differ from the
 // in-app keys because Ctrl+Shift+P and Ctrl+Shift+R belong to common apps
 // (VS Code, browsers) that a system-wide grab would break while recording.
@@ -13,7 +13,12 @@
 import type { GlobalHotkeys, RecorderHotkeyEvent } from "@/studio/lib/native";
 import type { RecorderPhase } from "@/studio/recorder/recorder-phase";
 
-export type RecorderHotkeyAction = "open" | "stop" | "pause" | "resume";
+export type RecorderHotkeyAction =
+  | "open"
+  | "stop"
+  | "pause"
+  | "resume"
+  | "cancelCountdown";
 
 /** The parts of a `KeyboardEvent` the rules read. */
 export interface HotkeyEventLike {
@@ -126,20 +131,26 @@ export const ariaKeyShortcuts = (label: string): string =>
     .map((part) => ARIA_MODIFIERS[part] ?? part)
     .join("+");
 
+const MAC_USER_AGENT = /Mac/;
+
 /** True on macOS, read from the user agent (no Tauri call needed). */
 export const isMacPlatform = (): boolean =>
-  typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
+  typeof navigator !== "undefined" && MAC_USER_AGENT.test(navigator.userAgent);
 
 /**
  * What a system-wide key press does in this phase, or null. The keys are
- * registered only while recording or paused; a press that arrives in any
- * other phase (a late event after stop) does nothing.
+ * registered from the countdown until the take ends: stop ends a countdown
+ * too. A press that arrives in any other phase (a late event after stop)
+ * does nothing.
  */
 export const globalHotkeyAction = (
   key: RecorderHotkeyEvent["key"],
   phase: RecorderPhase
 ): Exclude<RecorderHotkeyAction, "open"> | null => {
   if (key === "stop") {
+    if (phase === "countdown") {
+      return "cancelCountdown";
+    }
     return phase === "recording" || phase === "paused" ? "stop" : null;
   }
   if (phase === "recording") {
@@ -174,14 +185,20 @@ export const unavailableHotkeyNotice = (
     return null;
   }
   const sentences: string[] = [];
-  if (!global.pause.available) {
+  // A key without a label was cleared by the user, not taken.
+  if (global.pause.label && !global.pause.available) {
     sentences.push(
       `${global.pause.label} is used by another program, so pause from other apps is off. ${inApp.pause} pauses while Backstage has focus.`
     );
   }
-  if (!global.stop.available) {
+  if (global.stop.label && !global.stop.available) {
     sentences.push(
       `${global.stop.label} is used by another program, so stop from other apps is off. ${inApp.stop} stops while Backstage has focus.`
+    );
+  }
+  if (global.cancel.label && !global.cancel.available) {
+    sentences.push(
+      `${global.cancel.label} is used by another program, so deleting the recording with a shortcut is off.`
     );
   }
   return sentences.length > 0 ? sentences.join(" ") : null;

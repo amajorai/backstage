@@ -8,13 +8,17 @@
 //! frozen frame is served as an uncompressed BMP from memory over the
 //! `bscap` protocol (`capture_protocol.rs`), for the current session only.
 //!
-//! `studio_screenshot_commit` hides the overlay, crops the frame, encodes a
-//! fast PNG, then copies it to the clipboard and writes the file at the
-//! same time (Windows; macOS and Linux copy from the written file), and
-//! emits `capture-screenshot-taken`. Each step is timed, logged as
+//! `studio_screenshot_commit` hides the overlay and hands the frame to
+//! `screenshot_pipeline.rs`, which crops it, encodes a fast PNG, then copies
+//! it to the clipboard and writes the file at the same time (Windows; macOS
+//! and Linux copy from the written file), and emits
+//! `capture-screenshot-taken`. Each step is timed, logged as
 //! `[capture] <step> <ms> ms` and returned.
+//!
+//! A committed area is remembered (`capture_displays.rs`), so
+//! `repeat_area` can take it again: a screenshot without the overlay, a
+//! recording with the overlay's countdown.
 
-use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -22,18 +26,20 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::capture::{ensure_capture_allowed, CaptureDisplay, CaptureWindow, RectInput, RectPx};
-use super::capture_image::{crop, crop_rect, encode_png, is_whole, BgraImage};
+use super::capture::{ensure_capture_allowed, list_displays, CaptureDisplay, CaptureWindow, RectInput, RectPx};
+use super::capture_displays::{self, SavedRect};
+use super::capture_image::{crop_rect, BgraImage};
 use super::capture_protocol::frame_url;
-use super::capture_settings::{load, CaptureSettings};
+use super::capture_settings::load;
 use super::capture_windows::{self, OVERLAY_LABEL};
-use super::screenshot_files::{base_name, local_now, save_folder, saved_screenshot, write_new_file};
+use super::screenshot_files::saved_screenshot;
+use super::screenshot_pipeline::finish;
+pub use super::screenshot_pipeline::ScreenshotResult;
 use super::{
     capture_log, clipboard, elapsed_ms, file_manager, lock, screen_grab, studio_state, uuid_v4, StudioError, StudioResult, StudioState,
 };
 
 pub const OVERLAY_SESSION_EVENT: &str = "capture-overlay-session";
-pub const SCREENSHOT_TAKEN_EVENT: &str = "capture-screenshot-taken";
 
 /// The overlay is shown this long after the session at the latest.
 const SHOW_DEADLINE: Duration = Duration::from_millis(400);
@@ -62,30 +68,12 @@ pub struct OverlaySession {
     pub display: CaptureDisplay,
     pub frame_url: Option<String>,
     pub windows: Vec<CaptureWindow>,
+    /// Every display, for the picker's display buttons.
+    pub displays: Vec<CaptureDisplay>,
+    /// The area to start with at once, in physical pixels of the display
+    /// (recording the last area again).
+    pub start_rect: Option<RectPx>,
     pub grab_ms: f64,
-}
-
-#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ScreenshotTimings {
-    pub grab_ms: f64,
-    pub crop_ms: f64,
-    pub encode_ms: f64,
-    pub copy_ms: f64,
-    pub save_ms: f64,
-    pub total_ms: f64,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct ScreenshotResult {
-    pub id: String,
-    pub path: String,
-    pub width: u32,
-    pub height: u32,
-    pub copied: bool,
-    pub copy_error: Option<String>,
-    pub timings: ScreenshotTimings,
 }
 
 /// The one overlay session there can be at a time.
@@ -165,10 +153,24 @@ async fn list_windows(app: &AppHandle, display: &CaptureDisplay) -> Vec<CaptureW
     }
 }
 
-/// Starts an overlay session on the display under the pointer.
+/// Starts an overlay session: a recording of an area or a display on the
+/// display the user chose, everything else on the one under the pointer.
 pub(crate) async fn begin_session(app: &AppHandle, purpose: OverlayPurpose, mode: OverlayMode) -> StudioResult<OverlaySession> {
+    let display = match (purpose, mode) {
+        (OverlayPurpose::Record, OverlayMode::Area | OverlayMode::Display) => capture_displays::recording_display(app)?,
+        _ => capture_displays::display_under_cursor(app)?,
+    };
+    begin_session_on(app, purpose, mode, display, None).await
+}
+
+async fn begin_session_on(
+    app: &AppHandle,
+    purpose: OverlayPurpose,
+    mode: OverlayMode,
+    display: CaptureDisplay,
+    start_rect: Option<RectPx>,
+) -> StudioResult<OverlaySession> {
     let started = Instant::now();
-    let display = capture_windows::display_under_cursor(app)?;
     if studio_state(app)?.capture_windows.passthrough.load(Ordering::SeqCst) {
         return Err(StudioError::new(
             "The overlay is showing the area being recorded. Stop the recording first, or take a display screenshot.",
@@ -205,6 +207,8 @@ pub(crate) async fn begin_session(app: &AppHandle, purpose: OverlayPurpose, mode
         mode,
         display,
         windows,
+        displays: list_displays(app).unwrap_or_default(),
+        start_rect,
         grab_ms,
     };
     *lock(&studio_state(app)?.screenshots.run) = Some(Run {
@@ -277,112 +281,40 @@ pub(crate) fn current_frame(app: &AppHandle, session_id: &str) -> Option<Arc<Bgr
 }
 
 // ---------------------------------------------------------------------------
-// Pipeline: crop, PNG, clipboard and file
+// Screenshots without the overlay
 // ---------------------------------------------------------------------------
-
-/// Copies when the setting asks for it; (copied, error, ms).
-fn copy_step(settings: &CaptureSettings, image: &BgraImage, png: &[u8], path: &Path, started: Instant) -> (bool, Option<String>, f64) {
-    if !settings.copy_to_clipboard {
-        return (false, None, 0.0);
-    }
-    let t = Instant::now();
-    let outcome = clipboard::copy_image(image, png, path);
-    let ms = elapsed_ms(t);
-    capture_log("copy", ms);
-    capture_log("clipboard-ready", elapsed_ms(started));
-    match outcome {
-        Ok(()) => (true, None, ms),
-        Err(error) => (false, Some(error), ms),
-    }
-}
-
-fn save_step(folder: &Path, png: &[u8], started: Instant) -> StudioResult<(PathBuf, f64)> {
-    let t = Instant::now();
-    let path = write_new_file(folder, &base_name(&local_now()), png)
-        .map_err(|e| StudioError::new(format!("The screenshot could not be saved: {e}")))?;
-    let ms = elapsed_ms(t);
-    capture_log("save", ms);
-    capture_log("file-written", elapsed_ms(started));
-    Ok((path, ms))
-}
-
-/// The blocking part of a screenshot. `started` is when the user acted
-/// (commit, or the display shortcut).
-fn pipeline(
-    frame: &BgraImage,
-    rect: Option<RectPx>,
-    settings: &CaptureSettings,
-    folder: &Path,
-    grab_ms: f64,
-    started: Instant,
-) -> StudioResult<ScreenshotResult> {
-    let t = Instant::now();
-    let cropped = rect.filter(|rect| !is_whole(frame, rect)).map(|rect| crop(frame, &rect));
-    let image = cropped.as_ref().unwrap_or(frame);
-    let crop_ms = elapsed_ms(t);
-    capture_log("crop", crop_ms);
-
-    let t = Instant::now();
-    let png = encode_png(image)?;
-    let encode_ms = elapsed_ms(t);
-    capture_log("encode", encode_ms);
-
-    // Windows copies from memory, in parallel with the write. macOS and
-    // Linux hand the written file to the clipboard tool.
-    let ((path, save_ms), (copied, copy_error, copy_ms)) = if cfg!(target_os = "windows") {
-        std::thread::scope(|scope| {
-            let copy = scope.spawn(|| copy_step(settings, image, &png, folder, started));
-            let saved = save_step(folder, &png, started);
-            let copy = copy
-                .join()
-                .unwrap_or_else(|_| (false, Some("Copying to the clipboard failed.".to_string()), 0.0));
-            saved.map(|saved| (saved, copy))
-        })?
-    } else {
-        let saved = save_step(folder, &png, started)?;
-        let copy = copy_step(settings, image, &png, &saved.0, started);
-        (saved, copy)
-    };
-    let total_ms = elapsed_ms(started);
-    capture_log("total", total_ms);
-    Ok(ScreenshotResult {
-        id: uuid_v4(),
-        path: path.to_string_lossy().into_owned(),
-        width: image.width,
-        height: image.height,
-        copied,
-        copy_error,
-        timings: ScreenshotTimings { grab_ms, crop_ms, encode_ms, copy_ms, save_ms, total_ms },
-    })
-}
-
-/// Runs the pipeline off the async threads and tells every window.
-async fn finish(app: &AppHandle, frame: Arc<BgraImage>, rect: Option<RectPx>, grab_ms: f64, started: Instant) -> StudioResult<ScreenshotResult> {
-    let settings = load(app);
-    let folder = save_folder(app, settings.save_folder.as_deref())?;
-    let result = tauri::async_runtime::spawn_blocking(move || pipeline(&frame, rect, &settings, &folder, grab_ms, started))
-        .await
-        .map_err(|e| StudioError::new(format!("The screenshot could not be made: {e}")))??;
-    // The save folder can be anywhere, and the asset protocol and the fs
-    // plugin reach only listed folders. The preview card may load just this
-    // file, and "Edit in Backstage" may read it.
-    if !result.path.is_empty() {
-        let _ = app.asset_protocol_scope().allow_file(&result.path);
-        if let Some(scope) = tauri_plugin_fs::FsExt::try_fs_scope(app) {
-            let _ = scope.allow_file(&result.path);
-        }
-    }
-    let _ = app.emit(SCREENSHOT_TAKEN_EVENT, &result);
-    Ok(result)
-}
 
 /// The display shortcut and `studio_screenshot_display` take the whole display
 /// under the pointer, no overlay.
 pub(crate) async fn take_display_screenshot(app: &AppHandle) -> StudioResult<ScreenshotResult> {
     let started = Instant::now();
-    let display = capture_windows::display_under_cursor(app)?;
+    let display = capture_displays::display_under_cursor(app)?;
     let (frame, grab_ms) = grab(app, &display).await?;
     finish(app, frame, None, grab_ms, started).await
+}
+
+/// Takes the last area again, on the display it was on. Without one (or when
+/// that display is unplugged) the area picker opens.
+pub(crate) async fn repeat_area(app: &AppHandle, purpose: OverlayPurpose) -> StudioResult<()> {
+    let started = Instant::now();
+    let Some((display, rect)) = capture_displays::last_area(app)? else {
+        begin_session(app, purpose, OverlayMode::Area).await?;
+        return Ok(());
+    };
+    if purpose == OverlayPurpose::Record {
+        begin_session_on(app, purpose, OverlayMode::Area, display, Some(rect)).await?;
+        return Ok(());
+    }
+    let (frame, grab_ms) = grab(app, &display).await?;
+    let input = RectInput {
+        x: f64::from(rect.x),
+        y: f64::from(rect.y),
+        width: f64::from(rect.width),
+        height: f64::from(rect.height),
+    };
+    let crop = crop_rect(&input, display.width, display.height, frame.width, frame.height);
+    finish(app, frame, crop, grab_ms, started).await?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -392,6 +324,29 @@ pub(crate) async fn take_display_screenshot(app: &AppHandle) -> StudioResult<Scr
 #[tauri::command]
 pub async fn studio_screenshot_begin(app: AppHandle, purpose: OverlayPurpose, mode: OverlayMode) -> StudioResult<OverlaySession> {
     begin_session(&app, purpose, mode).await
+}
+
+/// The area picker's display buttons: the same pick on another display. For
+/// a recording the display is remembered.
+#[tauri::command]
+pub async fn studio_overlay_display(app: AppHandle, session_id: String, display_id: String) -> StudioResult<()> {
+    let (purpose, mode) = {
+        let studio = studio_state(&app)?;
+        let run = lock(&studio.screenshots.run);
+        match run.as_ref().filter(|run| run.session.session_id == session_id) {
+            Some(run) => (run.session.purpose, run.session.mode),
+            None => return Err(StudioError::new("That selection has ended. Start it again.")),
+        }
+    };
+    let display = list_displays(&app)?
+        .into_iter()
+        .find(|display| display.id == display_id)
+        .ok_or_else(|| StudioError::new("That display is not connected any more. Pick another one."))?;
+    if purpose == OverlayPurpose::Record && mode != OverlayMode::Window {
+        capture_displays::choose(&app, Some(&display.id))?;
+    }
+    begin_session_on(&app, purpose, mode, display, None).await?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -436,7 +391,18 @@ pub async fn studio_screenshot_commit(app: AppHandle, session_id: String, rect: 
     let display = &run.session.display;
     let crop = crop_rect(&rect, display.width, display.height, frame.width, frame.height)
         .ok_or_else(|| StudioError::new("The selected area is empty."))?;
-    finish(&app, frame, Some(crop), run.session.grab_ms, started).await
+    let result = finish(&app, frame, Some(crop), run.session.grab_ms, started).await?;
+    let whole = rect.width >= f64::from(display.width) && rect.height >= f64::from(display.height);
+    if run.session.mode != OverlayMode::Window && !whole {
+        let area = SavedRect {
+            x: rect.x.round() as i32,
+            y: rect.y.round() as i32,
+            width: rect.width.round() as u32,
+            height: rect.height.round() as u32,
+        };
+        capture_displays::remember_area(&app, display, area);
+    }
+    Ok(result)
 }
 
 #[tauri::command]

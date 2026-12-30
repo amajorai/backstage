@@ -3,6 +3,7 @@
 // it with the arrows.
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { isHeldKey } from "@/capture/held-key";
 import {
   dragArea,
   ensureMinSize,
@@ -119,7 +120,7 @@ export const useAreaKeys = (options: AreaKeysOptions): void => {
     if (event.key === "Escape") {
       event.preventDefault();
       options.onCancel();
-    } else if (event.key === "Enter" && !event.repeat) {
+    } else if (event.key === "Enter" && !isHeldKey(event)) {
       event.preventDefault();
       options.onRecord();
     } else if (rect) {

@@ -5,7 +5,7 @@
 // (`capture-hud-command`); they never record anything themselves.
 
 import { emit, emitTo, listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { OverlayMode } from "@/studio/lib/capture-native";
+import type { DisplayChoice, OverlayMode } from "@/studio/lib/capture-native";
 import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
 import type { RecorderPhase } from "@/studio/recorder/recorder-phase";
 import type { DeviceOption } from "@/studio/recorder/use-media-devices";
@@ -40,10 +40,13 @@ export interface HudElapsedInputs {
 export interface HudHotkeyLabels {
   pause: string;
   stop: string;
+  /** Deletes the running take, after a question. */
+  cancel: string;
   record: string;
   toggleToolbar: string;
   screenshotArea: string;
   screenshotDisplay: string;
+  screenshotWindow: string;
 }
 
 /** A serializable snapshot of the recorder for the capture windows. */
@@ -69,6 +72,10 @@ export interface CaptureHudState {
   notice: string | null;
   hotkeys: HudHotkeyLabels;
   displays: CaptureDisplay[];
+  /** Which display recordings take; null until Rust answered. */
+  displayChoice: DisplayChoice | null;
+  /** Ask whether to delete the running take (its system-wide key). */
+  askDiscard: boolean;
   /** Show the preview card after a screenshot (capture setting). */
   showPreview: boolean;
   /**
@@ -83,6 +90,8 @@ export type CaptureHudCommand =
   | { type: "hello" }
   | { type: "setTarget"; target: CaptureTarget | null }
   | { type: "setMode"; mode: OverlayMode }
+  /** Remembers the display to record; null for the one under the pointer. */
+  | { type: "setDisplay"; displayId: string | null }
   | { type: "setCamera"; deviceId: string | null }
   | { type: "setMicrophone"; deviceId: string | null }
   | { type: "setSystemAudio"; on: boolean }
@@ -95,6 +104,8 @@ export type CaptureHudCommand =
   | { type: "stop" }
   | { type: "restart" }
   | { type: "discard" }
+  /** The answer "Keep recording" to `askDiscard`. */
+  | { type: "keepTake" }
   | { type: "openApp" }
   | { type: "editScreenshot"; path: string }
   /** What the HUD shows now; "preview" must not open the camera. */

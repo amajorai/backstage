@@ -6,6 +6,7 @@ import { shortcutLabel } from "@/capture/shortcuts";
 import type {
   CaptureSettings,
   CaptureShortcutKey,
+  DisplayChoice,
   OverlayMode,
 } from "@/studio/lib/capture-native";
 import type { CaptureDisplay } from "@/studio/lib/native";
@@ -41,6 +42,10 @@ export interface SnapshotInput {
   recorder: SnapshotRecorder;
   mode: OverlayMode;
   displays: CaptureDisplay[];
+  /** null until Rust answered (or outside Tauri). */
+  displayChoice: DisplayChoice | null;
+  /** The system-wide key asked to delete the running take. */
+  askDiscard: boolean;
   systemAudioSupported: boolean;
   /** Why the last start from the toolbar did not happen, as a sentence. */
   readinessNotice: string | null;
@@ -60,21 +65,20 @@ export const captureShortcutLabel = (
   isMac: boolean
 ): string =>
   settings?.shortcutsEnabled
-    ? shortcutLabel(settings.shortcuts[key], isMac)
+    ? shortcutLabel(settings.shortcuts[key] ?? "", isMac)
     : "";
 
 const hotkeyLabels = (input: SnapshotInput): HudHotkeyLabels => {
   const { settings, isMac } = input;
-  const bar = recordingBarHotkeyLabels(
-    recorderHotkeyLabels(isMac),
-    input.recorder.session?.hotkeys
-  );
+  const held = input.recorder.session?.hotkeys;
+  const bar = recordingBarHotkeyLabels(recorderHotkeyLabels(isMac), held);
   const record = captureShortcutLabel(settings, "record", isMac);
   return {
     pause: bar.pause,
-    // The permanent record key stops a take; the recording-time stop key
-    // is not registered next to it.
-    stop: record || bar.stop,
+    // The running take's own stop key; without one the permanent record key
+    // stops a take too.
+    stop: held?.stop.available ? held.stop.label : record || bar.stop,
+    cancel: held?.cancel.available ? held.cancel.label : "",
     record,
     toggleToolbar: captureShortcutLabel(settings, "toggleToolbar", isMac),
     screenshotArea: captureShortcutLabel(settings, "screenshotArea", isMac),
@@ -83,6 +87,7 @@ const hotkeyLabels = (input: SnapshotInput): HudHotkeyLabels => {
       "screenshotDisplay",
       isMac
     ),
+    screenshotWindow: captureShortcutLabel(settings, "screenshotWindow", isMac),
   };
 };
 
@@ -134,6 +139,8 @@ export const buildHudState = (input: SnapshotInput): CaptureHudState => {
     notice: noticeOf(input),
     hotkeys: hotkeyLabels(input),
     displays: input.displays,
+    displayChoice: input.displayChoice,
+    askDiscard: input.askDiscard,
     showPreview: input.settings?.showPreview ?? true,
     toolbarRequest: input.toolbarRequest,
   };

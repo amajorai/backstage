@@ -27,6 +27,8 @@ mod private_settings;
 mod windows_aliases;
 pub mod hf;
 pub mod security;
+#[cfg(target_os = "windows")]
+mod single_instance;
 mod telemetry;
 pub mod studio;
 mod system_fonts;
@@ -105,6 +107,11 @@ pub fn run() {
     // quit must not open a window, and the updater's install mode and
     // endpoint depend on how this copy was installed.
     update_install::exit_if_user_quit(&context);
+    // The app may be in the tray already: show that one instead.
+    #[cfg(target_os = "windows")]
+    single_instance::exit_if_running(&context.config().identifier);
+    // A start at sign-in stays in the tray.
+    studio::background::prepare_start(context.config_mut());
     update_install::configure(&mut context);
     // The asset protocol scope is built from the config, so the case blind
     // deny of the home folder's secrets goes in before the build.
@@ -134,12 +141,13 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![studio::background::HIDDEN_ARG]),
         ))
         .plugin(tauri_plugin_deep_link::init())
-        // System-wide recorder hotkeys. Registered from Rust only while a
-        // recording runs (`studio::global_hotkeys`); no capability grants the
-        // webview the plugin's own commands.
+        // System-wide shortcuts, registered from Rust only: the capture
+        // shortcuts while the app runs (`studio::capture_shortcuts`), pause,
+        // stop and delete while a recording runs (`studio::global_hotkeys`).
+        // No capability grants the webview the plugin's own commands.
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         // The app's windows stay on the app page (`security::navigation_lock`).
         .plugin(security::navigation_lock())
@@ -235,6 +243,11 @@ pub fn run() {
             // and the toolbar and overlay windows created hidden 1.5 s later.
             studio::capture_shortcuts::start(app.handle());
             studio::capture_windows::prewarm(app.handle());
+            // The tray icon, which also keeps the shortcuts working after the
+            // window is closed.
+            studio::background::start(app.handle());
+            #[cfg(target_os = "windows")]
+            single_instance::listen(app.handle());
 
             // Local MCP bridge for agents. It listens only while the user has
             // the agent feature on; the settings page turns it on and off at
@@ -402,12 +415,21 @@ pub fn run() {
             studio::capture_windows::studio_hud_hide,
             studio::capture_settings::studio_capture_settings_get,
             studio::capture_settings::studio_capture_settings_set,
+            studio::screenshot::studio_overlay_display,
+            studio::capture_displays::studio_capture_display_previews,
+            studio::capture_displays::studio_capture_display_get,
+            studio::capture_displays::studio_capture_display_set,
+            studio::capture_displays::studio_capture_area_remember,
+            studio::background::studio_close_quits,
         ]))
         .on_window_event(|window, event| {
-            // A close of the main window that the update flow holds must
-            // still end, also when the webview hangs.
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                update_install::guard_close(window);
+            // Closing the main window leaves Backstage in the tray. A close
+            // that ends the app and that the update flow holds must still
+            // end, also when the webview hangs.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if !studio::background::hide_on_close(window, api) {
+                    update_install::guard_close(window);
+                }
             }
             // The main window moved to a display with another scale: reload
             // its icons at that scale's sizes.
@@ -442,6 +464,11 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 studio::shutdown_blocking(app_handle);
                 collab::shutdown_blocking(app_handle);
+            }
+            // A click on the Dock icon while the window is closed.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                studio::background::show_main(app_handle);
             }
         });
 }

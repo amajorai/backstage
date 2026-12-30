@@ -20,18 +20,21 @@
 //!
 //! Capture toolbar, screenshots and capture shortcuts (contract in
 //! `apps/desktop/src/studio/lib/capture-native.ts`):
-//! - `screenshot::studio_screenshot_begin`, `studio_overlay_ready`, `studio_screenshot_commit`,
-//!   `studio_screenshot_cancel`, `studio_screenshot_display`, `studio_screenshot_delete`,
+//! - `screenshot::studio_screenshot_begin`, `studio_overlay_ready`, `studio_overlay_display`,
+//!   `studio_screenshot_commit`, `studio_screenshot_cancel`, `studio_screenshot_display`, `studio_screenshot_delete`,
 //!   `studio_screenshot_reveal`, `studio_screenshot_copy`
 //! - `capture_windows::studio_overlay_set_passthrough`, `studio_overlay_hide`,
 //!   `studio_hud_show`, `studio_hud_hide`
 //! - `capture_settings::studio_capture_settings_get`, `studio_capture_settings_set`
+//! - `capture_displays::studio_capture_display_previews`, `studio_capture_display_get`,
+//!   `studio_capture_display_set`, `studio_capture_area_remember`
+//! - `background::studio_close_quits` (the app without its window, with `tray.rs`)
 //!
 //! Events: `studio-ffmpeg-progress`, `studio-recording-status`, `studio-export-progress`,
 //! `studio-recorder-hotkey` (`global_hotkeys.rs`), `studio-system-audio-lost` (`system_audio.rs`),
 //! `capture-overlay-session` and `capture-screenshot-taken` (`screenshot.rs`),
 //! `capture-hud-visibility` (`capture_windows.rs`), `studio-capture-shortcut`
-//! (`capture_shortcuts.rs`).
+//! (`capture_shortcuts.rs`), `capture-display-choice` (`capture_displays.rs`).
 //!
 //! The `bscap` custom protocol (`lib.rs`, `capture_protocol.rs`) serves the
 //! frozen frame of the current overlay session from memory.
@@ -40,9 +43,12 @@
 //! (`http_bridge/`). The bridge only forwards tool calls to the webview.
 
 pub(crate) mod app_folders;
+pub mod background;
 pub mod background_image;
 pub mod capture;
+pub mod capture_displays;
 pub mod capture_image;
+pub mod capture_keys;
 pub mod capture_protocol;
 pub mod capture_settings;
 pub mod capture_shortcuts;
@@ -60,8 +66,10 @@ pub mod recorder;
 pub mod screen_grab;
 pub mod screenshot;
 pub mod screenshot_files;
+pub(crate) mod screenshot_pipeline;
 pub(crate) mod settings_migration;
 pub mod system_audio;
+pub(crate) mod tray;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};

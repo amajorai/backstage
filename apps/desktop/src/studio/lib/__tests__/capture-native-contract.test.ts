@@ -129,11 +129,21 @@ describe("commands send the spec's names and arguments", () => {
         screenshotDisplay: "Alt+Shift+F",
         toggleToolbar: "Alt+Shift+T",
         record: "Alt+Shift+R",
+        recordDisplay: "Alt+Shift+1",
+        recordArea: "Alt+Shift+2",
+        recordWindow: "Alt+Shift+3",
+        recordLastArea: "Alt+Shift+4",
+        screenshotWindow: "Alt+Shift+5",
+        screenshotLastArea: "Alt+Shift+6",
+        pauseRecording: "Alt+Shift+P",
+        stopRecording: "Alt+Shift+R",
+        cancelRecording: "Alt+Shift+X",
       },
       hideFromCapture: true,
       copyToClipboard: true,
       showPreview: true,
       saveFolder: null,
+      keepInTray: true,
     };
     await capture.captureSettingsSet(settings);
     expect(last()).toEqual({
@@ -142,16 +152,43 @@ describe("commands send the spec's names and arguments", () => {
     });
   });
 
+  test("the display to record, the last area and closing", async () => {
+    const rect = { x: 1, y: 2, width: 3, height: 4 };
+    await capture.overlayDisplay("s1", "d2");
+    expect(last()).toEqual({
+      command: "studio_overlay_display",
+      args: { sessionId: "s1", displayId: "d2" },
+    });
+    await capture.displayPreviews();
+    expect(last().command).toBe("studio_capture_display_previews");
+    await capture.displayChoiceGet();
+    expect(last().command).toBe("studio_capture_display_get");
+    await capture.displayChoiceSet(null);
+    expect(last()).toEqual({
+      command: "studio_capture_display_set",
+      args: { displayId: null },
+    });
+    await capture.areaRemember("d2", rect);
+    expect(last()).toEqual({
+      command: "studio_capture_area_remember",
+      args: { displayId: "d2", rect },
+    });
+    await capture.closeQuits();
+    expect(last().command).toBe("studio_close_quits");
+  });
+
   test("listeners subscribe to the spec's event names", async () => {
     await capture.onOverlaySession(() => undefined);
     await capture.onScreenshotTaken(() => undefined);
     await capture.onHudVisibility(() => undefined);
     await capture.onCaptureShortcut(() => undefined);
+    await capture.onDisplayChoice(() => undefined);
     expect(listeners).toEqual([
       "capture-overlay-session",
       "capture-screenshot-taken",
       "capture-hud-visibility",
       "studio-capture-shortcut",
+      "capture-display-choice",
     ]);
   });
 
@@ -175,8 +212,16 @@ describe("Rust side", () => {
       capture.SCREENSHOT_TAKEN_EVENT,
       capture.HUD_VISIBILITY_EVENT,
       capture.CAPTURE_SHORTCUT_EVENT,
+      capture.DISPLAY_CHOICE_EVENT,
     ]) {
       expect(rust).toContain(`"${event}"`);
+    }
+  });
+
+  test("knows every shortcut key of the settings", () => {
+    for (const key of capture.CAPTURE_SHORTCUT_KEYS) {
+      const variant = key.charAt(0).toUpperCase() + key.slice(1);
+      expect(rust).toContain(`CaptureShortcutKey::${variant}`);
     }
   });
 

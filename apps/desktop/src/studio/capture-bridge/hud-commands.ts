@@ -1,12 +1,12 @@
 // What the main window does for each command of the capture windows and for
-// the system-wide record shortcut. Every native or app call goes through
+// the system-wide recording shortcuts. Every native or app call goes through
 // `CaptureCommandDeps`, so `__tests__/hud-commands.test.ts` drives the rules
 // with fakes.
 
 import { chosenDisplayId, modeOfTarget } from "@/capture/hud/hud-model";
 import type { CaptureHudCommand } from "@/capture/protocol";
 import type { CaptureBridgeState } from "@/studio/capture-bridge/capture-bridge-store";
-import type { OverlayMode } from "@/studio/lib/capture-native";
+import type { DisplayChoice, OverlayMode } from "@/studio/lib/capture-native";
 import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
 import type { RecorderState } from "@/studio/stores/recorder-store/types";
 
@@ -29,6 +29,14 @@ export interface CaptureCommandDeps {
   editScreenshot: (path: string) => Promise<void>;
   overlayHide: () => Promise<void>;
   overlaySetPassthrough: (passthrough: boolean) => Promise<void>;
+  /** The display a recording takes now, or null when Rust cannot say. */
+  currentDisplay: () => Promise<string | null>;
+  /** Remembers the display to record; null when that failed. */
+  chooseDisplay: (displayId: string | null) => Promise<DisplayChoice | null>;
+  /** Keeps the area for "record the last area again". */
+  rememberArea: (
+    target: Extract<CaptureTarget, { kind: "region" }>
+  ) => Promise<void>;
   /** Re-reads the displays and what this system can capture. */
   refreshSources: () => Promise<void>;
   /** Opens or closes the recorder setup for the HUD's visibility. */
@@ -66,6 +74,10 @@ export interface CaptureCommands {
   run: (command: CaptureHudCommand) => Promise<void>;
   /** The system-wide record key: start, cancel the countdown or stop. */
   recordShortcut: () => Promise<void>;
+  /** The system-wide key and the tray menu's "record this display". */
+  recordDisplay: (displayId: string) => Promise<void>;
+  /** The system-wide key that deletes a take, after a question. */
+  cancelRecording: () => Promise<void>;
 }
 
 export const createCaptureCommands = (
@@ -115,12 +127,40 @@ export const createCaptureCommands = (
 
   const startToolbarChoice = async (): Promise<void> => {
     const { mode, displays } = deps.bridge();
-    const target = toolbarTarget(mode, deps.recorder().target, displays);
+    const displayId = mode === "display" ? await deps.currentDisplay() : null;
+    const target: CaptureTarget | null = displayId
+      ? { kind: "display", displayId }
+      : toolbarTarget(mode, deps.recorder().target, displays);
     if (target) {
       await startTake(target, false);
     } else {
       await deps.showToolbar(true);
     }
+  };
+
+  const setDisplay = async (displayId: string | null): Promise<void> => {
+    const displayChoice = await deps.chooseDisplay(displayId);
+    if (!displayChoice) {
+      return;
+    }
+    deps.setBridge({ displayChoice });
+    if (deps.bridge().mode === "display") {
+      const { current } = displayChoice;
+      deps.recorder().setTarget({ kind: "display", displayId: current });
+    }
+  };
+
+  const startPicked = async (target: CaptureTarget): Promise<void> => {
+    if (target.kind === "region") {
+      if (deps.recorder().phase === "finishing") {
+        // The last take is still being saved, so nothing starts: never leave
+        // the overlay on the screen for it.
+        await deps.overlayHide();
+        return;
+      }
+      await deps.rememberArea(target).catch(deps.logFailure("last area"));
+    }
+    await startTake(target, target.kind === "region");
   };
 
   const run = async (command: CaptureHudCommand): Promise<void> => {
@@ -139,6 +179,9 @@ export const createCaptureCommands = (
       case "setMode":
         deps.setBridge({ mode: command.mode });
         return;
+      case "setDisplay":
+        await setDisplay(command.displayId);
+        return;
       case "setCamera":
         recorder.setCameraDeviceId(command.deviceId);
         return;
@@ -152,7 +195,7 @@ export const createCaptureCommands = (
         await startToolbarChoice();
         return;
       case "startWithTarget":
-        await startTake(command.target, command.target.kind === "region");
+        await startPicked(command.target);
         return;
       case "cancelCountdown":
         await recorder.cancelCountdown();
@@ -170,7 +213,11 @@ export const createCaptureCommands = (
         await deps.restart();
         return;
       case "discard":
+        deps.setBridge({ askDiscard: false });
         await deps.discard();
+        return;
+      case "keepTake":
+        deps.setBridge({ askDiscard: false });
         return;
       case "openApp":
         await deps.focusMain();
@@ -187,7 +234,8 @@ export const createCaptureCommands = (
     }
   };
 
-  const recordShortcut = async (): Promise<void> => {
+  /** Ends a countdown or a take that runs, else begins one with `begin`. */
+  const stopOr = async (begin: () => Promise<void>): Promise<void> => {
     const recorder = deps.recorder();
     switch (recorder.phase) {
       case "countdown":
@@ -200,9 +248,27 @@ export const createCaptureCommands = (
       case "finishing":
         return;
       default:
-        await startToolbarChoice();
+        await begin();
     }
   };
 
-  return { run, recordShortcut };
+  const cancelRecording = async (): Promise<void> => {
+    const recorder = deps.recorder();
+    if (recorder.phase === "countdown") {
+      await recorder.cancelCountdown();
+      return;
+    }
+    if (recorder.phase === "recording" || recorder.phase === "paused") {
+      deps.setBridge({ askDiscard: true });
+      await deps.showToolbar(true);
+    }
+  };
+
+  return {
+    run,
+    recordShortcut: () => stopOr(startToolbarChoice),
+    recordDisplay: (displayId) =>
+      stopOr(() => startTake({ kind: "display", displayId }, false)),
+    cancelRecording,
+  };
 };

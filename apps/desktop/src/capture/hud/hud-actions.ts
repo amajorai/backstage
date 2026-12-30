@@ -21,27 +21,22 @@ export const send = (command: CaptureHudCommand): void => {
 /** Switches the source mode; Display also picks its display as the target. */
 export const chooseMode = (state: CaptureHudState, mode: OverlayMode): void => {
   send({ type: "setMode", mode });
-  const displayId = chosenDisplayId(state.displays, state.target);
+  const displayId =
+    state.displayChoice?.current ??
+    chosenDisplayId(state.displays, state.target);
   if (mode === "display" && displayId) {
     send({ type: "setTarget", target: { kind: "display", displayId } });
   }
 };
 
 /**
- * Record: a display starts at once; a window or an area is picked on the
- * overlay first, which then starts the take.
+ * Record: a display starts at once (the main window asks Rust which one); a
+ * window or an area is picked on the overlay first, which then starts the
+ * take.
  */
 export const record = async (state: CaptureHudState): Promise<void> => {
   if (state.mode === "display") {
-    const displayId = chosenDisplayId(state.displays, state.target);
-    if (displayId) {
-      send({
-        type: "startWithTarget",
-        target: { kind: "display", displayId },
-      });
-    } else {
-      send({ type: "start" });
-    }
+    send({ type: "start" });
     return;
   }
   await screenshotBegin("record", state.mode);

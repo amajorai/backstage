@@ -4,13 +4,7 @@ use super::*;
 
 fn with(key: CaptureShortcutKey, text: &str) -> CaptureSettings {
     let mut settings = CaptureSettings::default();
-    let slot = match key {
-        CaptureShortcutKey::ScreenshotArea => &mut settings.shortcuts.screenshot_area,
-        CaptureShortcutKey::ScreenshotDisplay => &mut settings.shortcuts.screenshot_display,
-        CaptureShortcutKey::ToggleToolbar => &mut settings.shortcuts.toggle_toolbar,
-        CaptureShortcutKey::Record => &mut settings.shortcuts.record,
-    };
-    *slot = text.to_string();
+    *settings.shortcuts.get_mut(key) = text.to_string();
     settings
 }
 
@@ -24,19 +18,25 @@ fn defaults_are_the_spec_bindings_and_all_plan_to_register() {
     assert!(settings.shortcuts_enabled && settings.hide_from_capture);
     assert!(settings.copy_to_clipboard && settings.show_preview);
     assert_eq!(settings.save_folder, None);
-    for check in plan(&settings) {
-        assert!(matches!(check, Ok(Some(_))));
+    assert!(settings.keep_in_tray);
+    for (key, check) in ALL_CAPTURE_KEYS.iter().zip(plan(&settings)) {
+        if key.needs_windows() && !WINDOW_CAPTURE {
+            assert!(matches!(check, Ok(None)), "{key:?}");
+        } else {
+            assert!(matches!(check, Ok(Some(_))), "{key:?}");
+        }
     }
 }
 
 #[test]
 fn serde_uses_the_contract_names_and_fills_missing_fields() {
     let json = serde_json::to_value(CaptureSettings::default()).unwrap();
-    for key in ["shortcutsEnabled", "shortcuts", "hideFromCapture", "copyToClipboard", "showPreview", "saveFolder"] {
+    for key in ["shortcutsEnabled", "shortcuts", "hideFromCapture", "copyToClipboard", "showPreview", "saveFolder", "keepInTray"] {
         assert!(json.get(key).is_some(), "{key}");
     }
-    for key in ["screenshotArea", "screenshotDisplay", "toggleToolbar", "record"] {
-        assert!(json["shortcuts"].get(key).is_some(), "{key}");
+    for key in ALL_CAPTURE_KEYS {
+        let name = serde_json::to_value(key).unwrap();
+        assert!(json["shortcuts"].get(name.as_str().unwrap()).is_some(), "{key:?}");
     }
     let partial: CaptureSettings =
         serde_json::from_value(serde_json::json!({ "copyToClipboard": false, "shortcuts": { "record": "" } })).unwrap();
@@ -44,6 +44,10 @@ fn serde_uses_the_contract_names_and_fills_missing_fields() {
     assert!(partial.shortcuts_enabled);
     assert_eq!(partial.shortcuts.record, "");
     assert_eq!(partial.shortcuts.screenshot_area, "Alt+Shift+S");
+    // A save of an older version has none of the newer keys.
+    assert_eq!(partial.shortcuts.record_area, "Alt+Shift+2");
+    assert_eq!(partial.shortcuts.pause_recording, "Alt+Shift+P");
+    assert!(partial.keep_in_tray);
 }
 
 #[test]
@@ -74,9 +78,23 @@ fn a_typing_key_needs_a_strong_modifier() {
 }
 
 #[test]
-fn the_pause_key_is_refused() {
-    let check = &plan(&with(CaptureShortcutKey::ToggleToolbar, "Shift+Alt+P"))[2];
-    assert!(check.as_ref().unwrap_err().contains("pauses a recording"));
+fn stop_may_share_the_record_key_and_no_other() {
+    let stop = CaptureShortcutKey::StopRecording.index();
+    let settings = CaptureSettings::default();
+    assert_eq!(settings.shortcuts.record, settings.shortcuts.stop_recording);
+    assert!(matches!(plan(&settings)[stop], Ok(Some(_))));
+    let check = plan(&with(CaptureShortcutKey::StopRecording, "Alt+Shift+S"))[stop].clone();
+    assert!(check.unwrap_err().contains("Screenshot of an area"));
+}
+
+#[test]
+fn an_older_binding_keeps_its_keys_over_a_new_default() {
+    // Someone already uses Alt+Shift+P for the toolbar: that stays, and the
+    // pause row says so.
+    let checks = plan(&with(CaptureShortcutKey::ToggleToolbar, "Shift+Alt+P"));
+    assert!(matches!(checks[CaptureShortcutKey::ToggleToolbar.index()], Ok(Some(_))));
+    let error = checks[CaptureShortcutKey::PauseRecording.index()].clone().unwrap_err();
+    assert!(error.contains("Show or hide the toolbar"), "{error}");
 }
 
 #[test]
@@ -113,7 +131,24 @@ fn keys_index_in_contract_order() {
         .iter()
         .map(|key| serde_json::to_value(key).unwrap().as_str().unwrap().to_string())
         .collect();
-    assert_eq!(names, ["screenshotArea", "screenshotDisplay", "toggleToolbar", "record"]);
+    assert_eq!(
+        names,
+        [
+            "screenshotArea",
+            "screenshotDisplay",
+            "toggleToolbar",
+            "record",
+            "recordDisplay",
+            "recordArea",
+            "recordWindow",
+            "recordLastArea",
+            "screenshotWindow",
+            "screenshotLastArea",
+            "pauseRecording",
+            "stopRecording",
+            "cancelRecording",
+        ]
+    );
     for (index, key) in ALL_CAPTURE_KEYS.iter().enumerate() {
         assert_eq!(key.index(), index);
         assert_eq!(usize::from(*key), index);

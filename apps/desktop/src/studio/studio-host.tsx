@@ -48,6 +48,9 @@ const runRecorderAction = (action: RecorderHotkeyAction): void => {
     case "resume":
       store.resume().catch(logRecorderFailure("resume"));
       break;
+    case "cancelCountdown":
+      store.cancelCountdown().catch(logRecorderFailure("cancel countdown"));
+      break;
     default:
       break;
   }

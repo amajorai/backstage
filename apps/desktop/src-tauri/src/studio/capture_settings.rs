@@ -1,12 +1,12 @@
-//! Capture toolbar settings: the four system-wide shortcuts, hide from
-//! capture, copy, preview and the save folder. Kept under the key `capture`
-//! of the settings only Rust reads (`private_settings`), so the page cannot
-//! set the save folder without the folder picker.
+//! Capture settings: the system-wide shortcuts (`capture_keys.rs`), hide
+//! from capture, copy, preview, the save folder and the tray. Kept under the
+//! key `capture` of the settings only Rust reads (`private_settings`), so the
+//! page cannot set the save folder without the folder picker.
 //!
 //! Every shortcut is checked with the global-shortcut plugin's own parser.
-//! A string that does not parse, a duplicate, a bare letter that would eat
-//! typing, or the recording-time pause key becomes an error in the report
-//! (`ShortcutAvailability.error`), never a failed command.
+//! A string that does not parse, a duplicate, or a bare letter that would eat
+//! typing becomes an error in the report (`ShortcutAvailability.error`),
+//! never a failed command.
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
@@ -14,83 +14,10 @@ use tauri::AppHandle;
 use crate::private_settings;
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 
-use super::global_hotkeys::{shortcut_text, HotkeyKey};
+pub use super::capture_keys::{
+    CaptureAvailability, CaptureShortcutKey, CaptureShortcuts, ShortcutAvailability, ALL_CAPTURE_KEYS, KEY_COUNT,
+};
 use super::{capture_shortcuts, capture_windows, screenshot_files, StudioError, StudioResult};
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum CaptureShortcutKey {
-    ScreenshotArea,
-    ScreenshotDisplay,
-    ToggleToolbar,
-    Record,
-}
-
-pub const ALL_CAPTURE_KEYS: [CaptureShortcutKey; 4] = [
-    CaptureShortcutKey::ScreenshotArea,
-    CaptureShortcutKey::ScreenshotDisplay,
-    CaptureShortcutKey::ToggleToolbar,
-    CaptureShortcutKey::Record,
-];
-
-impl CaptureShortcutKey {
-    pub fn index(self) -> usize {
-        match self {
-            CaptureShortcutKey::ScreenshotArea => 0,
-            CaptureShortcutKey::ScreenshotDisplay => 1,
-            CaptureShortcutKey::ToggleToolbar => 2,
-            CaptureShortcutKey::Record => 3,
-        }
-    }
-
-    /// What the key does, for error sentences.
-    fn title(self) -> &'static str {
-        match self {
-            CaptureShortcutKey::ScreenshotArea => "Screenshot of an area",
-            CaptureShortcutKey::ScreenshotDisplay => "Screenshot of the display",
-            CaptureShortcutKey::ToggleToolbar => "Show or hide the toolbar",
-            CaptureShortcutKey::Record => "Record",
-        }
-    }
-}
-
-impl From<CaptureShortcutKey> for usize {
-    fn from(key: CaptureShortcutKey) -> usize {
-        key.index()
-    }
-}
-
-/// Plugin syntax ("Alt+Shift+S"); "" means unbound.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", default)]
-pub struct CaptureShortcuts {
-    pub screenshot_area: String,
-    pub screenshot_display: String,
-    pub toggle_toolbar: String,
-    pub record: String,
-}
-
-impl Default for CaptureShortcuts {
-    fn default() -> Self {
-        Self {
-            screenshot_area: "Alt+Shift+S".to_string(),
-            screenshot_display: "Alt+Shift+F".to_string(),
-            toggle_toolbar: "Alt+Shift+T".to_string(),
-            record: "Alt+Shift+R".to_string(),
-        }
-    }
-}
-
-impl CaptureShortcuts {
-    pub fn get(&self, key: CaptureShortcutKey) -> &str {
-        match key {
-            CaptureShortcutKey::ScreenshotArea => &self.screenshot_area,
-            CaptureShortcutKey::ScreenshotDisplay => &self.screenshot_display,
-            CaptureShortcutKey::ToggleToolbar => &self.toggle_toolbar,
-            CaptureShortcutKey::Record => &self.record,
-        }
-    }
-}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
@@ -101,6 +28,9 @@ pub struct CaptureSettings {
     pub copy_to_clipboard: bool,
     pub show_preview: bool,
     pub save_folder: Option<String>,
+    /// Closing the window keeps Backstage in the tray or menu bar, so the
+    /// shortcuts go on working. Off: closing the window quits.
+    pub keep_in_tray: bool,
 }
 
 impl Default for CaptureSettings {
@@ -112,31 +42,8 @@ impl Default for CaptureSettings {
             copy_to_clipboard: true,
             show_preview: true,
             save_folder: None,
+            keep_in_tray: true,
         }
-    }
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ShortcutAvailability {
-    pub label: String,
-    pub available: bool,
-    pub error: Option<String>,
-}
-
-/// `Record<CaptureShortcutKey, ShortcutAvailability>` of the contract.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct CaptureAvailability {
-    pub screenshot_area: ShortcutAvailability,
-    pub screenshot_display: ShortcutAvailability,
-    pub toggle_toolbar: ShortcutAvailability,
-    pub record: ShortcutAvailability,
-}
-
-impl CaptureAvailability {
-    pub fn from_list([screenshot_area, screenshot_display, toggle_toolbar, record]: [ShortcutAvailability; 4]) -> Self {
-        Self { screenshot_area, screenshot_display, toggle_toolbar, record }
     }
 }
 
@@ -147,7 +54,13 @@ pub struct CaptureSettingsReport {
     pub defaults: CaptureSettings,
     pub availability: CaptureAvailability,
     pub default_folder: String,
+    /// False where windows cannot be picked, so their shortcuts are left out.
+    pub window_capture: bool,
+    /// False where there is no tray or menu bar icon (Linux).
+    pub tray: bool,
 }
+
+pub const WINDOW_CAPTURE: bool = cfg!(target_os = "windows");
 
 // ---------------------------------------------------------------------------
 // Pure checks (tested in `capture_settings_tests.rs`)
@@ -156,12 +69,8 @@ pub struct CaptureSettingsReport {
 /// Trims the shortcut strings and drops a save folder that is not a full
 /// path. Used on load and on set.
 pub fn normalize(mut settings: CaptureSettings) -> CaptureSettings {
-    for text in [
-        &mut settings.shortcuts.screenshot_area,
-        &mut settings.shortcuts.screenshot_display,
-        &mut settings.shortcuts.toggle_toolbar,
-        &mut settings.shortcuts.record,
-    ] {
+    for key in ALL_CAPTURE_KEYS {
+        let text = settings.shortcuts.get_mut(key);
         *text = text.trim().chars().take(64).collect();
     }
     settings.save_folder = settings
@@ -217,14 +126,14 @@ fn is_function_key(code: Code) -> bool {
 }
 
 /// What to register for each key: `Ok(Some)` a shortcut, `Ok(None)` nothing
-/// (unbound or shortcuts off), `Err` the sentence the settings row shows.
-pub fn plan(settings: &CaptureSettings) -> [Result<Option<Shortcut>, String>; 4] {
-    let pause_text = shortcut_text(HotkeyKey::Pause);
-    let pause: Option<Shortcut> = pause_text.parse().ok();
+/// (unbound, shortcuts off, or not possible on this system), `Err` the
+/// sentence the settings row shows. Stop may be the record key: that key
+/// stops a running recording itself.
+pub fn plan(settings: &CaptureSettings) -> [Result<Option<Shortcut>, String>; KEY_COUNT] {
     let mut taken: Vec<(u32, CaptureShortcutKey)> = Vec::new();
     ALL_CAPTURE_KEYS.map(|key| {
         let text = settings.shortcuts.get(key).trim();
-        if !settings.shortcuts_enabled || text.is_empty() {
+        if !settings.shortcuts_enabled || text.is_empty() || (key.needs_windows() && !WINDOW_CAPTURE) {
             return Ok(None);
         }
         let shortcut: Shortcut = text
@@ -234,14 +143,11 @@ pub fn plan(settings: &CaptureSettings) -> [Result<Option<Shortcut>, String>; 4]
         if !shortcut.mods.intersects(strong) && !is_function_key(shortcut.key) {
             return Err("Add Ctrl, Alt or Cmd, so the shortcut does not take a key you type with.".to_string());
         }
-        if pause.map(|p| p.id() == shortcut.id()).unwrap_or(false) {
-            return Err(format!(
-                "{} pauses a recording. Pick another shortcut.",
-                label_for(pause_text, cfg!(target_os = "macos"))
-            ));
-        }
         if let Some((_, first)) = taken.iter().find(|(id, _)| *id == shortcut.id()) {
-            return Err(format!("Already used for \"{}\".", first.title()));
+            let same_press = key == CaptureShortcutKey::StopRecording && *first == CaptureShortcutKey::Record;
+            if !same_press {
+                return Err(format!("Already used for \"{}\".", first.title()));
+            }
         }
         taken.push((shortcut.id(), key));
         Ok(Some(shortcut))
@@ -298,12 +204,14 @@ fn chosen_by_user(app: &AppHandle, folder: &std::path::Path) -> bool {
         || super::app_folders::is_inside_app_folders(app, folder)
 }
 
-fn report(app: &AppHandle, settings: CaptureSettings, availability: [ShortcutAvailability; 4]) -> StudioResult<CaptureSettingsReport> {
+fn report(app: &AppHandle, settings: CaptureSettings, availability: [ShortcutAvailability; KEY_COUNT]) -> StudioResult<CaptureSettingsReport> {
     Ok(CaptureSettingsReport {
         settings,
         defaults: CaptureSettings::default(),
         availability: CaptureAvailability::from_list(availability),
         default_folder: screenshot_files::default_folder(app)?.to_string_lossy().into_owned(),
+        window_capture: WINDOW_CAPTURE,
+        tray: super::background::HAS_TRAY,
     })
 }
 
@@ -337,6 +245,7 @@ pub async fn studio_capture_settings_set(app: AppHandle, settings: CaptureSettin
     let availability = tauri::async_runtime::spawn_blocking(move || capture_shortcuts::apply(&handle, &for_thread))
         .await
         .map_err(|e| StudioError::new(format!("Cannot register the shortcuts: {e}")))?;
+    super::tray::refresh(&app);
     report(&app, settings, availability)
 }
 

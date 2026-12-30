@@ -4,8 +4,8 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { HudApp } from "@/capture/hud/HudApp";
-import { OverlayApp } from "@/capture/overlay/OverlayApp";
+import { HudApp } from "@/capture/hud/hud-app";
+import { OverlayApp } from "@/capture/overlay/overlay-app";
 import "@/index.css";
 
 const rootElement = document.getElementById("root");

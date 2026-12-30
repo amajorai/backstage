@@ -1,6 +1,7 @@
 import {
   AppWindow,
   Camera,
+  ChevronDown,
   ExternalLink,
   GripVertical,
   Mic,
@@ -16,13 +17,11 @@ import {
 import type { ReactNode } from "react";
 import { chooseMode, send } from "@/capture/hud/hud-actions";
 import {
-  chosenDisplayId,
   DEVICE_DEFAULT,
   DEVICE_OFF,
   deviceFromSelectValue,
   deviceSelectValue,
-  displayLabel,
-  displayName,
+  displayChoiceLabel,
 } from "@/capture/hud/hud-model";
 import {
   type ChipOption,
@@ -61,10 +60,25 @@ const deviceOptions = (
   })),
 ];
 
+/** The shortcut of the Screenshot button in each mode. */
+const screenshotShortcut = ({ hotkeys, mode }: CaptureHudState): string => {
+  switch (mode) {
+    case "display":
+      return hotkeys.screenshotDisplay;
+    case "window":
+      return hotkeys.screenshotWindow;
+    default:
+      return hotkeys.screenshotArea;
+  }
+};
+
 interface IdleBarProps {
   state: CaptureHudState;
   /** True while the overlay is being opened or a screenshot taken. */
   busy: boolean;
+  /** The display picker is open above the toolbar. */
+  pickingDisplay: boolean;
+  onPickDisplay: () => void;
   onRecord: () => void;
   onScreenshot: () => void;
   onHide: () => void;
@@ -74,11 +88,13 @@ interface IdleBarProps {
 export const IdleBar = ({
   state,
   busy,
+  pickingDisplay,
+  onPickDisplay,
   onRecord,
   onScreenshot,
   onHide,
 }: IdleBarProps) => {
-  const displayId = chosenDisplayId(state.displays, state.target);
+  const displayLabel = displayChoiceLabel(state.displays, state.displayChoice);
   const micValue = deviceSelectValue(state.microphoneDeviceId);
   const cameraValue = deviceSelectValue(state.cameraDeviceId);
 
@@ -117,23 +133,22 @@ export const IdleBar = ({
         ))}
       </fieldset>
 
-      {state.mode === "display" && state.displays.length > 1 && displayId ? (
-        <SelectChip
-          icon={<Monitor />}
-          label="Display"
-          onChange={(value) =>
-            send({
-              type: "setTarget",
-              target: { kind: "display", displayId: value },
-            })
-          }
-          options={state.displays.map((display, index) => ({
-            value: display.id,
-            label: displayLabel(display, index),
-            short: displayName(display, index),
-          }))}
-          value={displayId}
-        />
+      {state.mode !== "window" && state.displays.length > 1 ? (
+        <button
+          aria-expanded={pickingDisplay}
+          aria-label={`Display to record: ${displayLabel}`}
+          className={cn(
+            "flex h-9 max-w-[10.5rem] shrink-0 items-center gap-1.5 rounded-full pr-2 pl-2.5 text-[13px] text-foreground/90 outline-none transition-colors duration-100 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg]:shrink-0",
+            pickingDisplay && "bg-foreground/12"
+          )}
+          onClick={onPickDisplay}
+          title="Display to record"
+          type="button"
+        >
+          <Monitor aria-hidden="true" className="size-[18px]" />
+          <span className="truncate">{displayLabel}</span>
+          <ChevronDown aria-hidden="true" className="size-3.5 opacity-60" />
+        </button>
       ) : null}
 
       <Divider />
@@ -200,11 +215,7 @@ export const IdleBar = ({
         disabled={busy}
         label="Screenshot"
         onClick={onScreenshot}
-        shortcut={
-          state.mode === "display"
-            ? state.hotkeys.screenshotDisplay
-            : state.hotkeys.screenshotArea
-        }
+        shortcut={screenshotShortcut(state)}
       >
         <Camera />
       </IconButton>

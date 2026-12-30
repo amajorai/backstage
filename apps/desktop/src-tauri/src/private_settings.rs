@@ -27,6 +27,12 @@ const TEMP_NAME: &str = "settings.json.tmp";
 
 /// The capture toolbar settings (`studio::capture_settings::CaptureSettings`).
 pub(crate) const CAPTURE_KEY: &str = "capture";
+/// The display chosen for recordings and the last area
+/// (`studio::capture_displays::Saved`).
+pub(crate) const CAPTURE_DISPLAY_KEY: &str = "captureDisplay";
+/// Set once the user was told that Backstage stays in the tray
+/// (`studio::background`).
+pub(crate) const TRAY_NOTICE_KEY: &str = "trayNoticeShown";
 /// The ffmpeg program the user picked, an absolute path.
 pub(crate) const FFMPEG_PATH_KEY: &str = "studio_ffmpeg_path";
 /// The SHA-256 of that program when the user picked it. A file that no

@@ -5,6 +5,7 @@ import {
   DEVICE_OFF,
   deviceFromSelectValue,
   deviceSelectValue,
+  displayChoiceLabel,
   displayLabel,
   fileNameOf,
   hudElapsedMs,
@@ -45,6 +46,29 @@ describe("hudViewOf", () => {
     expect(hudViewOf("recording")).toBe("live");
     expect(hudViewOf("paused")).toBe("live");
     expect(hudViewOf("finishing")).toBe("finishing");
+  });
+});
+
+describe("displayChoiceLabel", () => {
+  test("names the chosen display", () => {
+    expect(
+      displayChoiceLabel(displays, {
+        chosen: "left",
+        unplugged: false,
+        current: "left",
+      })
+    ).toBe("Display 1");
+  });
+
+  test("says that the pointer decides without a usable choice", () => {
+    expect(displayChoiceLabel(displays, null)).toBe("Under the pointer");
+    expect(
+      displayChoiceLabel(displays, {
+        chosen: "gone",
+        unplugged: true,
+        current: "main",
+      })
+    ).toBe("Under the pointer");
   });
 });
 

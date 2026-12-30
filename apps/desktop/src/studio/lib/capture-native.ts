@@ -1,6 +1,7 @@
 // The contract between the webview and the Rust side of the capture toolbar
 // ("HUD"), the selection overlay, screenshots and the capture shortcuts
-// (`src-tauri/src/studio/{screenshot,capture_windows,capture_shortcuts}.rs`).
+// (`src-tauri/src/studio/{screenshot,capture_windows,capture_shortcuts,
+// capture_displays,background}.rs`).
 // Every Tauri command and event of these features is declared here, and
 // nowhere else calls `invoke` for them. Rust implements exactly these names
 // and shapes (serde `rename_all = "camelCase"`).
@@ -33,12 +34,19 @@ export interface OverlaySession {
   sessionId: string;
   purpose: OverlayPurpose;
   mode: OverlayMode;
-  /** The display under the cursor; the overlay covers exactly this display. */
+  /** The display being picked on; the overlay covers exactly this display. */
   display: CaptureDisplay;
   /** Screenshot only: URL of the frozen frame (BMP) on the `bscap` protocol. */
   frameUrl: string | null;
   /** Top-most first, desktop physical px; Backstage's own windows excluded. */
   windows: CaptureWindow[];
+  /** Every display, for the picker's display buttons. */
+  displays: CaptureDisplay[];
+  /**
+   * The area to start with at once, in physical px from the display's
+   * top-left (recording the last area again); null to let the user pick.
+   */
+  startRect: Rect | null;
   grabMs: number;
 }
 
@@ -63,19 +71,27 @@ export interface ScreenshotResult {
   timings: ScreenshotTimings;
 }
 
-export type CaptureShortcutKey =
-  | "screenshotArea"
-  | "screenshotDisplay"
-  | "toggleToolbar"
-  | "record";
-
-/** Every capture shortcut, in the order the settings list them. */
-export const CAPTURE_SHORTCUT_KEYS: readonly CaptureShortcutKey[] = [
+/**
+ * Every capture shortcut, in the order Rust registers them (`capture_keys.rs`):
+ * when two ask for the same keys, the earlier one gets them.
+ */
+export const CAPTURE_SHORTCUT_KEYS = [
   "screenshotArea",
   "screenshotDisplay",
   "toggleToolbar",
   "record",
-];
+  "recordDisplay",
+  "recordArea",
+  "recordWindow",
+  "recordLastArea",
+  "screenshotWindow",
+  "screenshotLastArea",
+  "pauseRecording",
+  "stopRecording",
+  "cancelRecording",
+] as const;
+
+export type CaptureShortcutKey = (typeof CAPTURE_SHORTCUT_KEYS)[number];
 
 export interface CaptureSettings {
   shortcutsEnabled: boolean;
@@ -89,6 +105,11 @@ export interface CaptureSettings {
   showPreview: boolean;
   /** null is the default folder. */
   saveFolder: string | null;
+  /**
+   * Closing the window keeps Backstage in the tray or menu bar, so the
+   * shortcuts go on working (default true). Off: closing quits.
+   */
+  keepInTray: boolean;
 }
 
 export interface ShortcutAvailability {
@@ -103,6 +124,31 @@ export interface CaptureSettingsReport {
   defaults: CaptureSettings;
   availability: Record<CaptureShortcutKey, ShortcutAvailability>;
   defaultFolder: string;
+  /** False where windows cannot be picked (everywhere but Windows). */
+  windowCapture: boolean;
+  /** False where there is no tray or menu bar icon (Linux). */
+  tray: boolean;
+}
+
+/** Which display a recording of a display or an area takes. */
+export interface DisplayChoice {
+  /** null is the display under the pointer. */
+  chosen: string | null;
+  /** The remembered display is not connected now. */
+  unplugged: boolean;
+  /** The display a recording takes right now. */
+  current: string;
+}
+
+export interface DisplayPreview {
+  id: string;
+  /** "DELL U2720Q", or "Main display" when the system gives no name. */
+  name: string;
+  width: number;
+  height: number;
+  isPrimary: boolean;
+  /** A small picture of the screen, or null when it could not be taken. */
+  dataUrl: string | null;
 }
 
 export type HudAnchor = "bottom-center" | "bottom-right";
@@ -119,8 +165,13 @@ export interface HudVisibility {
   visible: boolean;
 }
 
+/** A capture shortcut or tray menu entry that the recorder handles. */
 export interface CaptureShortcutPress {
-  action: "record";
+  action: "record" | "recordDisplay" | "cancelRecording" | "problem";
+  /** With "recordDisplay". */
+  displayId?: string;
+  /** With "problem": what went wrong, as a sentence. */
+  message?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -151,6 +202,15 @@ export const screenshotCommit = (
   rect: Rect
 ): Promise<ScreenshotResult> =>
   invoke("studio_screenshot_commit", { sessionId, rect });
+
+/**
+ * The same pick on another display; the overlay gets it as a new session. For
+ * a recording the display is remembered.
+ */
+export const overlayDisplay = (
+  sessionId: string,
+  displayId: string
+): Promise<void> => invoke("studio_overlay_display", { sessionId, displayId });
 
 /** Hides the overlay and drops the frozen frame. */
 export const screenshotCancel = (sessionId: string): Promise<void> =>
@@ -197,6 +257,33 @@ export const hudShow = ({
 export const hudHide = (): Promise<void> => invoke("studio_hud_hide");
 
 // ---------------------------------------------------------------------------
+// The display to record
+// ---------------------------------------------------------------------------
+
+/** Every display with its name, size and a small picture of it. */
+export const displayPreviews = (): Promise<DisplayPreview[]> =>
+  invoke("studio_capture_display_previews");
+
+export const displayChoiceGet = (): Promise<DisplayChoice> =>
+  invoke("studio_capture_display_get");
+
+/** Remembers the display; null for the one under the pointer. */
+export const displayChoiceSet = (
+  displayId: string | null
+): Promise<DisplayChoice> =>
+  invoke("studio_capture_display_set", { displayId });
+
+/** Keeps the area for "the last area again"; `rect` is physical px. */
+export const areaRemember = (displayId: string, rect: Rect): Promise<void> =>
+  invoke("studio_capture_area_remember", { displayId, rect });
+
+/**
+ * Whether closing the main window ends the app now, or only leaves it in the
+ * tray or menu bar.
+ */
+export const closeQuits = (): Promise<boolean> => invoke("studio_close_quits");
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
@@ -221,6 +308,8 @@ export const SCREENSHOT_TAKEN_EVENT = "capture-screenshot-taken";
 export const HUD_VISIBILITY_EVENT = "capture-hud-visibility";
 /** Rust to the main window: a capture shortcut that the recorder handles. */
 export const CAPTURE_SHORTCUT_EVENT = "studio-capture-shortcut";
+/** Rust to the main window: the display to record was changed. */
+export const DISPLAY_CHOICE_EVENT = "capture-display-choice";
 
 export const onOverlaySession = (
   handler: (session: OverlaySession) => void
@@ -247,5 +336,12 @@ export const onCaptureShortcut = (
   handler: (press: CaptureShortcutPress) => void
 ): Promise<UnlistenFn> =>
   listen<CaptureShortcutPress>(CAPTURE_SHORTCUT_EVENT, (event) =>
+    handler(event.payload)
+  );
+
+export const onDisplayChoice = (
+  handler: (choice: DisplayChoice) => void
+): Promise<UnlistenFn> =>
+  listen<DisplayChoice>(DISPLAY_CHOICE_EVENT, (event) =>
     handler(event.payload)
   );

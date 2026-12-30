@@ -1,6 +1,7 @@
 // Pure parts of `screenshot.rs`, the window filter and the payloads.
 
 use super::*;
+use crate::studio::screenshot_pipeline::ScreenshotTimings;
 
 fn display() -> CaptureDisplay {
     CaptureDisplay {
@@ -62,14 +63,17 @@ fn payloads_are_camel_case() {
         display: display(),
         frame_url: None,
         windows: vec![window("w", 0, 0, 10, 10)],
+        displays: vec![display()],
+        start_rect: Some(RectPx { x: 1, y: 2, width: 30, height: 40 }),
         grab_ms: 1.5,
     };
     let json = serde_json::to_value(&session).unwrap();
-    for key in ["sessionId", "purpose", "mode", "display", "frameUrl", "windows", "grabMs"] {
+    for key in ["sessionId", "purpose", "mode", "display", "frameUrl", "windows", "displays", "startRect", "grabMs"] {
         assert!(json.get(key).is_some(), "{key}");
     }
     assert_eq!(json["frameUrl"], serde_json::Value::Null);
     assert_eq!(json["display"]["scaleFactor"], 1.0);
+    assert_eq!(json["startRect"], serde_json::json!({ "x": 1, "y": 2, "width": 30, "height": 40 }));
 
     let result = ScreenshotResult {
         id: "r".to_string(),

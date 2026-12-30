@@ -1,3 +1,5 @@
+import { Button } from "@repo/ui/button";
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { shortcutFromKeyEvent, shortcutLabel } from "@/capture/shortcuts";
 import { click as playClick } from "@/lib/sounds";
@@ -15,7 +17,7 @@ interface ShortcutFieldProps {
 
 /**
  * Records a system-wide shortcut: click, then press the keys. Escape stops
- * without a change, Backspace clears it.
+ * without a change; Backspace or the X clears it.
  */
 export const ShortcutField = ({
   value,
@@ -90,26 +92,42 @@ export const ShortcutField = ({
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button
-        aria-label={`${label}: ${shown || "not set"}. Click to change.`}
-        className={cn(
-          "flex h-8 min-w-36 items-center justify-center rounded-md border px-3 font-medium text-sm tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
-          recording
-            ? "border-primary bg-primary/10 text-foreground"
-            : "border-border bg-background hover:bg-muted",
-          !(recording || shown) && "text-muted-foreground",
-          invalid && !recording && "border-destructive/60"
-        )}
-        disabled={disabled}
-        onBlur={() => setRecording(false)}
-        onClick={() => {
-          playClick();
-          setRecording((on) => !on);
-        }}
-        type="button"
-      >
-        {text}
-      </button>
+      <div className="flex items-center gap-1">
+        <button
+          aria-label={`${label}: ${shown || "not set"}. Click to change.`}
+          className={cn(
+            "flex h-8 min-w-36 items-center justify-center rounded-md border px-3 font-medium text-sm tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+            recording
+              ? "border-primary bg-primary/10 text-foreground"
+              : "border-border bg-background hover:bg-muted",
+            !(recording || shown) && "text-muted-foreground",
+            invalid && !recording && "border-destructive/60"
+          )}
+          disabled={disabled}
+          onBlur={() => setRecording(false)}
+          onClick={() => {
+            playClick();
+            setRecording((on) => !on);
+          }}
+          type="button"
+        >
+          {text}
+        </button>
+        <Button
+          aria-label={`Clear the shortcut for ${label}`}
+          disabled={disabled || !shown}
+          onClick={() => {
+            playClick();
+            setRecording(false);
+            onChange("");
+          }}
+          size="icon-sm"
+          title="Clear"
+          variant="ghost"
+        >
+          <X />
+        </Button>
+      </div>
       {recording ? (
         <p className="max-w-60 text-right text-muted-foreground text-xs">
           {hint ?? "Esc cancels, Backspace clears"}

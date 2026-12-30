@@ -2,8 +2,9 @@
 // `StudioHost`. It answers the capture windows (`capture-hud-command`),
 // pushes the recorder snapshot to them (`capture-hud-state`, at most once
 // per animation frame), follows the HUD's visibility to open and close the
-// recorder setup, runs the system-wide record shortcut, and hides the area
-// outline on the overlay when its take ends.
+// recorder setup, runs the system-wide recording shortcuts and the tray
+// menu's entries, and hides the area outline on the overlay when its take
+// ends. All of it works while the main window is hidden in the tray.
 
 import { useEffect } from "react";
 import { onHudCommand, publishHudState, subscribe } from "@/capture/protocol";
@@ -12,6 +13,7 @@ import {
   editScreenshot,
   focusMainWindow,
   logCaptureFailure,
+  reportShortcutProblem,
   showCaptureToolbar,
 } from "@/studio/capture-bridge/capture-actions";
 import {
@@ -22,7 +24,13 @@ import { useCaptureSettingsStore } from "@/studio/capture-bridge/capture-setting
 import { createCaptureCommands } from "@/studio/capture-bridge/hud-commands";
 import { buildHudState } from "@/studio/capture-bridge/hud-snapshot";
 import {
+  areaRemember,
+  type CaptureShortcutPress,
+  type DisplayChoice,
+  displayChoiceGet,
+  displayChoiceSet,
   onCaptureShortcut,
+  onDisplayChoice,
   onHudVisibility,
   overlayHide,
   overlaySetPassthrough,
@@ -93,13 +101,21 @@ const checkReadiness = async (): Promise<string | null> => {
   }
 };
 
+const readDisplayChoice = (): Promise<DisplayChoice | null> =>
+  displayChoiceGet().catch((error: unknown) => {
+    logCaptureFailure("display choice")(error);
+    return null;
+  });
+
 const refreshSources = async (): Promise<void> => {
-  const [displays, capabilities] = await Promise.all([
+  const [displays, displayChoice, capabilities] = await Promise.all([
     listDisplays(),
+    readDisplayChoice(),
     captureCapabilities(),
   ]);
   useCaptureBridgeStore.setState({
     displays,
+    displayChoice,
     systemAudioSupported: capabilities.systemAudio,
   });
 };
@@ -132,6 +148,13 @@ const followRecorderPhase = (
     return;
   }
   const bridge = useCaptureBridgeStore.getState();
+  if (
+    bridge.askDiscard &&
+    state.phase !== "recording" &&
+    state.phase !== "paused"
+  ) {
+    useCaptureBridgeStore.setState({ askDiscard: false });
+  }
   const ended =
     state.phase === "idle" ||
     state.phase === "error" ||
@@ -173,6 +196,8 @@ const publishNow = (): void => {
     recorder: recorderStore.getState(),
     mode: bridge.mode,
     displays: bridge.displays,
+    displayChoice: bridge.displayChoice,
+    askDiscard: bridge.askDiscard,
     systemAudioSupported: bridge.systemAudioSupported,
     readinessNotice: bridge.readinessNotice,
     toolbarRequest: bridge.toolbarRequest,
@@ -185,10 +210,20 @@ const publishNow = (): void => {
   publishHudState(state).catch(() => undefined);
 };
 
+/** Longest wait for an animation frame before a snapshot goes out anyway. */
+const FRAME_WAIT_MS = 100;
+
+const publishPending = (): void => {
+  if (pendingPublish) {
+    publishNow();
+  }
+};
+
 /**
  * One snapshot per animation frame at most. A minimized main window gets no
  * animation frames, and the HUD must keep ticking while it records, so then
- * the changes of one task go out together instead.
+ * the changes of one task go out together instead. A window hidden in the
+ * tray may still call itself visible, hence the timer beside the frame.
  */
 const schedulePublish = (): void => {
   if (pendingPublish) {
@@ -196,9 +231,10 @@ const schedulePublish = (): void => {
   }
   pendingPublish = true;
   if (document.visibilityState === "visible") {
-    requestAnimationFrame(publishNow);
+    requestAnimationFrame(publishPending);
+    setTimeout(publishPending, FRAME_WAIT_MS);
   } else {
-    queueMicrotask(publishNow);
+    queueMicrotask(publishPending);
   }
 };
 
@@ -218,11 +254,55 @@ const commands = createCaptureCommands({
   editScreenshot,
   overlayHide,
   overlaySetPassthrough,
+  currentDisplay: async () => (await readDisplayChoice())?.current ?? null,
+  chooseDisplay: (displayId) =>
+    displayChoiceSet(displayId).catch((error: unknown) => {
+      logCaptureFailure("display choice")(error);
+      return null;
+    }),
+  rememberArea: ({ displayId, rect }) => areaRemember(displayId, rect),
   refreshSources: () =>
     refreshSources().catch(logCaptureFailure("capture sources")),
   syncSetup,
   logFailure: logCaptureFailure,
 });
+
+/**
+ * A shortcut that could not run says why. Without the permission to record
+ * the screen, the record dialog comes up: it has the button that opens the
+ * system's settings.
+ */
+const showProblem = async (message: string): Promise<void> => {
+  const capabilities = await captureCapabilities().catch(() => null);
+  if (capabilities && captureBlocked(capabilities)) {
+    useStudioUiStore.getState().openRecorder();
+    await focusMainWindow();
+    return;
+  }
+  await reportShortcutProblem(message);
+};
+
+/** Runs what a system-wide key or the tray menu asked the recorder for. */
+const runShortcut = async (press: CaptureShortcutPress): Promise<void> => {
+  switch (press.action) {
+    case "record":
+      await commands.recordShortcut();
+      return;
+    case "recordDisplay":
+      if (press.displayId) {
+        await commands.recordDisplay(press.displayId);
+      }
+      return;
+    case "cancelRecording":
+      await commands.cancelRecording();
+      return;
+    case "problem":
+      await showProblem(press.message ?? "Try the shortcut again.");
+      return;
+    default:
+      return;
+  }
+};
 
 export const useCaptureBridge = (): void => {
   const hudVisible = useCaptureBridgeStore((state) => state.hudVisible);
@@ -271,13 +351,16 @@ export const useCaptureBridge = (): void => {
         })
       ),
       subscribe(
-        onCaptureShortcut(({ action }) => {
-          if (action === "record") {
-            commands
-              .recordShortcut()
-              .catch(logCaptureFailure("record shortcut"));
-          }
+        onCaptureShortcut((press) => {
+          runShortcut(press).catch(
+            logCaptureFailure(`shortcut ${press.action}`)
+          );
         })
+      ),
+      subscribe(
+        onDisplayChoice((displayChoice) =>
+          useCaptureBridgeStore.setState({ displayChoice })
+        )
       ),
     ];
     schedulePublish();

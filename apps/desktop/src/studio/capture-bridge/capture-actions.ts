@@ -48,11 +48,38 @@ export const toggleCaptureToolbar = (): void => {
   });
 };
 
-/** Brings the main window to the front, restored if it was minimized. */
+/**
+ * Brings the main window to the front, also out of the tray, and restored if
+ * it was minimized.
+ */
 export const focusMainWindow = async (): Promise<void> => {
   const main = getCurrentWindow();
+  await main.show().catch(logCaptureFailure("show"));
   await main.unminimize().catch(logCaptureFailure("unminimize"));
   await main.setFocus();
+};
+
+/** How long the toolbar shows why a shortcut could not run. */
+const PROBLEM_MS = 10_000;
+
+/**
+ * Says why a system-wide shortcut could not run: in the main window when the
+ * user is looking at it, else on the capture toolbar.
+ */
+export const reportShortcutProblem = async (message: string): Promise<void> => {
+  const main = getCurrentWindow();
+  const looking = await main.isFocused().catch(() => false);
+  if (looking) {
+    toast.error("The shortcut could not run", { description: message });
+    return;
+  }
+  useCaptureBridgeStore.setState({ readinessNotice: message });
+  setTimeout(() => {
+    if (useCaptureBridgeStore.getState().readinessNotice === message) {
+      useCaptureBridgeStore.setState({ readinessNotice: null });
+    }
+  }, PROBLEM_MS);
+  await showCaptureToolbar(false);
 };
 
 /**

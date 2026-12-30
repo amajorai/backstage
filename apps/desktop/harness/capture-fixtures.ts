@@ -2,10 +2,16 @@
 // with a few windows, recorder snapshots for every toolbar state, a
 // screenshot result and the capture settings. Dev only.
 import type { CaptureHudState } from "../src/capture/protocol";
-import type {
-  CaptureSettingsReport,
-  OverlaySession,
-  ScreenshotResult,
+import {
+  CAPTURE_SHORTCUT_KEYS,
+  type CaptureSettings,
+  type CaptureSettingsReport,
+  type CaptureShortcutKey,
+  type DisplayChoice,
+  type DisplayPreview,
+  type OverlaySession,
+  type ScreenshotResult,
+  type ShortcutAvailability,
 } from "../src/studio/lib/capture-native";
 import type { CaptureDisplay, CaptureWindow } from "../src/studio/lib/native";
 
@@ -31,6 +37,26 @@ const SECOND_DISPLAY: CaptureDisplay = {
   scaleFactor: 2,
   isPrimary: false,
 };
+
+export const DISPLAYS: CaptureDisplay[] = [DISPLAY, SECOND_DISPLAY];
+
+/** The answer of Rust when the display `chosen` is remembered. */
+export const displayChoice = (chosen: string | null): DisplayChoice => ({
+  chosen,
+  unplugged: false,
+  current: chosen ?? DISPLAY.id,
+});
+
+/** The picker's displays: a picture of the first, none of the second. */
+export const displayPreviewList = (picture: string): DisplayPreview[] =>
+  DISPLAYS.map(({ id, name, width, height, isPrimary }) => ({
+    id,
+    name,
+    width,
+    height,
+    isPrimary,
+    dataUrl: isPrimary ? picture : null,
+  }));
 
 /** Top-most first, physical px, like Rust lists them. */
 export const WINDOWS: CaptureWindow[] = [
@@ -137,6 +163,8 @@ export const overlaySession = (
   display: DISPLAY,
   frameUrl: purpose === "screenshot" ? frameUrl : null,
   windows: WINDOWS,
+  displays: DISPLAYS,
+  startRect: null,
   grabMs: 31,
 });
 
@@ -165,12 +193,16 @@ const IDLE: CaptureHudState = {
   hotkeys: {
     pause: "Alt+Shift+P",
     stop: "Alt+Shift+R",
+    cancel: "Alt+Shift+X",
     record: "Alt+Shift+R",
     toggleToolbar: "Alt+Shift+T",
     screenshotArea: "Alt+Shift+S",
     screenshotDisplay: "Alt+Shift+F",
+    screenshotWindow: "Alt+Shift+5",
   },
-  displays: [DISPLAY, SECOND_DISPLAY],
+  displays: DISPLAYS,
+  displayChoice: displayChoice(null),
+  askDiscard: false,
   showPreview: true,
   toolbarRequest: 1,
 };
@@ -230,35 +262,66 @@ export const SCREENSHOT: ScreenshotResult = {
   },
 };
 
-const SETTINGS = {
+const SETTINGS: CaptureSettings = {
   shortcutsEnabled: true,
   shortcuts: {
     screenshotArea: "Alt+Shift+S",
     screenshotDisplay: "Alt+Shift+F",
     toggleToolbar: "Alt+Shift+T",
     record: "Alt+Shift+R",
+    recordDisplay: "Alt+Shift+1",
+    recordArea: "Alt+Shift+2",
+    recordWindow: "Alt+Shift+3",
+    recordLastArea: "Alt+Shift+4",
+    screenshotWindow: "Alt+Shift+5",
+    screenshotLastArea: "Alt+Shift+6",
+    pauseRecording: "Alt+Shift+P",
+    stopRecording: "Alt+Shift+R",
+    cancelRecording: "Alt+Shift+X",
   },
   hideFromCapture: true,
   copyToClipboard: true,
   showPreview: true,
   saveFolder: null,
+  keepInTray: true,
 };
 
-export const SETTINGS_REPORT: CaptureSettingsReport = {
-  settings: {
-    ...SETTINGS,
-    shortcuts: { ...SETTINGS.shortcuts, screenshotDisplay: "Ctrl+Shift+F" },
-  },
+/** Another program holds this one, so its row shows the message. */
+const TAKEN = "Ctrl+Shift+F";
+
+const availabilityOf = (
+  shortcuts: CaptureSettings["shortcuts"]
+): CaptureSettingsReport["availability"] =>
+  Object.fromEntries(
+    CAPTURE_SHORTCUT_KEYS.map((key): [string, ShortcutAvailability] => {
+      const label = shortcuts[key];
+      const taken = label === TAKEN;
+      return [
+        key,
+        {
+          label,
+          available: label !== "" && !taken,
+          error: taken
+            ? `${TAKEN} is used by another program. Pick another shortcut.`
+            : null,
+        },
+      ];
+    })
+  ) as Record<CaptureShortcutKey, ShortcutAvailability>;
+
+/** What Rust reports after it saved `settings`. */
+export const settingsReport = (
+  settings: CaptureSettings
+): CaptureSettingsReport => ({
+  settings,
   defaults: SETTINGS,
-  availability: {
-    screenshotArea: { label: "Alt+Shift+S", available: true, error: null },
-    screenshotDisplay: {
-      label: "Ctrl+Shift+F",
-      available: false,
-      error: "Ctrl+Shift+F is used by another program. Pick another shortcut.",
-    },
-    toggleToolbar: { label: "Alt+Shift+T", available: true, error: null },
-    record: { label: "Alt+Shift+R", available: true, error: null },
-  },
+  availability: availabilityOf(settings.shortcuts),
   defaultFolder: "C:\\Users\\me\\Pictures\\Backstage",
-};
+  windowCapture: true,
+  tray: true,
+});
+
+export const SETTINGS_REPORT: CaptureSettingsReport = settingsReport({
+  ...SETTINGS,
+  shortcuts: { ...SETTINGS.shortcuts, screenshotDisplay: TAKEN },
+});

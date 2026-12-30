@@ -27,6 +27,9 @@ interface LiveBarProps {
   microphone: boolean;
   droppingFrames: boolean;
   actionError: string | null;
+  /** The system-wide key asked to delete the take: the question is up. */
+  askDiscard: boolean;
+  discardShortcut: string;
   pauseShortcut: string;
   stopShortcut: string;
   onPause: () => void;
@@ -34,6 +37,8 @@ interface LiveBarProps {
   onStop: () => void;
   onRestart: () => void;
   onDiscard: () => void;
+  /** The question of `askDiscard` was answered with "Keep recording". */
+  onKeep: () => void;
 }
 
 /** The take action that waits for a yes inside the pill. */
@@ -101,6 +106,7 @@ interface LiveControlsProps {
   droppingFrames: boolean;
   actionError: string | null;
   paused: boolean;
+  discardShortcut: string;
   pauseShortcut: string;
   onPause: () => void;
   onResume: () => void;
@@ -114,6 +120,7 @@ const LiveControls = ({
   droppingFrames,
   actionError,
   paused,
+  discardShortcut,
   pauseShortcut,
   onPause,
   onResume,
@@ -162,7 +169,12 @@ const LiveControls = ({
     <IconButton label="Restart" onClick={() => onAsk("restart")} tone="muted">
       <RotateCcw />
     </IconButton>
-    <IconButton label="Discard" onClick={() => onAsk("discard")} tone="danger">
+    <IconButton
+      label="Discard"
+      onClick={() => onAsk("discard")}
+      shortcut={discardShortcut}
+      tone="danger"
+    >
       <Trash2 />
     </IconButton>
   </>
@@ -179,6 +191,8 @@ export const LiveBar = ({
   microphone,
   droppingFrames,
   actionError,
+  askDiscard,
+  discardShortcut,
   pauseShortcut,
   stopShortcut,
   onPause,
@@ -186,8 +200,10 @@ export const LiveBar = ({
   onStop,
   onRestart,
   onDiscard,
+  onKeep,
 }: LiveBarProps) => {
-  const [confirming, setConfirming] = useState<Confirming | null>(null);
+  const [asked, setAsked] = useState<Confirming | null>(null);
+  const confirming = askDiscard ? "discard" : asked;
   const paused = phase === "paused";
   const finishing = phase === "finishing";
   const asking = confirming !== null && !finishing;
@@ -211,23 +227,29 @@ export const LiveBar = ({
         <ConfirmTake
           confirming={confirming}
           onConfirm={() => {
-            setConfirming(null);
+            setAsked(null);
             if (confirming === "discard") {
               onDiscard();
             } else {
               onRestart();
             }
           }}
-          onKeep={() => setConfirming(null)}
+          onKeep={() => {
+            setAsked(null);
+            if (askDiscard) {
+              onKeep();
+            }
+          }}
         />
       ) : null}
 
       {asking || finishing ? null : (
         <LiveControls
           actionError={actionError}
+          discardShortcut={discardShortcut}
           droppingFrames={droppingFrames}
           microphone={microphone}
-          onAsk={setConfirming}
+          onAsk={setAsked}
           onPause={onPause}
           onResume={onResume}
           paused={paused}

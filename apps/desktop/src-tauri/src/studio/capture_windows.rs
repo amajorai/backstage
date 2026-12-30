@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
-use super::capture::{list_displays, CaptureDisplay, RectPx};
-use super::{capture_log, capture_settings, elapsed_ms, lock, screenshot, studio_state, StudioError, StudioResult, StudioState};
+use super::capture::{CaptureDisplay, RectPx};
+use super::{capture_displays, capture_log, capture_settings, elapsed_ms, lock, screenshot, studio_state, StudioError, StudioResult, StudioState};
 
 pub const HUD_LABEL: &str = "capture-hud";
 pub const OVERLAY_LABEL: &str = "capture-overlay";
@@ -256,26 +256,6 @@ fn show(window: &WebviewWindow, focus: bool) -> StudioResult<()> {
     Ok(())
 }
 
-/// The display under the mouse pointer (physical px), the primary display
-/// when the pointer is on none.
-pub(crate) fn display_under_cursor(app: &AppHandle) -> StudioResult<CaptureDisplay> {
-    let displays = list_displays(app)?;
-    let cursor = app.cursor_position().ok();
-    let under = cursor.and_then(|point| {
-        displays.iter().find(|d| {
-            point.x >= d.x as f64
-                && point.y >= d.y as f64
-                && point.x < d.x as f64 + d.width as f64
-                && point.y < d.y as f64 + d.height as f64
-        })
-    });
-    under
-        .or_else(|| displays.iter().find(|d| d.is_primary))
-        .or_else(|| displays.first())
-        .cloned()
-        .ok_or_else(|| StudioError::new("No display was found."))
-}
-
 /// Work area and scale of the monitor under the pointer.
 fn work_area_under_cursor(app: &AppHandle) -> StudioResult<(RectPx, f64)> {
     let monitor = app
@@ -474,7 +454,7 @@ pub fn prewarm(app: &AppHandle) {
             }
         }
         // Park the overlay on the display under the pointer: the first session needs no move.
-        if let Ok(display) = display_under_cursor(&app) {
+        if let Ok(display) = capture_displays::display_under_cursor(&app) {
             let _ = prepare_overlay(&app, &display).await;
         }
         capture_log("prewarm", elapsed_ms(started));

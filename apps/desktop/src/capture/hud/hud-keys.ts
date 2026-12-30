@@ -1,9 +1,10 @@
 // Keys while the capture toolbar has focus. The system-wide shortcuts are
 // Rust's; these only act inside the toolbar window.
 
+import { isHeldKey } from "@/capture/held-key";
 import { chooseMode, send } from "@/capture/hud/hud-actions";
 import type { HudView } from "@/capture/hud/hud-model";
-import { modeForKey } from "@/capture/hud/IdleBar";
+import { modeForKey } from "@/capture/hud/idle-bar";
 import type { HudPresentationState } from "@/capture/hud/use-hud";
 import type { CaptureHudState } from "@/capture/protocol";
 
@@ -19,13 +20,24 @@ export interface HudKeyContext {
   hud: HudPresentationState;
   /** A toolbar action is running: Enter does not start another recording. */
   busy: boolean;
+  /** The display picker is open above the toolbar. */
+  pickingDisplay: boolean;
+  closeDisplayPicker: () => void;
   onRecord: () => void;
 }
 
-/** Escape backs out of the countdown, else the preview, else the toolbar. */
-const onEscape = ({ view, hud }: HudKeyContext): void => {
+/**
+ * Escape backs out of the countdown or the question to delete the take, else
+ * of the display picker, the preview or the toolbar.
+ */
+const onEscape = (context: HudKeyContext): void => {
+  const { state, view, hud } = context;
   if (view === "countdown") {
     send({ type: "cancelCountdown" });
+  } else if (view === "live" && state.askDiscard) {
+    send({ type: "keepTake" });
+  } else if (context.pickingDisplay) {
+    context.closeDisplayPicker();
   } else if (hud.preview) {
     hud.dismissPreview();
   } else if (view === "idle") {
@@ -55,7 +67,7 @@ export const handleHudKey = (
   event: KeyboardEvent,
   context: HudKeyContext
 ): void => {
-  if (event.repeat) {
+  if (isHeldKey(event)) {
     return;
   }
   if (event.key === "Escape") {

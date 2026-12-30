@@ -13,6 +13,8 @@
     "core:window:allow-set-position",
     "core:window:allow-request-user-attention",
     "core:window:allow-set-focus",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
     "core:window:allow-is-maximized",
     "core:window:allow-start-dragging",
     "core:window:allow-toggle-maximize",

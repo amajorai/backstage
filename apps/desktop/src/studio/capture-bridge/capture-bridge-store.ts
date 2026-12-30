@@ -4,7 +4,7 @@
 
 import { create } from "zustand";
 import type { HudPresentation } from "@/capture/protocol";
-import type { OverlayMode } from "@/studio/lib/capture-native";
+import type { DisplayChoice, OverlayMode } from "@/studio/lib/capture-native";
 import type { CaptureDisplay } from "@/studio/lib/native";
 
 export interface CaptureBridgeState {
@@ -15,6 +15,8 @@ export interface CaptureBridgeState {
   /** The toolbar's source mode. */
   mode: OverlayMode;
   displays: CaptureDisplay[];
+  /** Which display recordings take; null until Rust answered. */
+  displayChoice: DisplayChoice | null;
   systemAudioSupported: boolean;
   /** Why the last start from the toolbar did not happen, as a sentence. */
   readinessNotice: string | null;
@@ -27,6 +29,8 @@ export interface CaptureBridgeState {
   takeFromCapture: boolean;
   /** The overlay shows the dashed outline of the running area take. */
   regionOutline: boolean;
+  /** The system-wide key asked to delete the running take: ask first. */
+  askDiscard: boolean;
 }
 
 export const useCaptureBridgeStore = create<CaptureBridgeState>()(() => ({
@@ -34,11 +38,13 @@ export const useCaptureBridgeStore = create<CaptureBridgeState>()(() => ({
   presentation: null,
   mode: "display",
   displays: [],
+  displayChoice: null,
   systemAudioSupported: false,
   readinessNotice: null,
   toolbarRequest: 0,
   takeFromCapture: false,
   regionOutline: false,
+  askDiscard: false,
 }));
 
 /** True while the visible HUD shows the toolbar (not only a preview). */

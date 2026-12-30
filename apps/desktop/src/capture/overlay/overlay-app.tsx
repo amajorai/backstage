@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
 import { useOverlaySession } from "@/capture/overlay/overlay-ui";
-import { RecordAreaSelect } from "@/capture/overlay/RecordAreaSelect";
 import { RecordWindowPick } from "@/capture/overlay/RecordWindowPick";
-import { ScreenshotSelect } from "@/capture/overlay/ScreenshotSelect";
+import { RecordAreaSelect } from "@/capture/overlay/record-area-select";
+import { ScreenshotSelect } from "@/capture/overlay/screenshot-select";
 import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 
 /**

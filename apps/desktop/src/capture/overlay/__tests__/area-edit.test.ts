@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import {
   dragArea,
   ensureMinSize,
+  fitRatio,
   HANDLES,
   handlePoint,
+  hasRatio,
   moveRect,
   nudgeArea,
   resizeRect,
@@ -129,6 +131,44 @@ describe("keys", () => {
 
   test("other keys are not handled", () => {
     expect(nudgeArea(area, "a", plain, viewport, MIN)).toBeNull();
+  });
+});
+
+describe("shapes", () => {
+  test("the area keeps its size and centre", () => {
+    const square = { x: 300, y: 200, width: 200, height: 200 };
+    const tall = fitRatio(square, 1 / 4, viewport, MIN);
+    expect(tall).toEqual({ x: 350, y: 100, width: 100, height: 400 });
+    expect(hasRatio(tall, 1 / 4)).toBe(true);
+    expect(hasRatio(tall, 1)).toBe(false);
+    expect(fitRatio(tall, 1, viewport, MIN)).toEqual(square);
+  });
+
+  test("it gets smaller where the display ends", () => {
+    const all = { x: 0, y: 0, width: 1000, height: 600 };
+    expect(fitRatio(all, 1, viewport, MIN)).toEqual({
+      x: 200,
+      y: 0,
+      width: 600,
+      height: 600,
+    });
+  });
+
+  test("it stays inside at a corner", () => {
+    const corner = { x: 900, y: 500, width: 100, height: 100 };
+    expect(fitRatio(corner, 4, viewport, MIN)).toEqual({
+      x: 800,
+      y: 525,
+      width: 200,
+      height: 50,
+    });
+  });
+
+  test("no side goes below the smallest one", () => {
+    const tiny = { x: 500, y: 300, width: 32, height: 32 };
+    const wide = fitRatio(tiny, 2, viewport, MIN);
+    expect(wide.height).toBe(32);
+    expect(wide.width).toBe(64);
   });
 });
 

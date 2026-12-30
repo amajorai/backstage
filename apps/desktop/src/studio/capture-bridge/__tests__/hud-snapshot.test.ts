@@ -16,11 +16,21 @@ const settings: CaptureSettings = {
     screenshotDisplay: "Alt+Shift+F",
     toggleToolbar: "Alt+Shift+T",
     record: "Alt+Shift+R",
+    recordDisplay: "Alt+Shift+1",
+    recordArea: "Alt+Shift+2",
+    recordWindow: "Alt+Shift+3",
+    recordLastArea: "Alt+Shift+4",
+    screenshotWindow: "Alt+Shift+5",
+    screenshotLastArea: "Alt+Shift+6",
+    pauseRecording: "Alt+Shift+P",
+    stopRecording: "Alt+Shift+R",
+    cancelRecording: "Alt+Shift+X",
   },
   hideFromCapture: true,
   copyToClipboard: true,
   showPreview: true,
   saveFolder: null,
+  keepInTray: true,
 };
 
 const idle: SnapshotRecorder = {
@@ -45,6 +55,8 @@ const input = (patch: Partial<SnapshotInput> = {}): SnapshotInput => ({
   recorder: idle,
   mode: "display",
   displays: [],
+  displayChoice: null,
+  askDiscard: false,
   systemAudioSupported: true,
   readinessNotice: null,
   toolbarRequest: 0,
@@ -133,6 +145,7 @@ describe("buildHudState", () => {
             hotkeys: {
               pause: { label: "Option+Shift+P", available: true },
               stop: { label: "Option+Shift+R", available: true },
+              cancel: { label: "Option+Shift+X", available: true },
             },
           }),
         },
@@ -141,6 +154,35 @@ describe("buildHudState", () => {
     expect(state.hotkeys.record).toBe("");
     expect(state.hotkeys.pause).toBe("Option+Shift+P");
     expect(state.hotkeys.stop).toBe("Option+Shift+R");
+    expect(state.hotkeys.cancel).toBe("Option+Shift+X");
+  });
+
+  test("a stop key of its own wins over the record key", () => {
+    const state = buildHudState(
+      input({
+        recorder: {
+          ...idle,
+          phase: "recording",
+          session: session({
+            hotkeys: {
+              pause: { label: "", available: false },
+              stop: { label: "Alt+Shift+Q", available: true },
+              cancel: { label: "", available: false },
+            },
+          }),
+        },
+      })
+    );
+    expect(state.hotkeys.stop).toBe("Alt+Shift+Q");
+    expect(state.hotkeys.cancel).toBe("");
+    expect(state.notice).toBeNull();
+  });
+
+  test("the display choice and the delete question reach the toolbar", () => {
+    const displayChoice = { chosen: "b", unplugged: false, current: "b" };
+    const state = buildHudState(input({ displayChoice, askDiscard: true }));
+    expect(state.displayChoice).toEqual(displayChoice);
+    expect(state.askDiscard).toBe(true);
   });
 
   test("errors and notices become one sentence list", () => {

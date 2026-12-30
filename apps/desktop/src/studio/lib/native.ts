@@ -156,11 +156,16 @@ export interface GlobalHotkeyAvailability {
   available: boolean;
 }
 
-/** The system-wide keys, registered by Rust only while a recording runs. */
+/**
+ * The system-wide keys, registered by Rust only while a recording runs. The
+ * label is "" for a key the user cleared.
+ */
 export interface GlobalHotkeys {
   /** Pause while recording, resume while paused. */
   pause: GlobalHotkeyAvailability;
   stop: GlobalHotkeyAvailability;
+  /** Deletes the take, after a question. */
+  cancel: GlobalHotkeyAvailability;
 }
 
 export interface RecordingSession {
@@ -179,7 +184,7 @@ export interface RecordingSession {
   systemAudio?: boolean;
   /** Why system audio is not recorded although it was asked for. */
   systemAudioError?: string;
-  /** The system-wide pause and stop keys of this session. */
+  /** The system-wide pause, stop and cancel keys of this session. */
   hotkeys?: GlobalHotkeys;
 }
 

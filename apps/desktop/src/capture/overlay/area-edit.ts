@@ -135,6 +135,43 @@ export const nudgeArea = (
   return moveRect(rect, delta, viewport);
 };
 
+/** The shapes the picker offers; `value` is width divided by height. */
+export const AREA_RATIOS = [
+  { label: "16:9", value: 16 / 9 },
+  { label: "9:16", value: 9 / 16 },
+  { label: "4:3", value: 4 / 3 },
+  { label: "1:1", value: 1 },
+] as const;
+
+/** Whether the area has this shape, give or take a rounded pixel. */
+export const hasRatio = (rect: Rect, ratio: number): boolean =>
+  Math.abs(rect.width / rect.height / ratio - 1) < 0.01;
+
+/**
+ * The area in another shape: about as large as before, around the same
+ * centre, made smaller where the display ends.
+ */
+export const fitRatio = (
+  rect: Rect,
+  ratio: number,
+  viewport: Size,
+  minSide: number
+): Rect => {
+  const wide = Math.sqrt(rect.width * rect.height * ratio);
+  const smallest = Math.max(minSide, minSide * ratio);
+  const largest = Math.min(viewport.width, viewport.height * ratio);
+  const width = Math.min(Math.max(wide, smallest), largest);
+  const height = width / ratio;
+  const x = rect.x + (rect.width - width) / 2;
+  const y = rect.y + (rect.height - height) / 2;
+  return {
+    x: clamp(x, 0, viewport.width - width),
+    y: clamp(y, 0, viewport.height - height),
+    width,
+    height,
+  };
+};
+
 /** An area at least `minSide` on each side, grown around its centre and kept inside. */
 export const ensureMinSize = (
   rect: Rect,

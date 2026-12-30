@@ -1,19 +1,22 @@
-//! The permanent, system-wide capture shortcuts (area screenshot, display
-//! screenshot, toolbar toggle, record), registered from Rust through
-//! `tauri-plugin-global-shortcut` like `global_hotkeys.rs`. The webview
-//! never calls the plugin, so no capability grants it.
+//! The permanent, system-wide capture shortcuts (screenshots, toolbar toggle,
+//! record), registered from Rust through `tauri-plugin-global-shortcut` like
+//! `global_hotkeys.rs`. The webview never calls the plugin, so no capability
+//! grants it.
 //!
 //! The bindings come from the capture settings (`capture_settings.rs`) and
 //! are registered at startup and again on every settings change. A held key
 //! fires once (`PressLatch`). The screenshot keys run entirely in Rust, so
-//! the screen is grabbed before any JavaScript runs.
+//! the screen is grabbed before any JavaScript runs. They work while the
+//! window is hidden in the tray (`background.rs`).
 //!
 //! Coexistence with `global_hotkeys.rs`. While the permanent `record` key is
-//! registered, a recording does not register its own stop key a second
-//! time. The permanent key stops a running recording itself (it emits
+//! registered, a recording does not register the same combination for its
+//! stop key. Every permanent record key stops a running recording (it emits
 //! `studio-recorder-hotkey { key: "stop" }`, the event the recorder already
-//! handles) and otherwise emits `studio-capture-shortcut { action: "record" }`
-//! to `main`. Registration here and there is serialized by one lock.
+//! handles). Registration here and there is serialized by one lock.
+//!
+//! `studio-capture-shortcut` tells `main` what a key asked for that only the
+//! recorder in the webview can do, or that a key could not run.
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -22,18 +25,35 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcut, Shortcut, ShortcutState};
 
 use super::capture_settings::{
-    label_for, load, plan, CaptureSettings, CaptureShortcutKey, ShortcutAvailability, ALL_CAPTURE_KEYS,
+    label_for, load, plan, CaptureSettings, CaptureShortcutKey, ShortcutAvailability, ALL_CAPTURE_KEYS, KEY_COUNT,
 };
-use super::global_hotkeys::{self, HotkeyKey, PressLatch, RecorderHotkeyEvent, RECORDER_HOTKEY_EVENT};
+use super::global_hotkeys::{self, HotkeyKey, PressLatch};
 use super::screenshot::{self, OverlayMode, OverlayPurpose};
-use super::{capture_windows, lock, StudioState};
+use super::{capture_displays, capture_windows, lock, StudioError, StudioResult, StudioState};
 
 pub const CAPTURE_SHORTCUT_EVENT: &str = "studio-capture-shortcut";
 
-#[derive(Serialize, Clone, Copy, Debug)]
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct CaptureShortcutEvent {
     pub action: &'static str,
+    /// The display to record (`recordDisplay`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_id: Option<String>,
+    /// Why a key could not run (`problem`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+impl CaptureShortcutEvent {
+    pub fn new(action: &'static str) -> Self {
+        Self { action, display_id: None, message: None }
+    }
+}
+
+/// Sends an event to the main window, which holds the recorder.
+pub fn tell_main(app: &AppHandle, event: CaptureShortcutEvent) -> tauri::Result<()> {
+    app.emit_to("main", CAPTURE_SHORTCUT_EVENT, event)
 }
 
 /// A registered binding and its label.
@@ -44,10 +64,10 @@ type Held = Option<(Shortcut, String)>;
 pub struct CaptureShortcutState {
     /// Serializes registration runs, here and in `global_hotkeys`.
     sync: Mutex<()>,
-    held: Mutex<[Held; 4]>,
+    held: Mutex<[Held; KEY_COUNT]>,
     /// The report of the last registration run.
-    availability: Mutex<Option<[ShortcutAvailability; 4]>>,
-    latch: Arc<Mutex<PressLatch<4>>>,
+    availability: Mutex<Option<[ShortcutAvailability; KEY_COUNT]>>,
+    latch: Arc<Mutex<PressLatch<KEY_COUNT>>>,
 }
 
 impl CaptureShortcutState {
@@ -69,9 +89,9 @@ fn is_mac() -> bool {
 /// (`registered[i]` is only read for a planned shortcut).
 pub fn availability(
     settings: &CaptureSettings,
-    checks: &[Result<Option<Shortcut>, String>; 4],
-    registered: [bool; 4],
-) -> [ShortcutAvailability; 4] {
+    checks: &[Result<Option<Shortcut>, String>; KEY_COUNT],
+    registered: [bool; KEY_COUNT],
+) -> [ShortcutAvailability; KEY_COUNT] {
     ALL_CAPTURE_KEYS.map(|key| {
         let index = key.index();
         let label = label_for(settings.shortcuts.get(key), is_mac());
@@ -90,16 +110,17 @@ pub fn availability(
 
 /// The report for Settings: the last registration run's, or (before the
 /// first run finished) what is held right now.
-pub fn current_availability(app: &AppHandle, settings: &CaptureSettings) -> [ShortcutAvailability; 4] {
+pub fn current_availability(app: &AppHandle, settings: &CaptureSettings) -> [ShortcutAvailability; KEY_COUNT] {
     let checks = plan(settings);
     let Some(studio) = app.try_state::<StudioState>() else {
-        return availability(settings, &checks, [false; 4]);
+        return availability(settings, &checks, [false; KEY_COUNT]);
     };
     if let Some(report) = lock(&studio.capture_shortcuts.availability).clone() {
         return report;
     }
     let held = lock(&studio.capture_shortcuts.held);
-    let registered = ALL_CAPTURE_KEYS.map(|key| held[key.index()].is_some());
+    // The keys of a running recording are not tried yet: no news is no error.
+    let registered = ALL_CAPTURE_KEYS.map(|key| key.recording_only() || held[key.index()].is_some());
     availability(settings, &checks, registered)
 }
 
@@ -112,22 +133,33 @@ pub fn record_binding_label(app: &AppHandle) -> Option<String> {
         .map(|(_, label)| label.clone())
 }
 
+/// True while a permanent key holds this combination.
+pub fn holds(app: &AppHandle, shortcut: Shortcut) -> bool {
+    app.try_state::<StudioState>().is_some_and(|studio| {
+        lock(&studio.capture_shortcuts.held)
+            .iter()
+            .flatten()
+            .any(|(held, _)| held.id() == shortcut.id())
+    })
+}
+
 /// Registers the bindings at startup, off the main thread.
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let settings = load(&app);
         apply(&app, &settings);
+        super::tray::refresh(&app);
     });
 }
 
 /// Replaces the registered bindings with those of `settings` and returns
 /// the report. Never fails. Blocks (the plugin waits for the main thread):
 /// call it from a blocking thread.
-pub fn apply(app: &AppHandle, settings: &CaptureSettings) -> [ShortcutAvailability; 4] {
+pub fn apply(app: &AppHandle, settings: &CaptureSettings) -> [ShortcutAvailability; KEY_COUNT] {
     let checks = plan(settings);
     let Some(studio) = app.try_state::<StudioState>() else {
-        return availability(settings, &checks, [false; 4]);
+        return availability(settings, &checks, [false; KEY_COUNT]);
     };
     let state = &studio.capture_shortcuts;
     let _sync = state.registration_lock();
@@ -140,12 +172,12 @@ pub fn apply(app: &AppHandle, settings: &CaptureSettings) -> [ShortcutAvailabili
         }
     }
     *lock(&state.latch) = PressLatch::default();
-    // A recording's own stop key may hold the combination the record
-    // binding wants; it comes back below when no record binding is held.
-    global_hotkeys::release_stop_key(app);
+    // A running recording's own keys may hold a combination a permanent key
+    // wants; they come back below.
+    global_hotkeys::release_keys(app);
 
-    let mut registered = [false; 4];
-    for key in ALL_CAPTURE_KEYS {
+    let mut registered = [false; KEY_COUNT];
+    for key in ALL_CAPTURE_KEYS.into_iter().filter(|key| !key.recording_only()) {
         let Ok(Some(shortcut)) = &checks[key.index()] else {
             continue;
         };
@@ -170,49 +202,77 @@ pub fn apply(app: &AppHandle, settings: &CaptureSettings) -> [ShortcutAvailabili
         registered[key.index()] = ok;
     }
 
-    global_hotkeys::restore_stop_key(app);
+    let recording = global_hotkeys::restore_or_try_keys(app, settings);
+    for (key, works) in global_hotkeys::ALL_KEYS.into_iter().zip(recording) {
+        registered[key.setting().index()] = works;
+    }
     let report = availability(settings, &checks, registered);
     *lock(&state.availability) = Some(report.clone());
     report
 }
 
-/// Runs a key's action. Called on the main thread by the plugin, so the
-/// work goes to the async runtime at once.
-fn dispatch(app: &AppHandle, key: CaptureShortcutKey) {
+/// Runs a key's action. Called on the main thread by the plugin and by the
+/// tray menu, so the work goes to the async runtime at once.
+pub fn dispatch(app: &AppHandle, key: CaptureShortcutKey) {
     let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = run(&app, key).await {
+            eprintln!("[capture] {} failed: {error}", key.title());
+            let mut event = CaptureShortcutEvent::new("problem");
+            event.message = Some(error.to_string());
+            let _ = tell_main(&app, event);
+        }
+    });
+}
+
+async fn run(app: &AppHandle, key: CaptureShortcutKey) -> StudioResult<()> {
+    let sent = |result: tauri::Result<()>| result.map_err(|e| StudioError::new(e.to_string()));
+    // A running recording (its countdown included) stops with every record key.
+    let records = matches!(
+        key,
+        CaptureShortcutKey::Record
+            | CaptureShortcutKey::RecordDisplay
+            | CaptureShortcutKey::RecordArea
+            | CaptureShortcutKey::RecordWindow
+            | CaptureShortcutKey::RecordLastArea
+    );
+    if records && global_hotkeys::is_active(app) {
+        global_hotkeys::press(app, HotkeyKey::Stop);
+        return Ok(());
+    }
     match key {
         CaptureShortcutKey::ScreenshotArea => {
-            tauri::async_runtime::spawn(async move {
-                let result = screenshot::begin_session(&app, OverlayPurpose::Screenshot, OverlayMode::Area).await;
-                if let Err(error) = result {
-                    eprintln!("[capture] area screenshot shortcut failed: {error}");
-                }
-            });
+            screenshot::begin_session(app, OverlayPurpose::Screenshot, OverlayMode::Area).await?;
+        }
+        CaptureShortcutKey::ScreenshotWindow => {
+            screenshot::begin_session(app, OverlayPurpose::Screenshot, OverlayMode::Window).await?;
         }
         CaptureShortcutKey::ScreenshotDisplay => {
-            tauri::async_runtime::spawn(async move {
-                if let Err(error) = screenshot::take_display_screenshot(&app).await {
-                    eprintln!("[capture] display screenshot shortcut failed: {error}");
-                }
-            });
+            screenshot::take_display_screenshot(app).await?;
         }
+        CaptureShortcutKey::ScreenshotLastArea => screenshot::repeat_area(app, OverlayPurpose::Screenshot).await?,
         CaptureShortcutKey::ToggleToolbar => {
-            tauri::async_runtime::spawn(async move {
-                if let Err(error) = capture_windows::toggle_hud(&app).await {
-                    eprintln!("[capture] toolbar shortcut failed: {error}");
-                }
-            });
+            capture_windows::toggle_hud(app).await?;
         }
-        CaptureShortcutKey::Record => {
-            // A running recording (its keys are registered) stops; anything
-            // else is decided by the main window (start, or cancel a countdown).
-            let _ = if global_hotkeys::is_active(&app) {
-                app.emit(RECORDER_HOTKEY_EVENT, RecorderHotkeyEvent { key: HotkeyKey::Stop })
-            } else {
-                app.emit_to("main", CAPTURE_SHORTCUT_EVENT, CaptureShortcutEvent { action: "record" })
-            };
+        // The main window decides (start, or go back to the toolbar).
+        CaptureShortcutKey::Record => sent(tell_main(app, CaptureShortcutEvent::new("record")))?,
+        CaptureShortcutKey::RecordDisplay => {
+            let mut event = CaptureShortcutEvent::new("recordDisplay");
+            event.display_id = Some(capture_displays::recording_display(app)?.id);
+            sent(tell_main(app, event))?;
         }
+        CaptureShortcutKey::RecordArea => {
+            screenshot::begin_session(app, OverlayPurpose::Record, OverlayMode::Area).await?;
+        }
+        CaptureShortcutKey::RecordWindow => {
+            screenshot::begin_session(app, OverlayPurpose::Record, OverlayMode::Window).await?;
+        }
+        CaptureShortcutKey::RecordLastArea => screenshot::repeat_area(app, OverlayPurpose::Record).await?,
+        CaptureShortcutKey::PauseRecording => global_hotkeys::press(app, HotkeyKey::Pause),
+        CaptureShortcutKey::StopRecording => global_hotkeys::press(app, HotkeyKey::Stop),
+        CaptureShortcutKey::CancelRecording => global_hotkeys::press(app, HotkeyKey::Cancel),
     }
+    Ok(())
 }
 
 #[cfg(test)]

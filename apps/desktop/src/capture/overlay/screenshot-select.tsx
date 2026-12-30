@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isHeldKey } from "@/capture/held-key";
 import {
   isDrag,
   type Point,
@@ -85,13 +86,16 @@ export const ScreenshotSelect = ({ session }: { session: OverlaySession }) => {
 
   const keysRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
   keysRef.current = (event) => {
-    if (event.repeat) {
-      return;
-    }
     if (event.key === "Escape") {
       event.preventDefault();
       cancel();
-    } else if (event.key === " " || event.key.toLowerCase() === "f") {
+      return;
+    }
+    // Also the keys of the shortcut that opened the picker, still held.
+    if (isHeldKey(event) || event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+    if (event.key === " " || event.key.toLowerCase() === "f") {
       event.preventDefault();
       commit(viewport);
     } else if (event.key === "Enter") {

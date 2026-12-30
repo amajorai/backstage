@@ -47,11 +47,13 @@ const CAPTURE_HUD_COMMANDS: &[&str] = &[
     "studio_screenshot_reveal",
     "studio_hud_show",
     "studio_hud_hide",
+    "studio_capture_display_previews",
 ];
 
 /// Commands the selection overlay (`capture.html#overlay`) calls.
 const CAPTURE_OVERLAY_COMMANDS: &[&str] = &[
     "studio_overlay_ready",
+    "studio_overlay_display",
     "studio_screenshot_commit",
     "studio_screenshot_cancel",
     "studio_overlay_hide",

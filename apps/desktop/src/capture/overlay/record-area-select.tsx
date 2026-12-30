@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useHudState } from "@/capture/hud/use-hud";
-import { GRAB_CURSOR } from "@/capture/overlay/area-edit";
+import { fitRatio, GRAB_CURSOR } from "@/capture/overlay/area-edit";
 import {
   AREA_BAR,
   AreaGrips,
   AreaToolbar,
+  DisplayButtons,
   TakeOutline,
 } from "@/capture/overlay/area-select-parts";
 import {
@@ -40,8 +41,9 @@ const DRAW_HINTS = [
 /**
  * The area to record, over the live screen: drag it, then move it, pull
  * its eight handles or nudge it with the arrows (Shift for 10 px, Alt to
- * resize). Enter or Record starts the take; the overlay then turns
- * click-through and shows only a dashed outline around the area.
+ * resize), or give it a common shape. Enter or Record starts the take; the
+ * overlay then turns click-through and shows only a dashed outline around the
+ * area. A session with a `startRect` (the last area again) starts at once.
  */
 export const RecordAreaSelect = ({ session }: { session: OverlaySession }) => {
   const scale = scaleOf(session);
@@ -52,9 +54,12 @@ export const RecordAreaSelect = ({ session }: { session: OverlaySession }) => {
     [session, scale]
   );
   const hudState = useHudState();
-  const [rect, setRect] = useState<Rect | null>(
-    session.mode === "display" ? viewport : null
-  );
+  const [rect, setRect] = useState<Rect | null>(() => {
+    if (session.startRect) {
+      return toCssRect(session.startRect, scale);
+    }
+    return session.mode === "display" ? viewport : null;
+  });
   const { cursor, drag, onPointerDown, onPointerMove, onPointerUp } =
     useAreaPointer({ rect, setRect, viewport, minSide, windows });
   const [outline, setOutline] = useState<Rect | null>(null);
@@ -75,6 +80,17 @@ export const RecordAreaSelect = ({ session }: { session: OverlaySession }) => {
       target: { kind: "region", displayId: session.display.id, rect: physical },
     }).catch(() => undefined);
   };
+  const startRef = useRef(startRecording);
+  startRef.current = startRecording;
+  const startedAtOnce = useRef(false);
+  const startAtOnce = session.startRect !== null;
+  useEffect(() => {
+    if (startAtOnce && !startedAtOnce.current) {
+      startedAtOnce.current = true;
+      startRef.current();
+    }
+  }, [startAtOnce]);
+
   const cancel = (): void => {
     if (!(cancelled || outline)) {
       setCancelled(true);
@@ -104,6 +120,7 @@ export const RecordAreaSelect = ({ session }: { session: OverlaySession }) => {
   const shown = rect ?? hovered?.rect ?? null;
   const editing = rect !== null && drag === null;
   const bar = rect ? toolbarPosition(rect, AREA_BAR, viewport) : null;
+  const choosesDisplay = !(rect || drag) && session.displays.length > 1;
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the full-screen area surface takes pointer drags, not a control; Esc, Enter and the arrows are its keyboard.
@@ -134,11 +151,14 @@ export const RecordAreaSelect = ({ session }: { session: OverlaySession }) => {
         />
       ) : null}
       {rect ? null : <HintStrip hints={DRAW_HINTS} />}
-      {editing && bar ? (
+      {choosesDisplay ? <DisplayButtons session={session} /> : null}
+      {rect && editing && bar ? (
         <AreaToolbar
           onCancel={cancel}
+          onRatio={(ratio) => setRect(fitRatio(rect, ratio, viewport, minSide))}
           onRecord={startRecording}
           position={bar}
+          rect={rect}
         />
       ) : null}
     </div>

@@ -58,13 +58,13 @@ import { useSelectionStore } from "@/stores/use-selection-store";
 import { openSettings } from "@/stores/use-settings-dialog-store";
 import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
 import { toggleCaptureToolbar } from "@/studio/capture-bridge/capture-actions";
-import { StudioHost } from "@/studio/StudioHost";
 import { openRecorder } from "@/studio/stores/studio-ui-store";
 import {
   importVideoFromDisk,
   openDesignAsVideo,
   type ProjectMode,
 } from "@/studio/studio-actions";
+import { StudioHost } from "@/studio/studio-host";
 
 // Pages and heavy dialogs load on first use so startup only parses the
 // gallery shell. Each one pulls large dependencies (Konva, recharts, the

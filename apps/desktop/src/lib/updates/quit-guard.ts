@@ -1,20 +1,30 @@
 // Install on the way out: while a downloaded update waits and this install
 // needs no prompt, closing the main window first gives the update flow a
 // moment to install. The listener exists only then, so a normal quit never
-// passes through here. The handler never cancels the close: whatever
-// happens (an error, a slow step, the install not starting), the window
-// closes once it returns.
+// passes through here. A close that only leaves Backstage in the tray
+// installs nothing and keeps the window. On a real quit the handler never
+// cancels the close: whatever happens (an error, a slow step, the install
+// not starting), the window closes once it returns.
 
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  type CloseRequestedEvent,
+  getCurrentWindow,
+} from "@tauri-apps/api/window";
 import { logger } from "@/lib/logger";
 import { requestQuit } from "@/lib/updates/update-runner";
 import { readyVersion, useUpdateStore } from "@/lib/updates/update-store";
+import { closeQuits } from "@/studio/lib/capture-native";
 
 let unlisten: (() => void) | null = null;
 let arming: Promise<void> | null = null;
 let quitting: Promise<void> | null = null;
 
-const onClose = async (): Promise<void> => {
+const onClose = async (event: CloseRequestedEvent): Promise<void> => {
+  const quits = await closeQuits().catch(() => true);
+  if (!quits) {
+    event.preventDefault();
+    return;
+  }
   try {
     // A second close while the first one runs waits for the same work.
     quitting ??= requestQuit();
