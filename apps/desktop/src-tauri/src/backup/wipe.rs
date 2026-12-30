@@ -2,9 +2,10 @@
 //! for the recordings and the presets.
 
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use super::restore::{Place, STAGE_PREFIX};
 use super::{Folders, DIRS, FILES, GALLERY};
 
 /// In a backup, but not part of the workspace. The docs say that they stay.
@@ -15,40 +16,78 @@ const GALLERY_LOGS: &[&str] = &["gallery.db-wal", "gallery.db-shm"];
 const TRIES: u32 = 10;
 const WAIT: Duration = Duration::from_millis(100);
 
-fn delete(path: &Path) -> std::io::Result<()> {
-    let result = std::fs::symlink_metadata(path).and_then(|meta| {
-        if meta.is_dir() {
-            std::fs::remove_dir_all(path)
-        } else {
-            // A link to a folder goes like a folder on Windows.
-            std::fs::remove_file(path).or_else(|error| std::fs::remove_dir(path).map_err(|_| error))
+fn retry(mut work: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    let mut result = work();
+    for _ in 1..TRIES {
+        if result.is_ok() {
+            break;
         }
-    });
-    match result {
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        result => result,
+        std::thread::sleep(WAIT);
+        result = work();
     }
+    result
 }
 
-/// The database goes first. When it is in use, nothing is deleted yet.
-pub(super) fn wipe(folders: &Folders) -> Result<(), String> {
-    let others = FILES.iter().chain(DIRS).filter(|name| **name != GALLERY && !KEPT.contains(name));
-    for name in [GALLERY].iter().chain(GALLERY_LOGS).chain(others) {
-        let folder = if name.starts_with(GALLERY) { &folders.gallery } else { &folders.data };
-        let path = folder.join(name);
-        let mut result = delete(&path);
-        for _ in 1..TRIES {
-            if result.is_ok() {
-                break;
+/// Deletes what was moved aside, also by an earlier wipe that did not finish.
+fn delete_moved(folder: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        if entry.file_name().to_string_lossy().starts_with(STAGE_PREFIX) {
+            match std::fs::remove_dir_all(entry.path()) {
+                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+                _ => {}
             }
-            std::thread::sleep(WAIT);
-            result = delete(&path);
         }
-        result.map_err(|error| format!("\"{name}\" could not be deleted: {error}"))?;
     }
     Ok(())
 }
 
+/// All of it is moved aside first and deleted after. When a file is in use,
+/// what was moved goes back, so a wipe that fails leaves the workspace whole.
+pub(super) fn wipe(folders: &Folders) -> Result<(), String> {
+    // The gallery is in a folder of its own only on Linux.
+    let mut places = vec![Place::new(&folders.data)?];
+    if folders.gallery != folders.data {
+        places.push(Place::new(&folders.gallery)?);
+    }
+    let gallery_place = places.len() - 1;
+
+    let others = FILES.iter().chain(DIRS).filter(|name| **name != GALLERY && !KEPT.contains(name));
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for name in [GALLERY].iter().chain(GALLERY_LOGS).chain(others) {
+        let place = &places[if name.starts_with(GALLERY) { gallery_place } else { 0 }];
+        let (from, to) = (place.folder.join(name), place.stage.path().join(name));
+        let mut found = true;
+        let result = retry(|| match std::fs::rename(&from, &to) {
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                found = false;
+                Ok(())
+            }
+            result => result,
+        });
+        let Err(error) = result else {
+            if found {
+                moved.push((from, to));
+            }
+            continue;
+        };
+        let mut message = format!("\"{name}\" could not be deleted: {error}");
+        let stuck = moved.iter().rev().filter(|(from, to)| retry(|| std::fs::rename(to, from)).is_err()).count();
+        if stuck > 0 {
+            // Dropping the folder would delete what is still in it.
+            for place in places {
+                message.push_str(&format!(" Some files are now in {}.", place.stage.keep().display()));
+            }
+        }
+        return Err(message);
+    }
+
+    for place in &places {
+        retry(|| delete_moved(&place.folder))
+            .map_err(|error| format!("Some files could not be deleted: {error} Try again."))?;
+    }
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,9 +124,53 @@ mod tests {
                 ["manifest.json", "models", "preset-images", "presets.json", "private", "recordings", "secure_storage"]
             );
             assert!(folders.data.join("recordings/inner/file").exists());
-            assert!(!folders.gallery.join(GALLERY).exists());
+            assert!(folders.gallery == folders.data || names(&folders.gallery).is_empty());
             // Nothing there any more is no error.
             wipe(&folders).unwrap();
         }
+    }
+
+    #[test]
+    fn a_wipe_takes_the_open_search_index_too() {
+        let root = tempfile::tempdir().unwrap();
+        let folders = Folders { data: root.path().to_path_buf(), gallery: root.path().to_path_buf() };
+        let conn = crate::embeddings::init_embedding_db(&folders.data).unwrap();
+        conn.execute("INSERT INTO embedding_index(project_id, embedded_at) VALUES('one', 1)", []).unwrap();
+        let index = crate::embeddings::EmbeddingDb(std::sync::Mutex::new(conn));
+        index
+            .while_closed(&folders.data, || {
+                wipe(&folders)?;
+                assert!(names(&folders.data).is_empty());
+                Ok(())
+            })
+            .unwrap();
+        // It works again after, as a new one.
+        let left: i64 =
+            index.0.lock().unwrap().query_row("SELECT COUNT(*) FROM embedding_index", [], |row| row.get(0)).unwrap();
+        assert_eq!(left, 0);
+    }
+
+    /// Only Windows refuses to move or delete a file that is open.
+    #[cfg(windows)]
+    #[test]
+    fn a_wipe_that_fails_leaves_the_workspace_whole() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const SHARE_READ: u32 = 1;
+        let root = tempfile::tempdir().unwrap();
+        let folders = Folders { data: root.path().to_path_buf(), gallery: root.path().to_path_buf() };
+        fill(&folders);
+        let before = names(&folders.data);
+        for used in ["gallery.db", "thumbnails/inner/file", "ai-projects/inner/file"] {
+            let open = std::fs::File::options().read(true).share_mode(SHARE_READ).open(folders.data.join(used)).unwrap();
+            let error = wipe(&folders).unwrap_err();
+            assert!(error.contains(used.split('/').next().unwrap()), "{error}");
+            assert_eq!(names(&folders.data), before);
+            for name in DIRS {
+                assert!(folders.data.join(name).join("inner/file").exists(), "{name}");
+            }
+            drop(open);
+        }
+        wipe(&folders).unwrap();
+        assert!(!folders.data.join("thumbnails").exists());
     }
 }

@@ -11,7 +11,7 @@ use tempfile::TempDir;
 
 use super::{archive, copy, is_left_behind, safe_name, space, CopyError, Folders, COPY_BUFFER, GALLERY, MANIFEST, SETTINGS};
 
-const STAGE_PREFIX: &str = ".backstage-restore-";
+pub(super) const STAGE_PREFIX: &str = ".backstage-restore-";
 /// Room on top of the files: a small file takes a whole block on the disk.
 const SPARE: u64 = 64 * 1024 * 1024;
 const BLOCK: u64 = 4096;
@@ -50,14 +50,15 @@ fn remove_old_stages(folder: &Path) {
 }
 
 /// A folder files go to, with the folder they wait in until all are checked.
-/// Both are on one disk, so a file moves in one step.
-struct Place {
-    folder: PathBuf,
-    stage: TempDir,
+/// Both are on one disk, so a file moves in one step. A wipe uses it the
+/// other way round.
+pub(super) struct Place {
+    pub folder: PathBuf,
+    pub stage: TempDir,
 }
 
 impl Place {
-    fn new(folder: &Path) -> Result<Self, String> {
+    pub fn new(folder: &Path) -> Result<Self, String> {
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
         remove_old_stages(folder);
         let stage = tempfile::Builder::new()

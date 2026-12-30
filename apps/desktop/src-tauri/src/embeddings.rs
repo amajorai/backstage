@@ -16,6 +16,29 @@ pub const CURRENT_MODEL_VERSION: &str = "nomic-embed-vision-v1.5";
 
 pub struct EmbeddingDb(pub Mutex<Connection>);
 
+impl EmbeddingDb {
+    /// Runs `work` while `embeddings.db` is closed: Windows does not delete an
+    /// open file. The index opens again after, as a new one if it is gone.
+    pub fn while_closed<T>(
+        &self,
+        app_data_dir: &Path,
+        work: impl FnOnce() -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut conn = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let nothing = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        if let Err((open, error)) = std::mem::replace(&mut *conn, nothing).close() {
+            *conn = open;
+            return Err(format!("The search index could not be closed: {error}"));
+        }
+        let result = work();
+        match init_embedding_db(app_data_dir) {
+            Ok(reopened) => *conn = reopened,
+            Err(error) => eprintln!("The search index is off until the next start: {error}"),
+        }
+        result
+    }
+}
+
 fn floats_to_bytes(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|f| f.to_le_bytes()).collect()
 }

@@ -151,14 +151,15 @@ pub async fn import_backup(app: AppHandle, zip_path: String) -> Result<(), Strin
 }
 
 /// Deletes the workspace. The page closes the database first and restarts the
-/// app after. The open stores are emptied too: the restart writes them to
-/// their files again, see `reload_stores`.
+/// app after. The search index is open here, so it is closed here. The open
+/// stores are emptied too: the restart writes them to their files again, see
+/// `reload_stores`.
 #[tauri::command]
 pub async fn wipe_app_data(app: AppHandle) -> Result<(), String> {
     let folders = folders(&app)?;
     in_background(move || {
         let _at_work = begin()?;
-        wipe::wipe(&folders)?;
+        app.state::<crate::embeddings::EmbeddingDb>().while_closed(&folders.data, || wipe::wipe(&folders))?;
         for name in [SETTINGS, "license.json"] {
             if let Some(store) = app.get_store(name) {
                 store.clear();
