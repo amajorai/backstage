@@ -45,13 +45,13 @@ foreach ($file in 'notes.txt', 'other-tool.exe') {
   Check "$file is not saved" (Right refused $data)
 }
 Click '^Use my own ffmpeg$'; Path "$files\ffmpeg.exe"
-Check 'a real ffmpeg opens the recorder' ([bool](WaitFor '^Start recording$' 60)); Shot 'ffmpeg-taken'; Dump 'ffmpeg-taken'
+Check 'a real ffmpeg opens the recorder' ([bool](WaitFor '^Start recording( Enter)?$' 60)); Shot 'ffmpeg-taken'; Dump 'ffmpeg-taken'
 Check 'the chosen ffmpeg is saved' (Right 'wait=10' chosen $data "$files\ffmpeg.exe")
 CloseApp; Launch; Add 'New Recording'
-Check 'after a restart the chosen ffmpeg is still used' ([bool](WaitFor '^Start recording$' 60)); Shot 'ffmpeg-restart'
+Check 'after a restart the chosen ffmpeg is still used' ([bool](WaitFor '^Start recording( Enter)?$' 60)); Shot 'ffmpeg-restart'
 
 CloseApp; [void](Right forget $data); Launch; Add 'New Recording'; Click '^Download ffmpeg$' '' 30
-Check 'the download of ffmpeg opens the recorder' ([bool](WaitFor '^Start recording$' 300)); Shot 'ffmpeg-downloaded'; Dump 'ffmpeg-downloaded'
+Check 'the download of ffmpeg opens the recorder' ([bool](WaitFor '^Start recording( Enter)?$' 300)); Shot 'ffmpeg-downloaded'; Dump 'ffmpeg-downloaded'
 Check 'the downloaded ffmpeg starts' (Right tool "$data\bin\ffmpeg\*\ffmpeg.exe")
 }
 
