@@ -345,7 +345,27 @@ export const cloneLayersWithNewIds = (
 };
 
 /**
- * Duplicate every selected unit (a group with its whole span) right above its
+ * A layer with everything in it, each header right before its members. Follows
+ * the group of each layer and not only its place: in a project saved by an
+ * older version a member can lie apart from its group.
+ */
+const wholeUnit = (
+  layers: readonly Layer[],
+  root: Layer,
+  parents: ParentMap,
+  seen: Set<string> = new Set()
+): Layer[] => {
+  seen.add(root.id);
+  return [
+    root,
+    ...layers
+      .filter((l) => parents.get(l.id) === root.id && !seen.has(l.id))
+      .flatMap((l) => wholeUnit(layers, l, parents, seen)),
+  ];
+};
+
+/**
+ * Duplicate every selected unit (a group with all its members) right above its
  * source, offset by `offset`, inside the same parent group. One result for the
  * whole selection, so the store pushes one undo step (B5, B6).
  */
@@ -367,8 +387,11 @@ export const duplicateUnits = (
     if (!unit) {
       continue;
     }
-    const span = result.slice(unit.start, unit.end);
-    const { layers: copies } = cloneLayersWithNewIds(span, offset, newId);
+    const { layers: copies } = cloneLayersWithNewIds(
+      wholeUnit(result, root, parents),
+      offset,
+      newId
+    );
     // The copied root keeps the source's parent group
     copies[0] = withGroupId(copies[0], parents.get(root.id));
     result = [

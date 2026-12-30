@@ -6,9 +6,12 @@ const fake = await installFakeTauri();
 const { loadEditorProject, replacePages } = await import(
   "@/lib/load-editor-project"
 );
-const { disposeEditorStore, editorStoreForTab, holdsProject } = await import(
-  "@/stores/editor-store-registry"
-);
+const {
+  disposeEditorStore,
+  editorStoreForTab,
+  holdsProject,
+  markEditorStoreLoaded,
+} = await import("@/stores/editor-store-registry");
 const { makePageTab, makeProjectTab } = await import(
   "@/stores/tab-descriptors"
 );
@@ -30,7 +33,10 @@ const openTab = () => {
     // Only the rules in memory count here.
     savePersistedTabs: async () => undefined,
   });
-  return editorStoreForTab(TAB);
+  const store = editorStoreForTab(TAB);
+  // The editor marks the store as it starts to load
+  markEditorStoreLoaded(TAB);
+  return store;
 };
 const closedSnapshot = () => {
   const [closed] = useTabsStore.getState().closedTabs;

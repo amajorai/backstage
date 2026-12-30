@@ -293,6 +293,39 @@ describe("duplicateUnits (B5, B6)", () => {
     expect(result?.newIds).toEqual(["n1", "n2"]);
   });
 
+  test("a member that lies apart from its group is copied too, into the group", () => {
+    // As older versions saved it: h2 above another group, i1 under its header
+    const apart = [
+      rect("bg"),
+      rect("i1", "I"),
+      group("H"),
+      group("I", "H"),
+      group("G"),
+      rect("g1", "G"),
+      rect("h2", "H"),
+    ];
+    const layers = duplicateUnits(apart, ["H"], 20, counter())?.layers ?? [];
+    expect(layers.map((l) => l.id)).toEqual([
+      "bg",
+      "i1",
+      "H",
+      "I",
+      "n1",
+      "n2",
+      "n3",
+      "n4",
+      "G",
+      "g1",
+      "h2",
+    ]);
+    expect(layers.slice(4, 8).map((l) => [l.name, l.groupId])).toEqual([
+      ["H", undefined],
+      ["I", "n1"],
+      ["i1", "n2"],
+      ["h2", "n1"],
+    ]);
+  });
+
   test("nothing selected gives null", () => {
     expect(duplicateUnits(stack(), [], 20, counter())).toBeNull();
   });

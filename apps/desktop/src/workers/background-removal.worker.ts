@@ -1,4 +1,15 @@
 import { removeBackground } from "@imgly/background-removal";
+import { env } from "onnxruntime-web";
+import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url";
+
+// The package points ONNX Runtime at the runtime files of its own version on
+// its server. The app has a newer ONNX Runtime, which those files do not fit
+// ("_OrtGetInputOutputMetadata is not a function"), so the paths stay on the
+// file that comes with the app.
+Object.defineProperty(env.wasm, "wasmPaths", {
+  get: () => ({ wasm: ortWasmUrl }),
+  set: () => undefined,
+});
 
 self.onmessage = async (
   event: MessageEvent<{ imageData: string; model?: string }>
