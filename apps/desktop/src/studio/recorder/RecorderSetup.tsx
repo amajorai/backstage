@@ -119,7 +119,7 @@ export const RecorderSetup = ({
     <>
       {inError && error ? (
         <div
-          className="mx-6 flex items-start gap-3 rounded-2xl bg-destructive/10 px-4 py-3 text-sm"
+          className="mx-6 flex shrink-0 items-start gap-3 rounded-2xl bg-destructive/10 px-4 py-3 text-sm"
           role="alert"
         >
           <TriangleAlert
@@ -141,7 +141,7 @@ export const RecorderSetup = ({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 px-6 sm:grid-cols-[minmax(0,1fr)_15rem]">
+      <div className="grid not-in-drawer:min-h-24 grid-cols-1 gap-6 not-in-drawer:overflow-y-auto px-6 pb-6 sm:grid-cols-[minmax(0,1fr)_15rem]">
         <SourcePicker
           enabled
           onTargetChange={actions.setTarget}
@@ -214,7 +214,7 @@ export const RecorderSetup = ({
         </aside>
       </div>
 
-      <footer className="mt-6 flex items-center justify-between gap-4 border-border border-t bg-muted/30 px-6 py-4">
+      <footer className="flex shrink-0 items-center justify-between gap-4 border-border border-t bg-muted/30 px-6 py-4">
         <p className="text-muted-foreground text-xs leading-snug">
           The camera and microphone are on only while this window is open and
           while you record. Nothing leaves your computer.

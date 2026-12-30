@@ -207,7 +207,7 @@ export const RecorderDialog = ({ open, onOpenChange }: RecorderDialogProps) => {
     <Credenza onOpenChange={handleOpenChange} open={open}>
       <CredenzaContent
         className={cn(
-          "gap-5 overflow-hidden px-0 pt-6 pb-0 sm:max-w-3xl",
+          "flex flex-col gap-5 overflow-hidden px-0 pt-6 pb-0 sm:max-w-3xl",
           STUDIO_ACCENT
         )}
         drawerClassName={STUDIO_ACCENT}
@@ -224,7 +224,11 @@ export const RecorderDialog = ({ open, onOpenChange }: RecorderDialogProps) => {
               : "Choose what to record, then press Start."}
           </CredenzaDescription>
         </CredenzaHeader>
-        <div className="in-drawer:-mx-4 min-h-0">{body}</div>
+        {/* A short window: the setup's choices scroll between the title and
+            the Start button; every other body scrolls as a whole. */}
+        <div className="in-drawer:-mx-4 not-in-drawer:flex min-h-0 not-in-drawer:flex-col not-in-drawer:overflow-y-auto">
+          {body}
+        </div>
       </CredenzaContent>
     </Credenza>
   );
