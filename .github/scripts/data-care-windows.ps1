@@ -15,14 +15,17 @@
 # 9. Image editor: a background behind a text, undo, a locked background.
 # Every part does 1 and 2. Then "projects" does 3 and 4, "backup" 5 and 7 (with
 # gigabytes of recordings), "wipe" 6, "video" 8, "image" 9, so that they can run side by side.
+# Any other part is the file data-care/<part>.ps1, which runs after 1 and 2.
 # Screenshots and control listings go to $Out. Exit code 1 when a check fails.
 param(
   [Parameter(Mandatory)][string]$OldSetup,
   [Parameter(Mandatory)][string]$NewSetup,
   [Parameter(Mandatory)][string]$Out,
-  [Parameter(Mandatory)][ValidateSet('projects', 'backup', 'wipe', 'video', 'image')][string]$Part
+  [Parameter(Mandatory)][ValidatePattern('^[a-z]+$')][string]$Part
 )
 $ErrorActionPreference = 'Continue'
+$own = "$PSScriptRoot\data-care\$Part.ps1"
+if ($Part -notin 'projects', 'backup', 'wipe', 'video', 'image' -and -not (Test-Path $own)) { throw "no such part: $Part" }
 . "$PSScriptRoot\windows-app-ui.ps1"
 $zip = 'C:\data-care\backup.zip'
 $mark = 'data-care-throwaway'
@@ -248,6 +251,8 @@ Check 'the layers in the selection box move together' ($moved.red.left -gt $c.re
 Check 'the locked background stays where it is (#192)' ($moved.back.left -eq $c.back.left -and $moved.back.top -eq $c.back.top -and $moved.back.right -eq $c.back.right)
 CloseApp
 }
+
+if (Test-Path $own) { . $own }
 
 SaveLogs
 Say "version $version, failures: $script:fails"
