@@ -12,14 +12,15 @@
 # 7. Restore into an empty data folder, as on a new computer: every file by hash.
 # 8. Video editor and recorder: drags that end outside their row, keys in an
 #    open dialog, a recording cut off by a crash, a screenshot folder that is gone.
+# 9. Image editor: a background behind a text, undo, a locked background.
 # Every part does 1 and 2. Then "projects" does 3 and 4, "backup" 5 and 7 (with
-# gigabytes of recordings), "wipe" 6, "video" 8, so that they can run side by side.
+# gigabytes of recordings), "wipe" 6, "video" 8, "image" 9, so that they can run side by side.
 # Screenshots and control listings go to $Out. Exit code 1 when a check fails.
 param(
   [Parameter(Mandatory)][string]$OldSetup,
   [Parameter(Mandatory)][string]$NewSetup,
   [Parameter(Mandatory)][string]$Out,
-  [Parameter(Mandatory)][ValidateSet('projects', 'backup', 'wipe', 'video')][string]$Part
+  [Parameter(Mandatory)][ValidateSet('projects', 'backup', 'wipe', 'video', 'image')][string]$Part
 )
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -119,6 +120,12 @@ function Anywhere($rx, $sec = 15) {
   }
   ''
 }
+function Colors($shot) { Start-Sleep 1; Shot $shot; $text = python $helper colors "$Out\$shot.png"; Say "colors: $text"; $text | ConvertFrom-Json }
+function At($box) { [void][U]::SetCursorPos([int](($box.left + $box.right) / 2), [int](($box.top + $box.bottom) / 2)); Start-Sleep -Milliseconds 300 }
+function Press([switch]$Right) { if ($Right) { [U]::mouse_event(8, 0, 0, 0, 0); [U]::mouse_event(16, 0, 0, 0, 0) } else { [U]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 60; [U]::mouse_event(4, 0, 0, 0, 0) }; Start-Sleep -Milliseconds 900 }
+function Behind($c) { $c.red -and $c.green -and $c.red.left -le $c.green.left -and $c.red.right -ge $c.green.right -and $c.red.top -le $c.green.top -and $c.red.bottom -ge $c.green.bottom }
+# Whether the menu of the text on the canvas says that it is locked.
+function Locked { At (Colors '09-menu').red; Press -Right; $found = [bool](WaitFor '^Unlock Layer$' 3); Keys '{ESC}'; $found }
 function Takes { Get-ChildItem "$data\recordings" -Directory | Where-Object Name -notlike 'dc-*' }
 
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -EA Stop } catch { Say "screen size not changed: $_" }
@@ -299,6 +306,35 @@ foreach ($folder in 'Q:\gone\Screenshots', $shots) {
   }
   CloseApp
 }
+}
+
+if ($Part -eq 'image') {
+# ---------- 9. Image editor (#192, #195, #196) ----------
+python $helper text $data; Check 'a project with a text made' ($LASTEXITCODE -eq 0)
+Launch; $tile = WaitFor '^DC Text$' 30 'Image'; if ($tile) { ClickEl $tile }
+Check 'the project opens' ([bool](WaitFor '^DC Caption$' 30)); Start-Sleep 3; Dump '09-editor'; $c = Colors '09-editor'
+Check 'the color behind the text is around the text' (Behind $c)
+At $c.green; Press; Start-Sleep 1; Dump '09-selected'
+$size = (Win).FindAll($DESC, [Windows.Automation.Condition]::TrueCondition) | Where-Object { try { $_.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq '60' } catch {} } | Select-Object -First 1
+if ($size) { ClickEl $size; Keys '^a'; Keys '140'; Keys '{TAB}' }; $big = Colors '09-bigger'
+Check 'after a new font size the color is still around the text (#195)' ($size -and ($big.green.bottom - $big.green.top) -gt 1.5 * ($c.green.bottom - $c.green.top) -and (Behind $big))
+
+At $big.blue; Press; At $big.green; Press; Keys 'i'; At $big.blue; Press; Start-Sleep 3; $picked = Colors '09-picked'
+Check 'the eyedropper gives the text the color of the box' (-not $picked.green -and $picked.red)
+Keys '^z'; Check 'one undo takes the color back (#196)' ([bool](Colors '09-picked-undo').green)
+At $big.red; Press -Right; Click '^Lock Layer$'; Check 'the text is locked' (Locked)
+Click '^DC Caption$' 'Text'; Keys 'i'; At $big.blue; Press; Start-Sleep 3; Check 'the eyedropper leaves a locked text as it is (#196)' ([bool](Colors '09-picked-locked').green)
+Keys '^z'; Start-Sleep 1; Check 'one undo unlocks the text (#196)' (-not (Locked))
+$row = Find '^DC Caption$' 'Text'; if ($row) { ClickEl $row; Start-Sleep 1; [U]::mouse_event(2, 0, 0, 0, 0); [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 80; Press; Keys '^a'; Keys 'DC Renamed{ENTER}' }
+Check 'a layer gets a new name' ([bool](WaitFor '^DC Renamed$' 5)); Shot '09-renamed'
+Keys '^z'; Start-Sleep 1; Check 'one undo gives the old name back (#196)' ([bool](Find '^DC Caption$') -and -not (Find '^DC Renamed$'))
+
+$c = Colors '09-before-box'
+[void][U]::SetCursorPos($c.back.left + 15, $c.back.top + 15); Start-Sleep -Milliseconds 300; [U]::mouse_event(2, 0, 0, 0, 0); Glide ($c.back.right - 15) ($c.back.bottom - 15); [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 1; Shot '09-box'
+At $c.red; $p = [Windows.Forms.Cursor]::Position; [U]::mouse_event(2, 0, 0, 0, 0); Glide ($p.X + 90) ($p.Y + 40); [U]::mouse_event(4, 0, 0, 0, 0); $moved = Colors '09-moved'
+Check 'the layers in the selection box move together' ($moved.red.left -gt $c.red.left + 60 -and $moved.blue.left -gt $c.blue.left + 60)
+Check 'the locked background stays where it is (#192)' ($moved.back.left -eq $c.back.left -and $moved.back.top -eq $c.back.top -and $moved.back.right -eq $c.back.right)
+CloseApp
 }
 
 foreach ($d in @(@('local', "$cache\logs"), @('roaming', "$data\logs"))) { if (Test-Path $d[1]) { Copy-Item $d[1] "$Out\app-logs-$($d[0])" -Recurse -Force -EA SilentlyContinue } }

@@ -6,6 +6,8 @@
   zip <backup.zip>                       what a backup holds, as JSON
   db <data folder>                       ids per table, as JSON
   video <data folder>                    ffmpeg, and a video with a zoom and two titles
+  text <data folder>                     a project with a text on a color, a shape and a locked background
+  colors <picture>                       where the colors of that project are on the screen
   capture <data folder> <save folder>    where screenshots are saved
   edit <data folder>                     clips, zooms and tracks of that video, as JSON
   read <regex> <picture...>              the message at the bottom of the screen
@@ -137,6 +139,46 @@ def video(data):
     database.close()
 
 
+def text(data):
+    def layer(key, name, kind, x, y, **more):
+        return {
+            "id": key, "name": name, "type": kind, "visible": True, "locked": False, "x": x, "y": y, "rotation": 0, "scaleX": 1, "scaleY": 1, "opacity": 1,
+            "stroke": "", "strokeWidth": 0, **more,
+        }
+
+    folder = data / "thumbnails/dc-text"
+    picture(folder / "full.webp", "#ff00ff", (1280, 720))
+    picture(folder / "preview.webp", "#ff00ff", (640, 360))
+    write(folder / "layers.json", {"schemaVersion": 1, "layers": [
+        layer("bg", "Background", "shape", 0, 0, shapeType="rect", width=1280, height=720, fill="#ff00ff", cornerRadius=0, locked=True),
+        layer("box", "DC Box", "shape", 200, 480, shapeType="rect", width=300, height=140, fill="#0000ff", cornerRadius=0),
+        layer("caption", "DC Caption", "text", 200, 150, text="Hello", width=800, fontSize=60, fontFamily="Arial", fontStyle="bold", fill="#00ff00",
+              shadowColor="", shadowBlur=0, shadowOffsetX=0, shadowOffsetY=0, backgroundColor="#ff0000", backgroundPadding=12, backgroundCornerRadius=0),
+    ]})
+    now = int(time.time() * 1000)
+    database = sqlite3.connect(data / "gallery.db")
+    insert(database, "thumbnails", {"id": "dc-text", "name": "DC Text", "createdAt": now, "updatedAt": now, "canvasWidth": 1280, "canvasHeight": 720})
+    database.commit()
+    database.close()
+
+
+def colors(path):
+    """The box around each color, in the middle of the screen: the panels at its sides show the colors too."""
+    import numpy
+    from PIL import Image
+
+    image = numpy.array(Image.open(path).convert("RGB")).astype(int)
+    left, right = image.shape[1] // 6, image.shape[1] * 3 // 4
+    top, bottom = image.shape[0] // 8, image.shape[0] * 7 // 8
+    part, found = image[top:bottom, left:right], {}
+    for name, color in {"back": (255, 0, 255), "red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255)}.items():
+        same = (abs(part - numpy.array(color)) < 40).all(axis=2)
+        rows, columns = numpy.where(same.sum(axis=1) > 3)[0], numpy.where(same.sum(axis=0) > 3)[0]
+        if len(rows) and len(columns):
+            found[name] = {"left": int(left + columns[0]), "right": int(left + columns[-1]), "top": int(top + rows[0]), "bottom": int(top + rows[-1])}
+    return found
+
+
 def capture(data, folder):
     path = data / "private/settings.json"
     old = json.loads(path.read_text("utf-8")).get("capture") or {}
@@ -240,6 +282,10 @@ def main():
         print(json.dumps(ids(pathlib.Path(rest[0]))))
     elif command == "video":
         video(pathlib.Path(rest[0]))
+    elif command == "text":
+        text(pathlib.Path(rest[0]))
+    elif command == "colors":
+        print(json.dumps(colors(rest[0])))
     elif command == "capture":
         capture(pathlib.Path(rest[0]), rest[1])
     elif command == "edit":

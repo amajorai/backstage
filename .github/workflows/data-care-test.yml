@@ -1,7 +1,7 @@
 name: Data care test
 
 # Before a release that touches backup, trash, wipe, project files, the video
-# editor or the recorder: runs them
+# editor, the image editor or the recorder: runs them
 # on an installed copy with throwaway data, on a Windows test machine. Installs
 # the last release, makes data, installs the new build over it, and works
 # through its screens. Pictures, file hashes and logs are uploaded as the
@@ -20,7 +20,7 @@ on:
         required: false
       parts:
         description: Parts to run, as a JSON list
-        default: '["projects", "backup", "wipe", "video"]'
+        default: '["projects", "backup", "wipe", "video", "image"]'
         required: true
 
 permissions:
