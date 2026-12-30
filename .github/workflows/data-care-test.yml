@@ -4,7 +4,7 @@ name: Data care test
 # on an installed copy with throwaway data, on a Windows test machine. Installs
 # the last release, makes data, installs the new build over it, and works
 # through its screens. Pictures, file hashes and logs are uploaded as the
-# "data-care-windows" artifact. The steps are in data-care-windows.ps1.
+# "data-care-<part>" artifacts. The steps are in data-care-windows.ps1.
 
 on:
   workflow_dispatch:
@@ -24,7 +24,11 @@ permissions:
 
 jobs:
   windows:
-    name: Backup, trash and wipe (Windows x64)
+    name: Data care, ${{ matrix.part }} (Windows x64)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [projects, backup, wipe]
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -55,13 +59,13 @@ jobs:
 
       - name: Run the test
         shell: pwsh
-        run: ./.github/scripts/data-care-windows.ps1 -OldSetup $env:OLD_SETUP -NewSetup $env:NEW_SETUP -Out "$env:RUNNER_TEMP/data-care"
+        run: ./.github/scripts/data-care-windows.ps1 -OldSetup $env:OLD_SETUP -NewSetup $env:NEW_SETUP -Out "$env:RUNNER_TEMP/data-care" -Part ${{ matrix.part }}
 
       - name: Upload pictures and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: data-care-windows
+          name: data-care-${{ matrix.part }}
           path: ${{ runner.temp }}/data-care
           retention-days: 14
           if-no-files-found: warn

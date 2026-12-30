@@ -10,11 +10,14 @@
 # 5. Backup: past every limit of the old restore, recordings included.
 # 6. Wipe: a file in use is reported. After it only recordings and presets stay.
 # 7. Restore into an empty data folder, as on a new computer: every file by hash.
+# Every part does 1 and 2. Then "projects" does 3 and 4, "backup" 5 and 7 (with
+# gigabytes of recordings), "wipe" 6, so that they can run side by side.
 # Screenshots and control listings go to $Out. Exit code 1 when a check fails.
 param(
   [Parameter(Mandatory)][string]$OldSetup,
   [Parameter(Mandatory)][string]$NewSetup,
-  [Parameter(Mandatory)][string]$Out
+  [Parameter(Mandatory)][string]$Out,
+  [Parameter(Mandatory)][ValidateSet('projects', 'backup', 'wipe')][string]$Part
 )
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -82,7 +85,7 @@ New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null
 Install (Resolve-Path $OldSetup).Path
 Launch; if (Find 'Skip setup') { Click 'Skip setup' 'Button' }; Start-Sleep 3; CloseApp
 Check 'old release made its database' (Test-Path "$data\gallery.db")
-python $helper seed $data; Check 'throwaway data made' ($LASTEXITCODE -eq 0)
+python $helper seed $data $(if ($Part -eq 'backup') { 'big' } else { 'small' }); Check 'throwaway data made' ($LASTEXITCODE -eq 0)
 Launch; Check 'old release shows the projects' ([bool](WaitFor '^DC Alpha$' 30 'Image')); Shot '01-old'; Dump '01-old'; CloseApp
 Hash 'h1-old'
 
@@ -98,6 +101,7 @@ Check 'the update left every file as it was' (Same 'h1-old' 'h2-updated')
 Check 'the update kept settings, license and presets' ((Marked 'settings.json') -and (Marked 'license.json') -and (Marked 'presets.json'))
 Check 'the update kept the recording in the list' ((Db).recordings -contains 'dc-recording')
 
+if ($Part -eq 'projects') {
 # ---------- 3. Duplicate (#217) ----------
 Launch
 Menu 'DC Damaged' 'Duplicate'
@@ -137,7 +141,9 @@ Check 'deleted for good: entry and files are gone' ($rows.trash.Count -eq 0 -and
 Check 'deleted for good: versions and recovery copy are gone too' (-not (Test-Path "$data\revisions\dc-alpha") -and -not (Test-Path "$data\recovery\dc-alpha.json") -and -not ($rows.project_revisions -like 'dc-alpha*'))
 Check 'the other project keeps its versions and recovery copy' ((Test-Path "$data\revisions\dc-beta\dc-beta-rev1.json") -and (Test-Path "$data\recovery\dc-beta.json") -and @($rows.project_revisions -like 'dc-beta*').Count -eq 2)
 CloseApp
+}
 
+if ($Part -eq 'backup') {
 # ---------- 5. Backup (#211, #212) ----------
 Launch; Storage; Start-Sleep 5; Say "before the backup: $((Find '^All projects, images').Current.Name)"; Shot '05-storage'; Dump '05-storage'
 Click '^Export$' 'Button'; Path $zip
@@ -148,6 +154,20 @@ Check 'the backup holds the recordings' ($held.recordingFiles -gt 10000 -and $he
 Check 'the backup is past every limit of the old restore' ($held.archiveBytes -gt 512MB -and $held.files -gt 10000 -and $held.largestFile -gt 256MB -and $held.totalBytes -gt 2GB)
 CloseApp; Hash 'h5-backup'; $rows5 = Db | ConvertTo-Json -Compress
 
+# ---------- 7. Restore on an empty computer (#211) ----------
+Remove-Item $data, $cache -Recurse -Force; Check 'the data folder is gone' (-not (Test-Path $data))
+Launch; if (Find 'Skip setup') { Click 'Skip setup' 'Button' }; Start-Sleep 3
+Storage; $id = (Proc).Id; Click '^Import$' 'Button'; Path $zip; Click '^Yes, restore backup$' 'Button'
+Check 'the backup is restored' ((Message 'Backup restored|Import failed' '07-restore' 1200) -match 'restored')
+Check 'the restore restarts the app' (Restarted $id)
+Check 'the restored projects show' ([bool](WaitFor '^DC Beta$' 30 'Image')); Shot '07-restored'; Dump '07-restored'
+CloseApp; Hash 'h7-restored'
+Check 'every restored file is the same (sha256)' (Same 'h5-backup' 'h7-restored')
+$rows7 = Db | ConvertTo-Json -Compress; Say "database: $rows7"; Check 'the database has the same entries' ($rows7 -eq $rows5)
+Check 'settings, license and presets are back' ((Marked 'settings.json') -and (Marked 'license.json') -and (Marked 'presets.json'))
+}
+
+if ($Part -eq 'wipe') {
 # ---------- 6. Wipe (#218) ----------
 Launch; Storage; $busy = Lock 'thumbnails\dc-beta\layers.json'
 Click '^Wipe$' 'Button'; Click '^Yes, delete everything$' 'Button'
@@ -164,19 +184,8 @@ foreach ($when in 'after the restart', 'after it closed') {
   if ($when -eq 'after the restart') { CloseApp }
 }
 Hash 'h6-wiped'
-Check 'the wipe kept recordings and presets' ((Same 'h5-backup' 'h6-wiped' 'recordings/' 'preset-images/') -and (Marked 'presets.json'))
-
-# ---------- 7. Restore on an empty computer (#211) ----------
-Remove-Item $data, $cache -Recurse -Force; Check 'the data folder is gone' (-not (Test-Path $data))
-Launch; if (Find 'Skip setup') { Click 'Skip setup' 'Button' }; Start-Sleep 3
-Storage; $id = (Proc).Id; Click '^Import$' 'Button'; Path $zip; Click '^Yes, restore backup$' 'Button'
-Check 'the backup is restored' ((Message 'Backup restored|Import failed' '07-restore' 1200) -match 'restored')
-Check 'the restore restarts the app' (Restarted $id)
-Check 'the restored projects show' ([bool](WaitFor '^DC Beta$' 30 'Image')); Shot '07-restored'; Dump '07-restored'
-CloseApp; Hash 'h7-restored'
-Check 'every restored file is the same (sha256)' (Same 'h5-backup' 'h7-restored')
-$rows7 = Db | ConvertTo-Json -Compress; Say "database: $rows7"; Check 'the database has the same entries' ($rows7 -eq $rows5)
-Check 'settings, license and presets are back' ((Marked 'settings.json') -and (Marked 'license.json') -and (Marked 'presets.json'))
+Check 'the wipe kept recordings and presets' ((Same 'h2-updated' 'h6-wiped' 'recordings/' 'preset-images/') -and (Marked 'presets.json'))
+}
 
 foreach ($d in @(@('local', "$cache\logs"), @('roaming', "$data\logs"))) { if (Test-Path $d[1]) { Copy-Item $d[1] "$Out\app-logs-$($d[0])" -Recurse -Force -EA SilentlyContinue } }
 Say "version $version, failures: $script:fails"

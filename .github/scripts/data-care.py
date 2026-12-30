@@ -1,6 +1,6 @@
 """Throwaway data for data-care-windows.ps1: makes it, hashes it, compares it.
 
-  seed <data folder>                     projects, trash, versions, a recording
+  seed <data folder> <big|small>         projects, trash, versions, a recording
   hash <data folder> <out.json>          every user file with its SHA-256
   compare <a.json> <b.json> [prefix...]  prints what differs, exit code 1 if so
   zip <backup.zip>                       what a backup holds, as JSON
@@ -50,7 +50,8 @@ def merge(path, extra):
     write(path, {**old, **extra})
 
 
-def seed(data):
+def seed(data, big):
+    big_files, big_mb, small_files = (BIG_FILES, BIG_MB, SMALL_FILES) if big else (1, 8, 20)
     now = int(time.time() * 1000)
     database = sqlite3.connect(data / "gallery.db")
     projects = [("dc-alpha", "DC Alpha", "#b03030"), ("dc-beta", "DC Beta", "#3050b0"), ("dc-damaged", "DC Damaged", "#30a050")]
@@ -74,12 +75,12 @@ def seed(data):
     insert(database, "trash", {"id": "dc-trashed", "name": "DC Trashed", "deletedAt": now, "originalCreatedAt": now, "originalUpdatedAt": now, "canvasWidth": 1280, "canvasHeight": 720})
     picture(data / "preset-images/dc-preset.webp", "#202020", (64, 64))
     recording = data / "recordings/dc-recording"
-    for n in range(BIG_FILES):
+    for n in range(big_files):
         recording.mkdir(parents=True, exist_ok=True)
         with open(recording / f"screen-{n}.mp4", "wb") as file:
-            for _ in range(BIG_MB // 8):
+            for _ in range(big_mb // 8):
                 file.write(os.urandom(8 * 1024 * 1024))
-    for n in range(SMALL_FILES):
+    for n in range(small_files):
         write(recording / f"parts/{n // 1000}/{n}.json", {"n": n})
     insert(database, "recordings", {"id": "dc-recording", "name": "DC Recording", "projectDir": str(recording), "kind": "video", "createdAt": now, "updatedAt": now, "durationMs": 1000, "width": 1920, "height": 1080})
     database.commit()
@@ -144,7 +145,7 @@ def held(path):
 def main():
     command, *rest = sys.argv[1:]
     if command == "seed":
-        seed(pathlib.Path(rest[0]))
+        seed(pathlib.Path(rest[0]), rest[1] == "big")
     elif command == "hash":
         pathlib.Path(rest[1]).write_text(json.dumps(hashes(pathlib.Path(rest[0])), indent=0))
     elif command == "compare":
