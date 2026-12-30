@@ -97,6 +97,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 1));
 const start = async (tabs: TabEntry[], activeTabId: string) => {
   fake.commands.set("studio_close_quits", () => true);
   fake.commands.set("mark_update_quit", () => null);
+  fake.commands.set("set_update_installing", () => null);
   useTabsStore.setState({
     tabs: [makePageTab("home", "gallery"), ...tabs],
     activeTabId,

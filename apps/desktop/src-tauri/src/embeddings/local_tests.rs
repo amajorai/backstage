@@ -21,6 +21,22 @@ fn cosine(a: &[f32], b: &[f32]) -> f32 {
     dot / (na * nb)
 }
 
+/// The progress is the size of the model folder, read while the download
+/// still writes. Windows lists such a file with 0 bytes until it is closed.
+#[test]
+fn the_size_counts_a_file_that_is_still_being_written() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let blobs = dir.path().join("blobs");
+    std::fs::create_dir(&blobs).unwrap();
+    std::fs::write(dir.path().join("config.json"), [0u8; 10]).unwrap();
+    let mut part = std::fs::File::create(blobs.join("model.part")).unwrap();
+    part.write_all(&[0u8; 4096]).unwrap();
+    assert_eq!(dir_size(dir.path()), 4106);
+    part.write_all(&[0u8; 4096]).unwrap();
+    assert_eq!(dir_size(dir.path()), 8202);
+}
+
 /// Acceptance test for the local embedding feature. Proves the three things
 /// builds can't: (1) both models emit 768-dim vectors matching the vec0
 /// schema, (2) fastembed actually decodes WebP previews, (3) a text query

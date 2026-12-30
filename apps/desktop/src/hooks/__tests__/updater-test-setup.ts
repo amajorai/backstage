@@ -182,6 +182,7 @@ export const installUpdaterTest = async (): Promise<void> => {
       silent: true,
     }));
     fake.commands.set("mark_update_quit", () => null);
+    fake.commands.set("set_update_installing", () => null);
   });
 
   const initialUpdate = useUpdateStore.getState();

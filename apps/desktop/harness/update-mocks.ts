@@ -76,6 +76,7 @@ export const updateCommand = async (
     case "update_install_info":
       return { value: { kind: "nsisCurrentUser", silent: true } };
     case "mark_update_quit":
+    case "set_update_installing":
       return { value: null };
     default:
       return undefined;

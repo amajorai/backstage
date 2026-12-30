@@ -187,6 +187,7 @@ export const appCommand = async (
     case "update_install_info":
       return { kind: "other", silent: false };
     case "mark_update_quit":
+    case "set_update_installing":
       return null;
     case "secure_storage_exists":
       return secrets.has(String(record.key));

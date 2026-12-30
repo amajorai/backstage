@@ -343,6 +343,7 @@ pub fn run() {
             backup::commands::wipe_app_data,
             migrate_app_data,
             update_install::update_install_info,
+            update_install::set_update_installing,
             update_install::quit_marker::mark_update_quit,
             system_fonts::list_system_fonts,
             system_fonts::refresh_system_fonts,

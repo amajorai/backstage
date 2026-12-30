@@ -15,8 +15,9 @@ pub use quit_marker::exit_if_user_quit;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::Manager;
 
 /// Test hook for update rehearsals: one endpoint URL instead of the default.
@@ -28,6 +29,11 @@ const ENDPOINT_PREFIX: &str = "https://github.com/amajorai/backstage/releases/do
 const ENDPOINT_FILE: &str = "/latest.json";
 /// How long a close of the main window may stay held (see `guard_close`).
 const CLOSE_FALLBACK: Duration = Duration::from_secs(30);
+/// The same while an install writes the new app: on a slow disk that takes
+/// minutes, and an app that ends halfway leaves a file that no longer starts.
+const INSTALL_CLOSE_FALLBACK: Duration = Duration::from_secs(15 * 60);
+/// Whether an install writes the new app right now (`set_update_installing`).
+static INSTALLING: AtomicBool = AtomicBool::new(false);
 
 /// How this copy of Backstage was installed, as far as an update cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,19 +192,36 @@ pub fn allowed_endpoint(value: &str) -> bool {
     stable && tauri::Url::parse(value).is_ok_and(|url| url.as_str() == value)
 }
 
+/// Set by the page right before and after it installs an update, so that a
+/// held close does not end the app in the middle of it.
+#[tauri::command]
+pub fn set_update_installing(installing: bool) {
+    INSTALLING.store(installing, Ordering::SeqCst);
+}
+
+/// Whether a close held for this long has to be ended from here.
+fn close_is_overdue(held: Duration, installing: bool) -> bool {
+    let limit = if installing { INSTALL_CLOSE_FALLBACK } else { CLOSE_FALLBACK };
+    held >= limit
+}
+
 /// The page holds a close of the main window while it writes recovery copies
 /// and installs an update on the way out (the JS `onCloseRequested` listener,
 /// there only while one of the two is needed). If the webview hangs, that
 /// close would never end, so the window is destroyed from here after
-/// `CLOSE_FALLBACK`. A close that is not held has ended long before and this
-/// finds no window.
+/// `CLOSE_FALLBACK`, or `INSTALL_CLOSE_FALLBACK` while an install still
+/// writes. A close that is not held has ended long before and this finds no
+/// window.
 pub fn guard_close<R: tauri::Runtime>(window: &tauri::Window<R>) {
     if window.label() != "main" {
         return;
     }
     let app = window.app_handle().clone();
     std::thread::spawn(move || {
-        std::thread::sleep(CLOSE_FALLBACK);
+        let held = Instant::now();
+        while !close_is_overdue(held.elapsed(), INSTALLING.load(Ordering::SeqCst)) {
+            std::thread::sleep(Duration::from_millis(500));
+        }
         if let Some(main) = app.get_webview_window("main") {
             eprintln!("[updater] the main window did not close in time; closing it");
             let _ = main.destroy();
@@ -332,6 +355,17 @@ mod tests {
             info_for(InstallKind::NsisCurrentUser),
             UpdateInstallInfo { kind: "nsisCurrentUser", silent: true }
         );
+    }
+
+    #[test]
+    fn a_held_close_waits_for_a_running_install() {
+        let second = Duration::from_secs(1);
+        assert!(!close_is_overdue(CLOSE_FALLBACK - second, false));
+        assert!(close_is_overdue(CLOSE_FALLBACK, false));
+        // 140 MB at 3 MB/s, the slow disk of the update test, and far slower.
+        assert!(!close_is_overdue(Duration::from_secs(47), true));
+        assert!(!close_is_overdue(Duration::from_secs(10 * 60), true));
+        assert!(close_is_overdue(INSTALL_CLOSE_FALLBACK, true));
     }
 
     #[test]

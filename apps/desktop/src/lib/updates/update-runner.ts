@@ -112,6 +112,24 @@ const prepareInstall = async (version: string, reason: InstallReason) => {
   }
 };
 
+/**
+ * Replaces the app. Rust ends a close that is held for too long; while it
+ * knows of the install it waits, so a slow disk never gets half an app.
+ */
+const replaceApp = async (update: Update): Promise<void> => {
+  const tellRust = (installing: boolean) =>
+    invoke("set_update_installing", { installing }).catch((error: unknown) => {
+      logger.warn({ err: error }, "[Updater] Install state not passed on");
+    });
+  await tellRust(true);
+  try {
+    // Windows: the process exits in here and the installer takes over.
+    await update.install();
+  } finally {
+    await tellRust(false);
+  }
+};
+
 const install = async (version: string, reason: InstallReason) => {
   const update = useUpdateStore.getState().available;
   try {
@@ -125,8 +143,7 @@ const install = async (version: string, reason: InstallReason) => {
       prepareInstall(version, reason),
       reason === "quit" ? QUIT_PREPARE_MS : RESTART_PREPARE_MS
     );
-    // Windows: the process exits in here and the installer takes over.
-    await update.install();
+    await replaceApp(update);
     dispatch({ type: "installDone" });
   } catch (error) {
     logger.warn({ err: error, reason }, "[Updater] Install failed");

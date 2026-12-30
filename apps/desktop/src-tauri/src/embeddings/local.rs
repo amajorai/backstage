@@ -78,7 +78,10 @@ fn marker_path(cache_dir: &Path) -> PathBuf {
 }
 
 /// Recursively sum the byte size of every file under `dir`. Used to derive
-/// download progress without depending on fastembed/hf-hub internals.
+/// download progress without depending on fastembed/hf-hub internals. Each file
+/// is asked for its size: Windows lists a file that is still being written with
+/// its old size, which kept the progress at 0%. Links are not counted, the file
+/// they point to is.
 fn dir_size(dir: &Path) -> u64 {
     let mut total = 0u64;
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -86,9 +89,12 @@ fn dir_size(dir: &Path) -> u64 {
     };
     for entry in entries.flatten() {
         let Ok(ft) = entry.file_type() else { continue };
+        if ft.is_symlink() {
+            continue;
+        }
         if ft.is_dir() {
             total += dir_size(&entry.path());
-        } else if let Ok(meta) = entry.metadata() {
+        } else if let Ok(meta) = std::fs::metadata(entry.path()) {
             total += meta.len();
         }
     }

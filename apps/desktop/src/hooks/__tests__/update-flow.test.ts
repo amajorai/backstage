@@ -27,6 +27,12 @@ await installUpdaterTest();
 const { checkForUpdate } = updater;
 const { answerUnsaved, requestQuit, restartToUpdate } = runner;
 
+/** What Rust was told about a running install, in order. */
+const installStates = () =>
+  fake.calls
+    .filter((call) => call.command === "set_update_installing")
+    .map((call) => call.args.installing);
+
 describe("checkForUpdate guards and failures", () => {
   test("does not check again while downloading or ready", async () => {
     useUpdateStore.setState({
@@ -212,9 +218,12 @@ describe("restart to update", () => {
     });
     await settle();
     expect(closed).toBe(false);
+    // Rust knows of the install, so it does not end the held close either.
+    expect(installStates()).toEqual([true]);
 
     finish();
     await close;
+    expect(installStates()).toEqual([true, false]);
     expect(app.relaunches).toBe(0);
   });
 
@@ -224,6 +233,7 @@ describe("restart to update", () => {
       Promise.reject(new Error("cancelled"));
     restartToUpdate();
     await until(() => phase().status === "ready");
+    expect(installStates()).toEqual([true, false]);
     expect(toasts).toMatchObject([{ kind: "error", title: "Update failed" }]);
     expect(app.relaunches).toBe(0);
   });
