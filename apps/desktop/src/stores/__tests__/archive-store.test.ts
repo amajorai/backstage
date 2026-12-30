@@ -85,6 +85,34 @@ describe("archiving and unarchiving", () => {
     expect(archive().archiveItems).toEqual([]);
   });
 
+  // Regression: the first archive action starts the store, and the list it was
+  // still reading took the project out of the page again until a restart.
+  test("a project archived while the list is read stays in it", async () => {
+    await seed("a");
+    const reading = archive().loadFromDb();
+    await archive().archiveItemsBatch([project("a")]);
+    await reading;
+    expect(archive().archiveItems.map((a) => a.id)).toEqual(["a"]);
+  });
+
+  // Regression: each project was written on its own, so the first ones were
+  // archived while the message said that all are still in the gallery.
+  test("when one of a selection cannot be archived, none is", async () => {
+    await seed("a", "b");
+    fake
+      .sqlite("sqlite:gallery.db")
+      .run(
+        "CREATE TRIGGER no_b BEFORE UPDATE ON thumbnails WHEN NEW.id = 'b' BEGIN SELECT RAISE(ABORT, 'not now'); END"
+      );
+    await expect(
+      archive().archiveItemsBatch([project("a"), project("b")])
+    ).rejects.toThrow("not now");
+    expect(
+      rows("SELECT id FROM thumbnails WHERE archivedAt IS NOT NULL")
+    ).toEqual([]);
+    expect(archive().archiveItems).toEqual([]);
+  });
+
   test("unarchive clears the archive columns and returns the item", async () => {
     await seed("a", "b");
     await archive().archiveItemsBatch([project("a", "f1"), project("b")]);
@@ -190,12 +218,28 @@ describe("archive folders", () => {
     ).toBe(true);
   });
 
-  test("a folder whose delete fails comes back", async () => {
-    await getDb();
+  test("a folder whose delete fails comes back with its items", async () => {
+    await seed("a");
     const folder = await archive().createArchiveFolder("Keep");
+    await archive().archiveItemsBatch([project("a", folder.id)]);
     failOn("DELETE FROM archive_folders");
     await archive().deleteArchiveFolder(folder.id);
     expect(archive().archiveFolders.map((f) => f.id)).toEqual([folder.id]);
+    expect(archive().archiveItems[0]?.archiveFolderId).toBe(folder.id);
+    expect(rows("SELECT archiveFolderId FROM thumbnails")).toEqual([
+      { archiveFolderId: folder.id },
+    ]);
+  });
+
+  test("items of a folder that is gone load outside any folder", async () => {
+    await seed("a");
+    const folder = await archive().createArchiveFolder("Box");
+    await archive().archiveItemsBatch([project("a", folder.id)]);
+    failOn("UPDATE thumbnails SET archiveFolderId");
+    await archive().deleteArchiveFolder(folder.id);
+    expect(archive().archiveFolders).toEqual([]);
+    await archive().loadFromDb();
+    expect(archive().archiveItems[0]?.archiveFolderId).toBeNull();
   });
 });
 

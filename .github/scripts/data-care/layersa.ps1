@@ -96,7 +96,8 @@ Check 'up: DC Bee is just above DC Dog, on the screen and saved (#191)' ((Eq $no
 $now = Move-Row 'dc-order' 'DC Ant' 'DC Cow' 0.25 'up-to-the-top'
 Check 'up to the top: DC Ant is the first row, on the screen and saved (#191)' ((Eq $now ('DC Ant', 'DC Cow', 'DC Bee', 'DC Dog', 'Background')) -and (Eq $saved.layers ('Background', 'DC Dog', 'DC Bee', 'DC Cow', 'DC Ant')))
 $now = Move-Row 'dc-order' 'DC Cow' 'Background' 0.75 'down-on-the-lower-half-of-the-background'
-Check 'let go on the lower half of the Background: the layer is not under it (#191)' ($now[-1] -eq 'Background' -and $saved.layers[0] -eq 'Background')
+# The line is drawn under the Background there, so the layer goes under it.
+Check 'let go on the lower half of the Background: DC Cow is under it, on the screen and saved (#191)' ((Eq $now ('DC Ant', 'DC Bee', 'DC Dog', 'Background', 'DC Cow')) -and (Eq $saved.layers ('DC Cow', 'Background', 'DC Dog', 'DC Bee', 'DC Ant')))
 CloseApp
 
 OpenProject 'DC Mixed' 'DC Cow'; Say "rows: $((Names) -join ', ')"

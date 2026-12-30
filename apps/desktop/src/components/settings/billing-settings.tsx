@@ -14,6 +14,9 @@ const TRANSFER_TEXT =
 const FREE_TEXT =
   'Not activated. Every feature is free, exports included. Free exports carry a small "Made with Backstage" badge; activate a license to remove it.';
 
+/** One id, so a new answer replaces the message of an earlier try. */
+const TOAST_ID = "license-deactivate";
+
 export function BillingSettings() {
   const { isValidated, validatedData, clearLicense, openLicenseGate } =
     useLicenseStore();
@@ -28,10 +31,11 @@ export function BillingSettings() {
     const deactivated = await clearLicense();
     setDeactivating(false);
     if (deactivated) {
-      toast.success("License deactivated");
+      toast.success("License deactivated", { id: TOAST_ID });
       return;
     }
     toast.error("License not deactivated", {
+      id: TOAST_ID,
       description:
         "The license server could not be reached, so your license is still active on this device. Check your internet connection and try again.",
     });

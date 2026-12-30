@@ -5,7 +5,9 @@ import { until } from "@/test-support/until";
 const fake = await installFakeTauri();
 const { closeDb, getDb } = await import("@/lib/db");
 const { useFolderStore } = await import("@/stores/use-folder-store");
+const { useGalleryStore } = await import("@/stores/use-gallery-store");
 await until(() => useFolderStore.getState().isLoaded, "folders start up");
+await until(() => useGalleryStore.getState().isLoaded, "gallery starts up");
 
 const blank = useFolderStore.getState();
 const folders = () => useFolderStore.getState();
@@ -119,12 +121,35 @@ describe("folders", () => {
     expect((await reload()).map((x) => x.name)).toEqual(["Other"]);
   });
 
-  test("a folder whose delete fails comes back", async () => {
-    await getDb();
+  // Regression: its projects were taken out of it before the delete failed.
+  test("a folder whose delete fails comes back with its projects", async () => {
+    const db = await getDb();
     const f = await folders().createFolder("Keep");
+    await db.execute(
+      "INSERT INTO thumbnails (id, name, createdAt, folderId) VALUES ('p1', 'P1', 1, $1)",
+      [f.id]
+    );
     failOn("DELETE FROM folders");
     await folders().deleteFolder(f.id);
     expect(folders().folders.map((x) => x.id)).toEqual([f.id]);
+    expect(rows("SELECT folderId FROM thumbnails")).toEqual([
+      { folderId: f.id },
+    ]);
+  });
+
+  test("projects of a folder that is gone load without a folder", async () => {
+    const db = await getDb();
+    const f = await folders().createFolder("Box");
+    await db.execute(
+      "INSERT INTO thumbnails (id, name, createdAt, folderId) VALUES ('p1', 'P1', 1, $1)",
+      [f.id]
+    );
+    failOn("UPDATE thumbnails SET folderId = NULL");
+    await folders().deleteFolder(f.id);
+    expect(folders().folders).toEqual([]);
+    await useGalleryStore.getState().loadFromDb();
+    const { thumbnails } = useGalleryStore.getState();
+    expect(thumbnails.map((x) => x.folderId)).toEqual([null]);
   });
 
   test("folders that cannot be read still count as loaded", async () => {

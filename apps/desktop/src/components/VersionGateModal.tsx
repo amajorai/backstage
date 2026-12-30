@@ -18,6 +18,9 @@ import { WATERMARK_TEXT } from "@/lib/watermark";
 import { useLicenseStore } from "@/stores/use-license-store";
 import { useVersionGateStore } from "@/stores/use-version-gate-store";
 
+/** One id, so a new answer replaces the message of an earlier try. */
+const TOAST_ID = "license-refresh";
+
 /**
  * Shown once per launch, and again from "Remove watermark", when the running
  * version came out after the license's update window. Nothing is blocked:
@@ -48,6 +51,7 @@ export function VersionGateModal() {
       const result = await checkRenewal();
       if (result === "offline") {
         toast.error("Couldn't reach license server", {
+          id: TOAST_ID,
           description:
             "Check your internet connection and try again. We can't verify a renewal while offline.",
         });
@@ -56,6 +60,7 @@ export function VersionGateModal() {
 
       if (result === "uncovered") {
         toast.info("Still outside entitlement", {
+          id: TOAST_ID,
           description:
             "Your renewal may not have processed yet. Try again in a minute.",
         });
@@ -63,18 +68,21 @@ export function VersionGateModal() {
       }
       if (result === "inactive") {
         toast.error("Your license is not active", {
+          id: TOAST_ID,
           description:
             useLicenseStore.getState().error ??
             "Activate it again in Settings, under Billing.",
         });
       } else {
         toast.success("License refreshed", {
+          id: TOAST_ID,
           description: "Your license covers this version.",
         });
       }
       closeLicenseGate();
     } catch {
       toast.error("Couldn't refresh license", {
+        id: TOAST_ID,
         description: "Check your internet connection and try again.",
       });
     } finally {

@@ -135,7 +135,10 @@ def block(data, count, sign):
         return
     print(f"blocked {new[count - 1]}", flush=True)
     until_stop(sign)
-    os.rmdir(wall)
+    try:
+        os.rmdir(wall)
+    except FileNotFoundError:
+        pass  # the app has removed the whole folder
 
 
 def main():

@@ -110,6 +110,9 @@ describe("loadFromDb", () => {
   test("lists unarchived projects newest first with their folder", async () => {
     const db = await getDb();
     await db.execute(
+      "INSERT INTO folders (id, name, createdAt) VALUES ('f1', 'Box', 1)"
+    );
+    await db.execute(
       "INSERT INTO thumbnails (id, name, createdAt, updatedAt, folderId, archivedAt) VALUES ('a', 'A', 1, 10, 'f1', NULL), ('b', 'B', 1, 30, NULL, NULL), ('c', 'C', 1, 20, NULL, 5)"
     );
     await gallery().loadFromDb();

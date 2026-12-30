@@ -87,7 +87,7 @@ $text = Message '^Frame .*(was|were) not added' 'a4-one-failed' 25; $new = @(Add
 Check 'one frame cannot be saved: the message names only that one (#221)' ($text -match [regex]::Escape($names[1]) -and $text -notmatch [regex]::Escape($names[0]) -and $text -notmatch [regex]::Escape($names[2]))
 Check 'one frame cannot be saved: the two others are in the gallery database (#221)' ((@($new.name | Sort-Object) -join ',') -eq "$($names[0]),$($names[2])")
 Check 'one frame cannot be saved: the window does not hang on "Importing" (#221)' (-not (Open)); Shot 'a4-after'
-if (Open) { Click '^Cancel$' 'Button' }; Free; $left = (Rows).unfinished; Say "left on disk for the frame that failed: $(if ($left) { $left } else { 'nothing' })"
+if (Open) { Click '^Cancel$' 'Button' }; Free; $left = (Rows).unfinished; Check 'one frame cannot be saved: nothing of it is left on the disk (#221)' (-not $left)
 
 $names = @(Frames 'a5-frames' 0.3, 0.6, 0.9); Check 'after that the window can be used again (#221)' ($names.Count -eq 3)
 $before = Rows; icacls "$data\thumbnails" /deny '*S-1-1-0:(AD)' | Out-Null; Say "no new folders allowed: $LASTEXITCODE"
@@ -100,9 +100,10 @@ Click '^Import 3 Frames$' 'Button'; $new = @(Added $before 3)
 Check 'the second try adds all three and closes the window (#221)' ((@($new.name | Sort-Object) -join ',') -eq ($names -join ',') -and -not (Open)); Shot 'a5-second-try'
 if (Open) { Click '^Cancel$' 'Button' }; CloseApp
 
-# ---------- Not a check: an image whose entry the database refuses ----------
+# ---------- An image whose entry the database refuses ----------
 $lost = (Pictures 'lost')[0]; Launch; [void](WaitFor '^DC Alpha$' 30 'Image'); $before = Rows; python $mine fail $data insert
 AddImage @($lost); $text = Message 'could not|not added|failed' 'a6-refused' 10; $shown = [bool](Find '^lost-good1\.png$' 'Image'); $now = Rows; python $mine heal $data; CloseApp
 Launch; [void](WaitFor '^DC Alpha$' 30 'Image'); Start-Sleep 2; Shot 'a6-restart'
+Check 'the database refuses an image: the app says that the library could not be saved (#253)' ($text -match 'could not be (read or )?saved')
 Say "SEEN: an image whose database entry is refused: message '$text', shown in the gallery $shown, in the database $(@($now.projects | Where-Object name -eq 'lost-good1.png').Count), folders without an entry $(@($now.disk | Where-Object { $_ -notin $now.projects.id }).Count), shown after a restart $([bool](Find '^lost-good1\.png$' 'Image'))"
 CloseApp

@@ -42,8 +42,9 @@ export const useGalleryStore = create<GalleryState>()((set, get) => ({
     try {
       const database = await getDb();
       // Only load metadata - NO image data! Exclude archived items.
+      // A folder that is gone counts as none: deleting one can be cut off.
       const result = await database.select<ThumbnailItem[]>(
-        "SELECT id, name, createdAt, updatedAt, canvasWidth, canvasHeight, folderId FROM thumbnails WHERE archivedAt IS NULL ORDER BY updatedAt DESC"
+        "SELECT id, name, createdAt, updatedAt, canvasWidth, canvasHeight, (SELECT f.id FROM folders f WHERE f.id = folderId) AS folderId FROM thumbnails WHERE archivedAt IS NULL ORDER BY updatedAt DESC"
       );
       logger.info(
         { count: result.length },

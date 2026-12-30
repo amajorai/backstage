@@ -70,7 +70,8 @@ function Launch { Start-Process $app; [void](WaitFor '.' 60 'Document'); Start-S
 function Restarted($id) { foreach ($i in 1..60) { $p = Proc; if ($p -and $p.Id -ne $id) { Start-Sleep 8; return $true }; Start-Sleep 1 }; $false }
 function Install($f) { $p = Start-Process $f -ArgumentList '/S' -Wait -PassThru; Start-Sleep 5; Say "installed $(Split-Path $f -Leaf) exit=$($p.ExitCode) version=$((Get-Item $app -EA SilentlyContinue).VersionInfo.ProductVersion)" }
 function Db { python $helper db $data | ConvertFrom-Json }
-function Path($path) { Start-Sleep 4; [Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait($path); Start-Sleep 1; Shot "dialog-$(Get-Date -Format HHmmss)"; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1 }
+# The path is pasted: typed letters can get lost while the dialog loads.
+function Path($path) { Start-Sleep 4; Set-Clipboard $path; [Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep 1; Shot "dialog-$(Get-Date -Format HHmmss)"; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1 }
 
 # Dragging with the real mouse: $dx and $dy from the middle of $e, held for a moment at $via.
 function Glide($x, $y) { $p = [Windows.Forms.Cursor]::Position; foreach ($i in 1..25) { [void][U]::SetCursorPos([int]($p.X + ($x - $p.X) * $i / 25), [int]($p.Y + ($y - $p.Y) * $i / 25)); Start-Sleep -Milliseconds 15 } }

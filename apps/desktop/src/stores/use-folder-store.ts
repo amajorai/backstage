@@ -169,16 +169,23 @@ export const useFolderStore = create<FolderState>()((set, get) => ({
     set((s) => ({ folders: s.folders.filter((f) => f.id !== id) }));
     try {
       const db = await getDb();
-      // Unassign thumbnails from this folder
-      await db.execute(
-        "UPDATE thumbnails SET folderId = NULL WHERE folderId = $1",
-        [id]
-      );
+      // The folder first: when that fails its projects are still in it
       await db.execute("DELETE FROM folders WHERE id = $1", [id]);
       logger.info({ id }, "[Folders] Deleted");
     } catch (error) {
       logger.error({ err: error }, "[Folders] Failed to delete");
       set({ folders: prev });
+      return;
+    }
+    try {
+      const db = await getDb();
+      await db.execute(
+        "UPDATE thumbnails SET folderId = NULL WHERE folderId = $1",
+        [id]
+      );
+    } catch (error) {
+      // Harmless: the gallery takes a folder that is gone for none
+      logger.error({ err: error }, "[Folders] Failed to empty the folder");
     }
   },
 }));

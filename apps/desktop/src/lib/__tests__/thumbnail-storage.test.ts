@@ -112,6 +112,19 @@ describe("saveThumbnail", () => {
     expect([...fake.dirs]).not.toContain(`${THUMBS}/t`);
   });
 
+  test("a new picture that cannot be written leaves no folder behind", async () => {
+    fake.fsFault = (operation, path) => {
+      if (operation === "writeFile" && path.includes("preview.webp")) {
+        throw new Error("disk full");
+      }
+    };
+    await expect(
+      storage.saveThumbnail("t", sourceImage(800, 600))
+    ).rejects.toThrow("disk full");
+    expect(fake.files.size).toBe(0);
+    expect([...fake.dirs]).not.toContain(`${THUMBS}/t`);
+  });
+
   test("refuses identifiers that could leave the thumbnails folder", async () => {
     for (const id of ["../x", "a/b", "", "a.b"]) {
       await expect(

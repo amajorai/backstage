@@ -93,16 +93,21 @@ Check 'the folder is gone from the database, its projects are not (#222)' ($rows
 Again; Shot 'b7-restart'
 $keep = @((Rows).projects | Where-Object { $_.folderId -eq 'dc-keep' -and -not $_.archivedAt }).Count; Check 'after a restart the folder bar is the same (#222, #223)' ($keep -eq 5 -and (Count 'DC Keep' 5) -and (Count 'No folder' ($none + 2)) -and -not (Chip 'DC Gone'))
 
-# ---------- Not checks: a write that fails half way ----------
+# ---------- A write that fails half way ----------
+$before = @((Rows).projects | Where-Object folderId -eq 'dc-keep').Count
 python $mine fail $data second; Choose 'DC K1', 'DC K2'; Click '^Archive$' 'Button'; $text = Message '^(Archived 2|Could not archive)' 'b8-half' 20; Keys '{ESC}'
 $shown = Tiles @('DC K1', 'DC K2'); $half = @((Rows).projects | Where-Object { $_.name -in 'DC K1', 'DC K2' -and $_.archivedAt }); python $mine heal $data
 python $mine fail $data delete; Folder 'DC Keep' 'Delete'; Click '^Delete$' 'Button'; $said = Message '^(Could not delete folder|Folder) "DC Keep"' 'b8-folder' 20; $e = Chip 'DC Keep'; $bar = if ($e) { $e.Current.Name } else { 'no chip' }
 $in = @((Rows).projects | Where-Object folderId -eq 'dc-keep').Count; python $mine heal $data; Again; Start-Sleep 2; Shot 'b8-restart'; $e = Chip 'DC Keep'
-Say "SEEN: the second of two projects cannot be archived: message '$text', both in the gallery $shown, archived in the database: $($half.name -join ', '); after a restart both in the gallery: $(Tiles @('DC K1', 'DC K2'))"
-Say "SEEN: the folder row cannot be deleted after its projects were taken out: message '$said', chip '$bar', projects in it in the database $in, chip after a restart '$(if ($e) { $e.Current.Name })'"
+Say "archived in the database: $($half.name -join ', '); chip '$bar', projects in it $in of $before, chip after a restart '$(if ($e) { $e.Current.Name })'"
+Check 'the second of two projects cannot be archived: the app says so and none is archived (#255)' ($text -match '^Could not' -and $shown -and $half.Count -eq 0)
+Check 'after a restart both are still in the gallery (#255)' (Tiles @('DC K1', 'DC K2'))
+Check 'a folder row cannot be deleted: the app says so and its projects stay in it (#255)' ($said -match '^Could not' -and $in -eq $before)
+Check 'after a restart the folder has the same projects (#255)' (Count 'DC Keep' $keep)
 
-# ---------- Not a check: the first project archived after a start ----------
+# ---------- The first project archived after a start ----------
 Again; Menu 'DC Beta' 'Archive'; [void](Message '^(Archived|Could not archive) "DC Beta"' 'b9-archived'); Start-Sleep 3; Archive; $first = [bool](WaitFor '^DC Beta$' 8 'Image'); Shot 'b9-archive'; Back
 $saved = [bool](Row 'DC Beta').archivedAt; Again; Archive; $later = [bool](WaitFor '^DC Beta$' 8 'Image'); Shot 'b9-restart'
-Say "SEEN: the first project archived after a start: archived in the database $saved, shown in the archive $first, shown there after a restart $later"
+Check 'the first project archived after a start is saved and shown in the archive at once (#254)' ($saved -and $first)
+Check 'it is still there after a restart (#254)' $later
 CloseApp

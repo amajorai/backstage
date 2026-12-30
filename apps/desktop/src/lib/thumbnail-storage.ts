@@ -1,5 +1,6 @@
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { exists, readFile, remove, rename } from "@tauri-apps/plugin-fs";
+import { encodeImage } from "@/lib/encode-image";
 import {
   bytesToDataUrl,
   dataUrlToBytes,
@@ -37,108 +38,6 @@ async function getThumbDir(id: string): Promise<string> {
   const baseDir = await getThumbnailsBaseDir();
   assertThumbnailId(id);
   return await join(baseDir, id);
-}
-
-function loadImage(dataUrl: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      resolve(img);
-    };
-    img.onerror = () => reject(new Error("Failed to load image data URL"));
-    img.src = dataUrl;
-  });
-}
-
-function getScaledDimensions(
-  width: number,
-  height: number,
-  maxDimension?: number
-): { width: number; height: number } {
-  if (!maxDimension || Math.max(width, height) <= maxDimension) {
-    return { width, height };
-  }
-
-  if (width > height) {
-    return {
-      width: maxDimension,
-      height: Math.round((height * maxDimension) / width),
-    };
-  }
-
-  return {
-    width: Math.round((width * maxDimension) / height),
-    height: maxDimension,
-  };
-}
-
-/** Rows read at a time, so a very large picture is not in memory twice. */
-const OPAQUE_SCAN_ROWS = 256;
-
-/** Whether no pixel is see-through. False when the pixels cannot be read. */
-function isOpaque(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number
-): boolean {
-  try {
-    for (let top = 0; top < height; top += OPAQUE_SCAN_ROWS) {
-      const rows = Math.min(OPAQUE_SCAN_ROWS, height - top);
-      const { data } = ctx.getImageData(0, top, width, rows);
-      for (let alpha = 3; alpha < data.length; alpha += 4) {
-        if (data[alpha] !== 255) {
-          return false;
-        }
-      }
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The canvas as WebP. When it cannot be written as WebP (the macOS webview has
- * no encoder, and WebP ends at 16383 pixels a side) an opaque picture becomes
- * a JPEG, and one with transparency a PNG.
- */
-function encodeCanvas(
-  canvas: HTMLCanvasElement,
-  ctx: CanvasRenderingContext2D,
-  quality: number
-): string {
-  const encoded = canvas.toDataURL("image/webp", quality);
-  if (encoded.startsWith("data:image/webp;base64,")) {
-    return encoded;
-  }
-  const type = isOpaque(ctx, canvas.width, canvas.height)
-    ? "image/jpeg"
-    : "image/png";
-  const fallback = canvas.toDataURL(type, quality);
-  if (!fallback.startsWith(`data:${type};base64,`)) {
-    throw new Error("Failed to encode image");
-  }
-  return fallback;
-}
-
-async function encodeImage(
-  dataUrl: string,
-  quality: number,
-  maxDimension?: number
-): Promise<string> {
-  const img = await loadImage(dataUrl);
-  const dimensions = getScaledDimensions(img.width, img.height, maxDimension);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = dimensions.width;
-  canvas.height = dimensions.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Could not get canvas context");
-  }
-
-  ctx.drawImage(img, 0, 0, dimensions.width, dimensions.height);
-  return encodeCanvas(canvas, ctx, quality);
 }
 
 /**
@@ -202,14 +101,23 @@ export async function saveThumbnail(
   const fullDataUrl = await encodeImage(dataUrl, FULL_IMAGE_QUALITY);
   const previewDataUrl = await generatePreview(fullDataUrl);
 
-  await ensureDir(thumbDir);
-  const fullPath = await join(thumbDir, "full.webp");
-  const fullBytes = dataUrlToBytes(fullDataUrl);
-  await writeFileWhole(fullPath, fullBytes);
+  const isNew = !(await exists(thumbDir));
+  try {
+    await ensureDir(thumbDir);
+    const fullPath = await join(thumbDir, "full.webp");
+    const fullBytes = dataUrlToBytes(fullDataUrl);
+    await writeFileWhole(fullPath, fullBytes);
 
-  const previewPath = await join(thumbDir, "preview.webp");
-  const previewBytes = dataUrlToBytes(previewDataUrl);
-  await writeFileWhole(previewPath, previewBytes);
+    const previewPath = await join(thumbDir, "preview.webp");
+    const previewBytes = dataUrlToBytes(previewDataUrl);
+    await writeFileWhole(previewPath, previewBytes);
+  } catch (error) {
+    // No entry leads to the folder of a new picture that was not written
+    if (isNew) {
+      await deleteThumbnailFiles(id);
+    }
+    throw error;
+  }
 
   return { previewUrl: previewDataUrl };
 }
