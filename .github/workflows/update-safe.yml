@@ -91,7 +91,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends xvfb openbox wmctrl xdotool imagemagick tesseract-ocr tesseract-ocr-eng bindfs libfuse2t64 dbus-x11 libwebkit2gtk-4.1-0 libegl1 libgl1-mesa-dri fonts-dejavu-core
+          sudo apt-get install -yq --no-install-recommends xvfb openbox wmctrl xdotool imagemagick tesseract-ocr tesseract-ocr-eng bindfs libfuse2t64 dbus-x11 gnome-keyring libwebkit2gtk-4.1-0 libegl1 libgl1-mesa-dri fonts-dejavu-core
 
       - name: Run the test (Linux)
         if: runner.os == 'Linux'

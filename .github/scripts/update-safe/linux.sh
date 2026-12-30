@@ -19,7 +19,12 @@ check() { local name="$1"; shift; if "$@" >>"$OUT/checks.log" 2>&1; then log "PA
 shot() { import -window root "$OUT/$1.png" 2>>"$OUT/checks.log" || true; }
 # find_text <text>: "x y" of a line that starts with it, read from a picture of the screen
 find_text() {
-  import -window root "$WORK/screen.png" && convert "$WORK/screen.png" -colorspace Gray -resize 200% -negate "$WORK/grey.png"
+  import -window root "$WORK/screen.png"
+  read_text "$1" -negate || read_text "$1"
+}
+# Dark words are read best from the turned picture, those on a black button from the plain one.
+read_text() {
+  convert "$WORK/screen.png" -colorspace Gray -resize 200% ${2:-} "$WORK/grey.png"
   tesseract "$WORK/grey.png" stdout --psm 11 tsv 2>/dev/null | python3 -c '
 import csv, sys
 lines = {}
@@ -48,6 +53,8 @@ Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
 sleep 2
 eval "$(dbus-launch --sh-syntax)"
 openbox >/dev/null 2>&1 &
+# A place for secrets, as every desktop has one. Without it the app puts a message over its window.
+printf 'update-test-only' | gnome-keyring-daemon --unlock --daemonize --components=secrets >"$OUT/keyring.log" 2>&1
 cp "$APPIMAGE_FILE" "$HOME/real/Backstage.AppImage"
 chmod +x "$HOME/real/Backstage.AppImage"
 bindfs --no-allow-other --write-rate="$RATE" "$HOME/real" "$HOME/slow"
@@ -61,7 +68,7 @@ touch "$FEED/go"
 start
 check "the app starts" wait_for 60 window
 # What follows says nothing about the app when a step before it did not work.
-stop_here() { shot stopped; ps -ef >"$OUT/processes.txt"; log "stopped: $1"; exit 1; }
+stop_here() { shot stopped; cp "$FEED/asked.txt" "$OUT/feed.txt"; sed 's/^/feed: /' "$OUT/feed.txt"; ps -ef >"$OUT/processes.txt"; log "stopped: $1"; exit 1; }
 [ "$FAILS" -eq 0 ] || stop_here "no window"
 check "the app shows \"Update ready\"" wait_for 120 find_text "Update ready"
 shot 1-ready
@@ -73,6 +80,7 @@ at="$(find_text "Restart")" || log "no Restart on screen"
 [ -n "$at" ] && xdotool mousemove ${at% *} ${at#* } click 1
 installing() { [ "$(size)" != "$OLD_SIZE" ]; }
 check "Restart starts the install" wait_for 30 installing
+[ "$FAILS" -eq 0 ] || stop_here "no install to close the window in"
 sleep 3
 log "the window is closed now; on disk: $(size) of $NEW_SIZE bytes"
 part="$(size)"
