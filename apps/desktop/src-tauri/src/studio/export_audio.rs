@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use super::MIX_SAMPLE_RATE;
 
 /// One kept piece of sound, checked.
+#[derive(Clone)]
 pub(super) struct AudioPiece {
     /// Index into the list of distinct audio files.
     pub(super) input: usize,
@@ -44,6 +45,23 @@ pub(super) fn atempo_chain(speed: f64) -> Vec<f64> {
 /// graph is built from numbers and fixed words only. Its output pad is
 /// `[aout]`, exactly as long as the export.
 pub(super) fn build_audio_graph(pieces: &[AudioPiece], input_count: usize, duration_s: f64) -> String {
+    let mut graph = mixed_pieces(pieces, input_count, 1);
+    let _ = write!(graph, "apad=whole_dur={duration_s:.6},atrim=end={duration_s:.6}[aout]");
+    graph
+}
+
+/// The same for one group of a long export (`export/sound.rs`): there is no
+/// video, so audio file `i` is input `i`, and the sound ends with the last
+/// piece, at most after `samples`.
+pub(super) fn build_group_graph(pieces: &[AudioPiece], input_count: usize, samples: u64) -> String {
+    let mut graph = mixed_pieces(pieces, input_count, 0);
+    let _ = write!(graph, "atrim=end_sample={samples}[aout]");
+    graph
+}
+
+/// The graph up to the mix, open for one more filter. Audio file 0 is the
+/// ffmpeg input `first_input`.
+fn mixed_pieces(pieces: &[AudioPiece], input_count: usize, first_input: usize) -> String {
     let mut graph = String::with_capacity(pieces.len() * 200 + 128);
     let mut uses = vec![0usize; input_count];
     for piece in pieces {
@@ -53,7 +71,7 @@ pub(super) fn build_audio_graph(pieces: &[AudioPiece], input_count: usize, durat
     // cut from is split first. The file is still decoded once.
     for (input, count) in uses.iter().enumerate() {
         if *count > 1 {
-            let _ = write!(graph, "[{}:a:0]asplit={}", input + 1, count);
+            let _ = write!(graph, "[{}:a:0]asplit={}", input + first_input, count);
             for branch in 0..*count {
                 let _ = write!(graph, "[s{input}_{branch}]");
             }
@@ -66,7 +84,7 @@ pub(super) fn build_audio_graph(pieces: &[AudioPiece], input_count: usize, durat
             let _ = write!(graph, "[s{}_{}]", piece.input, next_branch[piece.input]);
             next_branch[piece.input] += 1;
         } else {
-            let _ = write!(graph, "[{}:a:0]", piece.input + 1);
+            let _ = write!(graph, "[{}:a:0]", piece.input + first_input);
         }
         let _ = write!(
             graph,
@@ -111,7 +129,6 @@ pub(super) fn build_audio_graph(pieces: &[AudioPiece], input_count: usize, durat
             pieces.len()
         );
     }
-    let _ = write!(graph, "apad=whole_dur={duration_s:.6},atrim=end={duration_s:.6}[aout]");
     graph
 }
 

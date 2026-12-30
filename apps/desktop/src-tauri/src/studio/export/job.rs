@@ -81,7 +81,9 @@ pub(super) struct Job {
     /// Files of this job in the work folder.
     pub(super) work_files: Vec<PathBuf>,
     pub(super) state: Mutex<JobState>,
-    pub(super) sink: tokio::sync::Mutex<Sink>,
+    /// Held by the write that is under way, and while the sound of a long
+    /// export is made (`start_long_sound`).
+    pub(super) sink: Arc<tokio::sync::Mutex<Sink>>,
     /// Frames written so far, for the progress event.
     pub(super) frames: AtomicU64,
     pub(super) writes: AtomicU64,
@@ -106,7 +108,7 @@ impl Job {
                 message: None,
                 last_activity: Instant::now(),
             }),
-            sink: tokio::sync::Mutex::new(sink),
+            sink: Arc::new(tokio::sync::Mutex::new(sink)),
             frames: AtomicU64::new(0),
             writes: AtomicU64::new(0),
             bytes: AtomicU64::new(0),
@@ -340,7 +342,9 @@ pub(super) fn spawn_watchdog(app: AppHandle, shared: SharedExports, job: Arc<Job
             if stage != Stage::Encoding {
                 continue;
             }
-            if idle >= IDLE_TIMEOUT {
+            // A sink that is taken is at work: ffmpeg is being fed, or the
+            // sound of a long export is being made.
+            if idle >= IDLE_TIMEOUT && job.sink.try_lock().is_ok() {
                 end_job(
                     &app,
                     &shared,

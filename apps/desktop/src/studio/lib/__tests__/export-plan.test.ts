@@ -80,6 +80,35 @@ describe("export plan", () => {
     expect(plan.totalFrames).toBe(300);
   });
 
+  test("a very wide or very tall recording is made smaller until it fits", () => {
+    const shaped = (width: number, height: number): RecordingProject => {
+      const recording = project();
+      recording.sources = {
+        display: { ...recording.sources.display, width, height },
+      };
+      return recording;
+    };
+    // 8 to 1: at 1080p that would be 8640 pixels wide.
+    expect(planExport(shaped(7680, 960), settings())).toMatchObject({
+      width: 8192,
+      height: 1024,
+    });
+    expect(planExport(shaped(960, 7680), settings())).toMatchObject({
+      width: 1024,
+      height: 8192,
+    });
+    // What fits keeps the size that was chosen.
+    expect(planExport(shaped(7200, 960), settings())).toMatchObject({
+      width: 8100,
+      height: 1080,
+    });
+    // A strip never gets thinner than the export takes.
+    expect(planExport(shaped(8192, 4), settings())).toMatchObject({
+      width: 8192,
+      height: 16,
+    });
+  });
+
   test("cuts and speed shorten the export", () => {
     const edit = createDefaultEdit(10_000);
     edit.clips = [

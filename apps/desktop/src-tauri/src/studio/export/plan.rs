@@ -3,6 +3,7 @@
 use super::*;
 
 /// The checked request. Every value in it is safe to format into arguments.
+#[derive(Clone)]
 pub(super) struct Plan {
     pub(super) format: ExportFormat,
     pub(super) video_input: ExportVideoInput,
@@ -14,8 +15,13 @@ pub(super) struct Plan {
     pub(super) part: PathBuf,
     /// The distinct audio files; file `i` is ffmpeg input `i + 1`.
     pub(super) audio_inputs: Vec<PathBuf>,
-    /// The audio filter graph, ending in the pad `[aout]`. None: no sound.
+    /// The audio filter graph, ending in the pad `[aout]`. None: no sound,
+    /// or too many pieces for one graph.
     pub(super) audio_graph: Option<String>,
+    /// Sound that is mixed into a work file before the video is made.
+    pub(super) long_sound: Option<LongSound>,
+    /// That work file, once it is ready.
+    pub(super) mixed_sound: Option<PathBuf>,
 }
 
 pub(super) fn whole_number(value: f64, min: u32, max: u32, what: &str) -> StudioResult<u32> {
@@ -165,24 +171,31 @@ pub(super) fn save_dialog_names(text: &str, format: ExportFormat) -> Vec<&str> {
     std::iter::once(text).chain(typed).collect()
 }
 
-/// Checks the audio edit list and returns the distinct files and the graph.
-pub(super) fn plan_audio(
-    app: &AppHandle,
-    segments: &[AudioEditSegment],
-    duration_ms: f64,
-) -> StudioResult<(Vec<PathBuf>, Option<String>)> {
-    if segments.len() > MAX_AUDIO_SEGMENTS {
+pub(super) fn check_piece_count(count: usize) -> StudioResult<()> {
+    if count > MAX_AUDIO_SEGMENTS {
         return Err(StudioError::new(format!(
             "The export has more than {MAX_AUDIO_SEGMENTS} pieces of sound, which is more than it can mix."
         )));
     }
+    Ok(())
+}
+
+/// Checks the audio edit list and says how it is mixed. None: no sound.
+pub(super) fn plan_audio(
+    app: &AppHandle,
+    segments: &[AudioEditSegment],
+    duration_ms: f64,
+) -> StudioResult<Option<PlannedSound>> {
+    check_piece_count(segments.len())?;
     if segments.is_empty() {
-        return Ok((Vec::new(), None));
+        return Ok(None);
     }
     let root = std::fs::canonicalize(recordings_root(app)?)
         .map_err(|e| StudioError::new(format!("Cannot find the recordings folder: {e}")))?;
     let mut inputs: Vec<PathBuf> = Vec::new();
-    let mut resolved_inputs: Vec<PathBuf> = Vec::new();
+    let mut resolved_inputs: HashMap<PathBuf, usize> = HashMap::new();
+    // Thousands of pieces come from a few files; each file is checked once.
+    let mut checked: HashMap<&str, usize> = HashMap::new();
     let mut pieces: Vec<AudioPiece> = Vec::new();
     for segment in segments {
         let numbers = [
@@ -221,26 +234,24 @@ pub(super) fn plan_audio(
         }
         // Sound comes only from project files: an absolute path to an
         // existing file whose resolved location is inside the recordings folder.
-        let file = require_readable_file(app, &segment.path)?;
-        let resolved = std::fs::canonicalize(&file)
-            .map_err(|_| StudioError::new(format!("The file \"{}\" does not exist.", segment.path)))?;
-        if !resolved.starts_with(&root) {
-            return Err(StudioError::new(format!(
-                "The sound file \"{}\" is not inside the recordings folder.",
-                segment.path
-            )));
-        }
-        let input = match resolved_inputs.iter().position(|known| *known == resolved) {
-            Some(index) => index,
+        let input = match checked.get(segment.path.as_str()) {
+            Some(index) => *index,
             None => {
-                if inputs.len() >= MAX_AUDIO_FILES {
+                let file = require_readable_file(app, &segment.path)?;
+                let resolved = std::fs::canonicalize(&file)
+                    .map_err(|_| StudioError::new(format!("The file \"{}\" does not exist.", segment.path)))?;
+                if !resolved.starts_with(&root) {
                     return Err(StudioError::new(format!(
-                        "The export uses more than {MAX_AUDIO_FILES} sound files."
+                        "The sound file \"{}\" is not inside the recordings folder.",
+                        segment.path
                     )));
                 }
-                inputs.push(file);
-                resolved_inputs.push(resolved);
-                inputs.len() - 1
+                let index = *resolved_inputs.entry(resolved).or_insert_with(|| {
+                    inputs.push(file);
+                    inputs.len() - 1
+                });
+                checked.insert(segment.path.as_str(), index);
+                index
             }
         };
         pieces.push(AudioPiece {
@@ -255,10 +266,9 @@ pub(super) fn plan_audio(
         });
     }
     if pieces.is_empty() {
-        return Ok((Vec::new(), None));
+        return Ok(None);
     }
-    let graph = build_audio_graph(&pieces, inputs.len(), duration_ms / 1000.0);
-    Ok((inputs, Some(graph)))
+    Ok(Some(arrange_sound(inputs, pieces, duration_ms)))
 }
 
 pub(super) fn plan_export(app: &AppHandle, options: &ExportOptions) -> StudioResult<Plan> {
@@ -277,10 +287,15 @@ pub(super) fn plan_export(app: &AppHandle, options: &ExportOptions) -> StudioRes
     let video_bitrate = options.video_bitrate.round().clamp(MIN_BITRATE, MAX_BITRATE) as u64;
     let (output, part) = check_output_path(app, &options.output_path, options.format)?;
     // A GIF has no sound.
-    let (audio_inputs, audio_graph) = if options.format == ExportFormat::Gif {
-        (Vec::new(), None)
+    let sound = if options.format == ExportFormat::Gif {
+        None
     } else {
         plan_audio(app, &options.audio, options.duration_ms)?
+    };
+    let (audio_inputs, audio_graph, long_sound) = match sound {
+        None => (Vec::new(), None, None),
+        Some(PlannedSound::Graph(inputs, graph)) => (inputs, Some(graph), None),
+        Some(PlannedSound::Long(long)) => (Vec::new(), None, Some(long)),
     };
     Ok(Plan {
         format: options.format,
@@ -293,5 +308,7 @@ pub(super) fn plan_export(app: &AppHandle, options: &ExportOptions) -> StudioRes
         part,
         audio_inputs,
         audio_graph,
+        long_sound,
+        mixed_sound: None,
     })
 }

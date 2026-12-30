@@ -23,6 +23,36 @@ pub(super) fn clear_work_dir(dir: &Path) {
     }
 }
 
+/// The ffmpeg that makes an MP4 or WebM and waits for the video.
+pub(super) struct Running {
+    pub(super) child: Child,
+    pub(super) stdin: ChildStdin,
+    pub(super) stdout: Option<ChildStdout>,
+}
+
+/// Starts that ffmpeg. `script` may be left behind, also after an error.
+pub(super) fn spawn_pipe(
+    binary: &ReadyBinary,
+    plan: &Plan,
+    script: &Path,
+    stderr: &StderrTail,
+) -> StudioResult<Running> {
+    let (mut cmd, _) = pipe_command(binary, plan, script)?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|error| StudioError::new(format!("ffmpeg could not be started: {error}")))?;
+    ffmpeg::adopt_child(&child);
+    if let Some(pipe) = child.stderr.take() {
+        ffmpeg::drain_stderr(pipe, stderr.clone());
+    }
+    let stdout = child.stdout.take();
+    let Some(stdin) = child.stdin.take() else {
+        // Cannot happen with a piped stdin; the child is killed when dropped.
+        return Err(StudioError::new("ffmpeg was started without a video pipe."));
+    };
+    Ok(Running { child, stdin, stdout })
+}
+
 pub(super) fn start_pipe(
     app: &AppHandle,
     shared: &SharedExports,
@@ -32,49 +62,32 @@ pub(super) fn start_pipe(
     id: &str,
 ) -> StudioResult<Arc<Job>> {
     let script = work.join(format!("{id}.ffgraph"));
-    let (mut cmd, script_used) = pipe_command(binary, plan, &script)?;
-    let work_files: Vec<PathBuf> = script_used.into_iter().collect();
-    let spawned = cmd.spawn();
-    let mut child = match spawned {
-        Ok(child) => child,
-        Err(error) => {
-            for file in &work_files {
-                let _ = std::fs::remove_file(file);
-            }
-            return Err(StudioError::new(format!("ffmpeg could not be started: {error}")));
-        }
-    };
-    ffmpeg::adopt_child(&child);
     let stderr = StderrTail::default();
-    if let Some(pipe) = child.stderr.take() {
-        ffmpeg::drain_stderr(pipe, stderr.clone());
-    }
-    let stdout = child.stdout.take();
-    let Some(stdin) = child.stdin.take() else {
-        // Cannot happen with a piped stdin; the child is killed when dropped.
-        for file in &work_files {
-            let _ = std::fs::remove_file(file);
+    let running = match spawn_pipe(binary, plan, &script, &stderr) {
+        Ok(running) => running,
+        Err(error) => {
+            let _ = std::fs::remove_file(&script);
+            return Err(error);
         }
-        return Err(StudioError::new("ffmpeg was started without a video pipe."));
     };
     let (exit_tx, exit_rx) = watch::channel(None::<bool>);
     let job = Arc::new(Job::new(
         id,
         plan,
-        work_files,
-        Sink::Pipe(stdin),
+        vec![script],
+        Sink::Pipe(running.stdin),
         stderr,
         Mode::Pipe { exit: exit_rx },
     ));
     lock(&shared.jobs).insert(id.to_string(), job.clone());
-    if let Some(stdout) = stdout {
+    if let Some(stdout) = running.stdout {
         tauri::async_runtime::spawn(read_progress(app.clone(), job.clone(), stdout));
     }
     tauri::async_runtime::spawn(watch_child(
         app.clone(),
         shared.clone(),
         job.clone(),
-        child,
+        running.child,
         exit_tx,
     ));
     spawn_watchdog(app.clone(), shared.clone(), job.clone());
@@ -228,8 +241,8 @@ pub(super) enum StepEnd {
     Killed,
 }
 
-/// Runs one ffmpeg of a GIF job to its end. A cancel kills it. The child has
-/// ended, and was waited for, when this returns.
+/// Runs one ffmpeg of a job (a GIF pass, a group of sound) to its end. A
+/// cancel kills it. The child has ended, and was waited for, when this returns.
 pub(super) async fn run_step(app: &AppHandle, job: &Arc<Job>, mut cmd: Command) -> StepEnd {
     let mut child = match cmd.spawn() {
         Ok(child) => child,

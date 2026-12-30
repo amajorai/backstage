@@ -8,7 +8,8 @@
 //!
 //! MP4 and WebM: ffmpeg runs from `studio_export_start` on and reads the
 //! video from its stdin. The sound is cut, sped up, placed and mixed by an
-//! ffmpeg filter graph built here from the audio edit list.
+//! ffmpeg filter graph built here from the audio edit list. More pieces than
+//! one graph takes are mixed in groups before the video is made (`sound.rs`).
 //!
 //! GIF: a good palette needs every frame twice (one pass to compute the
 //! palette, one to apply it). A single pass with `split` would keep every
@@ -48,16 +49,18 @@ use super::{
 mod audio;
 #[cfg(test)]
 use audio::atempo_chain;
-use audio::{build_audio_graph, AudioPiece};
+use audio::{build_audio_graph, build_group_graph, AudioPiece};
 
 mod args;
 mod job;
 mod plan;
+mod sound;
 mod steps;
 
 pub use job::*;
 use args::*;
 use plan::*;
+use sound::*;
 use steps::*;
 
 pub const EXPORT_PROGRESS_EVENT: &str = "studio-export-progress";
@@ -87,10 +90,9 @@ const MAX_BITRATE: f64 = 200_000_000.0;
 /// 1,728,000,000 samples at 48 kHz, which still fits the 32-bit number that
 /// older ffmpeg versions read the `adelay` sample count into.
 const MAX_MEDIA_MS: f64 = 10.0 * 60.0 * 60.0 * 1000.0;
-const MAX_AUDIO_SEGMENTS: usize = 512;
-/// Each file is one `-i` with its whole path on the command line, which holds
-/// at most 32,767 characters on Windows.
-const MAX_AUDIO_FILES: usize = 64;
+/// Only a protection: the time to mix grows with the number of pieces, about
+/// one start of ffmpeg for every 64 of them (`MAX_GROUP_PIECES`).
+const MAX_AUDIO_SEGMENTS: usize = 20_000;
 const MIN_SPEED: f64 = 0.1;
 const MAX_SPEED: f64 = 16.0;
 const MAX_GAIN: f64 = 8.0;
@@ -193,7 +195,10 @@ pub async fn studio_export_start(
     let id = uuid_v4();
     let started = match plan.format {
         ExportFormat::Gif => start_gif(&app, &shared, &binary, &plan, &work, &id),
-        _ => start_pipe(&app, &shared, &binary, &plan, &work, &id),
+        _ => match &plan.long_sound {
+            Some(sound) => start_long_sound(&app, &shared, &binary, &plan, sound, &work, &id),
+            None => start_pipe(&app, &shared, &binary, &plan, &work, &id),
+        },
     };
     match started {
         Ok(job) => {
@@ -237,7 +242,8 @@ pub async fn studio_export_write(
     }
     let length = bytes.len() as u64;
     let written: Result<(), String> = {
-        // One write at a time, in the order the calls arrive.
+        // One write at a time, in the order the calls arrive. The first one
+        // of an export with many pieces of sound waits here for that sound.
         let mut sink = job.sink.lock().await;
         match &mut *sink {
             Sink::Pipe(stdin) => {
@@ -428,5 +434,13 @@ pub(crate) async fn shutdown(shared: SharedExports) {
 #[cfg(test)]
 #[path = "export/reveal_tests.rs"]
 mod reveal_tests;
+
+#[cfg(test)]
+#[path = "export/sound_tests.rs"]
+mod sound_tests;
+
+#[cfg(test)]
+#[path = "export/sound_time_tests.rs"]
+mod sound_time_tests;
 
 #[cfg(test)] #[path = "export_tests.rs"] mod tests;

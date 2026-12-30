@@ -98,10 +98,26 @@ pub(super) fn graph_file_flag(version: &str) -> &'static str {
     }
 }
 
+/// Hands the filter graph to ffmpeg: on the command line, or in the file
+/// `script` when it is too long for that. True when the file was written.
+pub(super) fn push_graph(cmd: &mut Command, binary: &ReadyBinary, graph: &str, script: &Path) -> StudioResult<bool> {
+    if graph.len() <= INLINE_GRAPH_LIMIT {
+        cmd.arg("-filter_complex");
+        cmd.arg(graph);
+        return Ok(false);
+    }
+    std::fs::write(script, graph.as_bytes())
+        .map_err(|e| StudioError::new(format!("Cannot prepare the export: {e}")))?;
+    cmd.arg(graph_file_flag(&binary.version));
+    cmd.arg(script);
+    Ok(true)
+}
+
 /// The ffmpeg of an MP4 or WebM export: video on stdin, sound from the
-/// files of the edit list, the result in the partial file. `script` is the
-/// work file the filter graph is written to when it is too long for the
-/// command line; it is returned so the job can delete it.
+/// files of the edit list or from the work file that already holds the whole
+/// sound, the result in the partial file. `script` is the work file the filter
+/// graph is written to when it is too long for the command line; it is
+/// returned so the job can delete it.
 pub(super) fn pipe_command(binary: &ReadyBinary, plan: &Plan, script: &Path) -> StudioResult<(Command, Option<PathBuf>)> {
     let mut script_used: Option<PathBuf> = None;
     let mut cmd = ffmpeg_command(&binary.path, StdinMode::Data);
@@ -121,20 +137,22 @@ pub(super) fn pipe_command(binary: &ReadyBinary, plan: &Plan, script: &Path) -> 
         cmd.arg("-i");
         cmd.arg(input);
     }
+    if let Some(mixed) = plan.mixed_sound.as_ref() {
+        cmd.args(["-f", "f32le", "-ar"]);
+        cmd.arg(MIX_SAMPLE_RATE.to_string());
+        cmd.args(["-ac", "2", "-i"]);
+        cmd.arg(mixed);
+    }
     if let Some(graph) = plan.audio_graph.as_ref() {
-        if graph.len() <= INLINE_GRAPH_LIMIT {
-            cmd.arg("-filter_complex");
-            cmd.arg(graph);
-        } else {
-            std::fs::write(script, graph.as_bytes())
-                .map_err(|e| StudioError::new(format!("Cannot prepare the export: {e}")))?;
-            cmd.arg(graph_file_flag(&binary.version));
-            cmd.arg(script);
+        if push_graph(&mut cmd, binary, graph, script)? {
             script_used = Some(script.to_path_buf());
         }
     }
+    let has_sound = plan.audio_graph.is_some() || plan.mixed_sound.is_some();
     cmd.args(["-map", "0:v:0"]);
-    if plan.audio_graph.is_some() {
+    if plan.mixed_sound.is_some() {
+        cmd.args(["-map", "1:a:0"]);
+    } else if has_sound {
         cmd.args(["-map", "[aout]"]);
     } else {
         cmd.arg("-an");
@@ -142,13 +160,13 @@ pub(super) fn pipe_command(binary: &ReadyBinary, plan: &Plan, script: &Path) -> 
     cmd.args(video_output_args(plan));
     match plan.format {
         ExportFormat::Webm => {
-            if plan.audio_graph.is_some() {
+            if has_sound {
                 cmd.args(["-c:a", "libopus", "-b:a", "160k"]);
             }
             cmd.args(["-f", "webm"]);
         }
         _ => {
-            if plan.audio_graph.is_some() {
+            if has_sound {
                 cmd.args(["-c:a", "aac", "-b:a", "192k"]);
             }
             cmd.args(["-movflags", "+faststart", "-f", "mp4"]);

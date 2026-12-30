@@ -5,7 +5,7 @@ import { resolveOutputSize } from "@/studio/lib/compositor";
 import { timelineDuration } from "@/studio/lib/editing/frame";
 import { primaryAudioMediaIds, resolveMedia } from "@/studio/lib/editing/media";
 import { soundSegments } from "@/studio/lib/editing/sound";
-import { clamp } from "@/studio/lib/math";
+import { clamp, toEven } from "@/studio/lib/math";
 import type { AudioEditSegment, ExportFormat } from "@/studio/lib/native";
 import type { RecordingProject, StudioProject } from "@/studio/types";
 
@@ -47,6 +47,27 @@ const HIGH_QUALITY_FACTOR = 1.5;
 const GIF_MAX_HEIGHT: ExportHeight = 720;
 const GIF_MAX_FPS = 30;
 
+/** The longest and the shortest side an export takes (`plan_export` in Rust). */
+const MAX_SIDE = 8192;
+const MIN_SIDE = 16;
+
+/**
+ * A very wide or very tall recording is made smaller, in its own shape, until
+ * its long side fits: at 1080p a shape of 8 to 1 would be 8640 pixels wide.
+ */
+const fitSides = (size: {
+  width: number;
+  height: number;
+}): { width: number; height: number } => {
+  const longSide = Math.max(size.width, size.height);
+  if (longSide <= MAX_SIDE) {
+    return size;
+  }
+  const scaled = (side: number): number =>
+    Math.max(MIN_SIDE, toEven((side * MAX_SIDE) / longSide));
+  return { width: scaled(size.width), height: scaled(size.height) };
+};
+
 export const planExport = (
   project: RecordingProject,
   settings: ExportSettings
@@ -57,11 +78,13 @@ export const planExport = (
     ? (Math.min(settings.height, GIF_MAX_HEIGHT) as ExportHeight)
     : settings.height;
   const fps = isGif ? Math.min(settings.fps, GIF_MAX_FPS) : settings.fps;
-  const { width, height } = resolveOutputSize(
-    project.edit.frame.aspect,
-    display.width,
-    display.height,
-    targetHeight
+  const { width, height } = fitSides(
+    resolveOutputSize(
+      project.edit.frame.aspect,
+      display.width,
+      display.height,
+      targetHeight
+    )
   );
   const durationMs = timelineDuration(project.edit);
   const megabits =

@@ -23,6 +23,8 @@ fn plan(format: ExportFormat, video_input: ExportVideoInput) -> Plan {
         part: PathBuf::from("/out/demo.mp4.part"),
         audio_inputs: Vec::new(),
         audio_graph: None,
+        long_sound: None,
+        mixed_sound: None,
     }
 }
 
@@ -439,11 +441,11 @@ fn the_save_dialog_name_counts_with_and_without_the_added_extension() {
 
 #[test]
 fn the_most_sound_files_an_export_takes_fit_a_windows_command_line() {
-    // Every sound clip on the timeline is a file of its own.
+    // Each piece may come from a file of its own.
     let dir = tempfile::tempdir().unwrap();
     let mut many = plan(ExportFormat::Mp4, ExportVideoInput::Mjpeg);
     // 260 characters is the longest path that Windows takes by default.
-    many.audio_inputs = (0..MAX_AUDIO_FILES)
+    many.audio_inputs = (0..MAX_GROUP_PIECES)
         .map(|index| PathBuf::from(format!("/{index:0>259}")))
         .collect();
     assert!(many.audio_inputs.len() >= 64);
