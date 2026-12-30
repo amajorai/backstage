@@ -27,8 +27,10 @@ ServerOff; $told = Told '^Deactivate$' 'License (not )?deactivated' '61-offline'
 Check 'offline: a message says that the license is not deactivated (#234)' ($told -match 'Licensenotdeactivated')
 Check 'offline: the license and its place are still in the file (#234)' ($s.key -eq 'own' -and $s.activation -eq 'dc-activation-1')
 Check 'offline: Settings still shows it as active (#234)' ([bool](Find '^Deactivate$' 'Button'))
-ServerOn; Answers @{ deactivate = 'busy' }; Start-Sleep 5; $told = Told '^Deactivate$' 'License (not )?deactivated' '61-busy'; $s = Stored
-Check 'server error: the same, the license stays (#234)' ((Actions) -match 'deactivate:busy' -and $told -match 'Licensenotdeactivated' -and $s.key -eq 'own')
+ServerOn; Answers @{ deactivate = 'busy' }; Start-Sleep 5
+# The message of before is still there: the app counts the second one in it, "x2".
+$told = Told '^Deactivate$' 'License (not )?deactivated' '61-busy'; $s = Stored
+Check 'server error: the same, the license stays (#234)' ((Actions) -match 'deactivate:busy' -and $told -match 'Licensenotdeactivated.?2' -and $s.key -eq 'own')
 Answers; Start-Sleep 5; $told = Told '^Deactivate$' 'License deactivated' '61-online'; $s = Stored; $last = Asked | Select-Object -Last 1
 Check 'online again: the server frees this place (#234)' ($last.action -eq 'deactivate' -and $last.activation -eq 'dc-activation-1')
 Check 'online again: the license is gone here too, with a message (#234)' ($told -match 'Licensedeactivated' -and $s.key -eq 'none' -and [bool](WaitFor '^Activate$' 5 'Button'))
@@ -60,9 +62,17 @@ Check 'not renewed yet: says so, the notice and the license stay (#235)' ($told 
 Click '^Keep using this version$' 'Button'; [void](Open-Export '63-export'); Click '^Remove watermark$' 'Button'; [void](WaitFor $notice 8)
 ServerOff; $told = Told 'already renewed' $any '63-offline'; $s = Stored
 Check 'offline: says that the server is out of reach, the notice and the license stay (#235)' ($told -match 'reachlicense' -and $s.key -eq 'own' -and [bool](Find $notice))
-ServerOn; Answers @{ end = 365 }; Start-Sleep 5; $told = Told 'already renewed' $any '63-renewed'; $s = Stored
+ServerOn; Answers @{ end = 365 }; Start-Sleep 5
+# Only this text: the message of before stays until it is closed, and would be found first.
+$told = Told 'already renewed' 'License refreshed' '63-renewed'; $s = Stored
 Check 'renewed: says that the license is refreshed, and the notice closes (#235)' ($told -match 'Licenserefreshed' -and $s.endDays -gt 364 -and -not (Find $notice))
 Check 'renewed: the Export window is back without the badge, without a restart (#235)' ((Export-Note '63-back') -eq 'none' -and (Proc).Id -eq $id)
+
+# The same two with "granted" and the past date first, which every version of the app takes.
+Start-With 1 -10 @{ end = -10 }; [void](WaitFor $notice 20); Answers @{ end = 365 }
+$told = Told 'already renewed' $any '64-renewed'; $s = Stored
+Check 'renewed, at the first try: the message, and the notice closes (#235)' ($told -match 'Licenserefreshed' -and $s.endDays -gt 364 -and -not (Find $notice))
+Check 'renewed, at the first try: no badge in the Export window, without a restart (#235)' ((Open-Export '64-export') -eq 'none')
 
 Start-With 1 -10 @{ end = -10 }; [void](WaitFor $notice 20); Answers @{ validate = 'revoked' }
 $told = Told 'already renewed' $any '64-revoked'; $s = Stored
