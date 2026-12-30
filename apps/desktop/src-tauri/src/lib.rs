@@ -461,6 +461,9 @@ pub fn run() {
                 studio::shutdown_blocking(app_handle);
                 collab::shutdown_blocking(app_handle);
             }
+            // After the shutdown above: a restart that keeps one Dock icon.
+            #[cfg(target_os = "macos")]
+            update_install::mac_restart::on_run_event(app_handle, &event);
             // A click on the Dock icon while the window is closed.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {

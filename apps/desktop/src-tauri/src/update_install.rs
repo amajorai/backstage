@@ -1,10 +1,13 @@
 //! Silent updates: what kind of install this is, the updater plugin's config
-//! for it, the rehearsal endpoint hook and the quit marker (`quit_marker`).
+//! for it, the rehearsal endpoint hook, the quit marker (`quit_marker`) and the
+//! restart on a Mac (`mac_restart`).
 //! `lib.rs` only calls in here.
 //!
 //! The minisign check and the pubkey are not touched: the plugin verifies
 //! every download against the key in tauri.conf.json, whatever the endpoint.
 
+#[cfg(any(target_os = "macos", test))]
+pub mod mac_restart;
 pub mod quit_marker;
 
 pub use quit_marker::exit_if_user_quit;
@@ -183,11 +186,12 @@ pub fn allowed_endpoint(value: &str) -> bool {
     stable && tauri::Url::parse(value).is_ok_and(|url| url.as_str() == value)
 }
 
-/// The update flow holds a close of the main window while it installs on
-/// the way out (the JS `onCloseRequested` listener, there only while an
-/// update waits). If the webview hangs, that close would never end, so the
-/// window is destroyed from here after `CLOSE_FALLBACK`. A close that is
-/// not held has ended long before and this finds no window.
+/// The page holds a close of the main window while it writes recovery copies
+/// and installs an update on the way out (the JS `onCloseRequested` listener,
+/// there only while one of the two is needed). If the webview hangs, that
+/// close would never end, so the window is destroyed from here after
+/// `CLOSE_FALLBACK`. A close that is not held has ended long before and this
+/// finds no window.
 pub fn guard_close<R: tauri::Runtime>(window: &tauri::Window<R>) {
     if window.label() != "main" {
         return;
