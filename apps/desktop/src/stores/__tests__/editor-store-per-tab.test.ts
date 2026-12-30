@@ -9,6 +9,7 @@ import {
 import {
   disposeEditorStore,
   editorStoreForTab,
+  markEditorStoreLoaded,
   openEditorStoreIds,
   peekEditorStore,
   useLiveHistoryIndexes,
@@ -228,6 +229,7 @@ describe("image tabs and their stores in the tab store", () => {
     const b = editorStoreForTab("imgB");
     load(a, [rect("l")]);
     load(b, [rect("l")]);
+    markEditorStoreLoaded("imgA");
     moveTo(a, "l", 77);
     tabs().closeTab("imgA");
     expect(peekEditorStore("imgA")).toBeUndefined();
@@ -246,6 +248,49 @@ describe("image tabs and their stores in the tab store", () => {
     expect(
       reopened?.kind === "project" && reopened.snapshot?.historyIndex
     ).toBe(0);
+  });
+
+  test("a tab closed before its editor loads reopens the project, not an empty canvas", () => {
+    // The pane rendered, so the store is there, but nothing is loaded yet
+    editorStoreForTab("imgA");
+    tabs().duplicateTab("imgA");
+    const copy = tabs().tabs.find((tab) => tab.id === tabs().activeTabId);
+    expect(copy).toMatchObject({ kind: "project", thumbnailId: "thumbA" });
+    expect(copy?.kind === "project" && copy.snapshot).toBeFalsy();
+    tabs().closeTab("imgA");
+    tabs().reopenClosedTab();
+    const reopened = tabs().tabs.find((tab) => tab.id === tabs().activeTabId);
+    expect(reopened).toMatchObject({ kind: "project", thumbnailId: "thumbA" });
+    expect(reopened?.kind === "project" && reopened.snapshot).toBeFalsy();
+  });
+
+  test("a reopened tab closed again before it loads keeps its work", () => {
+    const a = editorStoreForTab("imgA");
+    load(a, [rect("l")]);
+    markEditorStoreLoaded("imgA");
+    moveTo(a, "l", 77);
+    tabs().closeTab("imgA");
+    tabs().reopenClosedTab();
+    const again = tabs().activeTabId ?? "";
+    editorStoreForTab(again);
+    tabs().closeTab(again);
+    const closed = tabs().closedTabs[0];
+    expect(closed?.kind === "project" && closed.snapshot?.layers[0]?.x).toBe(
+      77
+    );
+  });
+
+  test("the first edit of an opened project counts as not saved", () => {
+    // An opened project is marked saved at -1, where its history starts
+    const a = editorStoreForTab("imgA");
+    load(a, [rect("l")]);
+    expect(isTabDirty(imageA, useLiveHistoryIndexes.getState().imgA)).toBe(
+      false
+    );
+    moveTo(a, "l", 77);
+    expect(isTabDirty(imageA, useLiveHistoryIndexes.getState().imgA)).toBe(
+      true
+    );
   });
 
   test("after Save as new, closing and reopening stays with the copy", () => {
@@ -277,6 +322,7 @@ describe("image tabs and their stores in the tab store", () => {
   test("a duplicate starts from the live work and then goes its own way", () => {
     const a = editorStoreForTab("imgA");
     load(a, [rect("l")]);
+    markEditorStoreLoaded("imgA");
     moveTo(a, "l", 120);
     tabs().duplicateTab("imgA");
     const copy = tabs().tabs.find(

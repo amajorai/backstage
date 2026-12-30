@@ -5,6 +5,7 @@ import {
   captureEditorSnapshot,
   disposeEditorStore,
   holdsProject,
+  isEditorStoreLoaded,
   peekEditorStore,
 } from "@/stores/editor-store-registry";
 import {
@@ -26,11 +27,13 @@ import type {
 
 /**
  * The live state of an image tab, or null when its editor never loaded, is
- * still loading, or could not open the project.
+ * still loading, or could not open the project. The store exists from the
+ * first render, before the editor starts loading: its empty canvas is not
+ * the project, and a tab that rests in it would save it over the project.
  */
 export function liveSnapshot(tab: ProjectTabEntry): EditorSnapshot | null {
   const store = peekEditorStore(tab.id);
-  return store && holdsProject(store)
+  return store && isEditorStoreLoaded(tab.id) && holdsProject(store)
     ? captureEditorSnapshot(store.getState(), tab.savedHistoryIndex)
     : null;
 }

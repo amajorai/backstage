@@ -70,11 +70,7 @@ export function useTabShortcuts({
         return;
       }
       const close = () => closeTab(tab.id);
-      if (
-        tab.kind === "project" &&
-        tab.savedHistoryIndex !== -1 &&
-        isTabDirty(tab, historyIndexesRef.current[tab.id])
-      ) {
+      if (isTabDirty(tab, historyIndexesRef.current[tab.id])) {
         onDirtyCloseRef.current(close);
       } else {
         close();
