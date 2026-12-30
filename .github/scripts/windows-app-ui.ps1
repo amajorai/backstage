@@ -71,7 +71,16 @@ function Restarted($id) { foreach ($i in 1..60) { $p = Proc; if ($p -and $p.Id -
 function Install($f) { $p = Start-Process $f -ArgumentList '/S' -Wait -PassThru; Start-Sleep 5; Say "installed $(Split-Path $f -Leaf) exit=$($p.ExitCode) version=$((Get-Item $app -EA SilentlyContinue).VersionInfo.ProductVersion)" }
 function Db { python $helper db $data | ConvertFrom-Json }
 # The path is pasted: typed letters can get lost while the dialog loads.
-function Path($path) { Start-Sleep 4; Set-Clipboard $path; [Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep 1; Shot "dialog-$(Get-Date -Format HHmmss)"; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1 }
+function Path($path) {
+  Start-Sleep 4
+  # A paste can get lost, so what the box holds is copied back and compared.
+  foreach ($try in 1..5) {
+    Set-Clipboard $path; [Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep 1
+    Set-Clipboard 'nothing copied'; [Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait('^c'); Start-Sleep -Milliseconds 500
+    $held = "$(Get-Clipboard)"; if ($held -eq $path) { break }; Say "try $try, the file name box holds: $held"
+  }
+  Shot "dialog-$(Get-Date -Format HHmmss)"; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
+}
 
 # Dragging with the real mouse: $dx and $dy from the middle of $e, held for a moment at $via.
 function Glide($x, $y) { $p = [Windows.Forms.Cursor]::Position; foreach ($i in 1..25) { [void][U]::SetCursorPos([int]($p.X + ($x - $p.X) * $i / 25), [int]($p.Y + ($y - $p.Y) * $i / 25)); Start-Sleep -Milliseconds 15 } }

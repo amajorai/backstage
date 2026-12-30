@@ -76,7 +76,7 @@ foreach ($export in @('MP4', 1920, 1080, 'sound'), @('GIF', 1280, 720, 'silent')
   $file = "$made\video.$($export[0].ToLower())"
   Click '^Export$' 'Button'; [void](WaitFor '^Export video$' 20); Click "^$($export[0])$"; Shot "video-$($export[0])"; Dump "video-$($export[0])"
   Click '^Export$'; Path $file
-  $end = WaitFor '^(Export finished|The export failed)$' 900; Shot "video-$($export[0])-done"; Dump "video-$($export[0])-done"
+  $end = WaitFor '^(Export finished|The export failed)$' 300; Shot "video-$($export[0])-done"; Dump "video-$($export[0])-done"
   Check "the $($export[0]) export finishes" ($end -and $end.Current.Name -eq 'Export finished')
   Check "the exported $($export[0]) plays, with the right size and length" (Right video $file $export[1] $export[2] 30 6 $export[3])
   Click '^(Done|Close)$'; Start-Sleep 2
