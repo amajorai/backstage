@@ -40,7 +40,7 @@ function DropFiles($files, $x, $y, $shot) {
 }
 # What has to be true after any way of adding the five files.
 function Faulty($how, $name, $before, $shot) {
-  $text = Message '(was|were) not added' $shot 25; $new = @(Added $before 3)
+  $text = Message "^$name-.*(was|were) not added" $shot 25; $new = @(Added $before 3)
   if ($script:source) { Stop-Process $script:source -Force -EA SilentlyContinue; $script:source = $null }
   Check "${how}: the message names the empty and the damaged file, and no good one (#220)" ($text -match "$name-empty\.png" -and $text -match "$name-damaged\.png" -and $text -notmatch 'good')
   Check "${how}: the three good images are in the gallery database (#220)" ((@($new.name | Sort-Object) -join ',') -eq "$name-good1.png,$name-good2.png,$name-good3.png")
@@ -61,17 +61,18 @@ Check 'drop on the gallery: the good images show in the gallery (#220)' (@(1..3 
 $id = @((Rows).projects | Where-Object name -eq 'pick-good1.png')[0].id
 $tile = WaitFor '^pick-good1\.png$' 15 'Image'; if ($tile) { ClickEl $tile }; Check 'the image editor opens' ([bool](WaitFor '^Save$' 40 'Button')); Start-Sleep 3
 $before = Rows; DropFiles (Pictures 'edit') 900 560 'a3-over'; Faulty 'drop in the image editor' 'edit' $before 'a3-drop'
-Front; Keys '^s'; $t = Get-Date; do { Start-Sleep 1; $count = [int](python $mine layers $data $id) } while ($count -lt 3 -and ((Get-Date) - $t).TotalSeconds -lt 20); Shot 'a3-saved'; Dump 'a3-saved'
-Say "pictures in the saved project: $count"; Check 'drop in the image editor: the three good images are layers of the saved project (#220)' ($count -in 3, 4)
+Front; Keys '^s'; $t = Get-Date; do { Start-Sleep 1; $count = [int](python $mine layers $data $id) } while ($count -lt 4 -and ((Get-Date) - $t).TotalSeconds -lt 20); Shot 'a3-saved'; Dump 'a3-saved'
+Say "pictures in the saved project, its own included: $count"; Check 'drop in the image editor: the three good images are layers of the saved project (#220)' ($count -eq 4)
 CloseApp
 
 # ---------- Video frames (#221) ----------
 python $helper video $data; Copy-Item "$data\recordings\dc-video\display.mp4" 'C:\data-care\frames.mp4'; Check 'a video for the frames made' (Test-Path 'C:\data-care\frames.mp4')
 # Opens the window, takes the video and adds a frame at three places. Answers their names.
-function Frames($shot) {
+# A message about a failure stays for long, so each time the places are other ones.
+function Frames($shot, $places) {
   Click '^Add$' 'Button'; Click '^Extract Video Frames$'; Click '^Select Video$' 'Button'; Dialog 'C:\data-care\frames.mp4'
   if (-not (WaitFor '^Position in the video$' 20 'Slider')) { Say 'no video in the window' }; Start-Sleep 3
-  foreach ($part in 0.2, 0.5, 0.8) {
+  foreach ($part in $places) {
     $bar = Find '^Position in the video$' 'Slider'; if ($bar) { $r = $bar.Current.BoundingRectangle; [void][U]::SetCursorPos([int]($r.X + $r.Width * $part), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 200; Press }; Start-Sleep 2
     Click '^Add Frame$' 'Button'
   }
@@ -80,17 +81,17 @@ function Frames($shot) {
 }
 function Open { [bool](Find '^(Cancel|Importing.*|Import \d Frames?)$' 'Button') }
 Launch; [void](WaitFor '^DC Alpha$' 30 'Image'); $before = Rows
-$names = @(Frames 'a4-frames'); Check 'three frames are picked' ($names.Count -eq 3)
+$names = @(Frames 'a4-frames' 0.2, 0.5, 0.8); Check 'three frames are picked' ($names.Count -eq 3)
 Hold block "`"$data`"" 2 $sign; Click '^Import 3 Frames$' 'Button'
-$text = Message '(was|were) not added' 'a4-one-failed' 25; $new = @(Added $before 2); Start-Sleep 1
+$text = Message '^Frame .*(was|were) not added' 'a4-one-failed' 25; $new = @(Added $before 2); Start-Sleep 1
 Check 'one frame cannot be saved: the message names only that one (#221)' ($text -match [regex]::Escape($names[1]) -and $text -notmatch [regex]::Escape($names[0]) -and $text -notmatch [regex]::Escape($names[2]))
 Check 'one frame cannot be saved: the two others are in the gallery database (#221)' ((@($new.name | Sort-Object) -join ',') -eq "$($names[0]),$($names[2])")
 Check 'one frame cannot be saved: the window does not hang on "Importing" (#221)' (-not (Open)); Shot 'a4-after'
 if (Open) { Click '^Cancel$' 'Button' }; Free; $left = (Rows).unfinished; Say "left on disk for the frame that failed: $(if ($left) { $left } else { 'nothing' })"
 
-$names = @(Frames 'a5-frames'); Check 'after that the window can be used again (#221)' ($names.Count -eq 3)
+$names = @(Frames 'a5-frames' 0.3, 0.6, 0.9); Check 'after that the window can be used again (#221)' ($names.Count -eq 3)
 $before = Rows; icacls "$data\thumbnails" /deny '*S-1-1-0:(AD)' | Out-Null; Say "no new folders allowed: $LASTEXITCODE"
-Click '^Import 3 Frames$' 'Button'; $text = Message '(was|were) not added' 'a5-all-failed' 25; Start-Sleep 1
+Click '^Import 3 Frames$' 'Button'; $text = Message "$($names[0]).*(was|were) not added" 'a5-all-failed' 25; Start-Sleep 1
 Check 'no frame can be saved: the message names all three (#221)' (@($names | Where-Object { $text -match [regex]::Escape($_) }).Count -eq 3)
 $button = Find '^Import 3 Frames$' 'Button'; Check 'no frame can be saved: the frames stay and can be imported again (#221)' ($button -and $button.Current.IsEnabled -and -not (Find '^Importing')); Shot 'a5-after'
 Check 'no frame can be saved: no project and no folder is left (#221)' (@((Rows).projects).Count -eq @($before.projects).Count -and @((Rows).disk).Count -eq @($before.disk).Count)

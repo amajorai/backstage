@@ -82,9 +82,10 @@ def layers(data, key):
     path = data / "thumbnails" / key / "layers.json"
     if not path.exists():
         return -1
-    saved = json.loads(path.read_text("utf-8"))
-    pages = saved.get("pages") or [saved]
-    return sum(layer["type"] == "image" for page in pages for layer in page["layers"])
+    saved = json.loads(path.read_text("utf-8"))["layers"]
+    # The list holds the layers, or pages with layers.
+    flat = [layer for item in saved for layer in (item["layers"] if "layers" in item else [item])]
+    return sum(layer["type"] == "image" for layer in flat)
 
 
 def until_stop(sign):

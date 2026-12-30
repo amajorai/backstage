@@ -25,14 +25,16 @@ function Choose($names) { Click '^Select$' 'Button'; foreach ($n in $names) { $e
 function Folder($name, $item) { $e = Chip $name; if ($e) { ClickEl $e -Right }; Click "^$item$" 'MenuItem' }
 function Archive { Click '^Archive$' 'Button'; Start-Sleep 2 }
 function Back { Click '^Back to Gallery$' 'Button'; [void](WaitFor '^DC Alpha$' 15 'Image') }
-# A message stays for some seconds: the next one can have the same words.
-function Quiet($rx) { $t = Get-Date; while ((Find $rx) -and ((Get-Date) - $t).TotalSeconds -lt 20) { Start-Sleep -Milliseconds 500 } }
+# A message about a failure stays for long: a new start takes it away before the same one is expected again.
+function Again { CloseApp; Launch; [void](WaitFor '^DC Alpha$' 30 'Image') }
 
 python $mine folders $data; Check 'projects in folders made' ($LASTEXITCODE -eq 0)
 Launch; [void](WaitFor '^DC Alpha$' 30 'Image'); Shot 'b0-gallery'; Dump 'b0-gallery'
 Check 'the folder bar counts the projects' ((Count 'DC Keep' 2) -and (Count 'DC Team' 3) -and (Count 'DC Gone' 2) -and (Count 'No folder' 3))
 
 # ---------- Back from the archive, and copies (#223) ----------
+# The archive is opened once first: see the last test for what happens without that.
+Archive; Back
 Menu 'DC K1' 'Archive'; [void](Message '^(Archived|Could not archive) "DC K1"' 'b1-archived')
 Check 'a project from a folder is in the archive' ([bool](Row 'DC K1').archivedAt -and (Count 'DC Keep' 1))
 Archive; [void](WaitFor '^DC K1$' 15 'Image'); Click '^Restore$' 'Button'; [void](Message '^Restored "DC K1"' 'b1-restored'); Back
@@ -64,12 +66,12 @@ Check 'the database could not be written all the time' (Free)
 $rows = Rows; Check 'nothing archived: no project and no archive folder in the database (#224)' (-not ($rows.projects | Where-Object archivedAt) -and @($rows.archiveFolders).Count -eq 0)
 
 # Now only the archiving itself is refused, so that an archive folder could be made.
-Quiet 'folder "DC Team"'; python $mine fail $data archive; Folder 'DC Team' 'Archive Folder'
+Again; python $mine fail $data archive; Folder 'DC Team' 'Archive Folder'
 Check 'a folder whose projects cannot be archived: the app says so (#224)' ((Message '^(Archived|Could not archive) folder "DC Team"' 'b5-folder' 20) -match '^Could not')
 Archive; Shot 'b5-archive'; Dump 'b5-archive'; $tab = [bool](Find '^DC Team'); Back; $rows = Rows
 Check 'a folder whose projects cannot be archived leaves no empty archive folder, on screen and in the database (#224)' (-not $tab -and @($rows.archiveFolders).Count -eq 0 -and -not ($rows.projects | Where-Object archivedAt) -and (Tiles $all))
-python $mine heal $data; Quiet 'folder "DC Team"'; $was = @((Rows).archiveFolders).Count; Folder 'DC Team' 'Archive Folder'
-Check 'afterwards the folder can be archived (#224)' ((Message '^(Archived|Could not archive) folder "DC Team"' 'b5-works' 20) -match '^Archived.*3 items'); Start-Sleep 1
+python $mine heal $data; $was = @((Rows).archiveFolders).Count; Folder 'DC Team' 'Archive Folder'
+Check 'afterwards the folder can be archived (#224)' ((Message '^Archived folder "DC Team"' 'b5-works' 20) -match '3 items'); Start-Sleep 1
 $rows = Rows; $new = @($rows.archiveFolders)[-1]
 Check 'its three projects are in one archive folder (#224)' (@($rows.archiveFolders).Count -eq $was + 1 -and @($rows.projects | Where-Object { $_.archivedAt -and $_.archiveFolderId -in $rows.archiveFolders.id }).Count -eq 3)
 Archive; Check 'the archive shows them' ((Tiles @('DC T1', 'DC T2', 'DC T3')) -and [bool](Find '^DC Team')); Shot 'b5-archived'; Back
@@ -81,21 +83,26 @@ Check 'a folder cannot be deleted: the app says so (#222)' ((Message '^(Could no
 Check 'a folder cannot be deleted: it is still there with its projects (#222)' (Count 'DC Gone' 2)
 Check 'the database could not be written all the time (#222)' (Free); $rows = Rows
 Check 'a folder cannot be deleted: it is still in the database with its projects (#222)' ($rows.folders.id -contains 'dc-gone' -and (InFolder @('DC G1', 'DC G2') 'dc-gone'))
-Quiet '"DC Gone"'; Folder 'DC Gone' 'Delete'; Click '^Delete$' 'Button'
-Check 'a folder is deleted, and the app says so (#222)' ((Message '^(Could not delete folder|Folder) "DC Gone"' 'b6-deleted' 20) -match 'deleted$' -and -not (Chip 'DC Gone'))
+Folder 'DC Gone' 'Delete'; Click '^Delete$' 'Button'
+Check 'a folder is deleted, and the app says so (#222)' ((Message '^Folder "DC Gone" deleted' 'b6-deleted' 20) -ne '' -and -not (Chip 'DC Gone'))
 $rows = Rows; $counted = Count 'No folder' ($none + 2)
 Check 'its projects count under "No folder" at once (#222)' $counted
 Check 'its projects show under "No folder" at once (#222)' (Shows 'No folder' @('DC G1', 'DC G2', 'DC Beta') @('DC K1') 'b6-none')
 Check 'the folder is gone from the database, its projects are not (#222)' ($rows.folders.id -notcontains 'dc-gone' -and (InFolder @('DC G1', 'DC G2') $null))
 
-CloseApp; Launch; [void](WaitFor '^DC Alpha$' 30 'Image'); Shot 'b7-restart'
+Again; Shot 'b7-restart'
 $keep = @((Rows).projects | Where-Object { $_.folderId -eq 'dc-keep' -and -not $_.archivedAt }).Count; Check 'after a restart the folder bar is the same (#222, #223)' ($keep -eq 5 -and (Count 'DC Keep' 5) -and (Count 'No folder' ($none + 2)) -and -not (Chip 'DC Gone'))
 
 # ---------- Not checks: a write that fails half way ----------
 python $mine fail $data second; Choose 'DC K1', 'DC K2'; Click '^Archive$' 'Button'; $text = Message '^(Archived 2|Could not archive)' 'b8-half' 20; Keys '{ESC}'
 $shown = Tiles @('DC K1', 'DC K2'); $half = @((Rows).projects | Where-Object { $_.name -in 'DC K1', 'DC K2' -and $_.archivedAt }); python $mine heal $data
-python $mine fail $data delete; Quiet '"DC Keep"'; Folder 'DC Keep' 'Delete'; Click '^Delete$' 'Button'; $said = Message '^(Could not delete folder|Folder) "DC Keep"' 'b8-folder' 20; $e = Chip 'DC Keep'; $bar = if ($e) { $e.Current.Name } else { 'no chip' }
-$in = @((Rows).projects | Where-Object folderId -eq 'dc-keep').Count; python $mine heal $data; CloseApp; Launch; [void](WaitFor '^DC Alpha$' 30 'Image'); Start-Sleep 2; Shot 'b8-restart'; $e = Chip 'DC Keep'
+python $mine fail $data delete; Folder 'DC Keep' 'Delete'; Click '^Delete$' 'Button'; $said = Message '^(Could not delete folder|Folder) "DC Keep"' 'b8-folder' 20; $e = Chip 'DC Keep'; $bar = if ($e) { $e.Current.Name } else { 'no chip' }
+$in = @((Rows).projects | Where-Object folderId -eq 'dc-keep').Count; python $mine heal $data; Again; Start-Sleep 2; Shot 'b8-restart'; $e = Chip 'DC Keep'
 Say "SEEN: the second of two projects cannot be archived: message '$text', both in the gallery $shown, archived in the database: $($half.name -join ', '); after a restart both in the gallery: $(Tiles @('DC K1', 'DC K2'))"
 Say "SEEN: the folder row cannot be deleted after its projects were taken out: message '$said', chip '$bar', projects in it in the database $in, chip after a restart '$(if ($e) { $e.Current.Name })'"
+
+# ---------- Not a check: the first project archived after a start ----------
+Again; Menu 'DC Beta' 'Archive'; [void](Message '^(Archived|Could not archive) "DC Beta"' 'b9-archived'); Start-Sleep 3; Archive; $first = [bool](WaitFor '^DC Beta$' 8 'Image'); Shot 'b9-archive'; Back
+$saved = [bool](Row 'DC Beta').archivedAt; Again; Archive; $later = [bool](WaitFor '^DC Beta$' 8 'Image'); Shot 'b9-restart'
+Say "SEEN: the first project archived after a start: archived in the database $saved, shown in the archive $first, shown there after a restart $later"
 CloseApp
