@@ -26,19 +26,20 @@ Each recording has a tab of its own. A tab you switch away from stops playing.
     { x: 2.3, y: 10.6, label: "Back", text: "closes the editor." },
     { x: 9.7, y: 10.6, label: "Name", text: "of the recording. Click it to rename." },
     { x: 18.7, y: 10.6, label: "Save status", text: "reads Unsaved changes, Saving or Saved." },
+    { x: 76.4, y: 10.6, label: "Image and Timeline", text: "switch between a still image and the video." },
     { x: 89.3, y: 10.6, label: "Undo and Redo", text: "step back and forward through your changes." },
     { x: 95.1, y: 10.6, label: "Export", text: "opens the Export video dialog." },
     { x: 73.6, y: 42.2, label: "Preview", text: "shows the video with every setting applied. Click it to play or pause." },
-    { x: 60.8, y: 77.9, label: "Playback bar", text: "plays and steps through the video, splits a clip, adds a zoom and zooms the timeline." },
-    { x: 20.8, y: 86.1, label: "Timeline", text: "holds the Clips, Zoom and Audio tracks." },
-    { x: 96.9, y: 22, label: "Settings panel", text: "has one section for each setting, from Clip to Audio." },
+    { x: 47, y: 76.8, label: "Playback bar", text: "plays and steps through the video, splits a clip, adds a zoom or a title and zooms the timeline." },
+    { x: 28, y: 85, label: "Timeline", text: "holds the Video, Zoom and Audio lanes." },
+    { x: 96.9, y: 22, label: "Settings panel", text: "has one section for each setting, from Titles to Audio." },
   ]}
 />
 
-- **The header** has a back arrow that closes the editor, the name of the recording, the save status, **Undo** and **Redo**, and **Export**.
+- **The header** has a back arrow that closes the editor, the name of the recording, the save status, the **Image** and **Timeline** switch, **Undo** and **Redo**, and **Export**. **Image** opens the frame at the playhead in the [image editor](/docs/design/editor).
 - **The preview** in the middle shows the video with every setting applied. Click it to play or pause.
-- **The timeline** at the bottom holds the clips, the zooms and the sound. See [Edit on the timeline](/docs/edit/timeline).
-- **The panel** on the right holds the settings, one section each: **Clip**, **Transcript**, **Silences**, **Filler words**, **Captions**, **Zoom**, **Background**, **Frame**, **Cursor**, **Camera** and **Audio**. Some sections only show when the recording has what they need. For example, **Camera** only shows when you recorded your camera.
+- **The timeline** at the bottom holds the video, the titles, the zooms and the sound, each in its own lane. See [Edit on the timeline](/docs/edit/timeline).
+- **The panel** on the right holds the settings, one section each: **Titles**, **Clip**, **Transcript**, **Silences**, **Filler words**, **Captions**, **Zoom**, **Presets**, **Background**, **Frame**, **Cursor**, **Camera** and **Audio**. Some sections only show when the recording has what they need. For example, **Camera** only shows when you recorded your camera.
 
 ## Rename the recording
 

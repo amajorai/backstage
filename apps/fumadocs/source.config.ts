@@ -39,6 +39,9 @@ export default defineConfig({
     // Remote images are still sized at build time, but a slow or failed
     // fetch no longer fails the whole docs build.
     remarkImageOptions: { external: { timeout: 15_000 }, onError: "ignore" },
+    // Search reads the text inside a component, never its tag: a link card
+    // used to show up in the results as raw `<Card title="..." />` code.
+    remarkStructureOptions: { mdxTypes: () => false },
     // ```mermaid code blocks become the <Mermaid> client component, and every
     // paragraph, image and list item gets a stable id and
     // data-block="feedback", so a link or a feedback form can point at it.
