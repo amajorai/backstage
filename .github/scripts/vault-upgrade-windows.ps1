@@ -84,8 +84,8 @@ foreach ($d in $data, "$env:LOCALAPPDATA\com.backstage.desktop") { Remove-Item $
 foreach ($c in Creds) { [void](cmdkey "/delete:$c"); Say "removed an earlier vault key $c" }
 Install (Resolve-Path $OldSetup).Path
 Launch; Shot '01-old-first-launch'; Dump '01-old-first-launch'
-# 1.5.3 says "Gemini API key"; from 2.0.0 the page asks for a provider: "Google Gemini API key", "Google Gemini key saved".
-Key '(Google )?Gemini API key' $geminiKey 'Gemini (API )?key saved' '02-old-gemini'
+# 1.5.3 says "Gemini API key"; from 2.0.0 the page asks for a provider: "Google Gemini API key", then "Google Gemini" and "key saved" as two texts.
+Key '(Google )?Gemini API key' $geminiKey 'Gemini API key saved|^\s*key saved$' '02-old-gemini'
 Key 'YouTube API key' $youtubeKey 'YouTube API key saved' '03-old-youtube'
 Check 'old release onboarding ends' (NextUntil 'Get Started'); Click 'Get Started'; Start-Sleep 4; Shot '04-old-main'; CloseApp
 Listing '04-old'
