@@ -331,7 +331,8 @@ Check 'a layer gets a new name' ([bool](WaitFor 'DC Renamed$' 5 'Button')); Shot
 Keys '^z'; Start-Sleep 1; Check 'one undo gives the old name back (#196)' ([bool](Find 'DC Caption$' 'Button') -and -not (Find 'DC Renamed$'))
 
 $c = Colors '09-before-box'
-[void][U]::SetCursorPos($c.back.left + 15, $c.back.top + 15); Start-Sleep -Milliseconds 300; [U]::mouse_event(2, 0, 0, 0, 0); Glide ($c.back.right - 15) ($c.back.bottom - 15); [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 1; Shot '09-box'
+# From the grey around the page, over all of it: a press on the page's own Background only selects it.
+[void][U]::SetCursorPos(120, $c.back.top - 30); Start-Sleep -Milliseconds 300; [U]::mouse_event(2, 0, 0, 0, 0); Glide ($c.back.right + 60) ($c.back.bottom + 20); [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 1; Shot '09-box'
 At $c.red; $p = [Windows.Forms.Cursor]::Position; [U]::mouse_event(2, 0, 0, 0, 0); Glide ($p.X + 90) ($p.Y + 40); [U]::mouse_event(4, 0, 0, 0, 0); $moved = Colors '09-moved'
 Check 'the layers in the selection box move together' ($moved.red.left -gt $c.red.left + 60 -and $moved.blue.left -gt $c.blue.left + 60)
 Check 'the locked background stays where it is (#192)' ($moved.back.left -eq $c.back.left -and $moved.back.top -eq $c.back.top -and $moved.back.right -eq $c.back.right)
