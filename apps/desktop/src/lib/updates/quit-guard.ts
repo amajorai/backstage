@@ -1,18 +1,20 @@
 // What a quit still has to do before the main window closes: write the
-// recovery copy of each image tab with unsaved changes, then, while a
-// downloaded update waits and this install needs no prompt, give the update
-// flow a moment to install. The listener exists only while one of the two is
-// needed, so any other quit never passes through here. A close that only
-// leaves Backstage in the tray does neither and keeps the window. On a real
-// quit the handler never cancels the close: whatever happens (an error, a
-// slow step, the install not starting), the window closes once it returns.
+// recovery copy of each image tab with unsaved changes and save the videos
+// whose last edit is not on disk yet, then, while a downloaded update waits
+// and this install needs no prompt, give the update flow a moment to install.
+// The listener exists only while one of them can be needed (a video tab may
+// have an edit at any time), so any other quit never passes through here. A
+// close that only leaves Backstage in the tray does none of it and keeps the
+// window. On a real quit the handler never cancels the close: whatever
+// happens (an error, a slow step, the install not starting), the window
+// closes once it returns.
 
 import {
   type CloseRequestedEvent,
   getCurrentWindow,
 } from "@tauri-apps/api/window";
 import { logger } from "@/lib/logger";
-import { saveRecoveryCopies } from "@/lib/updates/quit-recovery";
+import { saveOpenWork } from "@/lib/updates/quit-recovery";
 import { dirtyProjectTabs } from "@/lib/updates/unsaved-work";
 import { requestQuit } from "@/lib/updates/update-runner";
 import { readyVersion, useUpdateStore } from "@/lib/updates/update-store";
@@ -33,8 +35,11 @@ const updateWaits = (): boolean => {
   );
 };
 
+const videoIsOpen = (): boolean =>
+  useTabsStore.getState().tabs.some((tab) => tab.kind === "video");
+
 const prepareQuit = async (): Promise<void> => {
-  await saveRecoveryCopies();
+  await saveOpenWork();
   if (updateWaits()) {
     await requestQuit();
   }
@@ -84,14 +89,14 @@ const disarm = (): void => {
 
 /** Listens for the close exactly while a quit has something left to do. */
 function sync(): void {
-  if (updateWaits() || dirtyProjectTabs().length > 0) {
+  if (updateWaits() || videoIsOpen() || dirtyProjectTabs().length > 0) {
     arm();
   } else {
     disarm();
   }
 }
 
-/** Follows the update and the image tabs; returns the function that stops. */
+/** Follows the update and the tabs; returns the function that stops. */
 export const watchQuitInstall = (): (() => void) => {
   sync();
   const stops = [

@@ -1,6 +1,7 @@
-// The recovery copies written on the way out. While an image editor is open
-// it keeps one at most every minute (`use-crash-recovery`); a quit writes
-// what came after that, so the next start can offer all of it.
+// What is written on the way out. While an image editor is open it keeps a
+// recovery copy at most every minute (`use-crash-recovery`); a quit writes
+// what came after that, so the next start can offer all of it. A video saves
+// by itself a moment after each edit; a quit does not wait for that moment.
 
 import { logger } from "@/lib/logger";
 import { saveRecovery } from "@/lib/revision-storage";
@@ -12,8 +13,9 @@ import {
 } from "@/stores/editor-store-registry";
 import type { Page } from "@/stores/use-editor-store";
 import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
+import { allOpenEditors } from "@/studio/lib/open-editors";
 
-/** At most this long for the copies; then the app closes without the rest. */
+/** At most this long for the writes; then the app closes without the rest. */
 export const QUIT_RECOVERY_MS = 5000;
 
 /**
@@ -45,11 +47,18 @@ const unsavedProjects = (): Map<string, Page[]> => {
   return projects;
 };
 
+/** Saves each video whose last edit is not on disk, also while it saves. */
+const saveVideos = (): Promise<void>[] =>
+  allOpenEditors()
+    .map((editor) => editor.getState())
+    .filter(({ dirty }) => dirty)
+    .map(({ save }) => save());
+
 /** Resolves when `work` ends either way, or after `ms`. */
 const settled = (work: Promise<unknown>, ms: number): Promise<void> =>
   new Promise<void>((resolve) => {
     const timer = setTimeout(() => {
-      logger.warn("[Recovery] Quit did not wait for every copy");
+      logger.warn("[Recovery] Quit did not wait for every write");
       resolve();
     }, ms);
     const done = () => {
@@ -60,20 +69,23 @@ const settled = (work: Promise<unknown>, ms: number): Promise<void> =>
   });
 
 /**
- * Writes the recovery copy of every image tab with unsaved changes. Never
- * rejects and never takes longer than `limitMs`: nothing may hold a quit.
+ * Writes the recovery copy of every image tab with unsaved changes and saves
+ * every video with an edit that is not on disk. Never rejects and never takes longer than `limitMs`: nothing may hold a quit.
  */
-export const saveRecoveryCopies = async (
+export const saveOpenWork = async (
   limitMs = QUIT_RECOVERY_MS
 ): Promise<void> => {
   try {
-    const writes = [...unsavedProjects()].map(([projectId, pages]) =>
-      saveRecovery(projectId, pages)
-    );
+    const writes: Promise<unknown>[] = [
+      ...saveVideos(),
+      ...[...unsavedProjects()].map(([projectId, pages]) =>
+        saveRecovery(projectId, pages)
+      ),
+    ];
     if (writes.length > 0) {
       await settled(Promise.allSettled(writes), limitMs);
     }
   } catch (error) {
-    logger.warn({ err: error }, "[Recovery] No copies written at quit");
+    logger.warn({ err: error }, "[Recovery] Open work not written at quit");
   }
 };

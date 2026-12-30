@@ -6,7 +6,8 @@ import { installFakeTauri } from "@/test-support/fake-tauri";
 import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 
 // A quit first writes the recovery copy of each image tab with unsaved
-// changes, then installs a waiting update, and always lets the app end.
+// changes and saves the videos with an edit that is not on disk, then
+// installs a waiting update, and always lets the app end.
 
 const fake = await installFakeTauri();
 let active = true;
@@ -44,7 +45,7 @@ mock.module("@tauri-apps/plugin-fs", () => ({
 }));
 
 const { watchQuitInstall } = await import("@/lib/updates/quit-guard");
-const { saveRecoveryCopies } = await import("@/lib/updates/quit-recovery");
+const { saveOpenWork } = await import("@/lib/updates/quit-recovery");
 const { resetUpdateRunner } = await import("@/lib/updates/update-runner");
 const { useUpdateStore } = await import("@/lib/updates/update-store");
 const {
@@ -55,10 +56,14 @@ const {
   openEditorStoreIds,
   setHoldsProject,
 } = await import("@/stores/editor-store-registry");
-const { makePageTab, makeProjectTab } = await import(
+const { makePageTab, makeProjectTab, makeVideoTab } = await import(
   "@/stores/tab-descriptors"
 );
 const { useTabsStore } = await import("@/stores/use-tabs-store");
+const { registerOpenEditor } = await import("@/studio/lib/open-editors");
+const { setup: setupVideo } = await import(
+  "@/studio/stores/__tests__/video-editor-store-fixtures"
+);
 
 const RECOVERY = `${APP_DATA_DIR}/recovery`;
 const initialTabs = useTabsStore.getState();
@@ -258,7 +263,7 @@ describe("quitting with unsaved image edits", () => {
     edit(openEditor("a"), "new-a");
     edit(openEditor("b"), "new-b");
     hangsAt = "p1.json";
-    await saveRecoveryCopies(50);
+    await saveOpenWork(50);
     expect(recovered("p1")).toBeNull();
     expect(recovered("p2")).toEqual(["new-b"]);
   });
@@ -273,6 +278,62 @@ describe("quitting with unsaved image edits", () => {
     expect(onClose).not.toBeNull();
     useTabsStore.getState().markTabSaved("a", store.getState().historyIndex);
     expect(onClose).toBeNull();
+  });
+});
+
+describe("quitting with a video open", () => {
+  const videoTab = makeVideoTab("v", {
+    projectId: "p1",
+    projectDir: "/rec/p1",
+    name: "Demo",
+  });
+  let close: (() => void) | null = null;
+  const openVideo = (gate?: () => Promise<void>) => {
+    const video = setupVideo({ gate });
+    close = registerOpenEditor("p1", video.store);
+    return video;
+  };
+  afterEach(() => {
+    close?.();
+    close = null;
+  });
+
+  test("an edit made right before the quit is saved", async () => {
+    const { store, saves } = openVideo();
+    await start([videoTab], "v");
+    store.getState().updateFrame({ padding: 0.2 });
+    expect(await closeWindow()).toBe("ended");
+    expect(saves).toHaveLength(1);
+    expect(saves[0].project.edit.frame.padding).toBe(0.2);
+    expect(store.getState().dirty).toBe(false);
+  });
+
+  test("the quit waits for a save that still runs", async () => {
+    let finish: () => void = () => undefined;
+    const written = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { store } = openVideo(() => written);
+    await start([videoTab], "v");
+    store.getState().updateFrame({ padding: 0.2 });
+    store.getState().save();
+    let ended = false;
+    const closing = closeWindow().then(() => {
+      ended = true;
+    });
+    await settle();
+    await settle();
+    expect(ended).toBe(false);
+    finish();
+    await closing;
+    expect(store.getState().dirty).toBe(false);
+  });
+
+  test("a video without a new edit is not written again", async () => {
+    const { saves } = openVideo();
+    await start([videoTab], "v");
+    expect(await closeWindow()).toBe("ended");
+    expect(saves).toHaveLength(0);
   });
 });
 
