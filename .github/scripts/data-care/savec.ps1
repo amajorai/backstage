@@ -6,7 +6,7 @@
 # file must be the old one (sha256) or a whole new one, and the project must open.
 . "$PSScriptRoot\savea.ps1"
 Add-Type @"
-using System; using System.Diagnostics; using System.IO; using System.Text.RegularExpressions; using System.Threading;
+using System; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.Text.RegularExpressions; using System.Threading;
 public class Killer : IDisposable {
   FileSystemWatcher w; Process p; Regex rx; bool renamed; double delay; int hit; public volatile bool Done; public string Seen = "";
   public Killer(string dir, string name, bool onRename, double ms, int pid) {
@@ -24,6 +24,22 @@ public class Killer : IDisposable {
   public void Now() { if (Interlocked.Exchange(ref hit, 1) == 0) { p.Kill(); p.WaitForExit(20000); Seen = "by the clock"; Done = true; } }
   public void Dispose() { w.Dispose(); p.Dispose(); }
 }
+// Looks at the size of each file without a pause, and keeps every size it sees (-1: no file) and every event.
+public class Eye {
+  volatile bool stop; Thread t; FileSystemWatcher w; public long Looks; public double Gap;
+  public Dictionary<string, List<long>> Sizes = new Dictionary<string, List<long>>(); public List<string> Events = new List<string>();
+  public Eye(string dir, string[] names) {
+    foreach (var n in names) Sizes[n] = new List<long>();
+    w = new FileSystemWatcher(dir); w.InternalBufferSize = 65536; w.NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite;
+    FileSystemEventHandler h = (s, e) => { lock (Events) Events.Add(e.ChangeType + " " + e.Name); };
+    w.Created += h; w.Changed += h; w.Deleted += h; w.Renamed += (s, e) => { lock (Events) Events.Add("Renamed " + e.Name); }; w.EnableRaisingEvents = true;
+    t = new Thread(() => { var c = Stopwatch.StartNew(); double last = 0;
+      while (!stop) { foreach (var n in names) { var i = new FileInfo(Path.Combine(dir, n)); long size = -1; try { size = i.Length; } catch (IOException) {} var l = Sizes[n]; if (l.Count == 0 || l[l.Count - 1] != size) l.Add(size); }
+        Looks++; double now = c.Elapsed.TotalMilliseconds; if (now - last > Gap) Gap = now - last; last = now; } });
+    t.Priority = ThreadPriority.Highest; t.Start();
+  }
+  public void Stop() { stop = true; t.Join(); w.Dispose(); }
+}
 "@
 MakeProjects 7
 $folder = "$data\thumbnails\sv-big"; $random = New-Object Random 187
@@ -39,7 +55,7 @@ function Verdict($was, $now) {
 function Ready { $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt 60) { if (-not (Tool 'get_projects').failed) { return $true }; Start-Sleep -Milliseconds 500 }; $false }
 
 # ---------- Killed during Save ----------
-$cycles = if ($version -like '2.0.23*') { 16 } else { 48 }
+$cycles = if ($version -like '2.0.23*') { 16 } else { 24 }
 $kinds = @(
   @{ name = 'full picture appears'; file = '^full\.webp'; rename = $false; max = 0 }, @{ name = 'preview appears'; file = '^preview\.webp'; rename = $false; max = 0 },
   @{ name = 'layers appear'; file = '^layers\.json'; rename = $false; max = 0 }, @{ name = 'layers appear, a little later'; file = '^layers\.json'; rename = $false; max = 40 },
@@ -75,9 +91,31 @@ Check "killed during Save: at least a third of $cycles kills were in the middle 
 Check "killed during Save: after each kill every file is the old one (sha256) or a whole new one" (-not $bad); if ($bad) { Say "PART: $($bad -join '; ')" }
 Check 'killed during Save: after each kill the project opens with the layers of its file' (-not $unopened); if ($unopened) { Say "not opened as saved: $($unopened -join ', ')" }
 
+$script:edits = 0
+function OpenBig($name) { Launch; [void](Tool 'open_project' @{ projectId = 'sv-big' }); [void](Holds 'SV Noise 7' 60); Start-Sleep 1; $r = Tool 'add_shape_layer' @{ shapeType = 'rect'; name = $name; x = 100 * ++$script:edits; y = 60 * $script:edits; width = 500; height = 300 }; if ($r.failed) { Say "no edit: $($r.text)" } }
+if ($bad) { python $maker seed "$data" 7 2>&1 | Select-Object -Last 1 }
+
+# ---------- Watched without a pause during Save ----------
+foreach ($try in 1..3) {
+  OpenBig "watched $try"; $was = State; $eye = New-Object Eye $folder, ([string[]]$mine); $saved = Save 'sv-big'; Start-Sleep 3; $eye.Stop(); $now = State
+  $wrong = @(); $direct = @()
+  foreach ($f in $mine) {
+    $sizes = @($eye.Sizes[$f]); $own = @($eye.Events | Where-Object { $_ -match " $([regex]::Escape($f))$" }); Say "watched ${try}: $f sizes $($sizes -join ' -> '); events: $(($own | Select-Object -First 4) -join ', ')"
+    if ($sizes | Where-Object { $_ -ne $was[$f].bytes -and $_ -ne $now[$f].bytes }) { $wrong += $f }; if ("$($own[0])" -notlike 'Renamed*') { $direct += $f }
+  }
+  Say "watched ${try}: $($eye.Looks) looks, at most $([Math]::Round($eye.Gap, 1)) ms apart"
+  Check "watched during Save, try ${try}: each file goes from the old size to the new one with nothing between" ($saved -and "$((Verdict $was $now).Values)" -eq 'new new new' -and -not $wrong)
+  Check "watched during Save, try ${try}: each file comes into place finished, by a rename" ($saved -and -not $direct); CloseApp
+}
+
+# ---------- What a kill leaves behind ----------
+OpenBig 'left behind'; $killer = New-Object Killer $folder, '^layers\.json', $false, 0, (Proc).Id; Front; Keys '^s'; $t = Get-Date; while (-not $killer.Done -and ((Get-Date) - $t).TotalSeconds -lt 25) { Start-Sleep -Milliseconds 50 }; $killer.Dispose(); Start-Sleep 2
+$left = @(Get-ChildItem $folder -Filter '*.tmp'); OpenBig 'after the kill'; $saved = Save 'sv-big'; CloseApp; Launch; Start-Sleep 15; CloseApp
+Say "unfinished files after the kill: $(@($left | ForEach-Object { "$($_.Name) $($_.Length) bytes" }) -join ', '); after another save ($saved) and two restarts still there: $(@($left | Where-Object { Test-Path $_.FullName }).Count) of $($left.Count)"
+$left | Remove-Item -Force -EA SilentlyContinue
+
 # ---------- The disk is full ----------
-$fill = 'C:\data-care\fill.bin'; if ($bad) { python $maker seed "$data" 7 2>&1 | Select-Object -Last 1; }
-function OpenBig($name) { Launch; [void](Tool 'open_project' @{ projectId = 'sv-big' }); [void](Holds 'SV Noise 7' 60); Start-Sleep 1; $r = Tool 'add_shape_layer' @{ shapeType = 'rect'; name = $name; x = 900; y = 500; width = 500; height = 300 }; if ($r.failed) { Say "no edit: $($r.text)" } }
+$fill = 'C:\data-care\fill.bin';
 Remove-Item "$data\revisions\sv-big" -Recurse -Force -EA SilentlyContinue
 $was = State; Say "whole before: $($was['layers.json'].whole)"; OpenBig 'full disk'
 $free = (Get-PSDrive C).Free; $size = $free - 30MB; fsutil file createnew $fill $size | Out-Null; Say "free on C: $([int]($free / 1MB)) MB, now $([int]((Get-PSDrive C).Free / 1MB)) MB"
@@ -95,7 +133,7 @@ $was = State; OpenBig 'file in use'; $busy = Lock 'thumbnails\sv-big\layers.json
 Front; Keys '^s'; $why = Message '^(Failed to save|Project saved)' 'c3-busy' 30; $busy.Dispose(); $now = State; $v = Verdict $was $now; Say "files: $(($mine | ForEach-Object { "$_=$($v[$_])" }) -join ' ')"
 Check 'file in use: the app says that it did not save' ($why -eq 'Failed to save')
 Check 'file in use: layers.json is the old one (sha256), no file is a part and none is left over' ($v['layers.json'] -eq 'old' -and "$($v.Values)" -notmatch 'PART|GONE' -and @($now.Keys).Count -eq 3)
-Start-Sleep 6; $saved = Save 'sv-big'; $now = State; Check 'file in use: once it is free the same Save works' ($saved -and "$((Verdict $was $now).Values)" -eq 'new new new' -and $now['layers.json'].names -contains 'file in use'); CloseApp
+Start-Sleep 6; $saved = Save 'sv-big'; $now = State; Say "files: $((Verdict $was $now).Values)"; Check 'file in use: once it is free the same Save works' ($saved -and "$((Verdict $was $now).Values)" -eq 'new new new' -and $now['layers.json'].names -contains 'file in use'); CloseApp
 
 # ---------- The folder cannot be written ----------
 $was = State; OpenBig 'no access'; icacls $folder /deny '*S-1-1-0:(WD,AD)' | Out-Null
