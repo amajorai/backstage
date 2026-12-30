@@ -11,6 +11,8 @@
 #              account server and the shared packages; lint
 #   docs       types, tests and build of the docs site
 #   rust       cargo check and the Rust tests on Windows
+#   ffmpeg     with rust: the slow sound tests with a real ffmpeg, instead of
+#              the other Rust tests
 #   walk       starts the website, the account server with an empty database and
 #              the app's test page, then runs the Playwright script `walk`
 #   windows    debug build of the Windows app, then the script `windows-walk`
@@ -28,7 +30,7 @@ on:
         required: true
         type: string
       parts:
-        description: Any of desktop site docs rust walk windows installer
+        description: Any of desktop site docs rust ffmpeg walk windows installer
         default: desktop site
         type: string
       walk:
@@ -202,8 +204,20 @@ jobs:
           echo '<!doctype html><title>placeholder</title>' > apps/desktop/dist/index.html
       - working-directory: apps/desktop/src-tauri
         run: cargo check --all-targets
-      - working-directory: apps/desktop/src-tauri
+      - if: ${{ !contains(inputs.parts, 'ffmpeg') }}
+        working-directory: apps/desktop/src-tauri
         run: cargo test
+      # The same file as in apps/desktop/src-tauri/src/studio/ffmpeg/pins.rs.
+      - name: Tests with a real ffmpeg
+        if: contains(inputs.parts, 'ffmpeg')
+        run: |
+          set -euo pipefail
+          T=$(cygpath -u "$RUNNER_TEMP")
+          curl -fsSL --retry 3 -o "$T/ffmpeg.gz" https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz
+          echo "8883a3dffbd0a16cf4ef95206ea05283f78908dbfb118f73c83f4951dcc06d77 *$T/ffmpeg.gz" | sha256sum -c
+          gunzip -c "$T/ffmpeg.gz" > "$T/ffmpeg.exe"
+          cd apps/desktop/src-tauri
+          BACKSTAGE_TEST_FFMPEG="$RUNNER_TEMP\\ffmpeg.exe" cargo test sound_time -- --ignored --nocapture --test-threads=1
 
   walk:
     name: Walk
