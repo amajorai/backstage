@@ -96,11 +96,11 @@ export const FAQ_ITEMS = [
   },
   {
     q: "Is my footage uploaded anywhere?",
-    a: "No. Recordings, edits and exports stay on your disk. The only things that leave are the AI requests you choose to make, and those go straight from your machine to the provider on your own key.",
+    a: "No. Recordings, edits and exports stay on your disk. AI requests you choose to make go straight from your machine to the provider on your own key. The only file of yours that comes to us is one you add to a scheduled post on this site. The app also sends usage statistics and error reports, never your footage, and you can switch both off in Settings. The privacy page lists everything.",
   },
   {
     q: "Can I use it on more than one machine?",
-    a: "Yes. Your license covers every device you personally use. We don't count seats.",
+    a: "Yes. Your license works on up to 5 of your own devices at the same time. To move it, deactivate an old one in Settings or in your Polar portal.",
   },
   {
     q: "What about refunds?",

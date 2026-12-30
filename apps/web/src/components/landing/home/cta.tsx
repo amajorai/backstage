@@ -48,7 +48,9 @@ export function BuyButton({ main }: { main?: boolean }) {
         className="bh-btn"
         data-look={main ? "ink" : undefined}
         href={CHECKOUT_URL}
-        onClick={open}
+        // Capture, so the page's visitor counter (Plausible) sees a click that
+        // is already handled. It follows every other outside link by itself.
+        onClickCapture={open}
       >
         Buy for ${price}
       </a>

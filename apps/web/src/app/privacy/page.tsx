@@ -265,8 +265,13 @@ export default function PrivacyPage() {
                   follow out, with no ID that follows you between visits.
                 </li>
                 <li>
-                  The home page asks GitHub for the star count, straight from
-                  your browser.
+                  Every page with the site's menu at the top asks GitHub for the
+                  star count, straight from your browser.
+                </li>
+                <li>
+                  The forms to sign in, create an account and set a new password
+                  use Cloudflare Turnstile to keep bots out. Cloudflare sees
+                  your IP address and technical details of your browser.
                 </li>
                 <li>
                   The account pages (sign in, your account and the page after

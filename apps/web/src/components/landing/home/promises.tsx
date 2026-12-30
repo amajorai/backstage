@@ -11,7 +11,7 @@ const PROMISES: { body: string; cast: CastName; title: string }[] = [
   {
     cast: "clip",
     title: "Pay once",
-    body: "No subscription, no seat counting and no credits meter. Use it on every computer you own.",
+    body: "No subscription and no credits meter. Use it on up to 5 of your own devices.",
   },
   {
     cast: "bot",

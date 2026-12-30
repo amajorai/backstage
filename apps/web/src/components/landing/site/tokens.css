@@ -125,6 +125,19 @@
   }
   html:has(.bh) {
     scroll-behavior: smooth;
+    color-scheme: light dark;
+  }
+  /* The page behind the site shows where a page ends or is pulled past its
+     end, so it follows the light switch too. */
+  html:has(.bh[data-theme="light"]) {
+    color-scheme: light;
+  }
+  html:has(.bh[data-theme="dark"]) {
+    color-scheme: dark;
+  }
+  html:has(.bh),
+  html:has(.bh) body {
+    background: light-dark(#fdfcfa, #0d0d0e);
   }
   .bh [id] {
     scroll-margin-top: 80px;

@@ -65,7 +65,7 @@ export default async function SuccessPage({
               </span>
               <strong className="bh-display">Backstage</strong>
               <span className="ac-ticket-seat">
-                Every show, on every computer you own
+                Every show, on up to 5 devices
               </span>
             </div>
             <div className="ac-ticket-stub">

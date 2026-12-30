@@ -39,6 +39,12 @@ export default function LoginPage() {
   const show = (signIn: boolean) => {
     switched.current = true;
     setShowSignIn(signIn);
+    // A reload or a shared link opens the same form.
+    window.history.replaceState(
+      null,
+      "",
+      signIn ? "?form=sign-in" : window.location.pathname
+    );
   };
 
   return showSignIn ? (

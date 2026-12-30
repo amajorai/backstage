@@ -94,7 +94,7 @@ export default function Dashboard({ ownership }: { ownership: Ownership }) {
       </h2>
       <p className="ac-card-body">
         {owns
-          ? "Your receipts and license key are in your Polar portal. Paste the key into the app, on every computer you personally use."
+          ? "Your receipts and license key are in your Polar portal. Paste the key into the app, on up to 5 of your own devices."
           : `Pay ${priceAnchor(launch)}, once, and Backstage is yours for good, with a year of updates.`}
       </p>
       <div className="bh-cta-row">

@@ -13,7 +13,7 @@ const INCLUDED = [
   "Recorder, video editor, image editor and agent tools",
   "Mac, Windows and Linux",
   "One year of updates, then keep what you have",
-  "Every device you personally use",
+  "Up to 5 of your own devices",
   "Email support from the people who made it",
   "30-day refunds, no questions",
 ];
@@ -26,7 +26,7 @@ export function Pricing({ onDownload }: { onDownload: () => void }) {
       <div className="bh-wrap">
         <Reveal className="bh-pricing-head">
           <h2 className="bh-display bh-h2">
-            One price. <em>Every tool, every computer.</em>
+            One price. <em>Every tool, up to 5 devices.</em>
           </h2>
         </Reveal>
         <Reveal delay={100}>
