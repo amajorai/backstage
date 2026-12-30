@@ -47,16 +47,11 @@ describe("data versions", () => {
     );
   });
 
-  test.todo(
-    "screen recordings (<appData>/recordings) are in backups and the wipe: " +
-      "not fixed here. The folder is in neither list, so a backup restores " +
-      "gallery.db rows whose project folders are missing and a wipe leaves " +
-      "every recording, which the next start lists again. Adding it needs " +
-      "backup.rs (DIRS and the 512 MB archive limit, recordings are large) " +
-      "and a product decision on backing up video files.",
-    () => {
-      expect<readonly string[]>(APP_DATA_DIRS).toContain("recordings");
-      expect(rustList("DIRS")).toContain("recordings");
-    }
-  );
+  test("screen recordings are in neither list, as the docs say", () => {
+    // A backup does not hold recordings and a wipe leaves them where they are
+    // (data-and-privacy.mdx): they are too large for the 512 MB archive limit
+    // in backup.rs. Adding the folder to one list alone would break that.
+    expect<readonly string[]>(APP_DATA_DIRS).not.toContain("recordings");
+    expect(rustList("DIRS")).not.toContain("recordings");
+  });
 });

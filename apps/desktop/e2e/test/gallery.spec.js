@@ -1,6 +1,15 @@
 import { expect } from "chai";
 import { By, until } from "selenium-webdriver";
-import { cleanup, getDriver, initialize } from "./setup.js";
+import {
+  cleanup,
+  getDriver,
+  initialize,
+  menuEntry,
+  waitGone,
+  waitVisible,
+} from "./setup.js";
+
+const ESCAPE = "\uE00C";
 
 describe("Gallery Page", function () {
   // Set timeout to 3 minutes (build + test time)
@@ -12,14 +21,6 @@ describe("Gallery Page", function () {
 
   after(async () => {
     await cleanup();
-  });
-
-  it("should launch the app successfully", async () => {
-    const driver = getDriver();
-    // Wait for the app to be ready by checking for the main container
-    await driver.wait(until.elementLocated(By.css("body")), 10_000);
-    const body = await driver.findElement(By.css("body"));
-    expect(body).to.exist;
   });
 
   it("should display the title bar", async () => {
@@ -69,16 +70,18 @@ describe("Gallery Page", function () {
     expect(mode4Btn).to.exist;
 
     // The grid only renders when projects exist, so verify the toggle via the
-    // active-button marker (view-mode-buttons adds bg-muted-foreground/15).
+    // pressed state of the buttons.
     await mode3Btn.click();
-    await driver.sleep(300);
-    const class3 = await mode3Btn.getAttribute("class");
-    expect(class3).to.contain("bg-muted-foreground/15");
+    await waitVisible(By.css('button[title="3 columns"][aria-pressed="true"]'));
+    await waitVisible(
+      By.css('button[title="4 columns"][aria-pressed="false"]')
+    );
 
     await mode4Btn.click();
-    await driver.sleep(300);
-    const class4 = await mode4Btn.getAttribute("class");
-    expect(class4).to.contain("bg-muted-foreground/15");
+    await waitVisible(By.css('button[title="4 columns"][aria-pressed="true"]'));
+    await waitVisible(
+      By.css('button[title="3 columns"][aria-pressed="false"]')
+    );
   });
 
   it("should allow typing in the search bar", async () => {
@@ -101,36 +104,11 @@ describe("Gallery Page", function () {
     // Right click on the grid background
     await driver.actions().contextClick(gridContainer).perform();
 
-    // Check for context menu items (e.g., "New Project")
-    const menuItem = await driver.wait(
-      until.elementLocated(By.xpath("//*[contains(text(), 'New Project')]")),
-      2000
-    );
-    expect(menuItem).to.exist;
+    // Entries of the menu itself: the page has a "New Project" of its own
+    await waitVisible(menuEntry("New Project"));
+    await waitVisible(menuEntry("Extract Video Frames"));
 
-    // Close context menu by clicking elsewhere (or escape)
-    await driver.actions().sendKeys("\uE00C").perform(); // Escape
-  });
-
-  it("should open video extractor when clicking add button", async () => {
-    const driver = getDriver();
-    // Find the "Add Video" button (it should have a plus icon or similar)
-    // This is a basic test to check the button exists
-    const addButton = await driver.findElements(
-      By.css('button[aria-label*="add"], button[title*="Add"]')
-    );
-    // If the button exists, click it and verify dialog opens
-    if (addButton.length > 0) {
-      await addButton[0].click();
-      // Wait a bit for the dialog to appear
-      await driver.sleep(500);
-      // Check for dialog/modal
-      const dialog = await driver.findElements(By.css('[role="dialog"]'));
-      if (dialog.length > 0) {
-        expect(dialog.length).to.be.greaterThan(0);
-        // Close the dialog by pressing Escape
-        await driver.actions().sendKeys("\uE00C").perform(); // Escape key
-      }
-    }
+    await driver.actions().sendKeys(ESCAPE).perform();
+    await waitGone(menuEntry("New Project"));
   });
 });

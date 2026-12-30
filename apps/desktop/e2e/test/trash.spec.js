@@ -1,6 +1,25 @@
-import { expect } from "chai";
-import { By, until } from "selenium-webdriver";
-import { cleanup, getDriver, initialize } from "./setup.js";
+import { By } from "selenium-webdriver";
+import {
+  buttonLabelled,
+  buttonWithText,
+  cleanup,
+  clickOn,
+  closeProject,
+  createProject,
+  initialize,
+  PROJECT_CARD,
+  waitGone,
+  waitVisible,
+} from "./setup.js";
+
+const TRASHED_CARD = By.css("[data-trash-id]");
+const EMPTY_TRASH = By.xpath("//*[normalize-space(text())='Trash is empty']");
+
+/** The button of the open question, not the toolbar button with the same name. */
+const confirmButton = (label) =>
+  By.xpath(
+    `//*[@role='alertdialog' or @role='dialog']//button[normalize-space(.)='${label}']`
+  );
 
 describe("Trash Page", function () {
   this.timeout(180_000);
@@ -13,101 +32,36 @@ describe("Trash Page", function () {
     await cleanup();
   });
 
-  it("should be on the gallery page initially", async () => {
-    const driver = getDriver();
-    await driver.wait(until.elementLocated(By.css("body")), 10_000);
-    const body = await driver.findElement(By.css("body"));
-    expect(body).to.exist;
-  });
+  it("should move a project from the gallery to the trash", async () => {
+    await createProject();
+    await closeProject();
 
-  it("should find and click the trash button to navigate to trash page", async () => {
-    const driver = getDriver();
+    await clickOn(buttonWithText("Select"));
+    await clickOn(PROJECT_CARD);
+    await clickOn(buttonLabelled("Move to Trash"));
+    await clickOn(confirmButton("Move to Trash"));
+    await waitGone(confirmButton("Move to Trash"));
 
-    // Look for a trash button in the bottom toolbar
-    // It might have aria-label, title, or contain a trash icon
-    const trashButtons = await driver.findElements(
-      By.css(
-        'button[aria-label*="trash" i], button[aria-label*="Trash" i], button[title*="trash" i]'
-      )
-    );
-
-    if (trashButtons.length > 0) {
-      await trashButtons[0].click();
-      await driver.sleep(500);
-
-      // We should now be on the trash page — the trash toolbar has a
-      // "Back to Gallery" button that the gallery toolbar does not.
-      const backBtn = await driver.wait(
-        until.elementLocated(By.css('button[aria-label="Back to Gallery"]')),
-        10_000
-      );
-      expect(backBtn).to.exist;
-    } else {
-      // Try finding by icon (Trash2 from lucide-react renders as an SVG)
-      console.log(
-        "Trash button not found by aria-label, attempting alternative selectors"
-      );
-      const allButtons = await driver.findElements(By.css("button"));
-      // Just verify buttons exist
-      expect(allButtons.length).to.be.greaterThan(0);
-    }
-  });
-
-  it("should display trash page content or empty state", async () => {
-    const driver = getDriver();
-
-    // The trash page should display either items or an empty state message
-    const body = await driver.findElement(By.css("body"));
-    const bodyText = await body.getText();
-
-    // The page should have some text content
-    expect(bodyText.length).to.be.greaterThan(0);
-  });
-
-  it("should have a back/close button to return to gallery", async () => {
-    const driver = getDriver();
-
-    // Look for a back or close button
-    const closeButtons = await driver.findElements(
-      By.css(
-        'button[aria-label*="close" i], button[aria-label*="back" i], button svg'
-      )
-    );
-
-    expect(closeButtons.length).to.be.greaterThanOrEqual(0);
+    await clickOn(buttonLabelled("Trash"));
+    await waitVisible(TRASHED_CARD);
   });
 
   it("should toggle selection mode", async () => {
-    const driver = getDriver();
+    await clickOn(buttonLabelled("Enter Selection Mode"));
+    await clickOn(buttonLabelled("Clear Selection"));
+    await waitVisible(buttonLabelled("Enter Selection Mode"));
+  });
 
-    // Find "Select" button using aria-label
-    // Note: If trash is empty, this button is still visible
-    const selectBtn = await driver.findElement(
-      By.css('button[aria-label="Enter Selection Mode"]')
-    );
-    expect(selectBtn).to.exist;
+  it("should restore everything and show that the trash is empty", async () => {
+    await clickOn(buttonWithText("Restore All"));
+    await clickOn(confirmButton("Restore All"));
+    await waitVisible(EMPTY_TRASH);
+    await waitGone(TRASHED_CARD);
+  });
 
-    await selectBtn.click();
-    await driver.sleep(200);
-
-    // Verify "Clear Selection" button appears
-    const clearBtn = await driver.wait(
-      until.elementLocated(By.css('button[aria-label="Clear Selection"]')),
-      2000
-    );
-    expect(clearBtn).to.exist;
-
-    // Click clear to exit selection mode
-    await clearBtn.click();
-    await driver.sleep(200);
-
-    // Verify Select button is back (or Clear button is gone)
-    // Finding element that might be gone is tricky with webdriver 'findElement' which throws
-    // So we invoke verify that Select button is visible again
-    const selectBtnAgain = await driver.wait(
-      until.elementLocated(By.css('button[aria-label="Enter Selection Mode"]')),
-      2000
-    );
-    expect(selectBtnAgain).to.exist;
+  it("should go back to the gallery with the restored project", async () => {
+    await clickOn(buttonLabelled("Back to Gallery"));
+    await waitGone(buttonLabelled("Back to Gallery"));
+    await waitVisible(PROJECT_CARD);
   });
 });

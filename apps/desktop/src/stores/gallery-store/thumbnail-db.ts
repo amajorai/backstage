@@ -47,35 +47,24 @@ export function deleteThumbnailRows(
   );
 }
 
-interface WriteOptions {
-  /** Wraps the write in BEGIN / COMMIT and rolls back on failure. */
-  transaction?: boolean;
-}
-
 /**
  * Runs a write against the database. A failure is logged with `failMessage`
  * and stored as the gallery's `dbError`; it never throws.
+ *
+ * No BEGIN / COMMIT here: the SQL plugin runs each statement on any of its
+ * connections, so a COMMIT can miss the one that began. That one then keeps
+ * the database locked, and every later write waits and fails.
  */
 export async function writeOrRecordError(
   set: GallerySet,
   failMessage: string,
-  write: (db: SqlExecutor) => Promise<void>,
-  { transaction = false }: WriteOptions = {}
+  write: (db: SqlExecutor) => Promise<void>
 ): Promise<boolean> {
   try {
-    const db = await getDb();
-    if (transaction) await db.execute("BEGIN TRANSACTION");
-    await write(db);
-    if (transaction) await db.execute("COMMIT");
+    await write(await getDb());
     return true;
   } catch (error) {
     logger.error({ err: error }, failMessage);
-    if (transaction) {
-      try {
-        const db = await getDb();
-        await db.execute("ROLLBACK");
-      } catch {}
-    }
     set({ dbError: String(error) });
     return false;
   }

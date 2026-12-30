@@ -139,6 +139,9 @@ export class LicenseAuthError extends Error {
   }
 }
 
+/** Request timeout and rate limit: they say nothing about the license. */
+const TRANSIENT_CLIENT_ERRORS = new Set([408, 429]);
+
 async function validateLicenseKey(
   key: string,
   activationId: string
@@ -163,12 +166,16 @@ async function validateLicenseKey(
         errorData.detail?.[0]?.msg || "Invalid license key"
       );
     }
-    if (response.status >= 400 && response.status < 500) {
+    if (
+      response.status >= 400 &&
+      response.status < 500 &&
+      !TRANSIENT_CLIENT_ERRORS.has(response.status)
+    ) {
       throw new LicenseAuthError(
         `License validation rejected: ${response.statusText}`
       );
     }
-    // 5xx / network → transient, don't nuke credentials
+    // 408 / 429 / 5xx / network → transient, don't nuke credentials
     throw new Error(`Validation failed (transient): ${response.statusText}`);
   }
 

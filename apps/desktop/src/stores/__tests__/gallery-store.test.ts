@@ -247,10 +247,10 @@ describe("duplicating", () => {
     expect(namesOnDisk()).toEqual(["A", "A (Copy)", "B"]);
   });
 
-  test("a batch whose commit fails leaves no copies in the database", async () => {
+  test("a batch whose insert fails leaves no copies in the database", async () => {
     const a = await gallery().addThumbnail(sourceImage(10, 10), "A");
     fake.sqlFault = (query) => {
-      if (query === "COMMIT") {
+      if (query.startsWith("INSERT")) {
         throw new Error("disk I/O error");
       }
     };
@@ -262,6 +262,22 @@ describe("duplicating", () => {
 });
 
 describe("trash", () => {
+  // Regression: BEGIN, the write and COMMIT could each run on another
+  // connection of the SQL plugin. The one left open kept the database locked,
+  // and "Restore everything" hung.
+  test("batches never begin a transaction of their own", async () => {
+    const a = await gallery().addThumbnail(sourceImage(10, 10), "A");
+    const b = await gallery().addThumbnail(sourceImage(10, 10), "B");
+    const statements: string[] = [];
+    fake.sqlFault = (query) => {
+      statements.push(query.trim().split(" ")[0] ?? "");
+    };
+    await gallery().duplicateThumbnailsBatch([a, b]);
+    await gallery().deleteThumbnailsBatch([a, b]);
+    expect(statements).toEqual(["INSERT", "INSERT", "DELETE"]);
+    expect(namesOnDisk()).toEqual(["A (Copy)", "B (Copy)"]);
+  });
+
   test("delete moves files and row to the trash and drops the embedding", async () => {
     fake.commands.set("delete_embeddings_batch", () => undefined);
     const id = await gallery().addThumbnail(sourceImage(10, 10), "Bin me");

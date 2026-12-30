@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { MongoClient } from "mongodb";
 
 let session: { user: { email: string; emailVerified: boolean } } | null = null;
@@ -22,30 +22,55 @@ mock.module("@backstage/db", () => ({ client: database }));
 process.env.RENEWAL_BEARER_SECRET = "test-renewal-secret";
 process.env.POLAR_RENEWAL_PRODUCT_ID = "renewal-product";
 const { polarRouter } = await import("./polar");
-const calls: { url: string; body?: string }[] = [];
-// Every request of every test in this file, for the version check at the end.
-const versions: { request: string; version: string | null }[] = [];
-let paid = true;
-let product = "renewal-product";
-let keyOrg = "own-org";
-// The organization sells other products: this is one of their benefits.
-let keyBenefit = "own-benefit";
-let grantedBenefits = ["other-product-benefit"];
-let deactivateOk = true;
-let customerEmail = "Owner@example.com";
-let expiresAt = "2030-01-01T00:00:00.000Z";
+const POLAR_VERSION = "2026-10";
+const calls: {
+  body?: string;
+  request: string;
+  url: string;
+  version: string | null;
+}[] = [];
+let paid: boolean;
+let product: string;
+let keyOrg: string;
+let keyBenefit: string;
+let grantedBenefits: string[];
+let deactivateOk: boolean;
+let customerEmail: string;
+let expiresAt: string;
+// Every test starts signed out, with the same Polar and an empty database.
+beforeEach(async () => {
+  session = null;
+  calls.length = 0;
+  paid = true;
+  product = "renewal-product";
+  keyOrg = "own-org";
+  keyBenefit = "own-benefit";
+  // The organization sells other products: this is one of their benefits.
+  grantedBenefits = ["other-product-benefit"];
+  deactivateOk = true;
+  customerEmail = "Owner@example.com";
+  expiresAt = "2030-01-01T00:00:00.000Z";
+  if (process.env.POLAR_TEST_MONGO_URL) {
+    await database.dropDatabase();
+  }
+});
 const response = (value: unknown, status = 200) =>
   Promise.resolve(Response.json(value, { status }));
 const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
   Object.assign(
     (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const url = String(input);
-      calls.push({ url, body: init?.body as string | undefined });
-      const { pathname } = new URL(url);
-      versions.push({
-        request: `${init?.method ?? "GET"} ${pathname}`,
-        version: new Headers(init?.headers).get("Polar-Version"),
+      const version = new Headers(init?.headers).get("Polar-Version");
+      calls.push({
+        body: init?.body as string | undefined,
+        request: `${init?.method ?? "GET"} ${new URL(url).pathname}`,
+        url,
+        version,
       });
+      // Refused in every test, whatever else the test is about.
+      if (version !== POLAR_VERSION) {
+        throw new Error(`Polar-Version ${version} in a request to ${url}`);
+      }
       if (url.includes("/v1/orders/")) {
         return response({
           id: url.split("/").at(-1),
@@ -369,13 +394,33 @@ test("signed paid-order webhooks accept exact bodies and reject tampering and st
     200
   );
   expect(expiresAt).toBe("2031-01-01T00:00:00.000Z");
-  process.env.POLAR_WEBHOOK_SECRET = undefined;
+  // Assigning undefined would store the text "undefined" as the secret.
+  Reflect.deleteProperty(process.env, "POLAR_WEBHOOK_SECRET");
 });
 
-test("every request to Polar names API version 2026-10", () => {
-  expect(versions.filter(({ version }) => version !== "2026-10")).toEqual([]);
-  // All the endpoints the server calls were exercised above.
-  expect([...new Set(versions.map(({ request }) => request))].sort()).toEqual([
+test("every request to Polar names API version 2026-10", async () => {
+  // Every route once, so each endpoint the server calls is asked.
+  session = { user: { email: "owner@example.com", emailVerified: true } };
+  const answers = [
+    await post(
+      "/customer-session",
+      {},
+      { cookie: "session=test", origin: "https://backstage.test" }
+    ),
+    await post("/transfer", {
+      licenseKey: "license",
+      organizationId: "own-org",
+    }),
+    await polarRouter.request("/ownership"),
+    await post(
+      "/renew-updates",
+      { orderId: "order-1" },
+      { authorization: "Bearer test-renewal-secret" }
+    ),
+  ];
+  expect(calls.filter(({ version }) => version !== POLAR_VERSION)).toEqual([]);
+  expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+  expect([...new Set(calls.map(({ request }) => request))].sort()).toEqual([
     "GET /v1/customer-portal/license-keys/",
     "GET /v1/customers/",
     "GET /v1/customers/own-customer/state",

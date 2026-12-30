@@ -23,12 +23,16 @@ let active = true;
 
 const realCore = await import("@tauri-apps/api/core");
 const realEvent = await import("@tauri-apps/api/event");
+// bun changes these namespaces in place, so after the mocks below
+// `realCore.invoke` would be the mock itself.
+const earlierInvoke = realCore.invoke;
+const earlierListen = realEvent.listen;
 
 mock.module("@tauri-apps/api/core", () => ({
   ...realCore,
   invoke: (command: string, args?: unknown, options?: unknown) => {
     if (!active) {
-      return realCore.invoke(command, args as never, options as never);
+      return earlierInvoke(command, args as never, options as never);
     }
     calls.push({ command, args });
     return Promise.resolve(undefined);
@@ -38,7 +42,7 @@ mock.module("@tauri-apps/api/event", () => ({
   ...realEvent,
   listen: (event: string, handler: unknown) => {
     if (!active) {
-      return realEvent.listen(event, handler as never);
+      return earlierListen(event, handler as never);
     }
     listeners.push(event);
     return Promise.resolve(() => undefined);

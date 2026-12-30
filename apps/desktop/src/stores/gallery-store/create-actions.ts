@@ -63,8 +63,7 @@ export function createCreateActions(
 
   const duplicate = async (
     originals: ThumbnailItem[],
-    copyName: (name: string) => string,
-    transaction: boolean
+    copyName: (name: string) => string
   ) => {
     logger.info({ count: originals.length }, "[Gallery] Duplicating");
     const now = Date.now();
@@ -75,16 +74,18 @@ export function createCreateActions(
         )
       )
     ).filter((item): item is WithPreview => item !== null);
-    if (copies.length === 0) return;
+    if (copies.length === 0) {
+      return;
+    }
     prepend(copies);
     const saved = await writeOrRecordError(
       set,
       "[Gallery] Failed to duplicate",
-      (db) => insertThumbnailRows(db, copies),
-      { transaction }
+      (db) => insertThumbnailRows(db, copies)
     );
-    if (saved)
+    if (saved) {
       logger.info({ count: copies.length }, "[Gallery] Duplicates saved");
+    }
   };
 
   return {
@@ -118,7 +119,9 @@ export function createCreateActions(
 
     duplicateThumbnail: async (id) => {
       const original = get().thumbnails.find((t) => t.id === id);
-      if (original) await duplicate([original], (n) => `${n} Copy`, false);
+      if (original) {
+        await duplicate([original], (n) => `${n} Copy`);
+      }
     },
 
     duplicateThumbnailsBatch: async (ids) => {
@@ -127,7 +130,7 @@ export function createCreateActions(
         .map((id) => thumbnails.find((t) => t.id === id))
         .filter((t): t is ThumbnailItem => t !== undefined);
       if (originals.length > 0) {
-        await duplicate(originals, (n) => `${n} (Copy)`, true);
+        await duplicate(originals, (n) => `${n} (Copy)`);
       }
     },
   };

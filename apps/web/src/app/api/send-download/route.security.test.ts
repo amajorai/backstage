@@ -1,10 +1,19 @@
-import { afterAll, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, beforeEach, expect, mock, spyOn, test } from "bun:test";
 
-process.env.USESEND_API_KEY = "test-only";
-process.env.USESEND_HOST = "https://mail.example";
-let admitted = false;
+const mailSettings = {
+  USESEND_API_KEY: "test-only",
+  USESEND_HOST: "https://mail.example",
+};
+const earlierSettings = Object.keys(mailSettings).map(
+  (name) => [name, process.env[name]] as const
+);
+Object.assign(process.env, mailSettings);
+let admitted: boolean;
+let mailStatus: number;
 const providerUrls: string[] = [];
 const providerBodies: Record<string, unknown>[] = [];
+// A copy: bun changes the imported namespace in place when it mocks a module.
+const earlierBudget = { ...(await import("@/lib/download-email-budget")) };
 mock.module("@/lib/download-email-budget", () => ({
   reserveDownloadEmail: async () => admitted,
 }));
@@ -13,13 +22,29 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
     (url: string | URL | Request, init?: RequestInit) => {
       providerUrls.push(String(url));
       providerBodies.push(JSON.parse(String(init?.body)));
-      return Promise.resolve(Response.json({ ok: true }));
+      return Promise.resolve(
+        Response.json({ ok: true }, { status: mailStatus })
+      );
     },
     { preconnect: globalThis.fetch.preconnect }
   )
 );
+beforeEach(() => {
+  admitted = false;
+  mailStatus = 200;
+  providerUrls.length = 0;
+  providerBodies.length = 0;
+});
 afterAll(() => {
   fetchSpy.mockRestore();
+  mock.module("@/lib/download-email-budget", () => earlierBudget);
+  for (const [name, value] of earlierSettings) {
+    if (value === undefined) {
+      Reflect.deleteProperty(process.env, name);
+    } else {
+      process.env[name] = value;
+    }
+  }
 });
 const { POST } = await import("./route");
 function request(body: unknown) {
@@ -49,4 +74,13 @@ test("rejected or oversized requests send nothing and delivery never subscribes 
   expect(sent?.to).toBe("user@example.com");
   expect(String(sent?.html)).toContain("https://backstage.amajor.ai/download");
   expect(String(sent?.text)).toContain("https://backstage.amajor.ai/download");
+});
+test("a mail service that refuses is reported, not shown as sent", async () => {
+  admitted = true;
+  mailStatus = 500;
+  const response = await POST(
+    request({ email: "user@example.com", name: "User" })
+  );
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({ error: "Failed to send email" });
 });

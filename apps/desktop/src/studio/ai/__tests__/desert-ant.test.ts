@@ -1,5 +1,11 @@
-import { describe, expect, mock, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { afterAll, describe, expect, mock, test } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -115,6 +121,18 @@ interface TestablePlugin {
 }
 
 describe("LiteRT build step", () => {
+  const folders: string[] = [];
+  const tempFolder = (prefix: string): string => {
+    const folder = mkdtempSync(join(tmpdir(), prefix));
+    folders.push(folder);
+    return folder;
+  };
+  afterAll(() => {
+    for (const folder of folders) {
+      rmSync(folder, { force: true, recursive: true });
+    }
+  });
+
   test("ships the runtime files the SDK can load", () => {
     const plugin = litertWasm(desktopRoot) as unknown as TestablePlugin;
     plugin.configResolved({ base: "/" });
@@ -129,7 +147,7 @@ describe("LiteRT build step", () => {
   });
 
   test("another LiteRT version stops the build", () => {
-    const root = mkdtempSync(join(tmpdir(), "litert-version-"));
+    const root = tempFolder("litert-version-");
     const packageDir = join(root, "node_modules/@litertjs/core");
     mkdirSync(packageDir, { recursive: true });
     writeFileSync(
@@ -143,7 +161,7 @@ describe("LiteRT build step", () => {
   });
 
   test("a missing runtime file stops the build", () => {
-    const root = mkdtempSync(join(tmpdir(), "litert-files-"));
+    const root = tempFolder("litert-files-");
     const packageDir = join(root, "node_modules/@litertjs/core");
     mkdirSync(join(packageDir, "wasm"), { recursive: true });
     writeFileSync(

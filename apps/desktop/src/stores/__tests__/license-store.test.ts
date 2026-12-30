@@ -362,15 +362,16 @@ describe("loadStoredLicense", () => {
     expect(store()).toMatchObject({ ...UNLICENSED, error: "Failed to fetch" });
   });
 
-  // Bug: every 4xx is treated as a definitive rejection, so a rate limit
-  // (429) or request timeout (408) from Polar deletes a paid license from
-  // disk instead of falling back to the cache like other transient errors.
-  test.todo("a rate limited validation (429) keeps the stored license", async () => {
+  test.each([
+    [408, "Request Timeout"],
+    [429, "Too Many Requests"],
+  ])("a %i from Polar keeps the stored license and uses the cache", async (status, text) => {
     setSystemTime(new Date(NOW));
     storeLicense(cached(NOW - DAY));
-    reply("validate", json(429, {}, "Too Many Requests"));
+    reply("validate", json(status, {}, text));
     await store().loadStoredLicense();
     expect(store().usingCachedValidation).toBe(true);
+    expect(store().isValidated).toBe(true);
     expect(saved().get("license_key")).toBe("KEY-123");
   });
 });

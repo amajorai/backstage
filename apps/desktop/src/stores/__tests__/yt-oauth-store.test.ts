@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 import { until } from "@/test-support/until";
 
@@ -116,10 +116,12 @@ const outcome = (fields: Record<string, unknown>) =>
     ...fields,
   });
 
-afterEach(() => {
+// Before each test, not after it: the store starts signed in and has asked Rust
+// for its status once (above), and any test can be the first one.
+beforeEach(() => {
+  fake.reset();
   useYtOAuthStore.setState(blank, true);
   useYtMyChannelStore.getState().reset();
-  fake.reset();
 });
 
 describe("load", () => {

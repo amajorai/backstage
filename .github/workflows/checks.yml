@@ -1,4 +1,6 @@
-# Fast checks on every push to master and every pull request.
+# Fast checks on every push to master and every pull request. The jobs run side
+# by side, so the answer takes as long as the slowest one. try.yml runs the same
+# steps on a change that is not pushed yet: keep the two alike.
 # Heavy end-to-end runs live in e2e-tests.yml (nightly, manual, or called by a release).
 name: Checks
 
@@ -16,6 +18,18 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+  # Values for a test machine only. Nothing here is a secret.
+  NEXT_PUBLIC_SERVER_URL: http://localhost:3001
+  ACCOUNT_SERVER_ORIGIN: http://localhost:3000
+  BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+  BETTER_AUTH_URL: http://localhost:3001
+  CORS_ORIGIN: http://localhost:3001
+  DATABASE_URL: mongodb://127.0.0.1:27017/backstage_ci
+  USESEND_URL: http://127.0.0.1:4010
+  USESEND_API_KEY: ci-only
+  EMAIL_FROM: Backstage <ci@example.com>
 
 jobs:
   web-checks:
@@ -49,6 +63,102 @@ jobs:
       - name: Desktop unit tests
         working-directory: apps/desktop
         run: bun test src
+
+      - name: File lengths
+        if: ${{ !cancelled() }}
+        run: bun scripts/check-file-lines.ts --all
+
+  site-checks:
+    name: Site and account server
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Site types
+        working-directory: apps/web
+        run: bun run check-types
+
+      - name: Tests
+        if: ${{ !cancelled() }}
+        env:
+          # The tests that need a real database; without it they fail.
+          POLAR_TEST_MONGO_URL: mongodb://127.0.0.1:27017/backstage_polar_test
+          QUOTA_TEST_MONGO_URL: mongodb://127.0.0.1:27017
+        run: |
+          rc=0
+          for dir in apps/web apps/server packages/auth packages/email packages/mcp-server packages/ui; do
+            echo "::group::$dir"
+            (cd "$dir" && bun test src) || rc=1
+            echo "::endgroup::"
+          done
+          exit $rc
+
+      # After the tests: it writes compiled copies of them to dist.
+      - name: Account server types
+        if: ${{ !cancelled() }}
+        working-directory: apps/server
+        run: bun run check-types
+
+  # The slowest step of the site has a job of its own, so a failed test shows
+  # before the build is done.
+  site-build:
+    name: Site build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build the site
+        working-directory: apps/web
+        run: bun run build
+
+  docs-checks:
+    name: Docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Tests
+        working-directory: apps/fumadocs
+        run: bun test
+
+      - name: Build
+        if: ${{ !cancelled() }}
+        working-directory: apps/fumadocs
+        run: bun run build
 
   rust-checks:
     name: Rust check and tests (Windows)

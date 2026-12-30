@@ -1,26 +1,30 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { installFakeBrowser } from "@/test-support/fake-browser";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 
 installFakeBrowser();
 const fake = await installFakeTauri();
 const { useAppSettingsStore } = await import("@/stores/use-app-settings-store");
-const { isBriaAvailable, reconcileBriaProvider } = await import(
-  "@/lib/bria-availability"
-);
+const {
+  isBriaAvailable,
+  reconcileBriaProvider,
+  resetBriaAvailabilityForTests,
+} = await import("@/lib/bria-availability");
 
 const initial = useAppSettingsStore.getState();
 const savedProvider = () =>
   fake.storeFiles.get("settings.json")?.get("bg_removal_provider");
 
+// The answer is kept for the whole run (it is fixed per build). Each test asks
+// anew, and the files after this one do too.
+beforeEach(resetBriaAvailabilityForTests);
 afterEach(() => {
+  resetBriaAvailabilityForTests();
   useAppSettingsStore.setState(initial, true);
   fake.reset();
 });
 
-// The answer is kept for the whole run (it is fixed per build), so this file
-// plays a release build, which does not register the BRIA command, and no
-// other test file asks.
+// A release build does not register the BRIA command.
 describe("a build without BRIA", () => {
   test("is_bria_available is missing: not available, asked once", async () => {
     expect(await isBriaAvailable()).toBe(false);

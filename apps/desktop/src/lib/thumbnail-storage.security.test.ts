@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 import { posix } from "node:path";
 
 // The fixture paths are POSIX style, so join them the same way on every OS.
@@ -10,6 +10,9 @@ const files = new Map<string, Uint8Array>();
 // that other modules import and replace only what this test needs.
 const realPath = await import("@tauri-apps/api/path");
 const realFs = await import("@tauri-apps/plugin-fs");
+// Copies: bun changes the imported namespaces in place when it mocks them.
+const earlierPath = { ...realPath };
+const earlierFs = { ...realFs };
 mock.module("@tauri-apps/api/path", () => ({
   ...realPath,
   appDataDir: () => Promise.resolve("/fixture/app"),
@@ -40,6 +43,7 @@ mock.module("@tauri-apps/plugin-fs", () => ({
 // conversion, schema migration) so later test files that import them are not
 // handed a fake, and replace only the parts that touch the disk or console.
 const realFsUtils = await import("@/lib/fs-utils");
+const earlierFsUtils = { ...realFsUtils };
 const realLogger = await import("@/lib/logger");
 mock.module("@/lib/fs-utils", () => ({
   ...realFsUtils,
@@ -57,6 +61,15 @@ mock.module("@/lib/logger", () => ({
   },
 }));
 const storage = await import("./thumbnail-storage");
+
+// The files after this one get back what they would have had without it. The
+// logger stays quiet: the real one passes its lines to Rust.
+afterAll(() => {
+  mock.module("@tauri-apps/api/path", () => earlierPath);
+  mock.module("@tauri-apps/plugin-fs", () => earlierFs);
+  mock.module("@/lib/fs-utils", () => earlierFsUtils);
+});
+
 test("traversal and absolute identifiers never reach thumbnail or trash filesystem operations", async () => {
   for (const id of [
     "../secure_storage",

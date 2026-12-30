@@ -21,12 +21,18 @@ import type {
 // actions then log the failure, batch actions rethrow it.
 type Mode = "single" | "batch";
 
-const settle = async (mode: Mode, message: string, write: () => Promise<void>) => {
+const settle = async (
+  mode: Mode,
+  message: string,
+  write: () => Promise<void>
+) => {
   try {
     await write();
     return true;
   } catch (error) {
-    if (mode === "batch") throw error;
+    if (mode === "batch") {
+      throw error;
+    }
     logger.error({ err: error }, message);
     return false;
   }
@@ -63,15 +69,18 @@ export function createTransferActions(
     const moved = await settle(mode, "[Gallery] Failed to move to trash", () =>
       useTrashStore.getState().moveToTrashBatch(metas)
     );
-    if (!moved) return;
+    if (!moved) {
+      return;
+    }
     dropFromState(ids);
     const saved = await writeOrRecordError(
       set,
       "[Gallery] Failed to delete",
-      (db) => deleteThumbnailRows(db, ids),
-      { transaction: mode === "batch" }
+      (db) => deleteThumbnailRows(db, ids)
     );
-    if (saved) scheduleRemoveEmbeddings(ids);
+    if (saved) {
+      scheduleRemoveEmbeddings(ids);
+    }
   };
 
   const archive = async (ids: string[], mode: Mode) => {
@@ -80,16 +89,22 @@ export function createTransferActions(
     const archived = await settle(mode, "[Gallery] Failed to archive", () =>
       useArchiveStore.getState().archiveItemsBatch(metas)
     );
-    if (archived) dropFromState(ids);
+    if (archived) {
+      dropFromState(ids);
+    }
   };
 
   return {
     deleteThumbnail: async (id) => {
-      if (pick([id]).length > 0) await moveToTrash([id], "single");
+      if (pick([id]).length > 0) {
+        await moveToTrash([id], "single");
+      }
     },
 
     deleteThumbnailsBatch: async (ids) => {
-      if (ids.length > 0) await moveToTrash(ids, "batch");
+      if (ids.length > 0) {
+        await moveToTrash(ids, "batch");
+      }
     },
 
     restoreThumbnail: async (trashItem) => {
@@ -111,19 +126,24 @@ export function createTransferActions(
     },
 
     archiveThumbnail: async (id) => {
-      if (pick([id]).length > 0) await archive([id], "single");
+      if (pick([id]).length > 0) {
+        await archive([id], "single");
+      }
     },
 
     archiveThumbnailsBatch: async (ids) => {
-      if (ids.length > 0) await archive(ids, "batch");
+      if (ids.length > 0) {
+        await archive(ids, "batch");
+      }
     },
 
-    restoreFromArchive: async (archiveItem) => {
+    restoreFromArchive: (archiveItem) => {
       logger.info(
         { itemName: archiveItem.name },
         "[Gallery] Restoring from archive"
       );
       prepend(toProjectMeta(archiveItem));
+      return Promise.resolve();
     },
   };
 }

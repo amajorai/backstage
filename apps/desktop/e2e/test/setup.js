@@ -255,6 +255,124 @@ export async function dismissOnboarding() {
   }
 }
 
+const WAIT_MS = 15_000;
+
+// While something still moves or is redrawn, WebDriver refuses the click or
+// loses the element. Then the page is not ready yet; any other error is real.
+const NOT_READY = new Set([
+  "ElementClickInterceptedError",
+  "ElementNotInteractableError",
+  "StaleElementReferenceError",
+]);
+
+async function ignoreNotReady(action) {
+  try {
+    return await action();
+  } catch (error) {
+    if (NOT_READY.has(error.name)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function firstVisible(locator) {
+  for (const element of await driver.findElements(locator)) {
+    if (await ignoreNotReady(() => element.isDisplayed())) {
+      return element;
+    }
+  }
+  return null;
+}
+
+/** Waits until something that matches is on screen, and returns it. */
+export function waitVisible(locator) {
+  return driver.wait(
+    () => firstVisible(locator),
+    WAIT_MS,
+    `Nothing on screen matches ${locator}`
+  );
+}
+
+/** Waits until nothing that matches is on screen. */
+export function waitGone(locator) {
+  return driver.wait(
+    async () => (await firstVisible(locator)) === null,
+    WAIT_MS,
+    `Still on screen: ${locator}`
+  );
+}
+
+// A failed test leaves a picture of the window, when E2E_PICTURES names a
+// folder for it: the message alone does not say what was in the way.
+const PICTURES = process.env.E2E_PICTURES;
+const NOT_A_NAME = /[^a-z0-9]+/gi;
+
+afterEach(async function () {
+  const test = this.currentTest;
+  if (!(PICTURES && driver && test?.state === "failed")) {
+    return;
+  }
+  const name = test.fullTitle().replace(NOT_A_NAME, "-");
+  const file = path.join(PICTURES, `${Date.now()}-${name}.png`);
+  fs.writeFileSync(file, await driver.takeScreenshot(), "base64");
+});
+
+/** Clicks what matches as soon as it can be clicked. */
+export function clickOn(locator) {
+  return driver.wait(
+    async () => {
+      const element = await firstVisible(locator);
+      return (
+        element !== null &&
+        (await ignoreNotReady(async () => {
+          await element.click();
+          return true;
+        }))
+      );
+    },
+    WAIT_MS,
+    `Could not click ${locator}`
+  );
+}
+
+/** A button by its accessible name. */
+export const buttonLabelled = (label) =>
+  By.css(`button[aria-label="${label}"]`);
+
+/** A button by its whole text. */
+export const buttonWithText = (text) =>
+  By.xpath(`//button[normalize-space(.)='${text}']`);
+
+/** An entry of an open menu by its whole text. */
+export const menuEntry = (text) =>
+  By.xpath(`//*[@role='menuitem'][normalize-space(.)='${text}']`);
+
+/** A tab of the strip at the top by its name. */
+export const tabNamed = (name) => By.css(`[role="tab"][title="${name}"]`);
+
+/** Any project in the gallery. */
+export const PROJECT_CARD = By.css("[data-thumbnail-id]");
+
+/** The name of the project that createProject makes: the first preset's. */
+export const PROJECT_NAME = "YouTube Thumbnail";
+
+/** Makes an image project with the dialog's first preset; it opens in a tab. */
+export async function createProject() {
+  await clickOn(buttonLabelled("Add"));
+  await clickOn(menuEntry("New Project"));
+  await clickOn(buttonWithText("Create Image"));
+  await waitVisible(tabNamed(PROJECT_NAME));
+}
+
+/** Closes the project's tab, so the next start opens on the gallery again. */
+export async function closeProject() {
+  await clickOn(buttonLabelled(`Close ${PROJECT_NAME}`));
+  await waitGone(tabNamed(PROJECT_NAME));
+  await clickOn(tabNamed("Home"));
+  await waitVisible(PROJECT_CARD);
+}
+
 /**
  * Initialize everything for testing
  */

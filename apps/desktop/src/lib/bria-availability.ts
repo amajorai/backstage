@@ -16,6 +16,11 @@ export const isBriaAvailable = (): Promise<boolean> => {
   return availability;
 };
 
+/** For tests: forget the answer of this build. */
+export const resetBriaAvailabilityForTests = (): void => {
+  availability = null;
+};
+
 /**
  * Saves imgly in place of a BRIA choice this build cannot run, so the
  * settings show the engine that is used. Resolves whether BRIA is available.

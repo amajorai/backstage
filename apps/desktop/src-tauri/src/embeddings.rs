@@ -680,7 +680,7 @@ mod tests {
     /// Ignored by default: downloads ~700 MB of models on first run.
     /// Run with: `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored --nocapture`
     #[test]
-    #[ignore]
+    #[ignore = "downloads about 700 MB of models; run by hand"]
     fn nomic_embeds_dims_webp_and_alignment() {
         let cache = std::env::temp_dir().join("bs_embed_acceptance_test");
 
