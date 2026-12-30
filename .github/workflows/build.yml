@@ -17,7 +17,9 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # A run on master finishes, so every state of master that was checked has an
+  # answer; of the pushes that come in meanwhile, the newest runs next.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
