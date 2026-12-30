@@ -1,0 +1,67 @@
+name: Data care test
+
+# Before a release that touches backup, trash, wipe or project files: runs them
+# on an installed copy with throwaway data, on a Windows test machine. Installs
+# the last release, makes data, installs the new build over it, and works
+# through its screens. Pictures, file hashes and logs are uploaded as the
+# "data-care-windows" artifact. The steps are in data-care-windows.ps1.
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_tag:
+        description: Release to upgrade from
+        default: v2.0.23
+        required: true
+      build_run_id:
+        description: Build run to take the new installer from (empty = newest green master Build)
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    name: Backup, trash and wipe (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Download the old and the new installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD_TAG: ${{ inputs.old_tag }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          gh release download "$OLD_TAG" -R "$GITHUB_REPOSITORY" -p '*x64-setup.exe' -D "$RUNNER_TEMP/old"
+          if [ -z "$BUILD_RUN_ID" ]; then
+            BUILD_RUN_ID="$(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --branch master --event push --status success -L 1 --json databaseId -q '.[0].databaseId')"
+          fi
+          echo "new build: Build run $BUILD_RUN_ID"
+          gh run download "$BUILD_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'backstage-*-windows-x64' -D "$RUNNER_TEMP/new"
+          old=$(find "$RUNNER_TEMP/old" -name '*setup.exe' | head -1)
+          new=$(find "$RUNNER_TEMP/new" -name '*setup.exe' | head -1)
+          sha256sum "$old" "$new"
+          echo "OLD_SETUP=$old" >> "$GITHUB_ENV"
+          echo "NEW_SETUP=$new" >> "$GITHUB_ENV"
+
+      - name: Run the test
+        shell: pwsh
+        run: ./.github/scripts/data-care-windows.ps1 -OldSetup $env:OLD_SETUP -NewSetup $env:NEW_SETUP -Out "$env:RUNNER_TEMP/data-care"
+
+      - name: Upload pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-care-windows
+          path: ${{ runner.temp }}/data-care
+          retention-days: 14
+          if-no-files-found: warn
