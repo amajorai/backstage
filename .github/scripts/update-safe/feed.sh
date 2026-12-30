@@ -26,8 +26,9 @@ openssl x509 -req -in site.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3 
 
 case "$(uname -s)" in
 Darwin)
-  sudo security authorizationdb write com.apple.trust-settings.admin allow
-  sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.crt
+  sw_vers -productVersion
+  sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.crt || echo "not trusted: exit $?"
+  security verify-cert -c site.crt -c ca.crt -p ssl -n github.com || echo "this Mac does not trust the certificate of the feed"
   echo "127.0.0.1 github.com" | sudo tee -a /etc/hosts
   sudo dscacheutil -flushcache
   sudo killall -HUP mDNSResponder || true

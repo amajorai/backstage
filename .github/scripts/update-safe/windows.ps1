@@ -8,6 +8,7 @@ param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$Out, 
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\..\windows-app-ui.ps1"
 $feed = $env:FEED; $to = $env:FEED_TAG.TrimStart('v'); $dir = Split-Path $app; $setupTo = "$feed\files\$env:FEED_FILE"
+Add-Type 'using System; using System.Runtime.InteropServices; public static class V { [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); }'
 function Version { (Get-Item $app -EA SilentlyContinue).VersionInfo.ProductVersion }
 function Asked($rx) { [bool](Select-String -Path "$feed\asked.txt" -Pattern $rx -Quiet -EA SilentlyContinue) }
 function Wait-Until([scriptblock]$ok, $sec) { $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt $sec) { if (& $ok) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
@@ -36,16 +37,16 @@ if ($Part -eq 'tray') {
   Install $Setup; $from = Version; Seed $true
   Launch; Shot '1-started'
   Check 'the app asked for the update' (Wait-Until { Asked 'installer asked' } 90)
-  [void](Proc).CloseMainWindow()
-  Check 'the close hides the window' (Wait-Until { -not (Proc) } 15)
+  $p = Proc; $window = $p.MainWindowHandle; Check 'the window is on screen' ([V]::IsWindowVisible($window)); [void]$p.CloseMainWindow()
+  Check 'the close hides the window' (Wait-Until { -not [V]::IsWindowVisible($window) } 15)
   Check 'the app still runs' ([bool](Get-Process backstage -EA SilentlyContinue)); Shot '2-hidden'
   Set-Content "$feed\go" ''
   Check 'the download ended while the window was hidden' (Wait-Until { Asked 'installer sent' } 60)
   Start-Sleep 45 # the message stays 20 s
-  Check 'the window is still hidden' (-not (Proc))
+  Check 'the window is still hidden' (-not [V]::IsWindowVisible($window))
   Start-Process $app
   $e = WaitFor $ready 18; Shot '3-back'; Dump '3-back'
-  Check 'the window is back' ([bool](Proc))
+  Check 'the window is back' ([V]::IsWindowVisible($window))
   Check '"Update ready" shows when the window is back (#239)' ([bool]$e)
   $button = Restart-Button
   if ($button) {
