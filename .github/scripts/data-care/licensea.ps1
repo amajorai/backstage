@@ -15,7 +15,7 @@ $script:server = $null
 function Certificate {
   $sha = [Security.Cryptography.HashAlgorithmName]::SHA256; $pad = [Security.Cryptography.RSASignaturePadding]::Pkcs1; $x = 'Security.Cryptography.X509Certificates'
   $now = [DateTimeOffset]::UtcNow
-  $rootKey = [Security.Cryptography.RSA]::Create(2048); $ask = New-Object "$x.CertificateRequest" 'CN=Data care test, throwaway', $rootKey, $sha, $pad
+  $rootKey = [Security.Cryptography.RSA]::Create(2048); $ask = New-Object "$x.CertificateRequest" 'CN=Data care test throwaway', $rootKey, $sha, $pad
   $ask.CertificateExtensions.Add((New-Object "$x.X509BasicConstraintsExtension" $true, $false, 0, $true))
   $ask.CertificateExtensions.Add((New-Object "$x.X509KeyUsageExtension" ([Security.Cryptography.X509Certificates.X509KeyUsageFlags]'KeyCertSign, CrlSign'), $true))
   $root = $ask.CreateSelfSigned($now.AddDays(-1), $now.AddDays(2))
@@ -155,4 +155,4 @@ Shot '54-waiting'; $held = -not (Find '^DC Alpha$' 'Image')
 $shown = [bool](WaitFor '^DC Alpha$' 60 'Image'); $sec = [int]((Get-Date) - $t).TotalSeconds; Shot '54-started'; Dump '54-started'; Say "projects shown: $shown, $sec s after the question; not shown at first: $held"
 Check 'the app starts a few seconds later without an answer (#233)' ($shown -and $held -and $sec -le 20)
 Start-Sleep 2; Front; $s = Stored; Check 'it starts with the saved license (#233)' ($s.key -eq 'own' -and (Billing '54-billing') -eq 'active')
-} finally { LicenseEnd }
+} catch { Say "stopped: $_ $($_.InvocationInfo.PositionMessage)"; Check 'the part ran to its end' $false } finally { LicenseEnd }

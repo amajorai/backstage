@@ -68,4 +68,4 @@ Start-With 1 -10 @{ end = -10 }; [void](WaitFor $notice 20); Answers @{ validate
 $told = Told 'already renewed' $any '64-revoked'; $s = Stored
 Check 'revoked: says that the license is not active, not that it is refreshed (#235)' ((Actions) -match 'validate:revoked' -and $told -match 'notactive' -and $told -notmatch 'refreshed')
 Check 'revoked: the license is removed' ($s.key -eq 'none')
-} finally { LicenseEnd }
+} catch { Say "stopped: $_ $($_.InvocationInfo.PositionMessage)"; Check 'the part ran to its end' $false } finally { LicenseEnd }
