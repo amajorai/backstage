@@ -28,6 +28,10 @@ on:
         description: latest.json of another release of this repo (empty = the app's own endpoint)
         default: ""
         required: false
+      dock_check:
+        description: Also restart the updated app 14 times and count its Dock icons
+        type: boolean
+        default: false
   # workflow_dispatch only works once this file is on master; until then a
   # push to this branch runs it against the old update flow of 2.0.7.
   push:
@@ -46,7 +50,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            apps/desktop/src-tauri/src/update_install
 
       - name: Run the update
         env:
@@ -57,6 +63,7 @@ jobs:
           BUTTON: ${{ inputs.button || 'Install' }}
           TO_VERSION: ${{ inputs.to_version }}
           UPDATE_ENDPOINT: ${{ inputs.update_endpoint }}
+          DOCK_CHECK: ${{ inputs.dock_check }}
           OUT: ${{ runner.temp }}/update-proof
         run: bash .github/scripts/update-proof-macos.sh
 

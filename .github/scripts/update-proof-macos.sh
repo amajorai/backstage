@@ -11,6 +11,8 @@
 #   BUTTON     text of its button (default "Restart")
 #   TO_VERSION version expected afterwards (default: the latest release)
 #   UPDATE_ENDPOINT  optional latest.json of another release of this repo
+#   DOCK_CHECK "true": also restart the updated app 14 times and count its Dock
+#              icons (macos-dock-check.sh, about 4 minutes)
 set -euo pipefail
 
 : "${REPO:?}" "${FROM_TAG:?}" "${OUT:?}"
@@ -19,6 +21,8 @@ BUTTON="${BUTTON:-Restart}"
 WORK="$(mktemp -d)"
 # shellcheck source=.github/scripts/macos-app-ui.sh
 source "$(dirname "$0")/macos-app-ui.sh"
+# shellcheck source=.github/scripts/macos-dock-check.sh
+source "$(dirname "$0")/macos-dock-check.sh"
 TIMELINE="$OUT/timeline"
 mkdir -p "$TIMELINE"
 ui_setup
@@ -58,6 +62,8 @@ gh release download "$FROM_TAG" -R "$REPO" -p "$DMG" -D "$WORK/old"
 install_dmg "$WORK/old/$DMG"
 rm -rf "$DATA"
 check "installed version is $FROM_VERSION" test "$(app_version)" = "$FROM_VERSION"
+ONE_ICON=0
+if has_mac_restart; then ONE_ICON=1; fi
 if [ -n "${UPDATE_ENDPOINT:-}" ]; then
   launchctl setenv BACKSTAGE_UPDATE_ENDPOINT "$UPDATE_ENDPOINT"
   log "update endpoint $UPDATE_ENDPOINT"
@@ -84,6 +90,7 @@ for _ in $(seq 1 80); do
   sleep 5
 done
 shot "02-prompt"
+log "Dock before the restart: $(dock_line)"
 screen_text "02-prompt"
 check "the app shows \"$PROMPT\" by itself" test "$found" = 1
 check "the installed app is still $FROM_VERSION before the restart" test "$(app_version)" = "$FROM_VERSION"
@@ -98,6 +105,8 @@ done
 sleep 12
 shot "03-after-restart-$(app_version)"
 screen_text "03-after-restart"
+ICONS="$(dock_count)"
+log "Dock after the restart: $(dock_line)"
 touch "$WORK/stop-timeline"
 wait || true
 
@@ -109,6 +118,14 @@ check "no installer or password window was on screen" \
 # not list: its text on screen after the restart counts too.
 check "no keychain password prompt after the restart" \
   bash -c '! grep -Eiq "wants to (use|access).*keychain|in your keychain|keychain password" "$0"' "$OUT/03-after-restart.ocr.txt"
+# The old build does the restart, so this holds from the first one with
+# mac_restart.sh on; before that two icons are the known bug (#219).
+if [ "$ONE_ICON" = 1 ]; then
+  check "one icon in the Dock after the restart" test "$ICONS" = 1
+else
+  log "Dock icons not checked: $FROM_VERSION restarts without mac_restart.sh"
+fi
+if [ "${DOCK_CHECK:-}" = true ]; then dock_check; fi
 
 quit_app
 cp -R "$HOME/Library/Logs/$BUNDLE_ID" "$OUT/app-logs" 2>/dev/null || true
