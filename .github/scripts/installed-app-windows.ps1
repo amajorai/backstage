@@ -103,7 +103,8 @@ Check 'the recording runs' ([bool]$running)
 foreach ($i in 1..12) { Glide 400 300; Glide 1200 700 }; Shot 'record-running'
 Keys '%+(r)'
 Check 'the recording is in the library, with a video that plays' (Right 'wait=120' taken $data $screen.Width $screen.Height 5 60)
-Check 'the recording opens in the editor' ([bool](WaitFor '^Timeline$' 60)); Start-Sleep 5; Shot 'record-opened'; Dump 'record-opened'
+# The capture toolbar can be the window that Windows names first, so all of them are read.
+Check 'the recording opens in the editor' ([bool](Anywhere '^Timeline$' 60)); Start-Sleep 5; Shot 'record-opened'; Dump 'record-opened'
 CloseApp; Launch
 Check 'the recording shows in the library after a restart' ([bool](WaitFor '^Open .+ in the video editor$' 30 'Button')); Shot 'record-library'; Dump 'record-library'
 
