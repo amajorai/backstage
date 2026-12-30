@@ -52,6 +52,18 @@ async function restoreToGallery(items: TrashItem[]) {
   }
 }
 
+/** Says how a batch went. What failed is still in the trash. */
+function report(done: string, count: number, wanted: number) {
+  if (count > 0) {
+    toast.success(`${done} ${countLabel(count, "item")}`);
+  }
+  if (count < wanted) {
+    toast.error(
+      `${countLabel(wanted - count, "item")} could not be moved or deleted. Close other programs that use the files and try again.`
+    );
+  }
+}
+
 interface TrashPageProps {
   onClose: () => void;
 }
@@ -74,7 +86,7 @@ export function TrashPage({ onClose }: TrashPageProps) {
   const restoreBatch = async (ids: string[]) => {
     const restored = await trash().restoreFromTrashBatch(ids);
     await restoreToGallery(restored);
-    toast.success(`Restored ${restored.length} items`);
+    report("Restored", restored.length, ids.length);
   };
 
   const handleRestore = async (item: TrashItem) => {
@@ -82,6 +94,8 @@ export function TrashPage({ onClose }: TrashPageProps) {
     if (restored) {
       await restoreToGallery([restored]);
       toast.success(`Restored "${item.name}"`);
+    } else {
+      report("Restored", 0, 1);
     }
   };
 
@@ -100,23 +114,24 @@ export function TrashPage({ onClose }: TrashPageProps) {
   const deleteSelected = () =>
     runBusy(async () => {
       const ids = [...selectedIds];
-      await trash().deletePermanentlyBatch(ids);
-      toast.info(`Permanently deleted ${ids.length} items`);
+      const deleted = await trash().deletePermanentlyBatch(ids);
+      report("Permanently deleted", deleted, ids.length);
       setDialog(null);
       exitSelectionMode();
     });
 
   const emptyTrash = () =>
     runBusy(async () => {
-      await trash().emptyTrash();
-      toast.info("Trash emptied");
+      const wanted = trashItems.length;
+      const deleted = await trash().emptyTrash();
+      report("Permanently deleted", deleted, wanted);
       setDialog(null);
     });
 
   const deleteItem = async () => {
     if (deleteTarget) {
-      await trash().deletePermanently(deleteTarget.id);
-      toast.info(`Permanently deleted "${deleteTarget.name}"`);
+      const deleted = await trash().deletePermanently(deleteTarget.id);
+      report("Permanently deleted", deleted, 1);
       setDeleteTargetOpen(false);
       setDeleteTarget(null);
     }

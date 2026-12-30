@@ -326,7 +326,8 @@ async function getTrashDir(id: string): Promise<string> {
 }
 
 /**
- * Move thumbnail files to trash (fast directory rename)
+ * Move thumbnail files to trash (fast directory rename). Throws when they
+ * could not be moved, so the caller keeps the entry that leads to them.
  */
 export async function moveFilesToTrash(id: string): Promise<void> {
   try {
@@ -353,11 +354,13 @@ export async function moveFilesToTrash(id: string): Promise<void> {
       { err: error, thumbnailId: id },
       "[ThumbnailStorage] Failed to move to trash"
     );
+    throw error;
   }
 }
 
 /**
- * Restore thumbnail files from trash (fast directory rename)
+ * Restore thumbnail files from trash (fast directory rename). Throws when
+ * they could not be moved.
  */
 export async function restoreFilesFromTrash(id: string): Promise<void> {
   try {
@@ -384,11 +387,12 @@ export async function restoreFilesFromTrash(id: string): Promise<void> {
       { err: error, thumbnailId: id },
       "[ThumbnailStorage] Failed to restore from trash"
     );
+    throw error;
   }
 }
 
 /**
- * Permanently delete files from trash
+ * Permanently delete files from trash. Throws when files are left.
  */
 export async function deleteFromTrash(id: string): Promise<void> {
   try {
@@ -405,6 +409,7 @@ export async function deleteFromTrash(id: string): Promise<void> {
       { err: error, thumbnailId: id },
       "[ThumbnailStorage] Failed to delete from trash"
     );
+    throw error;
   }
 }
 

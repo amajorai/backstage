@@ -1,6 +1,7 @@
 import { toast } from "@yusufceng1z/ding-react";
 import { useState } from "react";
 import { bulkActionTitle } from "@/components/gallery/bulk-action-titles";
+import { reportNotDuplicated } from "@/components/gallery/duplicate-project";
 import {
   type QueueInput,
   selectedQueueInputs,
@@ -48,8 +49,11 @@ export function useBulkActions() {
     setIsDuplicating(true);
     try {
       const { ids } = readSelection();
-      await gallery().duplicateThumbnailsBatch(ids);
-      finish(bulkActionTitle.duplicated(ids.length));
+      const copies = await gallery().duplicateThumbnailsBatch(ids);
+      if (copies > 0) {
+        finish(bulkActionTitle.duplicated(copies));
+      }
+      reportNotDuplicated(ids.length - copies);
     } finally {
       setIsDuplicating(false);
     }
@@ -62,6 +66,10 @@ export function useBulkActions() {
       await gallery().deleteThumbnailsBatch(ids);
       setTrashDialogOpen(false);
       finish(bulkActionTitle.trashed(ids.length));
+    } catch {
+      toast.error(
+        "Could not move the projects to the trash. They are still in your gallery."
+      );
     } finally {
       setIsTrashing(false);
     }

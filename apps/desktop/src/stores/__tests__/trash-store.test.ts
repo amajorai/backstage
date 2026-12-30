@@ -8,6 +8,8 @@ const { closeDb, getDb } = await import("@/lib/db");
 const { TRASH_RETENTION_MS, useTrashStore } = await import(
   "@/stores/use-trash-store"
 );
+const { useRevisionStore } = await import("@/stores/use-revision-store");
+const { loadRecovery, saveRecovery } = await import("@/lib/revision-storage");
 await until(() => useTrashStore.getState().isLoaded, "trash start up");
 
 const THUMBS = `${APP_DATA_DIR}/thumbnails`;
@@ -18,6 +20,10 @@ const blank = useTrashStore.getState();
 const trash = () => useTrashStore.getState();
 const rows = (query: string) =>
   fake.sqlite("sqlite:gallery.db").query(query).all();
+const revisionOwners = () =>
+  rows("SELECT projectId FROM project_revisions ORDER BY projectId").map(
+    (r) => (r as { projectId: string }).projectId
+  );
 const trashIds = () =>
   rows("SELECT id FROM trash ORDER BY id").map((r) => (r as { id: string }).id);
 
@@ -50,6 +56,15 @@ const failOn = (prefix: string) => {
   fake.sqlFault = (query) => {
     if (query.startsWith(prefix)) {
       throw new Error("database is locked");
+    }
+  };
+};
+
+/** A folder another program holds open: it cannot be moved or deleted. */
+const failMoving = (folder: string) => {
+  fake.fsFault = (operation, path) => {
+    if ((operation === "rename" || operation === "remove") && path === folder) {
+      throw new Error("Access is denied");
     }
   };
 };
@@ -102,6 +117,18 @@ describe("moving to the trash", () => {
     expect(trash().trashItems).toEqual([]);
   });
 
+  test("a batch of which one folder cannot be moved puts all of it back", async () => {
+    onDiskProject("a");
+    onDiskProject("b");
+    failMoving(`${THUMBS}/b`);
+    await expect(
+      trash().moveToTrashBatch([project("a"), project("b")])
+    ).rejects.toThrow("could not be moved");
+    expect(fake.readText(`${THUMBS}/a/full.webp`)).toBe("full a");
+    expect(fake.readText(`${THUMBS}/b/full.webp`)).toBe("full b");
+    expect(trash().trashItems).toEqual([]);
+  });
+
   test("an empty batch does nothing", async () => {
     await trash().moveToTrashBatch([]);
     expect(trash().trashItems).toEqual([]);
@@ -123,6 +150,24 @@ describe("restoring", () => {
     expect(fake.readText(`${THUMBS}/a/preview.webp`)).toBe("preview a");
     expect(trashIds()).toEqual(["b"]);
     expect(trash().trashItems.map((t) => t.id)).toEqual(["b"]);
+  });
+
+  test("a project whose files cannot be moved stays in the trash", async () => {
+    onDiskProject("a");
+    onDiskProject("b");
+    await trash().moveToTrashBatch([project("a"), project("b")]);
+    failMoving(`${TRASH}/b`);
+
+    const restored = await trash().restoreFromTrashBatch(["a", "b"]);
+    expect(restored.map((t) => t.id)).toEqual(["a"]);
+    expect(trashIds()).toEqual(["b"]);
+    expect(trash().trashItems.map((t) => t.id)).toEqual(["b"]);
+    expect(await trash().restoreFromTrash("b")).toBeNull();
+
+    fake.fsFault = null;
+    expect(await trash().restoreFromTrash("b")).toMatchObject({ id: "b" });
+    expect(fake.readText(`${THUMBS}/b/full.webp`)).toBe("full b");
+    expect(trashIds()).toEqual([]);
   });
 
   test("an id that is not in the trash returns null and changes nothing", async () => {
@@ -157,6 +202,51 @@ describe("deleting for good", () => {
     expect(fake.dirs.has(`${TRASH}/a`)).toBe(false);
     expect(fake.readText(`${TRASH}/b/full.webp`)).toBe("full b");
     expect(trashIds()).toEqual(["b"]);
+  });
+
+  test("a project whose files cannot be deleted stays in the trash", async () => {
+    onDiskProject("a");
+    onDiskProject("b");
+    await trash().moveToTrashBatch([project("a"), project("b")]);
+    failMoving(`${TRASH}/a`);
+    expect(await trash().emptyTrash()).toBe(1);
+    expect(trashIds()).toEqual(["a"]);
+    expect(trash().trashItems.map((t) => t.id)).toEqual(["a"]);
+  });
+
+  test("the saved versions and the recovery copy go too, and only of that project", async () => {
+    const pages = [{ id: "page" }] as never;
+    for (const id of ["a", "b"]) {
+      onDiskProject(id);
+      await useRevisionStore.getState().createRevision(id, pages, "First");
+      await saveRecovery(id, pages);
+    }
+    await trash().moveToTrash(project("a"));
+    expect(revisionOwners()).toEqual(["a", "b"]);
+
+    await trash().deletePermanently("a");
+    expect(revisionOwners()).toEqual(["b"]);
+    const left = [...fake.files.keys()].filter(
+      (path) => path.includes("/a/") || path.endsWith("/a.json")
+    );
+    expect(left).toEqual([]);
+    expect(await loadRecovery("b")).not.toBeNull();
+  });
+
+  test("a project that is back in the gallery keeps its versions", async () => {
+    onDiskProject("a");
+    await useRevisionStore.getState().createRevision("a", [] as never, "First");
+    await trash().moveToTrash(project("a"));
+    failOn("DELETE FROM trash");
+    await trash().restoreFromTrash("a");
+    fake.sqlFault = null;
+
+    // The old row is still there after the next start, and expires
+    await trash().loadFromDb();
+    await trash().deletePermanently("a");
+    expect(trashIds()).toEqual([]);
+    expect(revisionOwners()).toEqual(["a"]);
+    expect(fake.readText(`${THUMBS}/a/full.webp`)).toBe("full a");
   });
 
   test("a batch delete with a failing row delete throws", async () => {

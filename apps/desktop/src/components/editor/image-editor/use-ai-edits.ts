@@ -1,7 +1,8 @@
 // The edits that take a while: each shows its progress in one message and
 // puts its result on the canvas as a new layer.
 import { toast } from "@yusufceng1z/ding-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { create } from "zustand";
 import { addResultOverSource } from "@/components/editor/new-layer-placement";
 import type { BgRemovalPipelineOptions } from "@/lib/bg-removal-pipeline";
 import { editImageWithGemini } from "@/lib/color-background";
@@ -12,6 +13,29 @@ import { useRunningJob } from "@/lib/updates/running-jobs";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import type { EditorStore, ImageLayer } from "@/stores/use-editor-store";
+
+// The toolbar and the canvas menu each use this hook, so what runs is kept
+// per project and not per hook: one edit at a time in a project.
+const useRunningEdits = create<{ stores: ReadonlySet<EditorStore> }>(() => ({
+  stores: new Set(),
+}));
+
+/** Marks the project busy. False when an edit already runs in it. */
+export function beginEdit(store: EditorStore): boolean {
+  const { stores } = useRunningEdits.getState();
+  if (stores.has(store)) {
+    return false;
+  }
+  useRunningEdits.setState({ stores: new Set([...stores, store]) });
+  return true;
+}
+
+export function endEdit(store: EditorStore): void {
+  const { stores } = useRunningEdits.getState();
+  useRunningEdits.setState({
+    stores: new Set([...stores].filter((other) => other !== store)),
+  });
+}
 
 /** Runs an edit and returns what to say when it is done. */
 type Edit = (say: (progress: string) => void) => Promise<string>;
@@ -58,7 +82,7 @@ async function upscaled(
 
 export function useAiEdits() {
   const editorStore = useEditorStoreApi();
-  const [isProcessing, setIsProcessing] = useState(false);
+  const isProcessing = useRunningEdits((s) => s.stores.has(editorStore));
   useRunningJob(isProcessing, "An AI edit");
 
   // A closed editor leaves no loading message behind
@@ -72,22 +96,28 @@ export function useAiEdits() {
     };
   }, []);
 
-  const run: RunEdit = useCallback(async (start, failure, edit) => {
-    setIsProcessing(true);
-    const id = toast.loading(start, { duration: 0 }) as string;
-    toastIds.current.add(id);
-    try {
-      const done = await edit((progress) =>
-        toast.loading(progress, { duration: 0, id })
-      );
-      toast.success(done, { id });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : failure, { id });
-    } finally {
-      toastIds.current.delete(id);
-      setIsProcessing(false);
-    }
-  }, []);
+  const run: RunEdit = useCallback(
+    async (start, failure, edit) => {
+      if (!beginEdit(editorStore)) {
+        toast.info("Another AI edit is still running in this project");
+        return;
+      }
+      const id = toast.loading(start, { duration: 0 }) as string;
+      toastIds.current.add(id);
+      try {
+        const done = await edit((progress) =>
+          toast.loading(progress, { duration: 0, id })
+        );
+        toast.success(done, { id });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : failure, { id });
+      } finally {
+        toastIds.current.delete(id);
+        endEdit(editorStore);
+      }
+    },
+    [editorStore]
+  );
 
   /** Puts the result over the image it was made from. */
   const addResult = async (dataUrl: string, source: ImageLayer) => {

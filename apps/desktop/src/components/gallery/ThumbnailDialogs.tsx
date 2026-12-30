@@ -74,8 +74,16 @@ export function ThumbnailDialogs({
         description={`"${thumbnail?.name}" will be moved to trash. You can restore it within 30 days.`}
         onConfirm={async () => {
           if (thumbnail) {
-            await useGalleryStore.getState().deleteThumbnail(thumbnail.id);
-            toast.info("Moved to trash");
+            const moved = await useGalleryStore
+              .getState()
+              .deleteThumbnail(thumbnail.id);
+            if (moved) {
+              toast.info("Moved to trash");
+            } else {
+              toast.error(
+                "Could not move the project to the trash. It is still in your gallery."
+              );
+            }
             close();
           }
         }}

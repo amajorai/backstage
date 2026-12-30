@@ -233,9 +233,9 @@ describe("duplicating", () => {
     const [copy] = gallery().thumbnails;
     expect(copy?.name).toBe("Poster Copy");
     expect(copy?.id).not.toBe(id);
-    expect(await gallery().loadLayerDataForId(copy?.id ?? "")).toEqual([
-      { id: "layer" },
-    ]);
+    expect<unknown>(await gallery().loadLayerDataForId(copy?.id ?? "")).toEqual(
+      [{ id: "layer" }]
+    );
     expect(namesOnDisk()).toEqual(["Poster", "Poster Copy"]);
   });
 
@@ -243,8 +243,17 @@ describe("duplicating", () => {
     const a = await gallery().addThumbnail(sourceImage(10, 10), "A");
     const b = await gallery().addThumbnail(sourceImage(10, 10), "B");
     fake.files.delete(`${THUMBS}/${b}/full.webp`);
-    await gallery().duplicateThumbnailsBatch([a, b, "unknown"]);
+    expect(await gallery().duplicateThumbnailsBatch([a, b, "unknown"])).toBe(1);
     expect(namesOnDisk()).toEqual(["A", "A (Copy)", "B"]);
+  });
+
+  test("a project whose layers cannot be read gets no flat copy", async () => {
+    const id = await gallery().addThumbnail(sourceImage(10, 10), "Damaged");
+    fake.writeText(`${THUMBS}/${id}/layers.json`, '{"schemaVersion":1,"lay');
+    const before = fake.files.size;
+    expect(await gallery().duplicateThumbnail(id)).toBe(0);
+    expect(namesOnDisk()).toEqual(["Damaged"]);
+    expect(fake.files.size).toBe(before);
   });
 
   test("a batch whose insert fails leaves no copies in the database", async () => {

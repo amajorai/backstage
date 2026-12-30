@@ -70,7 +70,7 @@ export function createTransferActions(
       useTrashStore.getState().moveToTrashBatch(metas)
     );
     if (!moved) {
-      return;
+      return false;
     }
     dropFromState(ids);
     const saved = await writeOrRecordError(
@@ -81,6 +81,7 @@ export function createTransferActions(
     if (saved) {
       scheduleRemoveEmbeddings(ids);
     }
+    return true;
   };
 
   const archive = async (ids: string[], mode: Mode) => {
@@ -95,11 +96,8 @@ export function createTransferActions(
   };
 
   return {
-    deleteThumbnail: async (id) => {
-      if (pick([id]).length > 0) {
-        await moveToTrash([id], "single");
-      }
-    },
+    deleteThumbnail: async (id) =>
+      pick([id]).length === 0 || (await moveToTrash([id], "single")),
 
     deleteThumbnailsBatch: async (ids) => {
       if (ids.length > 0) {

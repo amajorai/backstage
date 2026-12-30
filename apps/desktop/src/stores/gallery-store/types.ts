@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand";
+import type { Layer as EditorLayer, Page } from "@/stores/editor-store/types";
 import type { PreviewCache } from "@/stores/preview-cache";
 import type { ProjectMeta } from "@/stores/project-meta";
 
@@ -56,8 +57,9 @@ export interface GalleryState {
   setSortField: (field: SortField) => void;
   setSortOrder: (order: SortOrder) => void;
   addThumbnail: (dataUrl: string, name?: string) => Promise<string>;
-  duplicateThumbnail: (id: string) => Promise<void>;
-  duplicateThumbnailsBatch: (ids: string[]) => Promise<void>;
+  /** Both answer how many copies were made; a damaged project gets none. */
+  duplicateThumbnail: (id: string) => Promise<number>;
+  duplicateThumbnailsBatch: (ids: string[]) => Promise<number>;
   deleteThumbnailsBatch: (ids: string[]) => Promise<void>;
   saveProject: (
     id: string | null,
@@ -66,12 +68,13 @@ export interface GalleryState {
     layers: Layer[],
     canvasWidth: number,
     canvasHeight: number,
-    options?: { pages?: any[] }
+    options?: { pages?: unknown[] }
   ) => Promise<string>;
   updateThumbnailName: (id: string, name: string) => Promise<void>;
   updateThumbnail: (id: string, dataUrl: string) => Promise<void>;
   setThumbnailFolder: (id: string, folderId: string | null) => Promise<void>;
-  deleteThumbnail: (id: string) => Promise<void>;
+  /** False when the project could not be moved and is still there. */
+  deleteThumbnail: (id: string) => Promise<boolean>;
   restoreThumbnail: (trashItem: TrashedProject) => Promise<void>;
   archiveThumbnail: (id: string) => Promise<void>;
   archiveThumbnailsBatch: (ids: string[]) => Promise<void>;
@@ -81,7 +84,7 @@ export interface GalleryState {
   // Lazy loading
   loadPreviewForId: (id: string) => Promise<string | null>;
   loadFullImageForId: (id: string) => Promise<string | null>;
-  loadLayerDataForId: (id: string) => Promise<any[] | null>;
+  loadLayerDataForId: (id: string) => Promise<EditorLayer[] | Page[] | null>;
 }
 
 export type GallerySet = StoreApi<GalleryState>["setState"];

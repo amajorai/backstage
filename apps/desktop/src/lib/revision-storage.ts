@@ -4,9 +4,8 @@ import {
   size as fsSize,
   readFile,
   remove,
-  writeFile,
 } from "@tauri-apps/plugin-fs";
-import { ensureDir } from "@/lib/fs-utils";
+import { ensureDir, writeFileWhole } from "@/lib/fs-utils";
 import { logger } from "@/lib/logger";
 import { migrate } from "@/lib/schema-migration";
 import type { Page } from "@/stores/use-editor-store";
@@ -55,7 +54,10 @@ export async function saveRecovery(
       savedAt: Date.now(),
       pages,
     };
-    await writeFile(filePath, new TextEncoder().encode(JSON.stringify(data)));
+    await writeFileWhole(
+      filePath,
+      new TextEncoder().encode(JSON.stringify(data))
+    );
   } catch (error) {
     logger.error({ err: error }, "[Recovery] Failed to save");
   }
@@ -67,7 +69,9 @@ export async function loadRecovery(
   try {
     const dir = await getRecoveryDir();
     const filePath = await join(dir, `${projectId}.json`);
-    if (!(await exists(filePath))) return null;
+    if (!(await exists(filePath))) {
+      return null;
+    }
     const bytes = await readFile(filePath);
     const raw = JSON.parse(new TextDecoder().decode(bytes));
     const data = migrate<RecoveryFileV1>(
@@ -86,7 +90,9 @@ export async function deleteRecovery(projectId: string): Promise<void> {
   try {
     const dir = await getRecoveryDir();
     const filePath = await join(dir, `${projectId}.json`);
-    if (await exists(filePath)) await remove(filePath);
+    if (await exists(filePath)) {
+      await remove(filePath);
+    }
   } catch (error) {
     logger.error({ err: error }, "[Recovery] Failed to delete");
   }
@@ -105,7 +111,10 @@ export async function saveRevisionData(
     schemaVersion: REVISION_SCHEMA_VERSION,
     pages,
   };
-  await writeFile(filePath, new TextEncoder().encode(JSON.stringify(data)));
+  await writeFileWhole(
+    filePath,
+    new TextEncoder().encode(JSON.stringify(data))
+  );
 }
 
 export async function loadRevisionData(
@@ -115,11 +124,15 @@ export async function loadRevisionData(
   try {
     const base = await getRevisionsBaseDir();
     const filePath = await join(base, projectId, `${revId}.json`);
-    if (!(await exists(filePath))) return null;
+    if (!(await exists(filePath))) {
+      return null;
+    }
     const bytes = await readFile(filePath);
     const raw = JSON.parse(new TextDecoder().decode(bytes));
     // v0 wrote a bare Page[] array — handle gracefully
-    if (Array.isArray(raw)) return raw as Page[];
+    if (Array.isArray(raw)) {
+      return raw as Page[];
+    }
     const data = migrate<RevisionFileV1>(raw, {}, REVISION_SCHEMA_VERSION);
     return data.pages;
   } catch (error) {
@@ -135,7 +148,9 @@ export async function deleteRevisionData(
   try {
     const base = await getRevisionsBaseDir();
     const filePath = await join(base, projectId, `${revId}.json`);
-    if (await exists(filePath)) await remove(filePath);
+    if (await exists(filePath)) {
+      await remove(filePath);
+    }
   } catch (error) {
     logger.error({ err: error }, "[Revisions] Failed to delete revision file");
   }
@@ -147,7 +162,9 @@ export async function deleteAllProjectRevisionData(
   try {
     const base = await getRevisionsBaseDir();
     const projectDir = await join(base, projectId);
-    if (await exists(projectDir)) await remove(projectDir, { recursive: true });
+    if (await exists(projectDir)) {
+      await remove(projectDir, { recursive: true });
+    }
   } catch (error) {
     logger.error(
       { err: error },
@@ -159,7 +176,9 @@ export async function deleteAllProjectRevisionData(
 export async function deleteAllRevisionData(): Promise<void> {
   try {
     const base = await getRevisionsBaseDir();
-    if (await exists(base)) await remove(base, { recursive: true });
+    if (await exists(base)) {
+      await remove(base, { recursive: true });
+    }
   } catch (error) {
     logger.error(
       { err: error },
@@ -171,7 +190,9 @@ export async function deleteAllRevisionData(): Promise<void> {
 export async function getRevisionStorageSize(): Promise<number> {
   try {
     const base = await getRevisionsBaseDir();
-    if (!(await exists(base))) return 0;
+    if (!(await exists(base))) {
+      return 0;
+    }
     return await fsSize(base);
   } catch {
     return 0;

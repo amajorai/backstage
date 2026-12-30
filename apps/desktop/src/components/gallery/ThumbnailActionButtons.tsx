@@ -8,7 +8,6 @@ import {
   DropDrawerTrigger,
 } from "@repo/ui/dropdrawer";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import { toast } from "@yusufceng1z/ding-react";
 import {
   Archive,
   Copy,
@@ -20,6 +19,7 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
+import { duplicateProject } from "@/components/gallery/duplicate-project";
 import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import type { ThumbnailActions } from "@/components/gallery/thumbnail-actions";
 import {
@@ -29,7 +29,6 @@ import {
 } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
-import { useGalleryStore } from "@/stores/use-gallery-store";
 
 interface ThumbnailActionButtonsProps extends ThumbnailActions {
   thumbnail: ThumbnailItem;
@@ -52,7 +51,6 @@ export function ThumbnailActionButtons({
   onAddColorBackground,
 }: ThumbnailActionButtonsProps) {
   const { sizeBytes, load: loadSize } = useProjectSize(thumbnail.id);
-  const duplicateThumbnail = useGalleryStore((s) => s.duplicateThumbnail);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the row only keeps clicks on its buttons from also opening the card; the buttons are the controls.
@@ -129,8 +127,7 @@ export function ThumbnailActionButtons({
           <DropDrawerItem
             onClick={async () => {
               clickSound();
-              await duplicateThumbnail(thumbnail.id);
-              toast.success("Thumbnail duplicated");
+              await duplicateProject(thumbnail.id);
             }}
           >
             <Copy className="mr-2 size-4" />

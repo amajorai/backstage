@@ -116,7 +116,7 @@ describe("useAiProjectStore", () => {
     // The user renames the session after it was read for its name, while
     // the tree is written.
     fake.fsFault = (operation, path) => {
-      if (operation === "writeFile" && path.endsWith("graph.json")) {
+      if (operation === "writeFile" && path.includes("graph.json")) {
         fake
           .sqlite("sqlite:gallery.db")
           .query("UPDATE ai_projects SET name = ? WHERE id = ?")

@@ -94,9 +94,13 @@ test("traversal and absolute identifiers never reach thumbnail or trash filesyst
     await storage.loadPreview(id);
     await storage.loadFullImage(id);
     await storage.deleteThumbnailFiles(id);
-    await storage.moveFilesToTrash(id);
-    await storage.restoreFilesFromTrash(id);
-    await storage.deleteFromTrash(id);
+    for (const refused of [
+      storage.moveFilesToTrash,
+      storage.restoreFilesFromTrash,
+      storage.deleteFromTrash,
+    ]) {
+      await expect(refused(id)).rejects.toThrow("Invalid thumbnail identifier");
+    }
     await storage.loadTrashPreview(id);
     expect(operations).toHaveLength(0);
   }

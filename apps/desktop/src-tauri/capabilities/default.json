@@ -78,6 +78,12 @@
         { "path": "$APPDATA/thumbnails/**" },
         { "path": "$APPDATA/trash" },
         { "path": "$APPDATA/trash/**" },
+        { "path": "$APPDATA/revisions" },
+        { "path": "$APPDATA/revisions/**" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$APPDATA/ai-projects" },
+        { "path": "$APPDATA/ai-projects/**" },
         { "path": "$APPDATA/recordings" },
         { "path": "$APPDATA/recordings/**" }
       ]

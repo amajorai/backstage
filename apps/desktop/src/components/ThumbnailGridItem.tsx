@@ -6,7 +6,6 @@
   ContextMenuTrigger,
 } from "@repo/ui/context-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import { toast } from "@yusufceng1z/ding-react";
 import {
   Archive,
   CircleUser,
@@ -20,6 +19,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { duplicateProject } from "@/components/gallery/duplicate-project";
 import { encodeGalleryDrag } from "@/components/gallery/folder-moves";
 import { ProjectInfo, useProjectSize } from "@/components/gallery/ProjectInfo";
 import { SelectionCheckbox } from "@/components/gallery/SelectionCheckbox";
@@ -69,7 +69,6 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
   // one tile re-renders one tile instead of the entire grid.
   const isSelected = useSelectionStore((s) => s.selectedIds.has(thumbnail.id));
   const toggleSelection = useSelectionStore((s) => s.toggleSelection);
-  const duplicateThumbnail = useGalleryStore((s) => s.duplicateThumbnail);
   const loadPreviewForId = useGalleryStore((s) => s.loadPreviewForId);
   const cachedPreviewUrl = useGalleryStore((s) =>
     s.previewCache.get(thumbnail.id)
@@ -287,7 +286,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
           {/* Gradient overlay with actions. It stays visible while the tile's
               "More" menu is open: the menu is drawn outside the tile, so the
               pointer leaves the tile to reach it. */}
-          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 pointer-coarse:opacity-100">
+          <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent opacity-0 pointer-coarse:opacity-100 transition-opacity group-hover:opacity-100 has-[[data-popup-open]]:opacity-100">
             {isProcessing ? (
               <span className="absolute inset-0 flex items-center justify-center text-sm text-white">
                 Processing...
@@ -334,8 +333,7 @@ export const ThumbnailGridItem = memo(function ThumbnailGridItem({
         <ContextMenuItem
           onClick={async () => {
             sounds.click();
-            await duplicateThumbnail(thumbnail.id);
-            toast.success("Thumbnail duplicated");
+            await duplicateProject(thumbnail.id);
           }}
         >
           <Copy className="mr-2 size-4" />

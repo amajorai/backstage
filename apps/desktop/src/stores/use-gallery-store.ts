@@ -7,13 +7,10 @@ import {
   loadPreview,
   regeneratePreviewFromFull,
 } from "@/lib/thumbnail-storage";
+import type { Layer as EditorLayer, Page } from "@/stores/editor-store/types";
 import { createCreateActions } from "@/stores/gallery-store/create-actions";
 import { createTransferActions } from "@/stores/gallery-store/transfer-actions";
-import type {
-  GalleryState,
-  Layer,
-  ThumbnailItem,
-} from "@/stores/gallery-store/types";
+import type { GalleryState, ThumbnailItem } from "@/stores/gallery-store/types";
 import { createUpdateActions } from "@/stores/gallery-store/update-actions";
 import { createPreviewLoader, withPreview } from "@/stores/preview-cache";
 
@@ -62,7 +59,8 @@ export const useGalleryStore = create<GalleryState>()((set, get) => ({
   // Lazy loading methods
   loadPreviewForId: createPreviewLoader(get, set, loadPreview),
   loadFullImageForId: (id) => loadFullImage(id),
-  loadLayerDataForId: async (id) => (await loadLayerData(id)) as Layer[] | null,
+  loadLayerDataForId: async (id) =>
+    (await loadLayerData(id)) as EditorLayer[] | Page[] | null,
 }));
 
 async function migratePreviewsToV2() {

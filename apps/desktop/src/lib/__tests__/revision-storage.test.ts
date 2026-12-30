@@ -49,6 +49,19 @@ describe("recovery snapshots", () => {
     expect(await storage.loadRecovery("bad")).toBeNull();
   });
 
+  test("a save that breaks off keeps the copy from before", async () => {
+    await storage.saveRecovery("p1", [page("a")]);
+    fake.fsFault = (operation) => {
+      if (operation === "rename") {
+        throw new Error("the computer went off");
+      }
+    };
+    await storage.saveRecovery("p1", [page("b")]);
+    fake.fsFault = null;
+    expect((await storage.loadRecovery("p1"))?.pages).toEqual([page("a")]);
+    expect([...fake.files.keys()]).toEqual([`${RECOVERY}/p1.json`]);
+  });
+
   test("a failed save does not throw into the editor", async () => {
     fake.fsFault = (operation) => {
       if (operation === "writeFile") {

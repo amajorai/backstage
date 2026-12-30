@@ -1,12 +1,14 @@
 import { create } from "zustand";
 import { getDb } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { deleteRecovery } from "@/lib/revision-storage";
 import { executeForIdChunks, insertRows } from "@/lib/sql-batch";
 import {
   deleteFromTrash,
   loadTrashPreview,
   moveFilesToTrash,
   restoreFilesFromTrash,
+  thumbnailFilesExist,
 } from "@/lib/thumbnail-storage";
 import type { TrashedProject } from "@/stores/gallery-store/types";
 import {
@@ -15,6 +17,7 @@ import {
   removeItemsAndPreviews,
 } from "@/stores/preview-cache";
 import type { ProjectMeta } from "@/stores/project-meta";
+import { useRevisionStore } from "@/stores/use-revision-store";
 
 export interface TrashItem extends TrashedProject {
   deletedAt: number;
@@ -32,9 +35,11 @@ interface TrashState {
   moveToTrashBatch: (items: ProjectMeta[]) => Promise<void>;
   restoreFromTrash: (id: string) => Promise<TrashItem | null>;
   restoreFromTrashBatch: (ids: string[]) => Promise<TrashItem[]>;
-  deletePermanently: (id: string) => Promise<void>;
-  deletePermanentlyBatch: (ids: string[]) => Promise<void>;
-  emptyTrash: () => Promise<void>;
+  // The ones below answer how many projects are gone. A project whose files
+  // could not be deleted stays in the trash.
+  deletePermanently: (id: string) => Promise<number>;
+  deletePermanentlyBatch: (ids: string[]) => Promise<number>;
+  emptyTrash: () => Promise<number>;
   cleanupExpired: () => Promise<void>;
   loadFromDb: () => Promise<void>;
   loadPreviewForId: (id: string) => Promise<string | null>;
@@ -91,6 +96,31 @@ async function deleteTrashRows(ids: string[]): Promise<void> {
   );
 }
 
+/**
+ * Runs a file move or delete for every id. The ids it worked for come back;
+ * a failed one is logged where it failed and keeps its entry.
+ */
+async function idsDone(
+  ids: string[],
+  change: (id: string) => Promise<void>
+): Promise<string[]> {
+  const results = await Promise.allSettled(ids.map((id) => change(id)));
+  return ids.filter((_, i) => results[i]?.status === "fulfilled");
+}
+
+/**
+ * The saved versions and the recovery copy hold the pictures too. A project
+ * that is back in the gallery keeps them, also when its old trash row stayed.
+ */
+async function deleteCopies(ids: string[]): Promise<void> {
+  for (const id of ids) {
+    if (!(await thumbnailFilesExist(id))) {
+      await useRevisionStore.getState().purgeProjectRevisions(id);
+      await deleteRecovery(id);
+    }
+  }
+}
+
 /** How a failed DB write is handled: single-item actions log, batch actions also rethrow. */
 type OnDbError = "log" | "throw";
 
@@ -100,50 +130,64 @@ export const useTrashStore = create<TrashState>()((set, get) => {
 
   const moveItems = async (items: ProjectMeta[], onDbError: OnDbError) => {
     const deletedAt = Date.now();
+    const ids = items.map((item) => item.id);
     logger.info({ count: items.length }, "[Trash] Moving items to trash");
-    await Promise.all(items.map((item) => moveFilesToTrash(item.id)));
+    const moved = await idsDone(ids, moveFilesToTrash);
     const trashItems = items.map((item, i) => toTrashItem(item, deletedAt + i));
-    set((state) => ({ trashItems: [...trashItems, ...state.trashItems] }));
     try {
+      if (moved.length < ids.length) {
+        throw new Error("The files could not be moved to the trash");
+      }
+      set((state) => ({ trashItems: [...trashItems, ...state.trashItems] }));
       await insertTrashRows(trashItems);
       logger.info({ count: trashItems.length }, "[Trash] Move completed");
     } catch (error) {
       logger.error({ err: error }, "[Trash] Failed to move to trash");
-      if (onDbError === "log") return;
       // Put files and state back so the gallery keeps the items.
-      await Promise.all(items.map((item) => restoreFilesFromTrash(item.id)));
-      dropFromState(items.map((item) => item.id));
-      throw error;
+      await idsDone(moved, restoreFilesFromTrash);
+      dropFromState(ids);
+      if (onDbError === "throw") {
+        throw error;
+      }
     }
   };
 
   const restoreItems = async (ids: string[], onDbError: OnDbError) => {
     const idsSet = new Set(ids);
-    const items = get().trashItems.filter((t) => idsSet.has(t.id));
-    logger.info({ count: items.length }, "[Trash] Restoring items");
-    await Promise.all(items.map((item) => restoreFilesFromTrash(item.id)));
-    dropFromState(ids);
+    const wanted = get().trashItems.filter((t) => idsSet.has(t.id));
+    logger.info({ count: wanted.length }, "[Trash] Restoring items");
+    const restored = await idsDone(
+      wanted.map((item) => item.id),
+      restoreFilesFromTrash
+    );
     try {
-      await deleteTrashRows(ids);
-      logger.info({ count: items.length }, "[Trash] Restore completed");
+      await deleteTrashRows(restored);
+      logger.info({ count: restored.length }, "[Trash] Restore completed");
     } catch (error) {
       logger.error({ err: error }, "[Trash] Failed to restore");
-      if (onDbError === "throw") throw error;
+      if (onDbError === "throw") {
+        throw error;
+      }
     }
-    return items;
+    dropFromState(restored);
+    return wanted.filter((item) => restored.includes(item.id));
   };
 
   const deleteItems = async (ids: string[], onDbError: OnDbError) => {
     logger.info({ count: ids.length }, "[Trash] Permanently deleting items");
-    await Promise.all(ids.map((id) => deleteFromTrash(id)));
-    dropFromState(ids);
+    const deleted = await idsDone(ids, deleteFromTrash);
+    await deleteCopies(deleted);
     try {
-      await deleteTrashRows(ids);
-      logger.info({ count: ids.length }, "[Trash] Permanent delete completed");
+      await deleteTrashRows(deleted);
+      logger.info({ count: deleted.length }, "[Trash] Permanent delete done");
     } catch (error) {
       logger.error({ err: error }, "[Trash] Failed to delete permanently");
-      if (onDbError === "throw") throw error;
+      if (onDbError === "throw") {
+        throw error;
+      }
     }
+    dropFromState(deleted);
+    return deleted.length;
   };
 
   return {
@@ -154,11 +198,15 @@ export const useTrashStore = create<TrashState>()((set, get) => {
     moveToTrash: (item) => moveItems([item], "log"),
 
     moveToTrashBatch: async (items) => {
-      if (items.length > 0) await moveItems(items, "throw");
+      if (items.length > 0) {
+        await moveItems(items, "throw");
+      }
     },
 
     restoreFromTrash: async (id) => {
-      if (!get().trashItems.some((t) => t.id === id)) return null;
+      if (!get().trashItems.some((t) => t.id === id)) {
+        return null;
+      }
       const [item] = await restoreItems([id], "log");
       return item ?? null;
     },
@@ -168,48 +216,25 @@ export const useTrashStore = create<TrashState>()((set, get) => {
 
     deletePermanently: (id) => deleteItems([id], "log"),
 
-    deletePermanentlyBatch: async (ids) => {
-      if (ids.length > 0) await deleteItems(ids, "throw");
-    },
+    deletePermanentlyBatch: async (ids) =>
+      ids.length === 0 ? 0 : deleteItems(ids, "throw"),
 
-    emptyTrash: async () => {
-      const items = get().trashItems;
-      logger.info({ count: items.length }, "[Trash] Emptying trash items");
-      for (const item of items) {
-        await deleteFromTrash(item.id);
-      }
-      set({ trashItems: [], previewCache: new Map() });
-      try {
-        const database = await getDb();
-        await database.execute("DELETE FROM trash");
-        logger.info("[Trash] Trash emptied");
-      } catch (error) {
-        logger.error({ err: error }, "[Trash] Failed to empty trash");
-      }
-    },
+    emptyTrash: () =>
+      deleteItems(
+        get().trashItems.map((item) => item.id),
+        "log"
+      ),
 
     cleanupExpired: async () => {
       const now = Date.now();
-      const expiredItems = get().trashItems.filter(
+      const expired = get().trashItems.filter(
         (item) => now - item.deletedAt > TRASH_RETENTION_MS
       );
-      if (expiredItems.length === 0) return;
-      logger.info(
-        { count: expiredItems.length },
-        "[Trash] Cleaning up expired items"
-      );
-      for (const item of expiredItems) {
-        await deleteFromTrash(item.id);
-      }
-      dropFromState(expiredItems.map((item) => item.id));
-      try {
-        const database = await getDb();
-        await database.execute("DELETE FROM trash WHERE deletedAt < $1", [
-          now - TRASH_RETENTION_MS,
-        ]);
-        logger.info("[Trash] Cleanup completed");
-      } catch (error) {
-        logger.error({ err: error }, "[Trash] Failed to cleanup expired");
+      if (expired.length > 0) {
+        await deleteItems(
+          expired.map((item) => item.id),
+          "log"
+        );
       }
     },
 

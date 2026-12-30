@@ -1,7 +1,12 @@
 import { appDataDir, join } from "@tauri-apps/api/path";
-import { exists, readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
+import { exists, readFile, remove } from "@tauri-apps/plugin-fs";
 import { getDb } from "@/lib/db";
-import { bytesToDataUrl, dataUrlToBytes, ensureDir } from "@/lib/fs-utils";
+import {
+  bytesToDataUrl,
+  dataUrlToBytes,
+  ensureDir,
+  writeFileWhole,
+} from "@/lib/fs-utils";
 import { migrate } from "@/lib/schema-migration";
 
 const AI_PROJECTS_DIR = "ai-projects";
@@ -121,7 +126,7 @@ async function writeGraphFile(
   graph: AiProjectGraph
 ): Promise<void> {
   const path = await join(dir, "graph.json");
-  await writeFile(path, new TextEncoder().encode(JSON.stringify(graph)));
+  await writeFileWhole(path, new TextEncoder().encode(JSON.stringify(graph)));
 }
 
 export async function loadProjectGraph(
@@ -163,7 +168,7 @@ export async function saveNodeImage(
   const dir = await getProjectDir(projectId);
   await ensureDir(dir);
   const path = await join(dir, `${nodeId}_${index}.webp`);
-  await writeFile(path, dataUrlToBytes(dataUrl));
+  await writeFileWhole(path, dataUrlToBytes(dataUrl));
 }
 
 /** The type of an image file, read from its first bytes. */

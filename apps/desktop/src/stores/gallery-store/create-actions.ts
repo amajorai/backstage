@@ -1,7 +1,8 @@
 import { logger } from "@/lib/logger";
 import {
+  deleteThumbnailFiles,
   loadFullImage,
-  loadLayerData,
+  readLayerData,
   saveLayerData,
   saveThumbnail,
 } from "@/lib/thumbnail-storage";
@@ -16,7 +17,11 @@ import type {
 
 type WithPreview = ThumbnailItem & { previewUrl: string };
 
-/** Copies a project's image and layer files under a new id. */
+/**
+ * Copies a project's image and layer files under a new id. Null when the
+ * project cannot be read: a copy without its layers would look whole but be
+ * one flat picture.
+ */
 async function copyProjectFiles(
   original: ThumbnailItem,
   name: string,
@@ -28,20 +33,26 @@ async function copyProjectFiles(
     return null;
   }
   const id = crypto.randomUUID();
-  const { previewUrl } = await saveThumbnail(id, fullImage);
-  const layers = await loadLayerData(original.id);
-  if (layers) {
-    await saveLayerData(id, layers);
+  try {
+    const layers = await readLayerData(original.id);
+    const { previewUrl } = await saveThumbnail(id, fullImage);
+    if (layers) {
+      await saveLayerData(id, layers);
+    }
+    return {
+      id,
+      name,
+      createdAt,
+      updatedAt: createdAt,
+      canvasWidth: original.canvasWidth,
+      canvasHeight: original.canvasHeight,
+      previewUrl,
+    };
+  } catch (error) {
+    logger.error({ err: error }, "[Gallery] Failed to copy a project");
+    await deleteThumbnailFiles(id);
+    return null;
   }
-  return {
-    id,
-    name,
-    createdAt,
-    updatedAt: createdAt,
-    canvasWidth: original.canvasWidth,
-    canvasHeight: original.canvasHeight,
-    previewUrl,
-  };
 }
 
 /** Adding new projects to the gallery: imported images and duplicates. */
@@ -75,7 +86,7 @@ export function createCreateActions(
       )
     ).filter((item): item is WithPreview => item !== null);
     if (copies.length === 0) {
-      return;
+      return 0;
     }
     prepend(copies);
     const saved = await writeOrRecordError(
@@ -86,6 +97,7 @@ export function createCreateActions(
     if (saved) {
       logger.info({ count: copies.length }, "[Gallery] Duplicates saved");
     }
+    return copies.length;
   };
 
   return {
@@ -119,9 +131,7 @@ export function createCreateActions(
 
     duplicateThumbnail: async (id) => {
       const original = get().thumbnails.find((t) => t.id === id);
-      if (original) {
-        await duplicate([original], (n) => `${n} Copy`);
-      }
+      return original ? await duplicate([original], (n) => `${n} Copy`) : 0;
     },
 
     duplicateThumbnailsBatch: async (ids) => {
@@ -129,9 +139,9 @@ export function createCreateActions(
       const originals = ids
         .map((id) => thumbnails.find((t) => t.id === id))
         .filter((t): t is ThumbnailItem => t !== undefined);
-      if (originals.length > 0) {
-        await duplicate(originals, (n) => `${n} (Copy)`);
-      }
+      return originals.length > 0
+        ? await duplicate(originals, (n) => `${n} (Copy)`)
+        : 0;
     },
   };
 }
