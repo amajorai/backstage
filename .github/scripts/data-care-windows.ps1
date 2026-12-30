@@ -312,7 +312,7 @@ if ($Part -eq 'image') {
 # ---------- 9. Image editor (#192, #195, #196) ----------
 python $helper text $data; Check 'a project with a text made' ($LASTEXITCODE -eq 0)
 Launch; $tile = WaitFor '^DC Text$' 30 'Image'; if ($tile) { ClickEl $tile }
-Check 'the project opens' ([bool](WaitFor '^DC Caption$' 30)); Start-Sleep 3; Dump '09-editor'; $c = Colors '09-editor'
+Check 'the project opens' ([bool](WaitFor 'DC Caption$' 30 'Button')); Start-Sleep 3; Dump '09-editor'; $c = Colors '09-editor'
 Check 'the color behind the text is around the text' (Behind $c)
 At $c.green; Press; Start-Sleep 1; Dump '09-selected'
 $size = (Win).FindAll($DESC, [Windows.Automation.Condition]::TrueCondition) | Where-Object { try { $_.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq '60' } catch {} } | Select-Object -First 1
@@ -323,11 +323,12 @@ At $big.blue; Press; At $big.green; Press; Keys 'i'; At $big.blue; Press; Start-
 Check 'the eyedropper gives the text the color of the box' (-not $picked.green -and $picked.red)
 Keys '^z'; Check 'one undo takes the color back (#196)' ([bool](Colors '09-picked-undo').green)
 At $big.red; Press -Right; Click '^Lock Layer$'; Check 'the text is locked' (Locked)
-Click '^DC Caption$' 'Text'; Keys 'i'; At $big.blue; Press; Start-Sleep 3; Check 'the eyedropper leaves a locked text as it is (#196)' ([bool](Colors '09-picked-locked').green)
+Click 'DC Caption$' 'Button'; Keys 'i'; At $big.blue; Press; Start-Sleep 3; Check 'the eyedropper leaves a locked text as it is (#196)' ([bool](Colors '09-picked-locked').green)
 Keys '^z'; Start-Sleep 1; Check 'one undo unlocks the text (#196)' (-not (Locked))
-$row = Find '^DC Caption$' 'Text'; if ($row) { ClickEl $row; Start-Sleep 1; [U]::mouse_event(2, 0, 0, 0, 0); [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 80; Press; Keys '^a'; Keys 'DC Renamed{ENTER}' }
-Check 'a layer gets a new name' ([bool](WaitFor '^DC Renamed$' 5)); Shot '09-renamed'
-Keys '^z'; Start-Sleep 1; Check 'one undo gives the old name back (#196)' ([bool](Find '^DC Caption$') -and -not (Find '^DC Renamed$'))
+# The name is in the left half of its row; a double click on it starts the rename.
+$row = Find 'DC Caption$' 'Button'; if ($row) { $r = $row.Current.BoundingRectangle; [void][U]::SetCursorPos([int]($r.X + 130), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [U]::mouse_event(2, 0, 0, 0, 0); [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 80; Press; Shot '09-rename'; Keys '^a'; Keys 'DC Renamed{ENTER}' }
+Check 'a layer gets a new name' ([bool](WaitFor 'DC Renamed$' 5 'Button')); Shot '09-renamed'
+Keys '^z'; Start-Sleep 1; Check 'one undo gives the old name back (#196)' ([bool](Find 'DC Caption$' 'Button') -and -not (Find 'DC Renamed$'))
 
 $c = Colors '09-before-box'
 [void][U]::SetCursorPos($c.back.left + 15, $c.back.top + 15); Start-Sleep -Milliseconds 300; [U]::mouse_event(2, 0, 0, 0, 0); Glide ($c.back.right - 15) ($c.back.bottom - 15); [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 1; Shot '09-box'
