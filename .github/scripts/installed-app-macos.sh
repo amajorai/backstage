@@ -11,6 +11,11 @@
 #            still there after a restart
 #   video    a video from disk becomes a project, exported as MP4
 #   capture  screenshots of the display and of an area, and a recording
+#   webp     an export as WebP, which macOS cannot write: a message and no file,
+#            and then JPEG and PNG (#231)
+# The parts of installed-app/captures-macos.sh (shortcuts with every window
+# closed, a second display): shots, takes, areas, toolbar, display,
+# displayretina, displaymenu.
 # What a test machine cannot do is reported as "not tested here", never as a
 # pass. Pictures, the text on them and logs go to $OUT. Exit code 1 when a
 # check fails.
@@ -49,9 +54,17 @@ open_file() { go_to "$1"; ui key return; sleep 2; }
 save_in() { go_to "$1"; ui key return; sleep 2; } # under the name the app offers
 some_ts() { local f; for f in "$DATA"/recordings/*/display-*.ts; do [ -s "$f" ] && return 0; done; return 1; }
 
+case "$PART" in
+shots | takes | areas | toolbar | display | displayretina | displaymenu)
+  # shellcheck source=.github/scripts/installed-app/captures-macos.sh
+  source "$HERE/installed-app/captures-macos.sh"
+  ;;
+*) RUN="" ;;
+esac
+
 mkdir -p "$SHOTS" "$MADE"
 ui_setup
-python3 -m venv "$WORK/py" && "$WORK/py/bin/pip" install --quiet --disable-pip-version-check pillow
+python3 -m venv "$WORK/py" && "$WORK/py/bin/pip" install --quiet --disable-pip-version-check pillow numpy
 if ! right samples "$FILES"; then log "the test files could not be made"; exit 1; fi
 install_dmg "$DMG"
 VERSION="$(app_version)"
@@ -60,7 +73,7 @@ rm -rf "$DATA"
 # Screen recording is a permission that only a person gives, in System
 # Settings. A test machine without System Integrity Protection lets the test
 # write it. Where that does not work, the captures are "not tested here".
-if [ "$PART" = capture ]; then
+if [ "$PART" = capture ] || [ -n "$RUN" ]; then
   log "$(csrutil status 2>&1 | head -1)"
   if sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" \
     "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags, last_modified) VALUES ('kTCCServiceScreenCapture', '$BUNDLE_ID', 0, 2, 4, 1, 'UNUSED', 0, strftime('%s','now'))" \
@@ -106,6 +119,7 @@ look 01-first
 quit_app
 check "the installed app starts and makes its database" test -s "$DATA/gallery.db"
 if [ "$PART" = ffmpeg ]; then right prepare "$DATA" "$SHOTS"; else right prepare "$DATA" "$SHOTS" "$FILES/ffmpeg"; fi
+if [ -n "$RUN" ]; then prepare_captures; fi
 launch
 look 02-start
 
@@ -210,8 +224,38 @@ capture)
   not_tested "recording the sound of the computer or one window" "Backstage does not offer that on macOS"
   not_tested "the sign-in to YouTube" "it needs a real account"
   ;;
+webp)
+  add "Add Image"
+  open_file "$FILES/installed-photo.png"
+  check "the image is in the library, with its size and colors" right wait=30 imported-photo "$DATA"
+  check "the image shows in the gallery" wait_text 20 SAMPLE
+  no_webp() { find "$MADE" "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" -iname '*.webp*' | tee -a "$OUT/checks.log" | grep -q . && return 1; return 0; }
+  export_as() { # export_as <format>: from the menu of the image, into $MADE
+    if ! ui find Resolution >/dev/null 2>&1; then ui rightclick SAMPLE >/dev/null 2>&1; sleep 2; word Export 4; fi
+    word "$1"; look "webp-choice-$1"
+    word Export
+    save_in "$MADE"
+  }
+  export_as WebP
+  for n in 1 2 3; do look "webp-message-$n"; done
+  if grep -qi "cannot be written here" "$OUT"/webp-message-*.ocr.txt; then log "PASS the export as WebP says that it cannot be written here"; else log "FAIL the export as WebP says that it cannot be written here"; FAILS=$((FAILS + 1)); fi
+  check "the message says what to choose" grep -qi "PNG or JPEG" "$OUT/webp-message-1.ocr.txt" "$OUT/webp-message-2.ocr.txt" "$OUT/webp-message-3.ocr.txt"
+  sleep 5
+  ls -la "$MADE" | tee -a "$OUT/summary.txt"
+  for file in "$MADE"/*; do if [ -f "$file" ]; then file "$file" | tee -a "$OUT/summary.txt"; fi; done
+  check "no file named .webp is on the disk" no_webp
+  check "the refused export left no other file" test -z "$(ls -A "$MADE")"
+  export_as JPEG
+  check "the export as JPEG is the image" right wait=60 photo "$MADE/*.jp*g" JPEG
+  look webp-jpeg; sleep 6
+  export_as PNG
+  check "the export as PNG is the image" right wait=60 photo "$MADE/*.png" PNG
+  look webp-png
+  ls -la "$MADE" | tee -a "$OUT/summary.txt"
+  ;;
 *)
-  log "unknown part $PART"; exit 1
+  if [ -z "$RUN" ]; then log "unknown part $PART"; exit 1; fi
+  "$RUN"
   ;;
 esac
 

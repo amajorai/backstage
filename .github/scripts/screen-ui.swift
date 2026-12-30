@@ -2,12 +2,14 @@
 // Finds text on screen with Vision OCR and clicks or types like a user, so the
 // test does not depend on the accessibility tree of the web view.
 //   screen-ui find <text>       print "x y" of the text, exit 1 if absent
+//   screen-ui findword <word>   the same for one word, also in a line with others
 //   screen-ui click <text>      click the text (last match if it shows twice)
 //   screen-ui clickword <word>  click one word, also when it stands in a line
 //                               with others (two buttons side by side)
 //   screen-ui rightclick <word> open the menu of that word
 //   screen-ui hover <text>      move the pointer over the text
 //   screen-ui clickxy <x> <y>   click a point
+//   screen-ui move <x> <y>      move the pointer to a point
 //   screen-ui drag <x1> <y1> <x2> <y2>  drag from one point to another
 //   screen-ui type <string>     type a string
 //   screen-ui key <name>        press a key or a shortcut, see keys below
@@ -250,7 +252,15 @@ let keys: [String: (code: CGKeyCode, flags: CGEventFlags)] = [
   "optshifts": (1, [.maskAlternate, .maskShift]),
   "optshiftf": (3, [.maskAlternate, .maskShift]),
   "optshiftr": (15, [.maskAlternate, .maskShift]),
+  "optshiftt": (17, [.maskAlternate, .maskShift]),
+  "optshiftp": (35, [.maskAlternate, .maskShift]),
+  "optshiftx": (7, [.maskAlternate, .maskShift]),
   "optshift1": (18, [.maskAlternate, .maskShift]),
+  "optshift2": (19, [.maskAlternate, .maskShift]),
+  "optshift3": (20, [.maskAlternate, .maskShift]),
+  "optshift4": (21, [.maskAlternate, .maskShift]),
+  "optshift5": (23, [.maskAlternate, .maskShift]),
+  "optshift6": (22, [.maskAlternate, .maskShift]),
 ]
 
 func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
@@ -283,21 +293,23 @@ guard args.count >= 2 else { exit(64) }
 switch args[1] {
 case "text":
   for h in screenText() { print("\(Int(h.x)) \(Int(h.y)) \(h.text)") }
-case "find", "hover", "click", "clickword", "rightclick":
-  byWord = args[1] == "clickword" || args[1] == "rightclick"
+case "find", "findword", "hover", "click", "clickword", "rightclick":
+  byWord = ["findword", "clickword", "rightclick"].contains(args[1])
   guard args.count >= 3, let hit = find(args[2]) else {
     print("not found")
     exit(1)
   }
   print("\(Int(hit.x)) \(Int(hit.y)) \(hit.text)")
   switch args[1] {
-  case "find": break
+  case "find", "findword": break
   case "hover": hover(hit.x, hit.y)
   case "rightclick": rightClick(hit.x, hit.y)
   default: click(hit.x, hit.y)
   }
 case "clickxy":
   click(Double(args[2]) ?? 0, Double(args[3]) ?? 0)
+case "move":
+  hover(Double(args[2]) ?? 0, Double(args[3]) ?? 0)
 case "width":
   print(Int(CGDisplayBounds(CGMainDisplayID()).width))
 case "drag":
