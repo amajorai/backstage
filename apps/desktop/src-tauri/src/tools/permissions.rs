@@ -27,6 +27,10 @@ use tauri_plugin_store::StoreExt;
 
 use super::{lock, Caller, Confirm, Risk, ToolDef, ToolsState};
 
+mod policy;
+
+pub use policy::*;
+
 pub const PERMISSION_EVENT: &str = "agent-permission-request";
 pub const PERMISSION_RESOLVED_EVENT: &str = "agent-permission-resolved";
 
@@ -96,104 +100,6 @@ impl Class {
             Class::Capture => "capture",
         }
     }
-}
-
-const CLASSES: [Class; 4] = [
-    Class::Read,
-    Class::Write,
-    Class::Destructive,
-    Class::Capture,
-];
-
-/// Settings key of a caller kind (`Caller::kind`).
-fn caller_key(kind: &str) -> &'static str {
-    if kind == "in-app" {
-        "inApp"
-    } else {
-        "external"
-    }
-}
-
-fn default_mode(caller_kind: &str, class: Class) -> Mode {
-    match (caller_kind, class) {
-        (_, Class::Capture) => Mode::Ask,
-        ("in-app", _) => Mode::Allow,
-        (_, Class::Destructive) => Mode::Ask,
-        _ => Mode::Allow,
-    }
-}
-
-/// The floor no setting can go below.
-fn clamp_mode(class: Class, mode: Mode) -> Mode {
-    if class == Class::Capture && mode == Mode::Allow {
-        Mode::Ask
-    } else {
-        mode
-    }
-}
-
-/// The effective mode for one (caller kind, class), given the stored policy
-/// (any JSON, also none). Unknown or missing values fall back to the default.
-pub fn mode_from_policy(stored: Option<&Value>, caller_kind: &str, class: Class) -> Mode {
-    let chosen = stored
-        .and_then(|policy| policy.get(caller_key(caller_kind)))
-        .and_then(|per_caller| per_caller.get(class.key()))
-        .and_then(|value| value.as_str())
-        .and_then(Mode::parse)
-        .unwrap_or_else(|| default_mode(caller_kind, class));
-    clamp_mode(class, chosen)
-}
-
-/// The whole effective policy, for the settings page.
-pub fn effective_policy(stored: Option<&Value>) -> Value {
-    let mut out = Map::new();
-    out.insert("schemaVersion".to_string(), json!(POLICY_SCHEMA_VERSION));
-    for kind in ["external", "in-app"] {
-        let mut per_caller = Map::new();
-        for class in CLASSES {
-            per_caller.insert(
-                class.key().to_string(),
-                json!(mode_from_policy(stored, kind, class).as_str()),
-            );
-        }
-        out.insert(caller_key(kind).to_string(), Value::Object(per_caller));
-    }
-    Value::Object(out)
-}
-
-/// Writes the wanted modes into the stored policy object and keeps every
-/// key this version does not know (data versioning: nothing is dropped).
-pub fn merge_policy(stored: Option<&Value>, wanted: &Value) -> Result<Value, String> {
-    let mut out = match stored {
-        Some(Value::Object(map)) => map.clone(),
-        _ => Map::new(),
-    };
-    out.insert("schemaVersion".to_string(), json!(POLICY_SCHEMA_VERSION));
-    for kind in ["external", "in-app"] {
-        let key = caller_key(kind);
-        let Some(wanted_caller) = wanted.get(key) else {
-            continue;
-        };
-        let mut per_caller = match out.get(key) {
-            Some(Value::Object(map)) => map.clone(),
-            _ => Map::new(),
-        };
-        for class in CLASSES {
-            let Some(value) = wanted_caller.get(class.key()) else {
-                continue;
-            };
-            let mode = value
-                .as_str()
-                .and_then(Mode::parse)
-                .ok_or_else(|| format!("{key}.{} must be allow, ask or deny", class.key()))?;
-            per_caller.insert(
-                class.key().to_string(),
-                json!(clamp_mode(class, mode).as_str()),
-            );
-        }
-        out.insert(key.to_string(), Value::Object(per_caller));
-    }
-    Ok(Value::Object(out))
 }
 
 fn stored_policy(app: &AppHandle) -> Option<Value> {
@@ -498,104 +404,5 @@ pub fn agent_policy_set(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn defaults_ask_external_callers_for_destructive_tools_only() {
-        assert_eq!(mode_from_policy(None, "external", Class::Read), Mode::Allow);
-        assert_eq!(mode_from_policy(None, "external", Class::Write), Mode::Allow);
-        assert_eq!(mode_from_policy(None, "external", Class::Destructive), Mode::Ask);
-        assert_eq!(mode_from_policy(None, "in-app", Class::Destructive), Mode::Allow);
-    }
-
-    #[test]
-    fn a_capture_always_asks_whatever_the_settings_say() {
-        let lax = json!({
-            "external": { "capture": "allow", "destructive": "allow" },
-            "inApp": { "capture": "allow" }
-        });
-        assert_eq!(mode_from_policy(None, "external", Class::Capture), Mode::Ask);
-        assert_eq!(mode_from_policy(None, "in-app", Class::Capture), Mode::Ask);
-        assert_eq!(mode_from_policy(Some(&lax), "external", Class::Capture), Mode::Ask);
-        assert_eq!(mode_from_policy(Some(&lax), "in-app", Class::Capture), Mode::Ask);
-        assert_eq!(mode_from_policy(Some(&lax), "external", Class::Destructive), Mode::Allow);
-        let strict = json!({ "external": { "capture": "deny" } });
-        assert_eq!(mode_from_policy(Some(&strict), "external", Class::Capture), Mode::Deny);
-    }
-
-    #[test]
-    fn garbage_in_the_settings_falls_back_to_the_defaults() {
-        for bad in [json!("x"), json!({ "external": 5 }), json!({ "external": { "destructive": "yes" } })] {
-            assert_eq!(mode_from_policy(Some(&bad), "external", Class::Destructive), Mode::Ask);
-            assert_eq!(mode_from_policy(Some(&bad), "external", Class::Read), Mode::Allow);
-        }
-    }
-
-    #[test]
-    fn merging_keeps_unknown_keys_and_refuses_unknown_modes() {
-        let stored = json!({
-            "schemaVersion": 1,
-            "futureKey": { "kept": true },
-            "external": { "read": "allow", "futureClass": "ask" }
-        });
-        let merged = merge_policy(
-            Some(&stored),
-            &json!({ "external": { "write": "ask", "capture": "allow" } }),
-        )
-        .expect("valid policy");
-        assert_eq!(merged["futureKey"]["kept"], true);
-        assert_eq!(merged["external"]["futureClass"], "ask");
-        assert_eq!(merged["external"]["read"], "allow");
-        assert_eq!(merged["external"]["write"], "ask");
-        // The floor is applied on the way in as well.
-        assert_eq!(merged["external"]["capture"], "ask");
-        assert!(merge_policy(None, &json!({ "inApp": { "read": "maybe" } })).is_err());
-    }
-
-    #[test]
-    fn the_effective_policy_lists_every_class_for_both_callers() {
-        let policy = effective_policy(None);
-        for caller in ["external", "inApp"] {
-            for class in CLASSES {
-                assert!(policy[caller][class.key()].is_string(), "{caller}.{}", class.key());
-            }
-        }
-        assert_eq!(policy["external"]["destructive"], "ask");
-        assert_eq!(policy["inApp"]["capture"], "ask");
-    }
-
-    #[test]
-    fn summaries_cut_long_strings() {
-        let long = "A".repeat(5000);
-        let summary = summarize_arguments(&json!({ "source": { "base64": long }, "x": 4 }));
-        assert!(summary.chars().count() < 1100);
-        assert!(summary.contains("5000 characters"));
-        assert!(summary.contains("\"x\": 4"));
-    }
-
-    #[test]
-    fn prompts_are_bounded_and_refusals_cool_down() {
-        let state = PermissionState::new();
-        let tool = super::super::all_tools()
-            .iter()
-            .find(|tool| tool.name == "backstage_remove_layer")
-            .expect("tool");
-        let mut receivers = Vec::new();
-        for _ in 0..MAX_PENDING_PROMPTS {
-            receivers.push(
-                state
-                    .open(&Caller::External, tool, Class::Destructive, &json!({}))
-                    .expect("prompt"),
-            );
-        }
-        assert!(state.open(&Caller::External, tool, Class::Destructive, &json!({})).is_none());
-        assert_eq!(state.pending_requests().len(), MAX_PENDING_PROMPTS);
-
-        let key = ("external".to_string(), tool.name.clone());
-        assert!(!state.is_cooling(&key));
-        state.start_cooldown(key.clone());
-        assert!(state.is_cooling(&key));
-        assert!(!state.is_cooling(&("in-app".to_string(), tool.name.clone())));
-    }
-}
+#[path = "permissions_tests.rs"]
+mod tests;

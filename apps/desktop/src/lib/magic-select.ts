@@ -38,42 +38,50 @@ export function floodFill(
   let top = 0;
   stack[top++] = startIdx;
 
+  const visit = (n: number) => {
+    if (!mask[n] && matches(n * 4)) {
+      mask[n] = 1;
+      stack[top++] = n;
+    }
+  };
+
   while (top > 0) {
     const idx = stack[--top];
     const x = idx % width;
-    const y = (idx / width) | 0;
-
-    if (y > 0) {
-      const n = idx - width;
-      if (!mask[n] && matches(n * 4)) {
-        mask[n] = 1;
-        stack[top++] = n;
-      }
+    if (idx >= width) {
+      visit(idx - width);
     }
-    if (y < height - 1) {
-      const n = idx + width;
-      if (!mask[n] && matches(n * 4)) {
-        mask[n] = 1;
-        stack[top++] = n;
-      }
+    if (idx < width * (height - 1)) {
+      visit(idx + width);
     }
     if (x > 0) {
-      const n = idx - 1;
-      if (!mask[n] && matches(n * 4)) {
-        mask[n] = 1;
-        stack[top++] = n;
-      }
+      visit(idx - 1);
     }
     if (x < width - 1) {
-      const n = idx + 1;
-      if (!mask[n] && matches(n * 4)) {
-        mask[n] = 1;
-        stack[top++] = n;
-      }
+      visit(idx + 1);
     }
   }
 
   return mask;
+}
+
+/** The stretches [from, to] of a line, `length` steps long, that are an edge. */
+function edgeRuns(
+  length: number,
+  isEdge: (step: number) => boolean
+): [number, number][] {
+  const runs: [number, number][] = [];
+  let start = -1;
+  for (let step = 0; step <= length; step++) {
+    const edge = step < length && isEdge(step);
+    if (edge && start < 0) {
+      start = step;
+    } else if (!edge && start >= 0) {
+      runs.push([start, step]);
+      start = -1;
+    }
+  }
+  return runs;
 }
 
 export function buildSelectionSegments(
@@ -85,36 +93,24 @@ export function buildSelectionSegments(
   const vSegs: SelectionSegments["vSegs"] = [];
 
   for (let y = 0; y <= height; y++) {
-    let inSeg = false;
-    let segStart = 0;
-    for (let x = 0; x <= width; x++) {
-      const above = y > 0 && x < width ? mask[(y - 1) * width + x] : 0;
-      const below = y < height && x < width ? mask[y * width + x] : 0;
-      const edge = above !== below;
-      if (edge && !inSeg) {
-        inSeg = true;
-        segStart = x;
-      } else if (!edge && inSeg) {
-        hSegs.push({ y, x1: segStart, x2: x });
-        inSeg = false;
-      }
+    const runs = edgeRuns(width, (x) => {
+      const above = y > 0 ? mask[(y - 1) * width + x] : 0;
+      const below = y < height ? mask[y * width + x] : 0;
+      return above !== below;
+    });
+    for (const [x1, x2] of runs) {
+      hSegs.push({ y, x1, x2 });
     }
   }
 
   for (let x = 0; x <= width; x++) {
-    let inSeg = false;
-    let segStart = 0;
-    for (let y = 0; y <= height; y++) {
-      const left = x > 0 && y < height ? mask[y * width + (x - 1)] : 0;
-      const right = x < width && y < height ? mask[y * width + x] : 0;
-      const edge = left !== right;
-      if (edge && !inSeg) {
-        inSeg = true;
-        segStart = y;
-      } else if (!edge && inSeg) {
-        vSegs.push({ x, y1: segStart, y2: y });
-        inSeg = false;
-      }
+    const runs = edgeRuns(height, (y) => {
+      const left = x > 0 ? mask[y * width + (x - 1)] : 0;
+      const right = x < width ? mask[y * width + x] : 0;
+      return left !== right;
+    });
+    for (const [y1, y2] of runs) {
+      vSegs.push({ x, y1, y2 });
     }
   }
 
@@ -162,7 +158,9 @@ export function fillPolygon(
   height: number
 ): Uint8Array {
   const mask = new Uint8Array(width * height);
-  if (points.length < 3) return mask;
+  if (points.length < 3) {
+    return mask;
+  }
   const n = points.length;
   for (let y = 0; y < height; y++) {
     const xs: number[] = [];
@@ -188,7 +186,7 @@ export function fillPolygon(
 export function addToMask(base: Uint8Array, addition: Uint8Array): Uint8Array {
   const result = new Uint8Array(base.length);
   for (let i = 0; i < base.length; i++) {
-    result[i] = base[i] | addition[i];
+    result[i] = base[i] || addition[i] ? 1 : 0;
   }
   return result;
 }
@@ -199,37 +197,7 @@ export function subtractFromMask(
 ): Uint8Array {
   const result = new Uint8Array(base.length);
   for (let i = 0; i < base.length; i++) {
-    result[i] = base[i] & (subtraction[i] ^ 1);
+    result[i] = base[i] && !subtraction[i] ? 1 : 0;
   }
   return result;
-}
-
-export function eraseSelectedPixels(
-  sourceDataUrl: string,
-  mask: Uint8Array,
-  width: number,
-  height: number
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        reject(new Error("no 2d context"));
-        return;
-      }
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, width, height);
-      for (let i = 0; i < mask.length; i++) {
-        if (mask[i]) imageData.data[i * 4 + 3] = 0;
-      }
-      ctx.putImageData(imageData, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    img.onerror = reject;
-    img.src = sourceDataUrl;
-  });
 }

@@ -317,25 +317,7 @@
       "includes": ["apps/desktop/src/components/GeminiImagePage.tsx"],
       "linter": {
         "rules": {
-          "a11y": {
-            "noLabelWithoutControl": "off",
-            "noSvgWithoutTitle": "off"
-          },
-          "complexity": {
-            "noExcessiveCognitiveComplexity": "off"
-          },
-          "correctness": {
-            "useExhaustiveDependencies": "off",
-            "useImageSize": "off"
-          },
-          "performance": {
-            "noImgElement": "off",
-            "noNamespaceImport": "off"
-          },
           "style": {
-            "noNestedTernary": "off",
-            "noNonNullAssertion": "off",
-            "useBlockStatements": "off",
             "useFilenamingConvention": "off"
           }
         }
@@ -345,28 +327,18 @@
       "includes": ["apps/desktop/src/components/ImageEditor.tsx"],
       "linter": {
         "rules": {
-          "a11y": {
-            "noNoninteractiveElementInteractions": "off",
-            "noStaticElementInteractions": "off"
-          },
-          "complexity": {
-            "noExcessiveCognitiveComplexity": "off",
-            "noVoid": "off"
-          },
-          "correctness": {
-            "useExhaustiveDependencies": "off"
-          },
-          "performance": {
-            "noNamespaceImport": "off"
-          },
           "style": {
-            "noNestedTernary": "off",
-            "noNonNullAssertion": "off",
-            "useBlockStatements": "off",
             "useFilenamingConvention": "off"
-          },
-          "suspicious": {
-            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/editor/KonvaCanvas.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": "off"
           }
         }
       }
@@ -491,10 +463,7 @@
       }
     },
     {
-      "includes": [
-        "apps/desktop/src/components/editor/KonvaCanvas.tsx",
-        "apps/desktop/src/components/editor/RevisionPanel.tsx"
-      ],
+      "includes": ["apps/desktop/src/components/editor/RevisionPanel.tsx"],
       "linter": {
         "rules": {
           "a11y": {
@@ -581,6 +550,48 @@
           },
           "suspicious": {
             "noEmptyBlockStatements": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/components/editor/layers-panel/layer-thumbnail.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/components/editor/layer-renderers/text-layer.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/src/components/editor/StaticPageCanvas.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off"
+          },
+          "style": {
+            "useFilenamingConvention": "off"
           }
         }
       }

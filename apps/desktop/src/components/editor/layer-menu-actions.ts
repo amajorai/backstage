@@ -1,7 +1,7 @@
 /**
  * Actions of the canvas right-click menu that only need the editor store.
- * Data, not JSX, so each one is tested through a real store and the menu in
- * KonvaCanvas only maps them to buttons.
+ * Data, not JSX, so each one is tested through a real store and
+ * canvas-context-menu.tsx only maps them to buttons.
  */
 import type { EditorState } from "@/stores/use-editor-store";
 

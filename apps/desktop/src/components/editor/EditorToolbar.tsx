@@ -1,11 +1,10 @@
-import { Button, buttonVariants } from "@repo/ui/button";
+import { buttonVariants } from "@repo/ui/button";
 import {
   DropDrawer,
   DropDrawerContent,
   DropDrawerItem,
   DropDrawerTrigger,
 } from "@repo/ui/dropdrawer";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import {
   Bot,
   Building2,
@@ -37,6 +36,7 @@ import {
   useEditorStoreApi,
 } from "@/stores/editor-store-context";
 import { LogoPicker } from "./LogoPicker";
+import { GatedTool, GatedToolButton, ToolButton } from "./toolbar/tool-button";
 
 // The polygon entries of the Add Shape menu, in menu order
 const POLYGON_SHAPES = [
@@ -51,6 +51,14 @@ const POLYGON_SHAPES = [
 const IconPicker = lazy(() =>
   import("./IconPicker").then((m) => ({ default: m.IconPicker }))
 );
+
+/** The entries of the Upscale menu, in menu order. */
+const UPSCALE_CHOICES = [
+  { label: "2× Photo", model: "realesrgan-x4plus", scale: 2 },
+  { label: "4× Photo", model: "realesrgan-x4plus", scale: 4 },
+  { label: "2× Anime", model: "realesrgan-x4plus-anime", scale: 2 },
+  { label: "4× Anime", model: "realesrgan-x4plus-anime", scale: 4 },
+] as const;
 
 interface EditorToolbarProps {
   isProcessing: boolean;
@@ -111,8 +119,10 @@ export function EditorToolbar({
   } = useEditorStore();
 
   const activeLayer = layers.find((l) => activeLayerIds.includes(l.id));
-  const canRemoveBg = activeLayer?.type === "image" && !isProcessing;
-  const canAiGenerate = !isProcessing;
+  const isImage = activeLayer?.type === "image";
+  const canEditImage = isImage && !isProcessing;
+  const canPaintOnLayer =
+    (isImage || activeLayer?.type === "draw") && !isProcessing;
 
   // Moves the layer just added (the active one) near the canvas centre
   const centreNewLayer = (halfHeight: number) => {
@@ -127,7 +137,6 @@ export function EditorToolbar({
   };
 
   const handleAddText = () => {
-    sounds.click();
     addTextLayer("Your Text");
     centreNewLayer(24);
   };
@@ -141,537 +150,229 @@ export function EditorToolbar({
     centreNewLayer(75);
   };
 
-  const isBrushActive = activeTool === "brush";
-  const isEraserActive = activeTool === "eraser";
-  const isCropActive = activeTool === "crop";
-  const isEyeDropperActive = activeTool === "eyedropper";
-  const isMagicSelectActive = activeTool === "magic-select";
-  const canPaintOnLayer =
-    (activeLayer?.type === "image" || activeLayer?.type === "draw") &&
-    !isProcessing;
-  const canCrop = activeLayer?.type === "image" && !isProcessing;
-  const canMagicSelect = activeLayer?.type === "image" && !isProcessing;
-  const canSaveLayer = activeLayer?.type === "image";
-
   return (
     <div className="bs-island bs-island-panel scrollbar-none flex max-h-full w-12 shrink-0 flex-col items-center gap-1 self-start overflow-y-auto py-2">
-      <Tooltip>
-        <TooltipTrigger
-          aria-label="Select Tool"
-          className={buttonVariants({
-            size: "icon-sm",
-            variant: activeTool === "select" ? "secondary" : "ghost",
-          })}
-          onClick={() => {
-            sounds.click();
-            setActiveTool("select");
-          }}
-        >
-          <MousePointer className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent side="right">Select (V)</TooltipContent>
-      </Tooltip>
-
-      {/* Magic Select tool */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canMagicSelect ? undefined : "pointer-events-none opacity-40"
-            }
+      <ToolButton
+        hint="Select (V)"
+        icon={MousePointer}
+        isActive={activeTool === "select"}
+        label="Select Tool"
+        onClick={() => setActiveTool("select")}
+      />
+      <GatedToolButton
+        hint={canEditImage ? "Magic Select (W)" : "Select an image layer (W)"}
+        icon={Lasso}
+        isActive={activeTool === "magic-select"}
+        isEnabled={canEditImage}
+        label="Magic Select Tool"
+        onClick={() => setActiveTool("magic-select")}
+      />
+      <ToolButton
+        hint="Add Text (T)"
+        icon={Type}
+        label="Add Text"
+        onClick={handleAddText}
+      />
+      <GatedTool hint="Add Shape" isEnabled>
+        <DropDrawer>
+          <DropDrawerTrigger
+            aria-label="Add Shape"
+            className={buttonVariants({
+              size: "icon-sm",
+              variant: "ghost",
+            })}
           >
-            <button
-              aria-label="Magic Select Tool"
-              className={buttonVariants({
-                size: "icon-sm",
-                variant: isMagicSelectActive ? "secondary" : "ghost",
-              })}
-              disabled={!canMagicSelect}
-              onClick={() => {
-                sounds.click();
-                setActiveTool("magic-select");
-              }}
-              type="button"
-            >
-              <Lasso className="size-4" />
-            </button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {canMagicSelect ? "Magic Select (W)" : "Select an image layer (W)"}
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger
-          aria-label="Add Text"
-          className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
-          onClick={handleAddText}
-        >
-          <Type className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent side="right">Add Text (T)</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span>
-            <DropDrawer>
-              <DropDrawerTrigger
-                aria-label="Add Shape"
-                className={buttonVariants({
-                  size: "icon-sm",
-                  variant: "ghost",
-                })}
+            <Shapes className="size-4" />
+          </DropDrawerTrigger>
+          <DropDrawerContent align="start" side="right">
+            <DropDrawerItem onClick={() => handleAddShape("rect")}>
+              Rectangle
+            </DropDrawerItem>
+            <DropDrawerItem onClick={() => handleAddShape("ellipse")}>
+              Ellipse
+            </DropDrawerItem>
+            {POLYGON_SHAPES.map(({ label, sides }) => (
+              <DropDrawerItem
+                key={label}
+                onClick={() => handleAddShape("polygon", { sides })}
               >
-                <Shapes className="size-4" />
-              </DropDrawerTrigger>
-              <DropDrawerContent align="start" side="right">
-                <DropDrawerItem onClick={() => handleAddShape("rect")}>
-                  Rectangle
-                </DropDrawerItem>
-                <DropDrawerItem onClick={() => handleAddShape("ellipse")}>
-                  Ellipse
-                </DropDrawerItem>
-                {POLYGON_SHAPES.map(({ label, sides }) => (
-                  <DropDrawerItem
-                    key={label}
-                    onClick={() => handleAddShape("polygon", { sides })}
-                  >
-                    {label}
-                  </DropDrawerItem>
-                ))}
-                <DropDrawerItem onClick={() => handleAddShape("star")}>
-                  Star
-                </DropDrawerItem>
-              </DropDrawerContent>
-            </DropDrawer>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">Add Shape</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger
-          aria-label="Eyedropper Tool"
-          className={buttonVariants({
-            size: "icon-sm",
-            variant: isEyeDropperActive ? "secondary" : "ghost",
-          })}
-          onClick={() => {
-            sounds.click();
-            setActiveTool("eyedropper");
-          }}
-        >
-          <Pipette className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent side="right">Eyedropper (I)</TooltipContent>
-      </Tooltip>
-
-      {/* Brush tool */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canPaintOnLayer ? undefined : "pointer-events-none opacity-40"
-            }
-          >
-            <button
-              aria-label="Brush Tool"
-              className={buttonVariants({
-                size: "icon-sm",
-                variant: isBrushActive ? "secondary" : "ghost",
-              })}
-              disabled={!canPaintOnLayer}
-              onClick={() => {
-                sounds.click();
-                setActiveTool("brush");
-              }}
-              type="button"
-            >
-              <Paintbrush className="size-4" />
-            </button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {canPaintOnLayer ? "Brush (B)" : "Select an image layer (B)"}
-        </TooltipContent>
-      </Tooltip>
-
-      {/* Eraser tool */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canPaintOnLayer ? undefined : "pointer-events-none opacity-40"
-            }
-          >
-            <button
-              aria-label="Eraser Tool"
-              className={buttonVariants({
-                size: "icon-sm",
-                variant: isEraserActive ? "secondary" : "ghost",
-              })}
-              disabled={!canPaintOnLayer}
-              onClick={() => {
-                sounds.click();
-                setActiveTool("eraser");
-              }}
-              type="button"
-            >
-              <Eraser className="size-4" />
-            </button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {canPaintOnLayer ? "Eraser (E)" : "Select an image layer (E)"}
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={canCrop ? undefined : "pointer-events-none opacity-40"}
-          >
-            <Button
-              disabled={!canCrop}
-              onClick={() => {
-                sounds.click();
-                setActiveTool("crop");
-              }}
-              size="icon-sm"
-              variant={isCropActive ? "secondary" : "ghost"}
-            >
-              <Crop className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {canCrop ? "Crop Image (C)" : "Select an image layer to crop (C)"}
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={canCrop ? undefined : "pointer-events-none opacity-40"}
-          >
-            <Button
-              disabled={!canCrop}
-              onClick={() => {
-                sounds.click();
-                onSmartCrop();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Scissors className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {canCrop
+                {label}
+              </DropDrawerItem>
+            ))}
+            <DropDrawerItem onClick={() => handleAddShape("star")}>
+              Star
+            </DropDrawerItem>
+          </DropDrawerContent>
+        </DropDrawer>
+      </GatedTool>
+      <ToolButton
+        hint="Eyedropper (I)"
+        icon={Pipette}
+        isActive={activeTool === "eyedropper"}
+        label="Eyedropper Tool"
+        onClick={() => setActiveTool("eyedropper")}
+      />
+      <GatedToolButton
+        hint={canPaintOnLayer ? "Brush (B)" : "Select an image layer (B)"}
+        icon={Paintbrush}
+        isActive={activeTool === "brush"}
+        isEnabled={canPaintOnLayer}
+        label="Brush Tool"
+        onClick={() => setActiveTool("brush")}
+      />
+      <GatedToolButton
+        hint={canPaintOnLayer ? "Eraser (E)" : "Select an image layer (E)"}
+        icon={Eraser}
+        isActive={activeTool === "eraser"}
+        isEnabled={canPaintOnLayer}
+        label="Eraser Tool"
+        onClick={() => setActiveTool("eraser")}
+      />
+      <GatedToolButton
+        hint={
+          canEditImage ? "Crop Image (C)" : "Select an image layer to crop (C)"
+        }
+        icon={Crop}
+        isActive={activeTool === "crop"}
+        isEnabled={canEditImage}
+        onClick={() => setActiveTool("crop")}
+      />
+      <GatedToolButton
+        hint={
+          canEditImage
             ? "Smart Crop: trim invisible borders (Q)"
-            : "Select an image layer to smart crop (Q)"}
-        </TooltipContent>
-      </Tooltip>
+            : "Select an image layer to smart crop (Q)"
+        }
+        icon={Scissors}
+        isEnabled={canEditImage}
+        onClick={onSmartCrop}
+      />
 
       <div className="h-2 w-8 shrink-0" />
 
-      <Tooltip>
-        <TooltipTrigger
-          className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
-          onClick={() => {
-            sounds.click();
-            onAddImage();
-          }}
-        >
-          <ImagePlus className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent side="right">Add Image</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger
-          className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
-          onClick={() => {
-            sounds.click();
-            onShowIconPickerChange(true);
-          }}
-        >
-          <Smile className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent side="right">Icon Picker (K)</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger
-          className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
-          onClick={() => {
-            sounds.click();
-            onShowLogoPickerChange(true);
-          }}
-        >
-          <Building2 className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent side="right">Logo Picker (L)</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canSaveLayer ? undefined : "pointer-events-none opacity-40"
-            }
-          >
-            <Button
-              disabled={!canSaveLayer}
-              onClick={() => {
-                sounds.download();
-                onSaveLayerAsImage();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <ImageDown className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {canSaveLayer
+      <ToolButton hint="Add Image" icon={ImagePlus} onClick={onAddImage} />
+      <ToolButton
+        hint="Icon Picker (K)"
+        icon={Smile}
+        onClick={() => onShowIconPickerChange(true)}
+      />
+      <ToolButton
+        hint="Logo Picker (L)"
+        icon={Building2}
+        onClick={() => onShowLogoPickerChange(true)}
+      />
+      <GatedToolButton
+        hint={
+          isImage
             ? "Save Layer as Image (Ctrl+Shift+S)"
-            : "Select an image layer to save (Ctrl+Shift+S)"}
-        </TooltipContent>
-      </Tooltip>
+            : "Select an image layer to save (Ctrl+Shift+S)"
+        }
+        icon={ImageDown}
+        isEnabled={isImage}
+        onClick={onSaveLayerAsImage}
+        playSound={sounds.download}
+      />
 
       {RELEASE_FEATURES.carouselGenerator && (
         <>
           <div className="h-2 w-8 shrink-0" />
-
-          <Tooltip>
-            <TooltipTrigger
-              className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
-              onClick={() => {
-                sounds.click();
-                onGenerateCarousel();
-              }}
-            >
-              <Bot className="size-4" />
-            </TooltipTrigger>
-            <TooltipContent side="right">Generate Carousel (G)</TooltipContent>
-          </Tooltip>
+          <ToolButton
+            hint="Generate Carousel (G)"
+            icon={Bot}
+            onClick={onGenerateCarousel}
+          />
         </>
       )}
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canRemoveBg ? undefined : "pointer-events-none opacity-40"
-            }
+      <GatedToolButton
+        hint={
+          isImage
+            ? "Remove Background (X)"
+            : "Select an image layer to remove background (X)"
+        }
+        icon={Wand2}
+        isEnabled={canEditImage}
+        onClick={onRemoveBackground}
+      />
+      <GatedToolButton
+        hint={
+          isImage
+            ? "Add Color Background (P)"
+            : "Select an image layer to add a color background (P)"
+        }
+        icon={PaintBucket}
+        isEnabled={canEditImage}
+        onClick={onAddColorBackground}
+      />
+      <GatedToolButton
+        hint={
+          isImage
+            ? "Generate Image (A)"
+            : "Select an image layer to generate (A)"
+        }
+        icon={Sparkles}
+        isEnabled={!isProcessing}
+        onClick={onAiGenerate}
+      />
+      <GatedToolButton
+        hint={
+          isImage
+            ? "Quick AI Edit (Z)"
+            : "Select an image layer to quick edit (Z)"
+        }
+        icon={Zap}
+        isEnabled={canEditImage}
+        onClick={onQuickAiEdit}
+      />
+      <GatedTool
+        hint={
+          isImage ? "Upscale Layer (AI)" : "Select an image layer to upscale"
+        }
+        isEnabled={canEditImage}
+      >
+        <DropDrawer>
+          <DropDrawerTrigger
+            aria-label="Upscale Layer"
+            className={buttonVariants({
+              size: "icon-sm",
+              variant: "ghost",
+            })}
+            disabled={!canEditImage}
           >
-            <Button
-              disabled={!canRemoveBg}
-              onClick={() => {
-                sounds.click();
-                onRemoveBackground();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Wand2 className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {!activeLayer || activeLayer.type !== "image"
-            ? "Select an image layer to remove background (X)"
-            : "Remove Background (X)"}
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canRemoveBg ? undefined : "pointer-events-none opacity-40"
-            }
-          >
-            <Button
-              disabled={!canRemoveBg}
-              onClick={() => {
-                sounds.click();
-                onAddColorBackground();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <PaintBucket className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {!activeLayer || activeLayer.type !== "image"
-            ? "Select an image layer to add a color background (P)"
-            : "Add Color Background (P)"}
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canAiGenerate ? undefined : "pointer-events-none opacity-40"
-            }
-          >
-            <Button
-              disabled={!canAiGenerate}
-              onClick={() => {
-                sounds.click();
-                onAiGenerate();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Sparkles className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {!activeLayer || activeLayer.type !== "image"
-            ? "Select an image layer to generate (A)"
-            : "Generate Image (A)"}
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canRemoveBg ? undefined : "pointer-events-none opacity-40"
-            }
-          >
-            <Button
-              disabled={!canRemoveBg}
-              onClick={() => {
-                sounds.click();
-                onQuickAiEdit();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Zap className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {!activeLayer || activeLayer.type !== "image"
-            ? "Select an image layer to quick edit (Z)"
-            : "Quick AI Edit (Z)"}
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={
-              canRemoveBg ? undefined : "pointer-events-none opacity-40"
-            }
-          >
-            <DropDrawer>
-              <DropDrawerTrigger
-                aria-label="Upscale Layer"
-                className={buttonVariants({
-                  size: "icon-sm",
-                  variant: "ghost",
-                })}
-                disabled={!canRemoveBg}
+            <Maximize2 className="size-4" />
+          </DropDrawerTrigger>
+          <DropDrawerContent align="start" side="right">
+            {UPSCALE_CHOICES.map(({ label, model, scale }) => (
+              <DropDrawerItem
+                key={label}
+                onClick={() => {
+                  sounds.click();
+                  onUpscaleLayer(scale, model);
+                }}
               >
-                <Maximize2 className="size-4" />
-              </DropDrawerTrigger>
-              <DropDrawerContent align="start" side="right">
-                <DropDrawerItem
-                  onClick={() => {
-                    sounds.click();
-                    onUpscaleLayer(2, "realesrgan-x4plus");
-                  }}
-                >
-                  2× Photo
-                </DropDrawerItem>
-                <DropDrawerItem
-                  onClick={() => {
-                    sounds.click();
-                    onUpscaleLayer(4, "realesrgan-x4plus");
-                  }}
-                >
-                  4× Photo
-                </DropDrawerItem>
-                <DropDrawerItem
-                  onClick={() => {
-                    sounds.click();
-                    onUpscaleLayer(2, "realesrgan-x4plus-anime");
-                  }}
-                >
-                  2× Anime
-                </DropDrawerItem>
-                <DropDrawerItem
-                  onClick={() => {
-                    sounds.click();
-                    onUpscaleLayer(4, "realesrgan-x4plus-anime");
-                  }}
-                >
-                  4× Anime
-                </DropDrawerItem>
-              </DropDrawerContent>
-            </DropDrawer>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {!activeLayer || activeLayer.type !== "image"
-            ? "Select an image layer to upscale"
-            : "Upscale Layer (AI)"}
-        </TooltipContent>
-      </Tooltip>
+                {label}
+              </DropDrawerItem>
+            ))}
+          </DropDrawerContent>
+        </DropDrawer>
+      </GatedTool>
 
       <div className="h-2 w-8 shrink-0" />
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span>
-            <Button
-              disabled={!canUndo()}
-              onClick={() => {
-                sounds.click();
-                undo();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Undo2 className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">Undo (Ctrl+Z)</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span>
-            <Button
-              disabled={!canRedo()}
-              onClick={() => {
-                sounds.click();
-                redo();
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Redo2 className="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right">Redo (Ctrl+Y)</TooltipContent>
-      </Tooltip>
+      <GatedToolButton
+        hint="Undo (Ctrl+Z)"
+        icon={Undo2}
+        isEnabled={canUndo()}
+        keepsHint
+        onClick={undo}
+      />
+      <GatedToolButton
+        hint="Redo (Ctrl+Y)"
+        icon={Redo2}
+        isEnabled={canRedo()}
+        keepsHint
+        onClick={redo}
+      />
 
       {iconPickerMounted && (
         <Suspense fallback={null}>

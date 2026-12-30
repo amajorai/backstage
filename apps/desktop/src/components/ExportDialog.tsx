@@ -1,23 +1,15 @@
 import { Button } from "@repo/ui/button";
-import { Input } from "@repo/ui/input";
-import { Label } from "@repo/ui/label";
-import { RadioGroup, RadioGroupItem } from "@repo/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui/select";
-import { Slider } from "@repo/ui/slider";
-import { save } from "@tauri-apps/plugin-dialog";
-import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ExportChoiceButton } from "@/components/export-choice-button";
+import { useEffect, useState } from "react";
 import { ExportDialogFrame } from "@/components/export-dialog-frame";
+import {
+  ExportFormatOptions,
+  ExportResolutionOptions,
+  ExportSlider,
+} from "@/components/export-format-options";
 import { ExportLayerScopeOptions } from "@/components/export-layer-scope-options";
 import { ExportOutputOptions } from "@/components/export-output-options";
+import { ExportPageScope } from "@/components/export-page-scope";
 import { ExportPreview } from "@/components/export-preview";
 import {
   ExportUpscaleOptions,
@@ -25,44 +17,31 @@ import {
   type UpscaleScale,
 } from "@/components/export-upscale-options";
 import { ExportWatermarkNote } from "@/components/export-watermark-note";
-import { renderLayersToCanvas } from "@/lib/canvas-renderer";
-import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
-import { fileInFolder, pagePath, safeFileStem } from "@/lib/export-file-name";
+import { useExportSource } from "@/hooks/use-export-source";
+import { exportAnimatedPages } from "@/lib/export-animated";
 import {
-  ANIMATED_FORMATS,
-  currentPageScopeLabel,
-  DOCUMENT_FORMATS,
   type ExportFormat,
   effectiveLayerScope,
-  formatPageSelection,
   getOutputSize,
-  getResolutionPresets,
-  IMAGE_FORMATS,
   isAnimatedFormat,
   isImageFormat,
   type LayerScope,
   layerScopePage,
+  type PageScope,
   type PixelRatio,
-  parsePageRange,
+  type Size,
   selectLayers,
   selectPageIndices,
   supportsQuality,
   wantsTransparentBackground,
 } from "@/lib/export-options";
-import { canvasToBytes, renderPageForExport } from "@/lib/export-render";
-import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
-import { pickFolder } from "@/lib/pick-folder";
-import * as sounds from "@/lib/sounds";
+import { exportPages } from "@/lib/export-pages";
+import { exportThumbnails } from "@/lib/export-thumbnails";
+import { click as playClick, download as playDownload } from "@/lib/sounds";
 import { useRunningJob } from "@/lib/updates/running-jobs";
-import { cn } from "@/lib/utils";
-import { exportCanvasFramesToMp4 } from "@/lib/video-encoder";
-import { watermarkCanvas } from "@/lib/watermark";
 import { useWatermarkRequired } from "@/lib/watermark-entitlement";
-import type { EditorStore, Layer } from "@/stores/use-editor-store";
-import {
-  type ThumbnailItem,
-  useGalleryStore,
-} from "@/stores/use-gallery-store";
+import type { EditorStore } from "@/stores/use-editor-store";
+import type { ThumbnailItem } from "@/stores/use-gallery-store";
 
 interface ExportDialogProps {
   thumbnail?: ThumbnailItem;
@@ -74,7 +53,32 @@ interface ExportDialogProps {
   onRemoveWatermark?: () => void;
 }
 
-type Resolution = string;
+/** The first images of an export of several, as small pictures. */
+function BatchPreview({ thumbnails }: { thumbnails: ThumbnailItem[] }) {
+  return (
+    <div className="grid grid-cols-4 gap-2 rounded-lg bg-muted/30 p-3">
+      {thumbnails.slice(0, 8).map((t) => (
+        <div
+          className="aspect-video overflow-hidden rounded bg-muted"
+          key={t.id}
+        >
+          {t.previewUrl && (
+            <img
+              alt={t.name}
+              className="h-full w-full object-cover"
+              src={t.previewUrl}
+            />
+          )}
+        </div>
+      ))}
+      {thumbnails.length > 8 && (
+        <div className="flex aspect-video items-center justify-center rounded bg-muted text-muted-foreground text-xs">
+          +{thumbnails.length - 8} more
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ExportDialog({
   thumbnail,
@@ -85,14 +89,16 @@ export function ExportDialog({
 }: ExportDialogProps) {
   // Free exports carry the "Made with Backstage" badge; a license removes it
   const watermark = useWatermarkRequired();
-  const isBatchMode = !!thumbnails && thumbnails.length > 1;
+  const isBatchMode = thumbnails !== undefined && thumbnails.length > 1;
   const primaryThumbnail = thumbnail ?? thumbnails?.[0];
   const [format, setFormat] = useState<ExportFormat>("png");
   const [pixelRatio, setPixelRatio] = useState<PixelRatio>(1);
   const [transparentBackground, setTransparentBackground] = useState(false);
-  const [resolution, setResolution] = useState<Resolution>("original");
-  const [customWidth, setCustomWidth] = useState(1920);
-  const [customHeight, setCustomHeight] = useState(1080);
+  const [resolution, setResolution] = useState<string>("original");
+  const [customSize, setCustomSize] = useState<Size>({
+    width: 1920,
+    height: 1080,
+  });
   const [quality, setQuality] = useState(90);
   const [fps, setFps] = useState(15);
   const [upscaleEnabled, setUpscaleEnabled] = useState(false);
@@ -102,22 +108,17 @@ export function ExportDialog({
   );
   const [isExporting, setIsExporting] = useState(false);
   useRunningJob(isExporting, "An export");
-  const [hasAnimatedLayers, setHasAnimatedLayers] = useState(false);
-
-  // Load full image from file storage
-  const loadFullImageForId = useGalleryStore((s) => s.loadFullImageForId);
-  const loadLayerDataForId = useGalleryStore((s) => s.loadLayerDataForId);
-  const [fullImageUrl, setFullImageUrl] = useState<string | null>(null);
-  const [pages, setPages] = useState<any[] | null>(null);
-
-  // Selection state
-  const [exportScope, setExportScope] = useState<"current" | "all" | "custom">(
-    "all"
-  );
-  const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
-  // Page shown in the editor when the dialog opened (0 outside the editor)
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
-  const [customRange, setCustomRange] = useState("");
+  const {
+    currentPageIndex,
+    fullImageUrl,
+    hasAnimatedLayers,
+    isLoadingImage,
+    originalDimensions,
+    pages,
+    selectedIndices,
+    setSelectedIndices,
+  } = useExportSource(primaryThumbnail, { isBatchMode, liveEditor });
+  const [exportScope, setExportScope] = useState<PageScope>("all");
   const [chosenLayerScope, setLayerScope] = useState<LayerScope>("composite");
   const [selectedLayerIndex, setSelectedLayerIndex] = useState(0);
   const [selectedLayerIndices, setSelectedLayerIndices] = useState<Set<number>>(
@@ -141,691 +142,102 @@ export function ExportDialog({
     setLayerScope("composite");
   }, [layerPage]);
 
-  const [isLoadingImage, setIsLoadingImage] = useState(!isBatchMode);
-  const [originalDimensions, setOriginalDimensions] = useState({
-    width: primaryThumbnail?.canvasWidth || 1920,
-    height: primaryThumbnail?.canvasHeight || 1080,
-  });
-
-  const resolutionPresets = useMemo(
-    () =>
-      getResolutionPresets(originalDimensions.width, originalDimensions.height),
-    [originalDimensions.width, originalDimensions.height]
-  );
-
-  // Load the full image on mount (single mode only, not when using live editor state)
-  useEffect(() => {
-    if (isBatchMode || !primaryThumbnail || liveEditor) return;
-    const cancelled = false;
-    setIsLoadingImage(true);
-
-    loadFullImageForId(primaryThumbnail.id).then((url) => {
-      if (cancelled || !url) {
-        setIsLoadingImage(false);
-        return;
-      }
-
-      // Get dimensions from the loaded image
-      const img = new Image();
-      img.onload = () => {
-        if (!cancelled) {
-          setFullImageUrl(url);
-          setOriginalDimensions({
-            width: img.naturalWidth,
-            height: img.naturalHeight,
-          });
-          setIsLoadingImage(false);
-        }
-      };
-      img.src = url;
-    });
-  }, [primaryThumbnail?.id, loadFullImageForId, isBatchMode, liveEditor]);
-
-  useEffect(() => {
-    if (isBatchMode || !primaryThumbnail) return;
-    let cancelled = false;
-
-    const loadData = async () => {
-      let items: any[] = [];
-      let srcWidth = 0;
-      let srcHeight = 0;
-      let startPageIndex = 0;
-
-      if (liveEditor) {
-        const state = liveEditor.getState();
-        items = state.pages;
-        if (items.length > 0) {
-          srcWidth = state.canvasWidth;
-          srcHeight = state.canvasHeight;
-          startPageIndex = Math.min(
-            Math.max(0, state.activePageIndex),
-            items.length - 1
-          );
-        }
-      } else {
-        const data = await loadLayerDataForId(primaryThumbnail.id);
-        if (cancelled) return;
-        if (data && data.length > 0) {
-          // Normalize old Layer[] format to Page[]
-          const isPageFormat = data.length > 0 && "layers" in data[0];
-          items = isPageFormat
-            ? data
-            : [{ id: crypto.randomUUID(), layers: data }];
-          srcWidth = primaryThumbnail.canvasWidth || 0;
-          srcHeight = primaryThumbnail.canvasHeight || 0;
-        }
-      }
-
-      if (items.length > 0) {
-        setPages(items);
-        setCurrentPageIndex(startPageIndex);
-
-        if (!(srcWidth && srcHeight) && primaryThumbnail.id) {
-          const url = await loadFullImageForId(primaryThumbnail.id);
-          if (url && !cancelled) {
-            const img = new Image();
-            img.src = url;
-            await new Promise((r) => {
-              img.onload = r;
-            });
-            srcWidth = img.naturalWidth;
-            srcHeight = img.naturalHeight;
-          }
-        }
-
-        if (srcWidth && srcHeight) {
-          setOriginalDimensions({ width: srcWidth, height: srcHeight });
-
-          try {
-            const canvas = document.createElement("canvas");
-            canvas.width = srcWidth;
-            canvas.height = srcHeight;
-            renderLayersToCanvas(
-              items[startPageIndex].layers,
-              srcWidth,
-              srcHeight,
-              canvas
-            ).then(() => {
-              setFullImageUrl(canvas.toDataURL());
-              setIsLoadingImage(false);
-            });
-          } catch (e) {
-            console.error("Failed to generate preview", e);
-            setIsLoadingImage(false);
-          }
-        }
-
-        const allIndices = items.map((_, i) => i);
-        setSelectedIndices(allIndices);
-        setCustomRange(formatPageSelection(allIndices));
-
-        const hasAnimated = items.some((page) =>
-          page.layers.some((layer: any) => layer.type === "animated-image")
-        );
-        setHasAnimatedLayers(hasAnimated);
-      }
-    };
-
-    loadData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    primaryThumbnail?.id,
-    primaryThumbnail?.canvasWidth,
-    primaryThumbnail?.canvasHeight,
-    loadFullImageForId,
-    loadLayerDataForId,
-    liveEditor,
-    isBatchMode,
-  ]);
-
-  const getFinalDimensions = useCallback(() => {
+  const getFinalDimensions = (): Size => {
     if (resolution === "original") {
       return originalDimensions;
     }
     if (resolution === "custom") {
-      return { width: customWidth, height: customHeight };
+      return customSize;
     }
     const [w, h] = resolution.split("x").map(Number);
     return { width: w, height: h };
-  }, [resolution, customWidth, customHeight, originalDimensions]);
+  };
 
-  const handleExportBatch = useCallback(async () => {
-    if (!pages || pages.length === 0) return;
-
-    const indicesToExport = selectPageIndices(
+  const runExport = async () => {
+    if (isBatchMode) {
+      return await exportThumbnails({
+        dims: resolution === "original" ? null : getFinalDimensions(),
+        fallbackSize: originalDimensions,
+        format,
+        pixelRatio,
+        quality: quality / 100,
+        thumbnails,
+        transparentBackground,
+        watermark,
+      });
+    }
+    if (!pages) {
+      return false;
+    }
+    const pageIndices = selectPageIndices(
       exportScope,
       pages.length,
       currentPageIndex,
       selectedIndices
     );
-    if (indicesToExport.length === 0) {
+    if (pageIndices.length === 0) {
       toast.error("No pages selected");
-      return;
+      return false;
     }
-    // A PDF holds every chosen page in one file
-    const isSingleFile = indicesToExport.length === 1 || format === "pdf";
-    const layersOf = (pageIndex: number): Layer[] =>
-      selectLayers(
-        pages[pageIndex].layers,
-        layerScope,
-        selectedLayerIndex,
-        selectedLayerIndices
-      );
-
-    setIsExporting(true);
-    let exportToastId: string | undefined;
-    try {
-      let exportPath = "";
-      let dirPath = "";
-      const formatInfo = [...IMAGE_FORMATS, ...DOCUMENT_FORMATS].find(
-        (f) => f.value === format
-      )!;
-      const dims = getFinalDimensions();
-
-      if (isSingleFile) {
-        const pageIndex = indicesToExport[0];
-        const pageSuffix =
-          pages.length > 1 && format !== "pdf" ? `_page_${pageIndex + 1}` : "";
-        const defaultName = `${safeFileStem(primaryThumbnail?.name)}${pageSuffix}.${format}`;
-
-        const saveResult = await save({
-          defaultPath: defaultName,
-          filters: [{ name: formatInfo.label, extensions: [format] }],
-        });
-
-        if (!saveResult) {
-          setIsExporting(false);
-          return;
-        }
-        exportPath = saveResult;
-      } else {
-        const dirResult = await pickFolder({
-          title: "Select Export Directory",
-        });
-
-        if (!dirResult || typeof dirResult !== "string") {
-          setIsExporting(false);
-          return;
-        }
-        dirPath = dirResult;
-      }
-
-      const toastId = isSingleFile
-        ? toast.loading("Exporting...", { duration: 0 })
-        : toast.loading(`Exporting ${indicesToExport.length} pages...`, {
-            duration: 0,
-          });
-      exportToastId = toastId;
-
-      const sourceSize = {
+    const dims = getFinalDimensions();
+    const job = {
+      dims,
+      name: primaryThumbnail?.name,
+      pageIndices,
+      pages,
+      sourceSize: {
         width: originalDimensions.width || dims.width,
         height: originalDimensions.height || dims.height,
-      };
-      const outputSize = getOutputSize(dims, pixelRatio);
-
-      if (format === "pdf") {
-        const pdf = await exportPagesToPdf({
-          pages: indicesToExport.map(layersOf),
-          sourceSize,
-          outputSize,
-          quality: quality / 100,
-          title: primaryThumbnail?.name,
-          watermark,
-        });
-        await writeFile(exportPath, pdf);
-        toast.success("PDF exported", { id: toastId });
-        onClose();
-        return;
-      }
-
-      for (let i = 0; i < indicesToExport.length; i++) {
-        const pageIndex = indicesToExport[i];
-        if (!isSingleFile) {
-          toast.loading(`Exporting slide ${pageIndex + 1}...`, {
-            duration: 0,
-            id: toastId,
-          });
-        }
-
-        const renderPage = (withWatermark: boolean) =>
-          renderPageForExport({
-            layers: layersOf(pageIndex),
-            sourceSize,
-            outputSize,
-            format,
-            transparentBackground,
-            watermark: withWatermark,
-          });
-
-        let exportBytes: Uint8Array;
-        if (format === "svg") {
-          const svg = await exportPageToSvg({
-            layers: layersOf(pageIndex),
-            size: sourceSize,
-            outputSize: dims,
-            transparentBackground,
-            watermark,
-          });
-          exportBytes = new TextEncoder().encode(svg);
-        } else if (upscaleEnabled && isImageFormat(format)) {
-          // The badge goes on the upscaled file, at its final size
-          const canvas = await renderPage(false);
-          toast.loading(`Upscaling ${upscaleScale}×…`, {
-            duration: 0,
-            id: toastId,
-          });
-          const { getUpscalerStatus, downloadUpscaler, upscaleImage } =
-            await import("@/lib/upscale");
-          const status = await getUpscalerStatus();
-          if (!status.available) {
-            toast.loading("Downloading upscaler (first run only)…", {
-              duration: 0,
-              id: toastId,
-            });
-            await downloadUpscaler();
-          }
-          const dataUrl = canvas.toDataURL("image/png");
-          // x4plus models only run at 4×; pass 4 always and resize to 2× if needed
-          const upscaledDataUrl = await upscaleImage(dataUrl, 4, upscaleModel);
-
-          // Load the 4× PNG result
-          const upscaledImg = new Image();
-          await new Promise<void>((resolve, reject) => {
-            upscaledImg.onload = () => resolve();
-            upscaledImg.onerror = reject;
-            upscaledImg.src = upscaledDataUrl;
-          });
-
-          // Determine final dimensions (4× or downscale to 2×)
-          const outW =
-            upscaleScale === 2
-              ? Math.round(upscaledImg.naturalWidth / 2)
-              : upscaledImg.naturalWidth;
-          const outH =
-            upscaleScale === 2
-              ? Math.round(upscaledImg.naturalHeight / 2)
-              : upscaledImg.naturalHeight;
-
-          const upscaledCanvas = document.createElement("canvas");
-          upscaledCanvas.width = outW;
-          upscaledCanvas.height = outH;
-          upscaledCanvas
-            .getContext("2d")!
-            .drawImage(upscaledImg, 0, 0, outW, outH);
-          if (watermark) {
-            watermarkCanvas(upscaledCanvas);
-          }
-
-          exportBytes = await canvasToBytes(
-            upscaledCanvas,
-            formatInfo.mime,
-            quality / 100
-          );
-        } else {
-          exportBytes = await canvasToBytes(
-            await renderPage(watermark),
-            formatInfo.mime,
-            quality / 100
-          );
-        }
-
-        const filePath = isSingleFile
-          ? exportPath
-          : pagePath(dirPath, primaryThumbnail?.name, pageIndex, format);
-
-        await writeFile(filePath, exportBytes);
-      }
-
-      toast.success(
-        isSingleFile
-          ? "Export successful"
-          : `Successfully exported ${indicesToExport.length} pages`,
-        { id: toastId }
-      );
-      onClose();
-    } catch (error) {
-      console.error("Export failed:", error);
-      toast.error("Export failed. Check console.", { id: exportToastId });
-    } finally {
-      setIsExporting(false);
+      },
+      watermark,
+    };
+    if (hasAnimatedLayers && isAnimatedFormat(format)) {
+      return exportAnimatedPages({ ...job, format, fps });
     }
-  }, [
-    pages,
-    format,
-    getFinalDimensions,
-    quality,
-    onClose,
-    exportScope,
-    selectedIndices,
-    primaryThumbnail?.name,
-    originalDimensions,
-    layerScope,
-    selectedLayerIndex,
-    selectedLayerIndices,
-    upscaleEnabled,
-    upscaleScale,
-    upscaleModel,
-    currentPageIndex,
-    pixelRatio,
-    transparentBackground,
-    watermark,
-  ]);
-
-  // Animated export handler for GIF/MP4
-  const handleExportAnimated = useCallback(async () => {
-    if (!pages || pages.length === 0) return;
-
-    const indicesToExport = selectPageIndices(
-      exportScope,
-      pages.length,
-      currentPageIndex,
-      selectedIndices
-    );
-
-    if (indicesToExport.length === 0) {
-      toast.error("No pages selected");
-      return;
-    }
-
-    const dims = getFinalDimensions();
-    // Calculate scale
-    const sourceW = originalDimensions.width || dims.width;
-    const sourceH = originalDimensions.height || dims.height;
-    const scaleX = dims.width / sourceW;
-    const scaleY = dims.height / sourceH;
-    const needsScaling = scaleX !== 1 || scaleY !== 1;
-
-    const isGif = format === "gif";
-    const extension = isGif ? "gif" : "mp4";
-
-    // For animated export, we export each page as a separate animated file
-    const isSingleFile = indicesToExport.length === 1;
-
-    setIsExporting(true);
-    const toastId = toast.loading(
-      `Preparing ${extension.toUpperCase()} export...`,
-      { duration: 0 }
-    );
-
-    try {
-      let dirPath = "";
-      let singleFilePath = "";
-
-      if (isSingleFile) {
-        const saveResult = await save({
-          defaultPath: `${safeFileStem(primaryThumbnail?.name)}.${extension}`,
-          filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
-        });
-        if (!saveResult) {
-          setIsExporting(false);
-          toast.dismiss(toastId);
-          return;
-        }
-        singleFilePath = saveResult;
-      } else {
-        const dirResult = await pickFolder({
-          title: "Select Export Directory",
-        });
-        if (!dirResult || typeof dirResult !== "string") {
-          setIsExporting(false);
-          toast.dismiss(toastId);
-          return;
-        }
-        dirPath = dirResult;
-      }
-
-      // Process each selected page
-      for (const pageIndex of indicesToExport) {
-        // ... (rest of animated loop)
-        const page = pages[pageIndex];
-
-        // --- PREPARE FRAMES ---
-        // We need to capture frames for the animation duration
-        // Find max duration or default
-        const animatedLayer = page.layers.find(
-          (l: { type: string }) => l.type === "animated-image"
-        ) as any;
-        const totalDuration = animatedLayer
-          ? animatedLayer.delays.reduce((a: number, b: number) => a + b, 0)
-          : 0; // If no animated layer, what to do? Maybe just 1 frame?
-
-        // If totalDuration is 0 (no animation), default to 1 sec?
-        // But logic below handles frames.
-
-        const durationMs = totalDuration || 2000;
-
-        const frameInterval = 1000 / fps;
-        const capturedFrames: { canvas: HTMLCanvasElement; delay: number }[] =
-          [];
-
-        for (let time = 0; time < durationMs; time += frameInterval) {
-          // Update progress
-          toast.loading(
-            `Capturing frames... ${Math.round((time / durationMs) * 100)}%`,
-            { duration: 0, id: toastId }
-          );
-
-          const elapsedTime = time;
-
-          // Create a conceptual frame layer list
-          const layersForFrame = page.layers.map((layer: any) => {
-            if (layer.type === "animated-image") {
-              // Calculate which frame to show
-              let accumulated = 0;
-              let currentFrameIdx = 0;
-              for (let i = 0; i < layer.delays.length; i++) {
-                accumulated += layer.delays[i];
-                if (elapsedTime < accumulated) {
-                  currentFrameIdx = i;
-                  break;
-                }
-                if (i === layer.delays.length - 1) {
-                  // Loop back
-                  currentFrameIdx =
-                    Math.floor(elapsedTime / accumulated) % layer.frames.length;
-                }
-              }
-              return {
-                ...layer,
-                type: "image",
-                dataUrl: layer.frames[currentFrameIdx],
-              };
-            }
-            return layer;
-          });
-
-          // Render this frame
-          const frameCanvas = document.createElement("canvas");
-          frameCanvas.width = dims.width;
-          frameCanvas.height = dims.height;
-          const frameCtx = frameCanvas.getContext("2d")!;
-
-          if (needsScaling) {
-            frameCtx.save();
-            frameCtx.scale(scaleX, scaleY);
-          }
-
-          await renderLayersToCanvas(
-            layersForFrame,
-            sourceW,
-            sourceH,
-            frameCanvas
-          );
-
-          if (needsScaling) {
-            frameCtx.restore();
-          }
-          if (watermark) {
-            watermarkCanvas(frameCanvas);
-          }
-
-          capturedFrames.push({
-            canvas: frameCanvas,
-            delay: frameInterval,
-          });
-        }
-
-        // Encode based on format (GIF/MP4) follows...
-        let blob: Blob;
-        if (isGif) {
-          blob = await exportCanvasFramesToGif(capturedFrames, {
-            width: dims.width,
-            height: dims.height,
-            fps,
-          });
-        } else {
-          // ... MP4 encoding
-          blob = await exportCanvasFramesToMp4(
-            capturedFrames,
-            { width: dims.width, height: dims.height, fps },
-            (p) =>
-              toast.loading(`Encoding MP4... ${Math.round(p * 100)}%`, {
-                duration: 0,
-                id: toastId,
-              })
-          );
-        }
-
-        // Write file
-        const arrayBuffer = await blob.arrayBuffer();
-        const filePath = isSingleFile
-          ? singleFilePath
-          : pagePath(dirPath, primaryThumbnail?.name, pageIndex, extension);
-        await writeFile(filePath, new Uint8Array(arrayBuffer));
-      }
-
-      toast.success(
-        isSingleFile
-          ? `${extension.toUpperCase()} export successful`
-          : `Successfully exported ${indicesToExport.length} ${extension.toUpperCase()} files`,
-        { id: toastId }
-      );
-      onClose();
-    } catch (error) {
-      console.error("Animated export failed:", error);
-      toast.error(`${extension.toUpperCase()} export failed. Check console.`, {
-        id: toastId,
-      });
-    } finally {
-      setIsExporting(false);
-    }
-  }, [
-    pages,
-    format,
-    getFinalDimensions,
-    fps,
-    onClose,
-    exportScope,
-    selectedIndices,
-    primaryThumbnail?.name,
-    originalDimensions,
-    currentPageIndex,
-    watermark,
-  ]);
-
-  const handleMultiThumbnailExport = useCallback(async () => {
-    if (!thumbnails || thumbnails.length === 0) return;
-
-    const dirResult = await pickFolder({
-      title: "Select Export Directory",
+    return exportPages({
+      ...job,
+      format,
+      layersOf: (pageIndex) =>
+        selectLayers(
+          pages[pageIndex].layers,
+          layerScope,
+          selectedLayerIndex,
+          selectedLayerIndices
+        ),
+      pixelRatio,
+      quality: quality / 100,
+      transparentBackground,
+      upscale: upscaleEnabled
+        ? { model: upscaleModel, scale: upscaleScale }
+        : null,
     });
-    if (!dirResult || typeof dirResult !== "string") return;
+  };
 
+  const handleExport = async () => {
+    playDownload();
     setIsExporting(true);
-    const toastId = toast.loading(
-      `Exporting ${thumbnails.length} thumbnails...`,
-      { duration: 0 }
-    );
-    const formatInfo = IMAGE_FORMATS.find((f) => f.value === format)!;
-
     try {
-      for (let i = 0; i < thumbnails.length; i++) {
-        const thumb = thumbnails[i];
-        toast.loading(
-          `Exporting ${i + 1}/${thumbnails.length}: ${thumb.name}...`,
-          { duration: 0, id: toastId }
-        );
-
-        const srcW = thumb.canvasWidth || originalDimensions.width;
-        const srcH = thumb.canvasHeight || originalDimensions.height;
-
-        const sourceSize = { width: srcW, height: srcH };
-        const outputSize = getOutputSize(
-          resolution === "original" ? sourceSize : getFinalDimensions(),
-          pixelRatio
-        );
-        const data = await loadLayerDataForId(thumb.id);
-        const hasLayers = !!data && data.length > 0;
-        let layers: Layer[] = [];
-        if (hasLayers) {
-          layers = "layers" in data[0] ? (data[0] as any).layers : data;
-        }
-        // No layers saved: an empty page, then the flat image drawn on it
-        const canvas = await renderPageForExport({
-          layers,
-          sourceSize,
-          outputSize,
-          format,
-          transparentBackground,
-        });
-        const url = hasLayers ? null : await loadFullImageForId(thumb.id);
-        if (url) {
-          const img = new Image();
-          img.src = url;
-          await new Promise((r) => {
-            img.onload = r;
-          });
-          canvas
-            .getContext("2d")
-            ?.drawImage(img, 0, 0, outputSize.width, outputSize.height);
-        }
-        if (watermark) {
-          watermarkCanvas(canvas);
-        }
-        const bytes = await canvasToBytes(
-          canvas,
-          formatInfo.mime,
-          quality / 100
-        );
-        await writeFile(
-          fileInFolder(dirResult, `${safeFileStem(thumb.name)}.${format}`),
-          bytes
-        );
+      if (await runExport()) {
+        onClose();
       }
-
-      toast.success(`Exported ${thumbnails.length} thumbnails`, {
-        id: toastId,
-      });
-      onClose();
-    } catch (err) {
-      console.error("Batch export failed:", err);
-      toast.error("Export failed. Check console.", { id: toastId });
     } finally {
       setIsExporting(false);
     }
-  }, [
-    thumbnails,
-    format,
-    resolution,
-    getFinalDimensions,
-    quality,
-    loadLayerDataForId,
-    loadFullImageForId,
-    originalDimensions,
-    onClose,
-    pixelRatio,
-    transparentBackground,
-    watermark,
-  ]);
+  };
+
+  const batchTitle = `Export ${thumbnails?.length ?? 0} Thumbnails`;
+  let exportLabel = "Export";
+  if (isBatchMode) {
+    exportLabel = batchTitle;
+  } else if (exportScope !== "current") {
+    exportLabel = `Export (${exportScope === "all" ? pages?.length || 1 : selectedIndices.length})`;
+  }
 
   const footer = (
     <>
       <Button
         onClick={() => {
-          sounds.click();
+          playClick();
           onClose();
         }}
         variant="ghost"
@@ -841,27 +253,9 @@ export function ExportDialog({
               (exportScope === "custom" && selectedIndices.length === 0) ||
               (layerScope === "select" && selectedLayerIndices.size === 0)))
         }
-        onClick={() => {
-          sounds.download();
-          if (isBatchMode) {
-            handleMultiThumbnailExport();
-          } else if (
-            hasAnimatedLayers &&
-            (format === "gif" || format === "mp4")
-          ) {
-            handleExportAnimated();
-          } else {
-            handleExportBatch();
-          }
-        }}
+        onClick={handleExport}
       >
-        {isExporting
-          ? "Exporting..."
-          : isBatchMode
-            ? `Export ${thumbnails!.length} Thumbnails`
-            : exportScope === "current"
-              ? "Export"
-              : `Export (${exportScope === "all" ? pages?.length || 1 : selectedIndices.length})`}
+        {isExporting ? "Exporting..." : exportLabel}
       </Button>
     </>
   );
@@ -870,33 +264,11 @@ export function ExportDialog({
     <ExportDialogFrame
       footer={footer}
       onClose={onClose}
-      title={
-        isBatchMode ? `Export ${thumbnails!.length} Thumbnails` : "Export Image"
-      }
+      title={isBatchMode ? batchTitle : "Export Image"}
     >
       {/* Batch preview grid */}
       {isBatchMode ? (
-        <div className="grid grid-cols-4 gap-2 rounded-lg bg-muted/30 p-3">
-          {thumbnails!.slice(0, 8).map((t) => (
-            <div
-              className="aspect-video overflow-hidden rounded bg-muted"
-              key={t.id}
-            >
-              {t.previewUrl && (
-                <img
-                  alt={t.name}
-                  className="h-full w-full object-cover"
-                  src={t.previewUrl}
-                />
-              )}
-            </div>
-          ))}
-          {thumbnails!.length > 8 && (
-            <div className="flex aspect-video items-center justify-center rounded bg-muted text-muted-foreground text-xs">
-              +{thumbnails!.length - 8} more
-            </div>
-          )}
-        </div>
+        <BatchPreview thumbnails={thumbnails ?? []} />
       ) : (
         <ExportPreview
           alt={primaryThumbnail?.name}
@@ -914,116 +286,15 @@ export function ExportDialog({
 
       {watermark && <ExportWatermarkNote onRemove={onRemoveWatermark} />}
 
-      {/* Pages Info & Selection (single mode only) */}
       {!isBatchMode && pages && pages.length > 1 && (
-        <div className="space-y-3 rounded-lg bg-muted/40 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-medium text-sm">Export Scope</h3>
-              <p className="text-muted-foreground text-xs">
-                {pages.length} pages
-              </p>
-            </div>
-          </div>
-
-          <RadioGroup
-            className="flex flex-row gap-2"
-            onValueChange={(v) => {
-              const scope = v as "current" | "all" | "custom";
-              setExportScope(scope);
-              if (scope === "all") {
-                const all = pages.map((_, i) => i);
-                setSelectedIndices(all);
-                setCustomRange(formatPageSelection(all));
-              }
-            }}
-            value={exportScope}
-          >
-            <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-              <RadioGroupItem id="scope-current" value="current" />
-              <Label
-                className="cursor-pointer font-normal text-xs"
-                htmlFor="scope-current"
-              >
-                {currentPageScopeLabel(currentPageIndex)}
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-              <RadioGroupItem id="scope-all" value="all" />
-              <Label
-                className="cursor-pointer font-normal text-xs"
-                htmlFor="scope-all"
-              >
-                All pages
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2 rounded-md border border-input bg-background/50 p-2 hover:bg-muted">
-              <RadioGroupItem id="scope-custom" value="custom" />
-              <Label
-                className="cursor-pointer font-normal text-xs"
-                htmlFor="scope-custom"
-              >
-                Custom range
-              </Label>
-            </div>
-          </RadioGroup>
-
-          {exportScope === "custom" && (
-            <div className="fade-in slide-in-from-top-2 animate-in space-y-3 pt-2 duration-200">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Page Range</Label>
-                <Input
-                  className="h-8 bg-background"
-                  onChange={(e) => {
-                    setCustomRange(e.target.value);
-                    setSelectedIndices(
-                      parsePageRange(e.target.value, pages.length)
-                    );
-                  }}
-                  placeholder="e.g. 1-3, 5, 8"
-                  value={customRange}
-                />
-                <p className="text-[10px] text-muted-foreground">
-                  Enter page numbers separated by commas (e.g. "1, 3, 5") or
-                  ranges (e.g. "1-5")
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Select Pages</Label>
-                <div className="flex flex-wrap gap-1.5 rounded-md border border-input bg-background/30 p-2">
-                  {pages.map((_, i) => (
-                    <div
-                      className={cn(
-                        "flex size-6 cursor-pointer items-center justify-center rounded text-xs transition-colors",
-                        selectedIndices.includes(i)
-                          ? "bg-primary font-medium text-primary-foreground shadow-sm"
-                          : "bg-muted text-muted-foreground hover:bg-muted/80"
-                      )}
-                      key={i}
-                      onClick={() => {
-                        sounds.click();
-                        const newSet = new Set(selectedIndices);
-                        if (newSet.has(i)) {
-                          newSet.delete(i);
-                        } else {
-                          newSet.add(i);
-                        }
-                        const newIndices = Array.from(newSet).sort(
-                          (a, b) => a - b
-                        );
-                        setSelectedIndices(newIndices);
-                        setCustomRange(formatPageSelection(newIndices));
-                      }}
-                    >
-                      {i + 1}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+        <ExportPageScope
+          currentPageIndex={currentPageIndex}
+          onScopeChange={setExportScope}
+          onSelectedIndicesChange={setSelectedIndices}
+          pageCount={pages.length}
+          scope={exportScope}
+          selectedIndices={selectedIndices}
+        />
       )}
 
       {/* Layer scope (one page, image and document formats) */}
@@ -1039,87 +310,20 @@ export function ExportDialog({
         />
       )}
 
-      {/* Format */}
-      <div>
-        <label className="mb-2 block font-medium text-sm">Format</label>
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            IMAGE_FORMATS,
-            isBatchMode ? [] : DOCUMENT_FORMATS,
-            hasAnimatedLayers ? ANIMATED_FORMATS : [],
-          ]
-            .filter((group) => group.length > 0)
-            .map((group, i) => (
-              <Fragment key={group[0].value}>
-                {i > 0 && <span aria-hidden className="w-2" />}
-                {group.map((f) => (
-                  <ExportChoiceButton
-                    key={f.value}
-                    onSelect={() => setFormat(f.value)}
-                    selected={format === f.value}
-                  >
-                    {f.label}
-                  </ExportChoiceButton>
-                ))}
-              </Fragment>
-            ))}
-        </div>
-        {hasAnimatedLayers && (format === "gif" || format === "mp4") && (
-          <p className="mt-2 text-muted-foreground text-xs">
-            Animated export will capture all frames from animated layers
-          </p>
-        )}
-      </div>
+      <ExportFormatOptions
+        canExportDocuments={!isBatchMode}
+        format={format}
+        hasAnimatedLayers={hasAnimatedLayers}
+        onFormatChange={setFormat}
+      />
 
-      {/* Resolution */}
-      <div>
-        <label className="mb-2 block font-medium text-sm">Resolution</label>
-        <Select
-          onValueChange={(v) => setResolution(v as Resolution)}
-          value={resolution}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue>
-              {resolutionPresets.find((r) => r.value === resolution)?.label}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {resolutionPresets.map((r) => (
-              <SelectItem key={r.value} value={r.value}>
-                {r.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Custom Resolution */}
-      {resolution === "custom" && (
-        <div className="flex gap-3">
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Width
-            </label>
-            <input
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-              onChange={(e) => setCustomWidth(Number(e.target.value))}
-              type="number"
-              value={customWidth}
-            />
-          </div>
-          <div className="flex-1">
-            <label className="mb-1 block text-muted-foreground text-xs">
-              Height
-            </label>
-            <input
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-              onChange={(e) => setCustomHeight(Number(e.target.value))}
-              type="number"
-              value={customHeight}
-            />
-          </div>
-        </div>
-      )}
+      <ExportResolutionOptions
+        customSize={customSize}
+        onCustomSizeChange={setCustomSize}
+        onResolutionChange={setResolution}
+        originalSize={originalDimensions}
+        resolution={resolution}
+      />
 
       <ExportOutputOptions
         format={format}
@@ -1130,38 +334,29 @@ export function ExportDialog({
         transparentBackground={transparentBackground}
       />
 
-      {/* Quality (JPEG, WebP, and PDF pages embedded as JPEG) */}
+      {/* JPEG, WebP, and PDF pages embedded as JPEG */}
       {supportsQuality(format) && (
-        <div>
-          <label className="mb-2 flex justify-between font-medium text-sm">
-            <span>Quality</span>
-            <span className="text-muted-foreground">{quality}%</span>
-          </label>
-          <Slider
-            max={100}
-            min={10}
-            onValueChange={(vals) => setQuality(vals[0])}
-            step={1}
-            value={[quality]}
-          />
-        </div>
+        <ExportSlider
+          label="Quality"
+          max={100}
+          min={10}
+          onChange={setQuality}
+          step={1}
+          unit="%"
+          value={quality}
+        />
       )}
 
-      {/* FPS (for GIF/MP4) */}
-      {(format === "gif" || format === "mp4") && (
-        <div>
-          <label className="mb-2 flex justify-between font-medium text-sm">
-            <span>Frame Rate</span>
-            <span className="text-muted-foreground">{fps} fps</span>
-          </label>
-          <Slider
-            max={30}
-            min={5}
-            onValueChange={(vals) => setFps(vals[0])}
-            step={5}
-            value={[fps]}
-          />
-        </div>
+      {isAnimatedFormat(format) && (
+        <ExportSlider
+          label="Frame Rate"
+          max={30}
+          min={5}
+          onChange={setFps}
+          step={5}
+          unit=" fps"
+          value={fps}
+        />
       )}
 
       {/* Upscale (static formats only, not batch animated) */}

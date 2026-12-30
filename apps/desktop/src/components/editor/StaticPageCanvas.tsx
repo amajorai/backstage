@@ -1,13 +1,15 @@
 import { useRef } from "react";
 import { Layer, Rect, Stage } from "react-konva";
 import {
-  renderAnimatedImageLayer,
   renderDrawLayer,
-  renderImageLayer,
   renderShapeLayer,
   renderSvgLayer,
-  renderTextLayer,
 } from "@/components/editor/layer-renderers";
+import {
+  renderAnimatedImageLayer,
+  renderImageLayer,
+} from "@/components/editor/layer-renderers/image-layer";
+import { renderTextLayer } from "@/components/editor/layer-renderers/text-layer";
 import type {
   AnimatedImageLayer,
   DrawLayer,
@@ -26,9 +28,9 @@ interface StaticPageCanvasProps {
   onClick?: () => void;
 }
 
-const noop = () => {};
-const noopDragEnd = (_e: unknown, _id: string) => {};
-const noopTransformEnd = (_e: unknown, _l: unknown) => {};
+const noop = () => undefined;
+const noopDragEnd = (_e: unknown, _id: string) => undefined;
+const noopTransformEnd = (_e: unknown, _l: unknown) => undefined;
 
 function StaticLayerNode({
   layer,
