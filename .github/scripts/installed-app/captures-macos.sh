@@ -368,22 +368,23 @@ run_displaymenu() {
   record_shows "display 2 chosen in the menu bar" 2
   KNOWN="$(known)"
   menu_bar; look menu-bar-again
-  click "Record the display" 1; park
+  click "Record the d" 1; park # the text reader makes "disolav" of the last word
   record_shows "Record the display in the menu bar" 2
   quit_app; launch; close_windows; park
   KNOWN="$(known)"
   ui key optshift1
   record_shows "after a restart" 2
   log "the second display is unplugged"
-  kill "$SECOND"; sleep 6
+  CHOSEN="$P2"; kill "$SECOND"; SECOND=""; sleep 6
   "$SC" list | tee -a "$OUT/summary.txt"
+  screens # the main display can change its size when it is alone
   KNOWN="$(known)"
   ui key optshift1
   if take_runs "without display 2: the recording starts"; then
     sleep 4; stop_take "without display 2" "$P1" "$Q1" 2 20
     shows "without display 2: it shows the main display" most "take:$DATA" screen1 all
   fi
-  check "the choice is kept while display 2 is gone" chose "$P2"
+  check "the choice is kept while display 2 is gone" chose "$CHOSEN"
   log "the second display is plugged in again"
   second 1280 720 1; sleep 4; park
   screens
