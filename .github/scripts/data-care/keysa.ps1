@@ -7,7 +7,7 @@ Add-Type @"
 using System; using System.Runtime.InteropServices; using System.Threading; using System.Diagnostics;
 // Ends the app the moment a save touches the disk: a new file next to the key, or a change of the key's own file.
 public static class Reaper {
-  [StructLayout(LayoutKind.Sequential)] struct Info { public uint Attributes; public long Created, Read, Written; public uint High, Low; }
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Info { public uint Attributes; public long Created, Read, Written; public uint High, Low; }
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool GetFileAttributesExW(string path, int level, out Info info);
   [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int id);
   [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);

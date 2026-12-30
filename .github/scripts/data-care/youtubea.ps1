@@ -37,7 +37,7 @@ function CancelNow { $e = $null; foreach ($i in 1..40) { $e = Find '^Cancel$' 'B
 try {
   Get-Process msedge, chrome, firefox -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinue
   foreach ($b in $browsers) { New-Item "$options\$b" -Force | Out-Null; Set-ItemProperty "$options\$b" Debugger $recorder }
-  Launch; OpenSettings 'General'
+  Launch; OpenSettings 'Discovery'
   Click '^OAuth client ID$' 'Edit'; Keys 'throwaway-client.apps.googleusercontent.com'; Click '^OAuth client secret$' 'Edit'; Keys 'throwaway-not-a-secret'; Keys '{ENTER}'; Start-Sleep 3
   $secret = "$data\secure_storage\yt_oauth_client_secret.enc"; Shot '1-client'; Dump '1-client'
   Check 'YouTube: the made-up client is saved' ((Test-Path $secret) -and (Ready))
@@ -77,7 +77,7 @@ try {
   # ---------- 4. Signing in still works after it ----------
   $n = (Opened).Count; Click $signIn 'Button'; Start-Sleep 6; Shot '4-again'; Dump '4-again'
   Check 'YouTube: a new sign-in after a Cancel opens one browser' ((Opened).Count -eq $n + 1 -and (Find $waiting))
-  $port = if ("$((Opened)[-1])" -match '127\.0\.0\.1(?::|%3A)(\d+)') { [int]$Matches[1] }; Say "the page answers to port $port, open: $(Ports)"
+  $port = if ("$(Opened | Select-Object -Last 1)" -match '127\.0\.0\.1(?::|%3A)(\d+)') { [int]$Matches[1] }; Say "the page answers to port $port, open: $(Ports)"
   Check 'YouTube: the app waits at the port that the page names' ($port -and $port -in (Ports))
   [void](CancelNow); CloseApp
 } finally {

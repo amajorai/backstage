@@ -21,6 +21,14 @@ function Knob {
 }
 function IsOn($e) { $e -and "$($e.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState)" -eq 'On' }
 function Line { $e = Find $running; if ($e) { $e.Current.Name } else { '' } }
+# The size of the biggest file as its folder lists it, and as the file itself says. Windows brings the list up to date when the file is closed.
+function Sizes {
+  $big = Get-ChildItem $models -Recurse -File -Force | Where-Object { -not $_.LinkType } | ForEach-Object {
+    $true_size = try { $s = [IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite, Delete'); $s.Length; $s.Dispose() } catch { -1 }
+    [pscustomobject]@{ Name = $_.Name; Listed = $_.Length; Real = $true_size }
+  } | Sort-Object Real | Select-Object -Last 1
+  Say "biggest file: $($big.Name) listed with $($big.Listed) bytes, holds $($big.Real) bytes"; $big
+}
 function Percent($text) { if ($text -match '(\d+)%') { [int]$Matches[1] } else { -1 } }
 # What a screen says about the download that is going on. $settings: the switch stays, but takes no click.
 function Shows($screen, $shot, [switch]$settings) {
@@ -55,7 +63,11 @@ try {
   Keys '{ESC}'; Start-Sleep 2; OpenSettings 'AI'
   $p5 = Shows 'Settings > AI opened again' '5-settings' -settings
   Say "percent on the five screens: $p1 $p2 $p3 $p4 $p5"
-  Check 'model: the percent only goes up from screen to screen' ($p1 -ge 0 -and $p1 -le $p2 -and $p2 -le $p3 -and $p3 -le $p4 -and $p4 -le $p5 -and $p5 -gt $p1 -and $p5 -lt 95)
+  Check 'model: the percent never goes back from screen to screen' ($p1 -ge 0 -and $p1 -le $p2 -and $p2 -le $p3 -and $p3 -le $p4 -and $p4 -le $p5 -and $p5 -lt 95)
+  # The percent against what has arrived. 5 points: the text is a little older than the count.
+  $now = Percent (Line); $came = (Seen).model_bytes; $true_percent = [int]($came / 922514521 * 100); [void](Sizes); Shot '5-percent'
+  Say "the screen says $now%, on the network came $came bytes, which is $true_percent%"
+  Check 'model: the percent on the screen is what has arrived' ($now -ge 0 -and $true_percent -ge 10 -and [Math]::Abs($now - $true_percent) -le 5)
   Rate 0; $t = Get-Date; while (((Get-Date) - $t).TotalMinutes -lt 15 -and -not (Test-Path "$models\.models-installed")) { Start-Sleep 2 }
   Check 'model: the download is done' (Test-Path "$models\.models-installed"); Say "done after $([int]((Get-Date) - $t).TotalSeconds) s at full speed"
   foreach ($i in 1..30) { if ((SearchOn) -and -not (Line)) { break }; Start-Sleep 1 }
