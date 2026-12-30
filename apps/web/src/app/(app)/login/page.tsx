@@ -15,13 +15,17 @@ export default function LoginPage() {
     // The account server sends a signed-out visitor here from the link in the
     // verification mail (packages/auth/src/verification-session.ts).
     const confirming = query.get("verify") === "sign-in";
+    // The account page sends them here when that link no longer works.
+    const spent = query.get("verify") === "spent";
     const reset = query.get("reset") === "done";
     if (confirming) {
       setReason("confirm-email");
+    } else if (spent) {
+      setReason("spent-link");
     } else if (reset) {
       setReason("new-password");
     }
-    if (confirming || reset || query.get("form") === "sign-in") {
+    if (confirming || spent || reset || query.get("form") === "sign-in") {
       setShowSignIn(true);
     }
   }, []);

@@ -131,6 +131,8 @@ export function Composer({
       playSuccess();
       toast.success(draft.now ? "Your post is going out." : "Post scheduled.");
       router.push("/social");
+      // Drops the pages kept for Back: they hold the post as it was before.
+      router.refresh();
     } catch (error) {
       if (!post && error instanceof SocialError && error.status === 409) {
         // This id is taken by a post that is not the one in the form. Pressing

@@ -1,7 +1,10 @@
 import { renderDownloadLinkEmail } from "@backstage/email";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { reserveDownloadEmail } from "@/lib/download-email-budget";
+import {
+  reserveDownloadEmail,
+  returnDownloadEmail,
+} from "@/lib/download-email-budget";
 
 const USESEND_API_KEY = process.env.USESEND_API_KEY;
 const USESEND_HOST = process.env.USESEND_HOST ?? "https://send.amajor.ai";
@@ -61,8 +64,9 @@ export async function POST(req: Request) {
     );
   }
 
+  const now = new Date();
   try {
-    if (!(await reserveDownloadEmail(email))) {
+    if (!(await reserveDownloadEmail(email, now))) {
       return NextResponse.json(
         {
           error:
@@ -101,9 +105,21 @@ export async function POST(req: Request) {
       html,
       text,
     }),
-  });
+  }).catch(() => null);
 
+  if (!res) {
+    // It may have gone out all the same, so it still counts.
+    return NextResponse.json(
+      {
+        error:
+          "The mail service did not answer. Look in your inbox, or download directly from GitHub releases.",
+      },
+      { status: 504 }
+    );
+  }
   if (!res.ok) {
+    // A refused mail does not count. The answer is the same when that fails.
+    await returnDownloadEmail(email, now).catch(() => undefined);
     return NextResponse.json(
       { error: "Failed to send email" },
       { status: 502 }

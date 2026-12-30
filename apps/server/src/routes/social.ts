@@ -25,7 +25,12 @@ import {
   retryTarget,
   unlinkAccount,
 } from "../social/posts.js";
-import { NetworkFailure, SocialProblem } from "../social/problem.js";
+import {
+  LinkProblem,
+  type LinkReason,
+  NetworkFailure,
+  SocialProblem,
+} from "../social/problem.js";
 import { allow, type RateKind } from "../social/rate.js";
 import type { Social } from "../social/store.js";
 import { bodies, postInput, readBody, readRange } from "./social/input.js";
@@ -84,9 +89,9 @@ export function socialRouter(
   // site next in every case, never an answer meant for a program.
   router.get("/callback/:network", async (c) => {
     const network = readNetwork(c.req.param("network"));
-    const back = (result: "failed" | "linked") =>
+    const back = (result: "failed" | "linked", why?: LinkReason) =>
       c.redirect(
-        `${social.config.siteOrigin}/social/accounts?${result}=${network}`
+        `${social.config.siteOrigin}/social/accounts?${result}=${network}${why ? `&why=${why}` : ""}`
       );
     const userId = await who(c.req.raw);
     const code = c.req.query("code");
@@ -100,6 +105,9 @@ export function socialRouter(
       await finishLink(social, userId, network, { code, state });
       return back("linked");
     } catch (error) {
+      if (error instanceof LinkProblem) {
+        return back("failed", error.why);
+      }
       if (error instanceof SocialProblem || error instanceof NetworkFailure) {
         return back("failed");
       }

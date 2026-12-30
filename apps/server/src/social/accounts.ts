@@ -3,7 +3,7 @@ import { NETWORK_NAMES, type Network } from "@backstage/social/networks";
 import type { LinkedAccount, Login, Tokens } from "./networks/adapter.js";
 import { linkBluesky } from "./networks/bluesky.js";
 import { ADAPTERS, SIGN_INS } from "./networks/index.js";
-import { NetworkFailure, SocialProblem } from "./problem.js";
+import { LinkProblem, NetworkFailure, SocialProblem } from "./problem.js";
 import { digest, seal, unseal } from "./seal.js";
 import type { AccountDoc, Social } from "./store.js";
 
@@ -58,9 +58,10 @@ async function saveAccount(
     !known &&
     (await social.accounts.countDocuments({ userId })) >= MAX_ACCOUNTS
   ) {
-    throw new SocialProblem(
+    throw new LinkProblem(
       409,
-      `You can link ${MAX_ACCOUNTS} accounts. Unlink one first.`
+      `You can link ${MAX_ACCOUNTS} accounts. Unlink one first.`,
+      "full"
     );
   }
   await social.accounts.updateOne(
@@ -84,9 +85,10 @@ async function saveAccount(
 
 function requireNetwork(social: Social, network: Network) {
   if (!social.config.networks.includes(network)) {
-    throw new SocialProblem(
+    throw new LinkProblem(
       404,
-      `${NETWORK_NAMES[network]} is not available here.`
+      `${NETWORK_NAMES[network]} is not available here.`,
+      "closed"
     );
   }
 }
@@ -159,9 +161,10 @@ export async function finishLink(
   const verifier =
     link && unseal<string>(social.config.key, `link:${id}`, link.secret);
   if (!(link && verifier)) {
-    throw new SocialProblem(
+    throw new LinkProblem(
       409,
-      "This sign-in is no longer good. Start again."
+      "This sign-in is no longer good. Start again.",
+      "old"
     );
   }
   requireNetwork(social, network);

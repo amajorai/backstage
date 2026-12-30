@@ -158,12 +158,47 @@ socialTest(
     };
     const failed = `${SITE}/social/accounts?failed=x`;
     expect(await back({ error: "access_denied", state })).toBe(failed);
-    expect(await back({ code: "code", state }, "user-bob")).toBe(failed);
+    expect(await back({ code: "code", state }, "user-bob")).toBe(
+      `${failed}&why=old`
+    );
     expect(await back({ code: "code", state }, null)).toBe(failed);
     expect(await back({ code: "code", state })).toBe(
       `${SITE}/social/accounts?linked=x`
     );
-    expect(await back({ code: "code", state })).toBe(failed);
+    expect(await back({ code: "code", state })).toBe(`${failed}&why=old`);
+  }
+);
+
+socialTest(
+  "a person with the most accounts learns that on the way back",
+  async (bench) => {
+    const { ask } = open(bench);
+    const { accounts } = bench.social;
+    await ask("/accounts/bluesky", {
+      handle: "@ann.bsky.social",
+      password: FAKE_PASSWORD,
+    });
+    const one = await accounts.findOne({ userId: ANN });
+    if (!one) {
+      throw new Error("The first account was not linked.");
+    }
+    await accounts.insertMany(
+      Array.from({ length: 19 }, (_, index) => ({
+        ...one,
+        _id: randomUUID(),
+        externalId: `other-${index}`,
+      }))
+    );
+    const start = await ask("/accounts/x/start", { server: "" });
+    const { url } = await jsonOf(start);
+    const state = new URL(url).searchParams.get("state") ?? "";
+    const answer = await ask(
+      `/callback/x?${new URLSearchParams({ code: "code", state })}`
+    );
+    expect(answer.headers.get("location")).toBe(
+      `${SITE}/social/accounts?failed=x&why=full`
+    );
+    expect(await accounts.countDocuments({ userId: ANN })).toBe(20);
   }
 );
 

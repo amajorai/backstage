@@ -7,9 +7,14 @@ const FIELDS = [emailField, passwordField];
 
 /**
  * Why the visitor is here: to sign in, from the link in the verification mail
- * while signed out, or right after setting a new password.
+ * while signed out, from such a link that no longer works, or right after
+ * setting a new password.
  */
-export type SignInReason = "visit" | "confirm-email" | "new-password";
+export type SignInReason =
+  | "visit"
+  | "confirm-email"
+  | "spent-link"
+  | "new-password";
 
 const INTROS: Record<SignInReason, { blurb: string; title: ReactNode }> = {
   visit: {
@@ -26,6 +31,15 @@ const INTROS: Record<SignInReason, { blurb: string; title: ReactNode }> = {
     title: (
       <>
         One more <em>step.</em>
+      </>
+    ),
+  },
+  "spent-link": {
+    blurb:
+      "This confirmation link does not work any more. Sign in, and we can send you a new one.",
+    title: (
+      <>
+        That link is <em>spent.</em>
       </>
     ),
   },

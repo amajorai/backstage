@@ -10,18 +10,27 @@ const earlierSettings = Object.keys(mailSettings).map(
 Object.assign(process.env, mailSettings);
 let admitted: boolean;
 let mailStatus: number;
+let silent: boolean;
+const returned: string[] = [];
 const providerUrls: string[] = [];
 const providerBodies: Record<string, unknown>[] = [];
 // A copy: bun changes the imported namespace in place when it mocks a module.
 const earlierBudget = { ...(await import("@/lib/download-email-budget")) };
 mock.module("@/lib/download-email-budget", () => ({
   reserveDownloadEmail: async () => admitted,
+  returnDownloadEmail: (email: string) => {
+    returned.push(email);
+    return Promise.resolve();
+  },
 }));
 const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
   Object.assign(
     (url: string | URL | Request, init?: RequestInit) => {
       providerUrls.push(String(url));
       providerBodies.push(JSON.parse(String(init?.body)));
+      if (silent) {
+        return Promise.reject(new DOMException("too long", "TimeoutError"));
+      }
       return Promise.resolve(
         Response.json({ ok: true }, { status: mailStatus })
       );
@@ -32,6 +41,8 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
 beforeEach(() => {
   admitted = false;
   mailStatus = 200;
+  silent = false;
+  returned.length = 0;
   providerUrls.length = 0;
   providerBodies.length = 0;
 });
@@ -69,13 +80,14 @@ test("rejected or oversized requests send nothing and delivery never subscribes 
   expect(
     (await POST(request({ email: "user@example.com", name: "User" }))).status
   ).toBe(200);
+  expect(returned).toHaveLength(0);
   expect(providerUrls).toEqual(["https://mail.example/api/v1/emails"]);
   const [sent] = providerBodies;
   expect(sent?.to).toBe("user@example.com");
   expect(String(sent?.html)).toContain("https://backstage.amajor.ai/download");
   expect(String(sent?.text)).toContain("https://backstage.amajor.ai/download");
 });
-test("a mail service that refuses is reported, not shown as sent", async () => {
+test("a mail service that refuses is reported, and the mail does not count", async () => {
   admitted = true;
   mailStatus = 500;
   const response = await POST(
@@ -83,4 +95,16 @@ test("a mail service that refuses is reported, not shown as sent", async () => {
   );
   expect(response.status).toBe(502);
   expect(await response.json()).toEqual({ error: "Failed to send email" });
+  expect(returned).toEqual(["user@example.com"]);
+});
+test("a mail service that does not answer gets words, and the mail counts", async () => {
+  admitted = true;
+  silent = true;
+  const response = await POST(
+    request({ email: "user@example.com", name: "User" })
+  );
+  expect(response.status).toBe(504);
+  const { error } = (await response.json()) as { error: string };
+  expect(error).toContain("did not answer");
+  expect(returned).toHaveLength(0);
 });

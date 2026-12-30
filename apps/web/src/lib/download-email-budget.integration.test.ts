@@ -21,7 +21,9 @@ const earlierDatabase = { ...(await import("./download-email-database")) };
 mock.module("./download-email-database", () => ({
   downloadEmailDatabase: async () => database,
 }));
-const { reserveDownloadEmail } = await import("./download-email-budget");
+const { reserveDownloadEmail, returnDownloadEmail } = await import(
+  "./download-email-budget"
+);
 beforeAll(async () => {
   await mongo?.connect();
 });
@@ -31,6 +33,23 @@ afterAll(async () => {
   await database?.dropDatabase();
   await mongo?.close();
 });
+test.skipIf(!uri)(
+  "a refused mail is given back to its own address and day only",
+  async () => {
+    const at = new Date("2099-01-02T23:59:59Z");
+    const email = "refused@example.com";
+    for (let send = 0; send < 3; send++) {
+      expect(await reserveDownloadEmail(email, at)).toBe(true);
+    }
+    expect(await reserveDownloadEmail(email, at)).toBe(false);
+    await returnDownloadEmail("somebody-else@example.com", at);
+    await returnDownloadEmail(email, new Date("2099-01-03T00:00:01Z"));
+    expect(await reserveDownloadEmail(email, at)).toBe(false);
+    await returnDownloadEmail("Refused@example.com", at);
+    expect(await reserveDownloadEmail(email, at)).toBe(true);
+    expect(await reserveDownloadEmail(email, at)).toBe(false);
+  }
+);
 // Skipped only on a computer without a test database: the limits are held by
 // MongoDB's own atomic updates, so a fake database would prove nothing. In CI
 // the variable must be set (see the check at the top).

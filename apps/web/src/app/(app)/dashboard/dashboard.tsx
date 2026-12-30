@@ -105,6 +105,12 @@ export default function Dashboard({
           ? "Your receipts and license key are in your Polar portal. Paste the key into the app, on up to 5 of your own devices."
           : `Pay ${priceAnchor(launch)}, once, and Backstage is yours for good, with a year of updates.`}
       </p>
+      {owns ? null : (
+        <p className="ac-card-body">
+          Paid already? A purchase shows under the email address you paid with,
+          and this account is {email}. Sign in with the address on your receipt.
+        </p>
+      )}
       <div className="bh-cta-row">
         {owns ? (
           <button

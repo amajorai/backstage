@@ -17,6 +17,30 @@ export class SocialProblem extends Error {
 }
 
 /**
+ * Why an account could not be linked. The way back from a network carries it
+ * in the address, so it is one of these and never free text.
+ *
+ * - closed: the owner does not offer this network
+ * - full: the person has the most accounts they can link
+ * - old: the sign-in ran out, was used before, or was started by someone else
+ */
+export type LinkReason = "closed" | "full" | "old";
+
+export class LinkProblem extends SocialProblem {
+  readonly why: LinkReason;
+
+  constructor(
+    status: SocialProblem["status"],
+    message: string,
+    why: LinkReason
+  ) {
+    super(status, message);
+    this.name = "LinkProblem";
+    this.why = why;
+  }
+}
+
+/**
  * Why a network did not take a post.
  *
  * - refused: it said no; nothing was posted and trying again changes nothing

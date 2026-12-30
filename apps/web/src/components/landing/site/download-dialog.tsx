@@ -101,6 +101,9 @@ export function DownloadEmailDialog({
     }
     wasOpen.current = open;
     if (open) {
+      // After a send it opens with the form again, so that a wrong address can
+      // be corrected.
+      setSubmitState((state) => (state === "success" ? "idle" : state));
       playDialogOpen();
     } else {
       playDialogClose();
