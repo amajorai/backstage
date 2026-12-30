@@ -3,8 +3,9 @@
 # 1. Install the old release, save two API keys through its own onboarding
 #    screens (UI Automation finds the controls, the mouse and keyboard act).
 # 2. Install the new build over it, open it, and check that both keys read
-#    back in its Settings, that the vault key moved from the .mk file to
-#    Credential Manager, and that the encrypted key files were not rewritten.
+#    back in its Settings, that the vault key is in Credential Manager and no
+#    longer in the .mk file of older releases, and that the encrypted key files
+#    were not rewritten.
 # 3. Close and reopen the new build and check again.
 # Screenshots, control listings and file listings go to $Out. Exit code 1
 # when a check fails.
@@ -64,7 +65,7 @@ function Install($f) { $p = Start-Process $f -ArgumentList '/S' -Wait -PassThru;
 function Sums { Get-ChildItem $vault -Filter *_api_key.enc -EA SilentlyContinue | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" } }
 function Listing($n) { & { Get-ChildItem $vault -Force -EA SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length) bytes" }; ''; Sums; ''; cmdkey /list } | Set-Content "$Out\$n.vault.txt" }
 function Creds { @(cmdkey /list | Select-String 'encryption-key-[0-9a-f]+\.Backstage' -AllMatches | ForEach-Object { $_.Matches.Value } | Sort-Object -Unique) }
-function NextUntil($rx) { foreach ($i in 1..16) { if (Find $rx) { return $true }; Click '^Next' 'Button'; Start-Sleep -Milliseconds 800 }; [bool](Find $rx) }
+function NextUntil($rx) { foreach ($i in 1..16) { if (Find $rx) { return $true }; Click '^Next' 'Button' | Out-Host; Start-Sleep -Milliseconds 800 }; [bool](Find $rx) }
 function Key($label, $value, $saved, $shot) {
   Check "old release onboarding reaches: $label" (NextUntil "^$label$")
   foreach ($try in 1, 2) {
@@ -83,14 +84,15 @@ foreach ($d in $data, "$env:LOCALAPPDATA\com.backstage.desktop") { Remove-Item $
 foreach ($c in Creds) { [void](cmdkey "/delete:$c"); Say "removed an earlier vault key $c" }
 Install (Resolve-Path $OldSetup).Path
 Launch; Shot '01-old-first-launch'; Dump '01-old-first-launch'
-Key 'Gemini API key' $geminiKey 'Gemini API key saved' '02-old-gemini'
+# 1.5.3 says "Gemini API key"; from 2.0.0 the page asks for a provider: "Google Gemini API key", "Google Gemini key saved".
+Key '(Google )?Gemini API key' $geminiKey 'Gemini (API )?key saved' '02-old-gemini'
 Key 'YouTube API key' $youtubeKey 'YouTube API key saved' '03-old-youtube'
 Check 'old release onboarding ends' (NextUntil 'Get Started'); Click 'Get Started'; Start-Sleep 4; Shot '04-old-main'; CloseApp
 Listing '04-old'
 $before = @(Sums)
 Check 'old release saved the Gemini key' (Test-Path "$vault\gemini_api_key.enc")
 Check 'old release saved the YouTube key' (Test-Path "$vault\youtube_api_key.enc")
-Check 'old release keeps its vault key in .mk' (Test-Path "$vault\.mk")
+Check 'old release keeps its vault key in .mk or in Credential Manager' ((Test-Path "$vault\.mk") -or ((Creds) -contains $target))
 
 # ---------- 2. New build over it, opened twice ----------
 Install (Resolve-Path $NewSetup).Path
@@ -110,7 +112,7 @@ foreach ($round in 1, 2) {
   Listing "1$round-new"
   Check "round ${round}: Gemini key reads back (Settings AI shows its Remove button)" $gemini
   Check "round ${round}: YouTube key reads back (Settings Discovery shows Remove, not the key field)" $youtube
-  Check "round ${round}: .mk removed after the move to Credential Manager" (-not (Test-Path "$vault\.mk"))
+  Check "round ${round}: no .mk file, the vault key is not on disk" (-not (Test-Path "$vault\.mk"))
   Check "round ${round}: vault key in Credential Manager ($target)" ((Creds) -contains $target)
   Check "round ${round}: encrypted key files unchanged (sha256)" (((Sums) -join ';') -eq ($before -join ';'))
 }

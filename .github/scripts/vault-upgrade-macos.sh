@@ -4,8 +4,9 @@
 # 1. Install the old release, save two API keys through its own onboarding
 #    screens (clicked and typed as a user would, see screen-ui.swift).
 # 2. Install the new build over it, open it, and check that both keys still
-#    read back in its Settings, that the vault key moved from the .mk file to
-#    the login keychain, and that the encrypted files were not rewritten.
+#    read back in its Settings, that the vault key is in the login keychain and
+#    no longer in the .mk file of older releases, and that the encrypted files
+#    were not rewritten.
 # 3. Quit and reopen the new build and check again (the key now comes from the
 #    keychain only).
 # Screenshots, on-screen text and file listings go to $OUT.
@@ -21,22 +22,41 @@ GEMINI_KEY="AIzaSyTEST-backstage-vault-upgrade-gemini-0001"
 YOUTUBE_KEY="AIzaSyTEST-backstage-vault-upgrade-youtube-0002"
 
 ui_setup
-next_until() { # next_until <text>: press Next until <text> shows on screen
+on_screen() { # on_screen <text>...: true when one of the texts shows
+  local text
+  for text in "$@"; do ui find "$text" >/dev/null 2>&1 && return 0; done
+  return 1
+}
+
+next_until() { # next_until <text>...: press Next until one of the texts shows
   local i
   for i in $(seq 1 16); do
     ui text >"$OUT/step-${1// /_}-$i.ocr.txt" 2>&1 || true
-    ui find "$1" >/dev/null 2>&1 && return 0
+    on_screen "$@" && return 0
     ui click "Next" >/dev/null 2>&1 || true
     sleep 2
   done
-  ui find "$1" >/dev/null 2>&1
+  on_screen "$@"
 }
+
+key_in_keychain() { # any item the releases have used for the vault key
+  security find-generic-password -s Backstage -a "$ACCOUNT" ||
+    security find-generic-password -s Backstage -a "encryption-key-$HASH"
+}
+old_keeps_key() { test -s "$VAULT/.mk" || key_in_keychain; }
 
 vault_listing() { # vault_listing <name>
   { ls -la "$VAULT" || true; echo; (cd "$VAULT" && shasum -a 256 ./*.enc) || true; } >"$OUT/$1.vault.txt" 2>&1
 }
 
-enc_sums() { (cd "$VAULT" && shasum -a 256 ./*.enc); }
+enc_sums() { (cd "$VAULT" && shasum -a 256 ./*_api_key.enc); }
+
+HASH="$(printf '%s' "$VAULT" | shasum -a 256 | cut -d' ' -f1)"
+# From 2.0.21 the key is in the item of Backstage Keychain (#150); 2.0.20 and
+# older kept it in an item of the app's own, encryption-key-<hash>.
+ACCOUNT="vault-key-$HASH"
+security delete-generic-password -s Backstage -a "$ACCOUNT" >/dev/null 2>&1 || true
+security delete-generic-password -s Backstage -a "encryption-key-$HASH" >/dev/null 2>&1 || true
 
 # ---------- 1. Old release ----------
 log "old release $OLD_TAG"
@@ -51,17 +71,18 @@ screen_text 01-old-first-launch
 log "tesseract: $(command -v tesseract || echo missing) $(tesseract --version 2>&1 | head -1)"
 tesseract "$OUT/01-old-first-launch.png" stdout --psm 11 >"$OUT/01-old-first-launch.tesseract.txt" 2>&1 || true
 
-# 1.5.3 titles the step "Supercharge with AI" (OCR may read AI as Al); its
+# 1.5.3 titles the step "Supercharge with AI", from 2.0.0 it is "Add an AI
+# provider" and "Google Gemini key saved" (OCR may read AI as Al); its
 # key field has autoFocus and
 # a grey placeholder that OCR may not read, so the click is only a backup.
-check "old onboarding reaches the Gemini key step" next_until "Supercharge with"
+check "old onboarding reaches the Gemini key step" next_until "Supercharge with" "Add an"
 click "Gemini API key" 1                       # focus the key field
 ui type "$GEMINI_KEY"
 ui key return
 sleep 3
 shot 02-old-gemini-saved
 screen_text 02-old-gemini-saved
-check "old UI shows: Gemini API key saved" ui find "Gemini API key saved"
+check "old UI shows: Gemini API key saved" on_screen "Gemini API key saved" "Gemini key saved"
 
 check "old onboarding reaches the YouTube key step" next_until "Enable Discovery"
 click "YouTube API key" 1
@@ -81,7 +102,7 @@ quit_app
 vault_listing 04-old
 check "old release saved the Gemini key" test -s "$VAULT/gemini_api_key.enc"
 check "old release saved the YouTube key" test -s "$VAULT/youtube_api_key.enc"
-check "old release keeps its vault key in .mk" test -s "$VAULT/.mk"
+check "old release keeps its vault key in .mk or in the keychain" old_keeps_key
 enc_sums >"$WORK/before.sums" || true
 
 # ---------- 2. New build over it ----------
@@ -97,13 +118,6 @@ else
 fi
 NEW_DMG="$(find "$WORK/new" -name '*.dmg' | head -1)"
 install_dmg "$NEW_DMG"
-
-HASH="$(printf '%s' "$VAULT" | shasum -a 256 | cut -d' ' -f1)"
-# From 2.0.21 the key is in the item of Backstage Keychain (#150); 2.0.20 and
-# older kept it in an item of the app's own, encryption-key-<hash>.
-ACCOUNT="vault-key-$HASH"
-security delete-generic-password -s Backstage -a "$ACCOUNT" >/dev/null 2>&1 || true
-security delete-generic-password -s Backstage -a "encryption-key-$HASH" >/dev/null 2>&1 || true
 
 # gemini_connected <ocr file>: true when "Google Gemini" and "Connected" are read
 # on one row (OCR lines are "x y text"; the badge can come as its own line).
@@ -147,11 +161,11 @@ for round in 1 2; do
     gemini_connected "$ai_text"
   check "round $round: YouTube key reads back (Settings Discovery shows Remove, not the key field)" \
     grep -q "Remove" "$OUT/1${round}-new-settings-discovery-$round.ocr.txt"
-  check "round $round: .mk removed after the move to the keychain" test ! -e "$VAULT/.mk"
+  check "round $round: no .mk file, the vault key is not on disk" test ! -e "$VAULT/.mk"
   check "round $round: vault key in the login keychain (service Backstage, $ACCOUNT)" \
     security find-generic-password -s Backstage -a "$ACCOUNT"
-  # Only the files 1.5.3 wrote: 2.0.0 can add others (mcp_bridge_token.enc
-  # appeared on a Windows upgrade, not on this runner).
+  # Only the two keys saved above: the app writes other entries of its own
+  # (mcp_bridge_token.enc appeared on a Windows upgrade).
   check "round $round: encrypted files unchanged (sha256)" bash -c 'cd "$1" && shasum -a 256 -c "$2"' _ "$VAULT" "$WORK/before.sums"
 done
 
