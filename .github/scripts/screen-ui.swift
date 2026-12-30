@@ -1,11 +1,16 @@
-// Small UI driver for the vault upgrade test (macOS runner).
+// Small UI driver for the tests of the installed app (macOS runner).
 // Finds text on screen with Vision OCR and clicks or types like a user, so the
 // test does not depend on the accessibility tree of the web view.
 //   screen-ui find <text>       print "x y" of the text, exit 1 if absent
 //   screen-ui click <text>      click the text (last match if it shows twice)
+//   screen-ui clickword <word>  click one word, also when it stands in a line
+//                               with others (two buttons side by side)
+//   screen-ui rightclick <word> open the menu of that word
 //   screen-ui clickxy <x> <y>   click a point
+//   screen-ui drag <x1> <y1> <x2> <y2>  drag from one point to another
 //   screen-ui type <string>     type a string
-//   screen-ui key <return|cmdk> press a key
+//   screen-ui key <name>        press a key or a shortcut, see keys below
+//   screen-ui width             width of the screen in points
 //   screen-ui text              print all text on screen, one line each
 import AppKit
 import CoreGraphics
@@ -15,6 +20,10 @@ import ImageIO
 import Vision
 
 struct Hit { let text: String; let x: Double; let y: Double }
+
+// Set by the commands that look for one word: every word is a hit of its own
+// then, not every line.
+var byWord = false
 
 // CGDisplayCreateImage is gone from the macOS 15 SDK, so the main display is
 // captured with the system screencapture tool and read back from a temp file.
@@ -121,7 +130,7 @@ func tesseractHits(_ image: CGImage, bounds: CGRect) -> [Hit]? {
     else { continue }
     let word = c[11].trimmingCharacters(in: .whitespaces)
     if word.isEmpty { continue }
-    let key = "\(c[2])-\(c[3])-\(c[4])"
+    let key = byWord ? "word-\(order.count)" : "\(c[2])-\(c[3])-\(c[4])"
     if lines[key] == nil { order.append(key) }
     var line = lines[key] ?? Line()
     line.words.append(word)
@@ -153,13 +162,19 @@ func screenText() -> [Hit] {
     results = recognize(image, level: level, cpuOnly: cpuOnly)
     if !results.isEmpty { break }
   }
-  let visionHits: [Hit] = results.compactMap { obs in
-    guard let top = obs.topCandidates(1).first, !top.string.isEmpty else { return nil }
-    let box = obs.boundingBox
-    return Hit(
-      text: top.string,
+  func hit(_ text: String, _ box: CGRect) -> Hit {
+    Hit(
+      text: text,
       x: Double(bounds.minX) + Double(box.midX) * Double(bounds.width),
       y: Double(bounds.minY) + (1 - Double(box.midY)) * Double(bounds.height))
+  }
+  let visionHits: [Hit] = results.flatMap { obs -> [Hit] in
+    guard let top = obs.topCandidates(1).first, !top.string.isEmpty else { return [] }
+    if !byWord { return [hit(top.string, obs.boundingBox)] }
+    return top.string.split(separator: " ").map { word in
+      let part = try? top.boundingBox(for: word.startIndex..<word.endIndex)
+      return hit(String(word), part?.boundingBox ?? obs.boundingBox)
+    }
   }
   // Tesseract, installed by the test script, reads the same screenshot when
   // Vision finds nothing on the runner's paravirtual GPU.
@@ -188,6 +203,39 @@ func click(_ x: Double, _ y: Double) {
   post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left))
 }
 
+func rightClick(_ x: Double, _ y: Double) {
+  let p = CGPoint(x: x, y: y)
+  post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left))
+  post(CGEvent(mouseEventSource: nil, mouseType: .rightMouseDown, mouseCursorPosition: p, mouseButton: .right))
+  post(CGEvent(mouseEventSource: nil, mouseType: .rightMouseUp, mouseCursorPosition: p, mouseButton: .right))
+}
+
+func drag(_ from: CGPoint, _ to: CGPoint) {
+  post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: from, mouseButton: .left))
+  usleep(300_000)
+  post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: from, mouseButton: .left))
+  for step in 1...20 {
+    let part = CGFloat(step) / 20
+    let p = CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)
+    post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: p, mouseButton: .left))
+  }
+  usleep(300_000)
+  post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: to, mouseButton: .left))
+}
+
+// The app's capture shortcuts are Option and Shift with a letter or a digit.
+let keys: [String: (code: CGKeyCode, flags: CGEventFlags)] = [
+  "return": (36, []),
+  "escape": (53, []),
+  "cmdk": (40, .maskCommand),
+  // Go to Folder in an open or save panel.
+  "cmdshiftg": (5, [.maskCommand, .maskShift]),
+  "optshifts": (1, [.maskAlternate, .maskShift]),
+  "optshiftf": (3, [.maskAlternate, .maskShift]),
+  "optshiftr": (15, [.maskAlternate, .maskShift]),
+  "optshift1": (18, [.maskAlternate, .maskShift]),
+]
+
 func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
   let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)
   down?.flags = flags
@@ -214,15 +262,22 @@ guard args.count >= 2 else { exit(64) }
 switch args[1] {
 case "text":
   for h in screenText() { print("\(Int(h.x)) \(Int(h.y)) \(h.text)") }
-case "find", "click":
+case "find", "click", "clickword", "rightclick":
+  byWord = args[1] == "clickword" || args[1] == "rightclick"
   guard args.count >= 3, let hit = find(args[2]) else {
     print("not found")
     exit(1)
   }
   print("\(Int(hit.x)) \(Int(hit.y)) \(hit.text)")
-  if args[1] == "click" { click(hit.x, hit.y) }
+  if args[1] == "rightclick" { rightClick(hit.x, hit.y) } else if args[1] != "find" { click(hit.x, hit.y) }
 case "clickxy":
   click(Double(args[2]) ?? 0, Double(args[3]) ?? 0)
+case "width":
+  print(Int(CGDisplayBounds(CGMainDisplayID()).width))
+case "drag":
+  guard args.count >= 6 else { exit(64) }
+  let p = args[2...5].map { Double($0) ?? 0 }
+  drag(CGPoint(x: p[0], y: p[1]), CGPoint(x: p[2], y: p[3]))
 case "scroll":
   // scroll <x> <y> <lines>: moves the pointer to x,y, then scrolls the view
   // under it; a positive count moves the content up (shows what is below).
@@ -235,11 +290,8 @@ case "scroll":
 case "type":
   type(args[2])
 case "key":
-  switch args[2] {
-  case "return": key(36)
-  case "cmdk": key(40, .maskCommand)
-  default: exit(64)
-  }
+  guard args.count >= 3, let known = keys[args[2]] else { exit(64) }
+  key(known.code, known.flags)
 default:
   exit(64)
 }

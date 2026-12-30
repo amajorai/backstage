@@ -112,7 +112,8 @@ Check "the app shows `"$Prompt`" by itself" ([bool]$found)
 Check "the prompt names $ToVersion" ([bool](Find "Backstage $([regex]::Escape($ToVersion)) is ready"))
 Check "the installed app is still $FromVersion before the restart" ((Version) -eq $FromVersion)
 
-$btn = Find "^$([regex]::Escape($Button))$" 'Button'
+# Up to 2.0.16 the prompt came from another toast library, with a link as its button.
+$btn = Find "^$([regex]::Escape($Button))$" 'Button|Hyperlink'
 if ($btn) { ClickEl $btn; Say "click $Button" } else { Say "no $Button button" }
 $back = $false; $t = Get-Date
 while (((Get-Date) - $t).TotalSeconds -lt 300) {

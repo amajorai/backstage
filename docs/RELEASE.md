@@ -117,6 +117,11 @@ so macOS asked for the login password after every update.
 - [ ] The Windows installer from the master Build installs over the last
       released version and the app starts with the user's data in place
       (gallery, recordings, settings).
+- [ ] "Installed app test" passes with `build_run_id` set to that Build run:
+      captures, a recording, image and video import and export, and the
+      ffmpeg picker, on Windows and macOS runners. Try by hand what it lists
+      as "not tested here" (camera, microphone, the YouTube sign-in, and on
+      macOS the captures when the runner refuses the permission).
 - [ ] The macOS Apple Silicon `.dmg` from the master Build opens and the app
       starts (it is self-signed, not notarized, so open it with right click,
       Open).

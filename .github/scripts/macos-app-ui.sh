@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
 # Shared helpers for the tests that drive the installed app on a macOS runner
-# (vault-upgrade-macos.sh, update-proof-macos.sh). Source this file after
-# setting OUT (folder for screenshots and logs) and WORK (scratch folder).
+# (vault-upgrade-macos.sh, update-proof-macos.sh, installed-app-macos.sh).
+# Source this file after setting OUT (folder for screenshots and logs) and WORK (scratch folder).
 BUNDLE_ID=com.backstage.desktop
 APP=/Applications/Backstage.app
 DATA="$HOME/Library/Application Support/$BUNDLE_ID"
 FAILS=0
+SKIPPED=0
 mkdir -p "$OUT"
 
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/summary.txt"; }
 check() { # check <name> <command...>
   local name="$1"; shift
   if "$@" >>"$OUT/checks.log" 2>&1; then log "PASS $name"; else log "FAIL $name"; FAILS=$((FAILS + 1)); fi
+}
+# Something this machine cannot do: never a pass and never a failure of the app.
+not_tested() { # not_tested <name> <why>
+  SKIPPED=$((SKIPPED + 1))
+  log "NOT TESTED HERE $1, because $2"
+  echo "::warning title=Not tested here::$1, because $2"
+  echo "- Not tested here: $1, because $2" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 shot() { screencapture -x "$OUT/$1.png" || log "screenshot $1 failed"; }
 

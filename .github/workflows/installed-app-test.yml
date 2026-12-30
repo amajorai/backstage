@@ -1,0 +1,126 @@
+name: Installed app test
+
+# Uses the installed app as a user would, on Windows and macOS test machines:
+# screenshots, a recording, image and video import and export, and the ffmpeg
+# picker. Looks at the files it makes (size, length, colors, a video that
+# plays), not only at the screen. What a test machine cannot do is listed in
+# the summary as "not tested here", so a green run with such lines has not
+# tested them. Pictures, listings and logs are uploaded as the
+# "installed-app-<system>-<part>" artifacts. The steps are in
+# installed-app-windows.ps1 and installed-app-macos.sh.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to test (empty = the latest release)
+        default: ""
+        required: false
+      build_run_id:
+        description: Build run to test instead of a release
+        default: ""
+        required: false
+      parts:
+        description: Windows parts to run, as a JSON list ([] = none)
+        default: '["ffmpeg", "image", "video", "capture", "record"]'
+        required: true
+      mac_parts:
+        description: macOS parts to run, as a JSON list ([] = none)
+        default: '["ffmpeg", "image", "video", "capture"]'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ inputs.tag }}
+  BUILD_RUN_ID: ${{ inputs.build_run_id }}
+
+jobs:
+  windows:
+    name: Installed app, ${{ matrix.part }} (Windows x64)
+    if: ${{ inputs.parts != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Download the installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$BUILD_RUN_ID" ]; then
+            gh run download "$BUILD_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'backstage-*-windows-x64' -D "$RUNNER_TEMP/app"
+          else
+            gh release download ${TAG:+"$TAG"} -R "$GITHUB_REPOSITORY" -p '*x64-setup.exe' -D "$RUNNER_TEMP/app"
+          fi
+          file=$(find "$RUNNER_TEMP/app" -name '*setup.exe' | head -1)
+          sha256sum "$file"
+          echo "SETUP=$file" >> "$GITHUB_ENV"
+
+      - name: Run the test
+        shell: pwsh
+        env:
+          PART: ${{ matrix.part }}
+        run: ./.github/scripts/installed-app-windows.ps1 -Setup $env:SETUP -Out "$env:RUNNER_TEMP/installed-app" -Part $env:PART
+
+      - name: Upload pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-app-windows-${{ matrix.part }}
+          path: ${{ runner.temp }}/installed-app
+          retention-days: 14
+          if-no-files-found: warn
+
+  macos:
+    name: Installed app, ${{ matrix.part }} (macOS arm64)
+    if: ${{ inputs.mac_parts != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.mac_parts) }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Download the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$BUILD_RUN_ID" ]; then
+            gh run download "$BUILD_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'backstage-*-macos-arm64' -D "$RUNNER_TEMP/app"
+          else
+            gh release download ${TAG:+"$TAG"} -R "$GITHUB_REPOSITORY" -p '*_aarch64.dmg' -D "$RUNNER_TEMP/app"
+          fi
+          file=$(find "$RUNNER_TEMP/app" -name '*.dmg' | head -1)
+          shasum -a 256 "$file"
+          echo "DMG=$file" >> "$GITHUB_ENV"
+
+      - name: Run the test
+        env:
+          PART: ${{ matrix.part }}
+          OUT: ${{ runner.temp }}/installed-app
+        run: bash .github/scripts/installed-app-macos.sh
+
+      - name: Upload pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-app-macos-${{ matrix.part }}
+          path: ${{ runner.temp }}/installed-app
+          retention-days: 14
+          if-no-files-found: warn
