@@ -2,7 +2,7 @@
 import { Archive, Settings, Tag, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import type { ViewMode } from "@/App";
-import { AddColorBackgroundDialog } from "@/components/editor/AddColorBackgroundDialog";
+import { DeferredColorBackgroundDialog } from "@/components/editor/deferred-color-background-dialog";
 import { GallerySearchBar } from "@/components/gallery/GallerySearchBar";
 import { useBulkActions } from "@/components/gallery/use-bulk-actions";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -216,7 +216,7 @@ export function BottomToolbar({
         )}
       </div>
 
-      <AddColorBackgroundDialog
+      <DeferredColorBackgroundDialog
         isProcessing={false}
         onConfirm={(color) => {
           bulk.setColorDialogOpen(false);

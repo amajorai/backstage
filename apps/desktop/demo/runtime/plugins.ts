@@ -3,6 +3,7 @@
 // The wire formats follow the plugins' own JavaScript (see node_modules).
 
 import { isDownload, offerDownload, openDialog, saveDialog } from "./dialogs";
+import { demoFontsReady } from "./fonts";
 import { demoHost } from "./host";
 import {
   APP_CACHE_DIR,
@@ -85,6 +86,9 @@ const storeCommand = (name: string, record: Row): unknown => {
 
 // --- files -----------------------------------------------------------------
 
+/** A design's layers: its text is drawn on a canvas with the demo's fonts. */
+const LAYERS_FILE = /\/layers\.json$/;
+
 const toBuffer = (bytes: Uint8Array): ArrayBuffer =>
   bytes.buffer.slice(
     bytes.byteOffset,
@@ -115,6 +119,9 @@ const fsCommand = async (
       return null;
     case "read_file":
     case "read_text_file":
+      if (LAYERS_FILE.test(normalize(path))) {
+        await demoFontsReady();
+      }
       return toBuffer(await readFile(path));
     case "read_dir":
       return readDir(path);

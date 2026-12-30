@@ -6,7 +6,13 @@
 // To change the examples, run the demo in dev, edit them in the app itself and
 // call `__demo.saveSeed()` in the console (see seed-writer.ts).
 
-import { addSeedFile, allFiles, readFile, writeFile } from "./vfs";
+import {
+  addSeedFile,
+  allFiles,
+  fetchSeedFileEarly,
+  readFile,
+  writeFile,
+} from "./vfs";
 
 interface SeedThumbnail {
   canvasHeight: number | null;
@@ -34,7 +40,15 @@ interface SeedManifest {
 }
 
 const RECORDING_PROJECT = /^\/appdata\/recordings\/[^/]+\/project\.json$/;
+const PREVIEW = /\/thumbnails\/[^/]+\/preview\.webp$/;
 const HOUR = 3_600_000;
+
+let previews: Promise<unknown> = Promise.resolve();
+
+/** Done when the pictures of the gallery are here (or failed to load). */
+export const seedPreviewsReady = async (): Promise<void> => {
+  await previews;
+};
 
 /**
  * Gives each seed recording a fresh date: the first is three hours old, each
@@ -68,7 +82,13 @@ export const loadSeed = async (): Promise<void> => {
   for (const [path, size] of manifest.files) {
     addSeedFile(path, seedUrl(path), size);
   }
-  await freshenRecordings(manifest.files.map(([path]) => path));
+  const paths = manifest.files.map(([path]) => path);
+  // The first screen is these pictures, so they download while the database
+  // fills and the app starts.
+  previews = Promise.all(
+    paths.filter((path) => PREVIEW.test(path)).map(fetchSeedFileEarly)
+  );
+  await freshenRecordings(paths);
   // The app's own database module creates the tables (its migrations).
   const { getDb } = await import("@/lib/db");
   const db = await getDb();

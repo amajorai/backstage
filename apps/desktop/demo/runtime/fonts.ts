@@ -19,21 +19,29 @@ const DEMO_FONTS = [
 export const installDemoFonts = (): void => {
   Object.defineProperty(window, "queryLocalFonts", {
     configurable: true,
-    value: () =>
-      Promise.resolve(
-        DEMO_FONTS.map((family) => ({ family, fullName: family }))
-      ),
+    value: async () => {
+      await demoFontsReady();
+      return DEMO_FONTS.map((family) => ({ family, fullName: family }));
+    },
   });
 };
 
-/**
- * Fetches the shipped fonts before the app draws. A canvas does not wait for
- * a web font, so text drawn before it arrives would stay in a fallback font.
- */
-export const loadDemoFonts = async (): Promise<void> => {
+const loadDemoFonts = async (): Promise<void> => {
   await Promise.all(
     ["Bricolage Grotesque", "Instrument Sans"].map((family) =>
       document.fonts.load(`700 16px "${family}"`).catch(() => undefined)
     )
   );
+};
+
+let fontsReady: Promise<void> | null = null;
+
+/**
+ * Fetches the shipped fonts, once. A canvas does not wait for a web font, so
+ * text drawn before it arrives would stay in a fallback font: whatever leads
+ * to such text (a design's layers, the font list) waits for this first.
+ */
+export const demoFontsReady = (): Promise<void> => {
+  fontsReady ??= loadDemoFonts();
+  return fontsReady;
 };

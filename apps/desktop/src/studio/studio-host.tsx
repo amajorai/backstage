@@ -4,11 +4,11 @@
 // palette, shortcut) only flips state in `studio-ui-store`.
 
 import { lazy, Suspense, useEffect } from "react";
+import { deferredDialog } from "@/components/shared/deferred-dialog";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { captureShowsCountdown } from "@/studio/capture-bridge/capture-bridge-store";
 import { useCaptureBridge } from "@/studio/capture-bridge/use-capture-bridge";
 import { onRecorderHotkey } from "@/studio/lib/native";
-import { RecorderDialog } from "@/studio/recorder/RecorderDialog";
 import { RecordingBar } from "@/studio/recorder/RecordingBar";
 import {
   logRecorderFailure,
@@ -30,6 +30,11 @@ const VideoExportDialog = lazy(() =>
   import("@/studio/components/VideoExportDialog").then((m) => ({
     default: m.VideoExportDialog,
   }))
+);
+
+// Closed at the start, so its code comes after the first screen.
+const RecorderDialog = deferredDialog(() =>
+  import("@/studio/recorder/recorder-dialog").then((m) => m.RecorderDialog)
 );
 
 /** Runs a recorder shortcut, the same way for in-app and system-wide keys. */
@@ -135,6 +140,22 @@ const useCountdownDialog = (): void => {
   );
 };
 
+/**
+ * Takes every finished recording into the library, whether it was started
+ * from the record dialog, the recording bar or the capture toolbar.
+ */
+const useFinishedRecordings = (): void => {
+  useEffect(
+    () =>
+      recorderStore.getState().onRecorded((output) => {
+        takeFinishedProject(output.projectDir, output.project).catch(
+          () => undefined
+        );
+      }),
+    []
+  );
+};
+
 export const StudioHost = () => {
   const recorderOpen = useStudioUiStore((state) => state.recorderOpen);
   const setRecorderOpen = useStudioUiStore((state) => state.setRecorderOpen);
@@ -144,6 +165,7 @@ export const StudioHost = () => {
   useRecorderHotkeys();
   useCountdownDialog();
   useCaptureBridge();
+  useFinishedRecordings();
 
   // The gallery and the tab restore both read the library.
   useEffect(() => {
@@ -155,13 +177,7 @@ export const StudioHost = () => {
 
   return (
     <>
-      <RecorderDialog
-        onOpenChange={setRecorderOpen}
-        onRecorded={(_projectId, projectDir, project) => {
-          takeFinishedProject(projectDir, project).catch(() => undefined);
-        }}
-        open={recorderOpen}
-      />
+      <RecorderDialog onOpenChange={setRecorderOpen} open={recorderOpen} />
       <RecordingBar />
       {exportRequest ? (
         <Suspense fallback={null}>

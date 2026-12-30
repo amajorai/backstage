@@ -17,21 +17,10 @@ import { FfmpegSetup } from "@/studio/recorder/FfmpegSetup";
 import { RecorderSetup } from "@/studio/recorder/RecorderSetup";
 import { useRecorderReadiness } from "@/studio/recorder/use-recorder-readiness";
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
-import type { StudioProject } from "@/studio/types";
 
 export interface RecorderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /**
-   * Called once per finished recording with the new project, also when the
-   * recording was stopped from the recording bar after this dialog closed.
-   * Keep the dialog MOUNTED (toggle `open`) so it can report.
-   */
-  onRecorded: (
-    projectId: string,
-    projectDir: string,
-    project: StudioProject
-  ) => void;
 }
 
 /** Elements where Enter already means something else. */
@@ -56,31 +45,12 @@ const Centered = ({ children }: CenteredProps) => (
  * the countdown. It closes itself when recording begins; the recording bar
  * takes over from there.
  */
-export const RecorderDialog = ({
-  open,
-  onOpenChange,
-  onRecorded,
-}: RecorderDialogProps) => {
+export const RecorderDialog = ({ open, onOpenChange }: RecorderDialogProps) => {
   const phase = useRecorder((state) => state.phase);
   const countdownRemaining = useRecorder((state) => state.countdownRemaining);
   const readiness = useRecorderReadiness(open);
-  const onRecordedRef = useRef(onRecorded);
-  onRecordedRef.current = onRecorded;
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
-
-  // Every finished recording, for the whole life of the dialog.
-  useEffect(
-    () =>
-      recorderStore.getState().onRecorded((output) => {
-        onRecordedRef.current(
-          output.projectId,
-          output.projectDir,
-          output.project
-        );
-      }),
-    []
-  );
 
   // Open: listen to Rust and open the chosen devices. Close: release them
   // (the store keeps them only when a recording took them over).
@@ -254,7 +224,7 @@ export const RecorderDialog = ({
               : "Choose what to record, then press Start."}
           </CredenzaDescription>
         </CredenzaHeader>
-        <div className="min-h-0 in-drawer:-mx-4">{body}</div>
+        <div className="in-drawer:-mx-4 min-h-0">{body}</div>
       </CredenzaContent>
     </Credenza>
   );

@@ -3,11 +3,11 @@
 // from public/seed/, and nothing a visitor does leaves their browser tab.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { installDemoFonts, loadDemoFonts } from "./runtime/fonts";
+import { demoFontsReady, installDemoFonts } from "./runtime/fonts";
 import { demoHost } from "./runtime/host";
 import { installDemoRuntime } from "./runtime/install";
 import { seedStore } from "./runtime/plugins";
-import { loadSeed, saveSeed } from "./runtime/seed";
+import { loadSeed, saveSeed, seedPreviewsReady } from "./runtime/seed";
 import { loadSqlite } from "./runtime/sql";
 import "../src/index.css";
 
@@ -30,8 +30,18 @@ seedStore("settings.json", {
   remember_window_bounds: false,
 });
 
+// The app redraws the previews of installs from before its third preview
+// format, once, from every project's full image. The example previews already
+// have that format, so without this mark every first visit would download and
+// redraw all of them (use-gallery-store.ts).
+try {
+  localStorage.setItem("previewMigrationV3", "1");
+} catch {
+  // Storage can be off; the app then redraws them.
+}
+
 const start = async (): Promise<void> => {
-  await Promise.all([loadSqlite(), loadDemoFonts()]);
+  await loadSqlite();
   await loadSeed();
   const [{ default: App }, { DemoChrome }] = await Promise.all([
     import("../src/App"),
@@ -54,6 +64,10 @@ const start = async (): Promise<void> => {
       <DemoChrome />
     </StrictMode>
   );
+  // The gallery shows pictures, so the fonts of the designs come after them.
+  seedPreviewsReady()
+    .then(demoFontsReady)
+    .catch(() => undefined);
 };
 
 const RETRIED = "backstage-demo:retried";

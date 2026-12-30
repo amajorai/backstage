@@ -4,7 +4,7 @@ import { ImagePlus } from "lucide-react";
 import { lazy, Suspense, useCallback, useState } from "react";
 import { type GridStateSnapshot, VirtuosoGrid } from "react-virtuoso";
 import type { ViewMode } from "@/App";
-import { AddColorBackgroundDialog } from "@/components/editor/AddColorBackgroundDialog";
+import { DeferredColorBackgroundDialog } from "@/components/editor/deferred-color-background-dialog";
 import { FolderColorDialog } from "@/components/gallery/FolderColorDialog";
 import { GalleryEmptyState } from "@/components/gallery/GalleryEmptyState";
 import { GalleryFolderBar } from "@/components/gallery/GalleryFolderBar";
@@ -293,7 +293,7 @@ export function Gallery({
         </Suspense>
       )}
 
-      <AddColorBackgroundDialog
+      <DeferredColorBackgroundDialog
         isProcessing={false}
         onConfirm={background.handleConfirmColorBg}
         onOpenChange={(open) => {

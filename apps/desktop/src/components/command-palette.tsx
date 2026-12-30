@@ -30,8 +30,9 @@ type CommandPaletteProps = PaletteActions & {
 };
 
 /**
- * Ctrl/Cmd+K command palette. The dialog mounts only while open, so the
- * query and the project paging start fresh every time it opens.
+ * Ctrl/Cmd+K command palette (the keys are in palette-shortcut.ts). The
+ * dialog mounts only while open, so the query and the project paging start
+ * fresh every time it opens.
  */
 export function CommandPalette({
   open,
@@ -45,17 +46,6 @@ export function CommandPalette({
       .then(setYoutubeApiKey)
       .catch(() => undefined);
   }, []);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        onOpenChange(!open);
-      }
-    };
-    window.addEventListener("keydown", handler, true);
-    return () => window.removeEventListener("keydown", handler, true);
-  }, [open, onOpenChange]);
 
   if (!open) {
     return null;

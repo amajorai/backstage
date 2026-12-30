@@ -11,7 +11,12 @@ export const UPLOADS_DIR = "/uploads";
 
 type Entry =
   | { bytes: Uint8Array; blobUrl?: string }
-  | { url: string; size: number };
+  | {
+      url: string;
+      size: number;
+      /** A download that began before the first read; null when it failed. */
+      early?: Promise<Uint8Array | null>;
+    };
 
 export interface DirEntry {
   isDirectory: boolean;
@@ -91,6 +96,23 @@ export const addSeedFile = (raw: string, url: string, size: number): void => {
   files.set(path, { url, size });
 };
 
+const download = async (url: string): Promise<Uint8Array | null> => {
+  const response = await fetch(url);
+  return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+};
+
+/**
+ * Starts the download of a seed file that the app is about to read. Reading
+ * it waits for this download, or tries again when it failed. Never rejects.
+ */
+export const fetchSeedFileEarly = async (raw: string): Promise<void> => {
+  const entry = files.get(normalize(raw));
+  if (entry && "url" in entry) {
+    entry.early ??= download(entry.url).catch(() => null);
+    await entry.early;
+  }
+};
+
 export const exists = (raw: string): boolean => {
   const path = normalize(raw);
   return files.has(path) || dirs.has(path);
@@ -109,11 +131,11 @@ export const readFile = async (raw: string): Promise<Uint8Array> => {
   if ("bytes" in entry) {
     return entry.bytes;
   }
-  const response = await fetch(entry.url);
-  if (!response.ok) {
+  const bytes = (await entry.early) ?? (await download(entry.url));
+  if (!bytes) {
     throw missing(path);
   }
-  return new Uint8Array(await response.arrayBuffer());
+  return bytes;
 };
 
 export const writeFile = (raw: string, data: Uint8Array): void => {

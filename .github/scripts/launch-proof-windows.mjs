@@ -28,13 +28,17 @@
 // dark and once in light. Checks 1 to 5 need a debug build.
 //
 // Both runs also print how long the start took and how much memory the app
-// and its WebView2 use. Those are numbers to compare, not checks.
+// and its WebView2 use. Those are numbers to compare, not checks. One start
+// is too noisy to compare, so for a setup file five short starts follow the
+// two checked ones: the first start after the install is printed apart, the
+// later ones as their middle and range (launch-proof/launches.mjs).
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { connect, evaluate, waitFor } from "./launch-proof/cdp.mjs";
 import { fileAccess } from "./launch-proof/file-access.mjs";
+import { launchNumbers } from "./launch-proof/launches.mjs";
 
 const [exeArg, outArg] = process.argv.slice(2);
 if (!(exeArg && outArg)) {
@@ -47,6 +51,10 @@ const APP_ID = "com.backstage.desktop";
 const APP_EXE = "backstage.exe";
 const BROWSER_ARGS = `--remote-debugging-port=${PORT} --remote-allow-origins=*`;
 const READY = '[aria-label="Open a new tab"]';
+/** The starts after the checked ones, only for the numbers. */
+const EXTRA_STARTS = 5;
+/** Every start's memory is read this long after its window, to compare them. */
+const SETTLE_MS = 10_000;
 
 const out = resolve(outArg);
 mkdirSync(out, { recursive: true });
@@ -73,6 +81,7 @@ function measured(name, value) {
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const sleepUntil = (time) => sleep(Math.max(0, time - Date.now()));
 
 /** Checks 3, 4 and 4b: what the window may read and write. */
 const access = fileAccess({ appData, check, sleep });
@@ -100,7 +109,7 @@ function install(setup) {
  * from the environment variable (src-tauri/src/webview_args.rs); WebView2
  * also reads them from the per-user policy key, by the app's file name.
  */
-function start(exe) {
+function start(exe, logName = "app-output.log") {
   spawnSync("reg", [
     "add",
     "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments",
@@ -112,7 +121,7 @@ function start(exe) {
     BROWSER_ARGS,
     "/f",
   ]);
-  const log = openSync(join(out, "app-output.log"), "w");
+  const log = openSync(join(out, logName), "w");
   return spawn(exe, [], {
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: BROWSER_ARGS, RUST_BACKTRACE: "1" },
     stdio: ["ignore", log, log],
@@ -172,12 +181,13 @@ const windowTitle = (pid) =>
 /**
  * Waits for the app's window and says how long after the start of its process
  * Windows had it, in ms. What the window shows can still be loading then.
+ * "at most": the window was there at the first look, so it opened earlier.
  */
 const windowTime = (pid) =>
   powershell(
-    `$app = Get-Process -Id ${pid} -ErrorAction Stop;
-     while (-not $app.HasExited -and $app.MainWindowHandle -eq 0 -and ((Get-Date) - $app.StartTime).TotalSeconds -lt 90) { Start-Sleep -Milliseconds 50; $app.Refresh() }
-     if ($app.HasExited -or $app.MainWindowHandle -eq 0) { 'no window' } else { '{0:0} ms' -f ((Get-Date) - $app.StartTime).TotalMilliseconds }`
+    `$app = Get-Process -Id ${pid} -ErrorAction Stop; $early = 'at most ';
+     while (-not $app.HasExited -and $app.MainWindowHandle -eq 0 -and ((Get-Date) - $app.StartTime).TotalSeconds -lt 90) { $early = ''; Start-Sleep -Milliseconds 50; $app.Refresh() }
+     if ($app.HasExited -or $app.MainWindowHandle -eq 0) { 'no window' } else { '{0}{1:0} ms' -f $early, ((Get-Date) - $app.StartTime).TotalMilliseconds }`
   );
 
 /**
@@ -195,20 +205,27 @@ const memoryUse = (pid) =>
 /**
  * The proof for a released build: per theme, the app starts, shows its
  * window, keeps running for half a minute, and the desktop is photographed.
+ * Then a few short starts, for the numbers only.
  */
 async function releaseWalk(exe) {
   console.log(powershell("Set-DisplayResolution -Width 1920 -Height 1080 -Force"));
+  const numbers = launchNumbers();
   for (const theme of ["dark", "light"]) {
     setWindowsTheme(theme);
     const app = start(exe);
-    measured(`release, ${theme}: start to window`, windowTime(app.pid));
+    const opened = windowTime(app.pid);
+    const openedAt = Date.now();
+    measured(`release, ${theme}: start to window`, opened);
     let title = "";
     for (let second = 0; second < 90 && app.exitCode === null && !title; second++) {
       await sleep(1000);
       title = windowTitle(app.pid);
     }
     check(`release, ${theme}: the app window opens`, Boolean(title), title || `exit code ${app.exitCode}`);
-    await sleep(30_000);
+    const checkedAt = Date.now();
+    await sleepUntil(openedAt + SETTLE_MS);
+    numbers.add(opened, memoryUse(app.pid));
+    await sleepUntil(checkedAt + 30_000);
     const alive = app.exitCode === null;
     check(`release, ${theme}: the app is still running after 30 s`, alive, alive ? "" : `exit code ${app.exitCode}`);
     measured(`release, ${theme}: memory after 30 s`, memoryUse(app.pid));
@@ -216,6 +233,20 @@ async function releaseWalk(exe) {
     spawnSync("taskkill", ["/PID", String(app.pid), "/T", "/F"]);
     await sleep(3000);
   }
+  for (let extra = 0; extra < EXTRA_STARTS; extra++) {
+    const app = start(exe, "app-output-extra.log");
+    const opened = windowTime(app.pid);
+    const openedAt = Date.now();
+    await sleepUntil(openedAt + SETTLE_MS);
+    numbers.add(opened, memoryUse(app.pid));
+    spawnSync("taskkill", ["/PID", String(app.pid), "/T", "/F"]);
+    // Waiting for a window that does not come takes 90 s each time.
+    if (opened === "no window") {
+      break;
+    }
+    await sleep(3000);
+  }
+  report.starts = numbers.print(measured, `memory ${SETTLE_MS / 1000} s after its window`);
   writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
 }
 

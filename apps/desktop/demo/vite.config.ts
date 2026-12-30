@@ -61,7 +61,22 @@ export default "";
   },
 });
 
-const APP_MODULE = /\/src\/App\.tsx$/;
+const demoRoot = import.meta.dirname;
+
+/** The two modules main.tsx imports once the example work is in place. */
+const LATE_MODULES = [/\/src\/App\.tsx$/, /\/demo\/demo-chrome\.tsx$/];
+const RECORDING_PROJECT = /^\/appdata\/recordings\/[^/]+\/project\.json$/;
+
+/** The recordings' project files, which seed.ts reads before the app starts. */
+const seedProjects = (): string[] => {
+  const manifest = JSON.parse(
+    readFileSync(path.resolve(demoRoot, "public/seed/manifest.json"), "utf8")
+  ) as { files: [string, number][] };
+  return manifest.files
+    .map(([file]) => file)
+    .filter((file) => RECORDING_PROJECT.test(file));
+};
+
 /**
  * main.tsx asks for the app only once the example work is in place. These
  * tags let the browser fetch the app's files in the meantime; nothing in them
@@ -71,28 +86,51 @@ const fetchAppEarly = (): Plugin => ({
   name: "demo-fetch-app-early",
   transformIndexHtml: {
     order: "post",
-    handler(_html, { bundle }) {
+    handler(html, { bundle }) {
       const chunks = Object.values(bundle ?? {}).filter(
         (file) => file.type === "chunk"
       );
-      const app = chunks.find((chunk) =>
-        chunk.moduleIds.some((id) => APP_MODULE.test(id.replaceAll("\\", "/")))
+      const late = chunks.filter((chunk) =>
+        chunk.moduleIds.some((id) =>
+          LATE_MODULES.some((module) => module.test(id.replaceAll("\\", "/")))
+        )
       );
-      const files = app ? [app.fileName, ...app.imports] : [];
-      return files.map((file) => ({
+      const scripts = new Set(
+        late.flatMap((chunk) => [chunk.fileName, ...chunk.imports])
+      );
+      const styles = new Set(
+        chunks
+          .filter((chunk) => scripts.has(chunk.fileName))
+          .flatMap((chunk) => [...(chunk.viteMetadata?.importedCss ?? [])])
+      );
+      const preload = (href: string, attrs: Record<string, string>) => ({
         tag: "link",
-        attrs: {
-          rel: "modulepreload",
-          crossorigin: true,
-          href: `/demo/${file}`,
-        },
+        attrs: { ...attrs, crossorigin: true, href },
         injectTo: "head" as const,
-      }));
+      });
+      // The page's own script and style sheet are in it already.
+      const isNew = (file: string) => !html.includes(`"/demo/${file}"`);
+      return [
+        ...[...scripts]
+          .filter(isNew)
+          .map((file) => preload(`/demo/${file}`, { rel: "modulepreload" })),
+        ...[...styles]
+          .filter(isNew)
+          .map((file) =>
+            preload(`/demo/${file}`, { rel: "preload", as: "style" })
+          ),
+        ...seedProjects().map((file) =>
+          preload(`/demo/seed${file}`, {
+            rel: "preload",
+            as: "fetch",
+            type: "application/json",
+          })
+        ),
+      ];
     },
   },
 });
 
-const demoRoot = import.meta.dirname;
 const desktopRoot = path.resolve(demoRoot, "..");
 const { version } = JSON.parse(
   readFileSync(path.resolve(desktopRoot, "package.json"), "utf8")

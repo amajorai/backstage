@@ -5,11 +5,11 @@ import { AgentPermissionPrompt } from "@/components/AgentPermissionPrompt";
 import { AutoRenameQueue } from "@/components/AutoRenameQueue";
 import { BackgroundRemovalQueue } from "@/components/BackgroundRemovalQueue";
 import { BottomToolbar } from "@/components/BottomToolbar";
-import { CommandPalette } from "@/components/command-palette";
+import { CommandPaletteShortcut } from "@/components/command-palette/palette-shortcut";
 import { TabBar } from "@/components/editor/TabBar";
 import { Gallery } from "@/components/Gallery";
-import { NewProjectDialog } from "@/components/gallery/NewProjectDialog";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
+import { deferredDialog } from "@/components/shared/deferred-dialog";
 import { NewFolderDialog } from "@/components/shared/NewFolderDialog";
 import { Toaster } from "@/components/ui/toaster";
 import { UpdateUnsavedDialog } from "@/components/update-unsaved-dialog";
@@ -72,6 +72,16 @@ const VideoTabPane = lazy(() =>
 );
 const ChatPanel = lazy(() =>
   import("@/components/GlobalChat").then((m) => ({ default: m.ChatPanel }))
+);
+
+// Closed at the start, so their code comes after the first screen.
+const NewProjectDialog = deferredDialog(() =>
+  import("@/components/gallery/NewProjectDialog").then(
+    (m) => m.NewProjectDialog
+  )
+);
+const CommandPalette = deferredDialog(() =>
+  import("@/components/command-palette").then((m) => m.CommandPalette)
 );
 
 export type ViewMode = "3" | "4" | "5" | "row";
@@ -370,6 +380,10 @@ export default function App() {
             title="New Folder"
           />
           <SettingsDialog />
+          <CommandPaletteShortcut
+            onOpenChange={setCommandOpen}
+            open={commandOpen}
+          />
           <CommandPalette
             onAddVideo={() => setShowExtractor(true)}
             onAiGenerate={aiGenerate.openFromGallery}
