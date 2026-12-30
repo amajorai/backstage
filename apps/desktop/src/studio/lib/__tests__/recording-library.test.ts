@@ -5,6 +5,7 @@ import {
   fileInDir,
   formatRecordingDuration,
   isProjectDirInside,
+  keepNewer,
   mergeScanned,
   type RecordingItem,
   recordingItemFromProject,
@@ -94,6 +95,30 @@ describe("recordingItemFromRow", () => {
     expect(listed.width).toBe(0);
     expect(listed.height).toBe(720);
     expect(listed.posterPath).toBeNull();
+  });
+});
+
+describe("keepNewer", () => {
+  const a = item({ id: "a" });
+  const b = item({ id: "b" });
+
+  test("a recording added while the folder is read stays in the library", () => {
+    const lost = item({ id: "lost", createdAt: 5000 });
+    expect(keepNewer([a], [a, lost], [a])).toEqual([lost, a]);
+  });
+
+  test("a change made while the folder is read is not undone", () => {
+    const renamed = { ...a, name: "New name" };
+    expect(keepNewer([a, b], [renamed, b], [a, b])).toEqual([renamed, b]);
+  });
+
+  test("a recording deleted while the folder is read does not come back", () => {
+    expect(keepNewer([a, b], [b], [a, b])).toEqual([b]);
+  });
+
+  test("else it is what the read found", () => {
+    const found = { ...a, name: "From the folder" };
+    expect(keepNewer([a], [a], [found, b])).toEqual([found, b]);
   });
 });
 

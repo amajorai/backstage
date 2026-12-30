@@ -156,6 +156,29 @@ export const mergeScanned = (
   return { items: sortRecordings([...byId.values()]), added, changed };
 };
 
+/**
+ * What the library shows after a read of the table or the folder. The read
+ * takes a while: what was added, changed or deleted since `before` is newer
+ * than what it found, so that stays as it is `now`.
+ */
+export const keepNewer = (
+  before: readonly RecordingItem[],
+  now: readonly RecordingItem[],
+  found: readonly RecordingItem[]
+): RecordingItem[] => {
+  const old = new Set(before);
+  const newer = now.filter((item) => !old.has(item));
+  const here = new Set(now.map((item) => item.id));
+  const skip = new Set([
+    ...newer.map((item) => item.id),
+    ...before.filter((item) => !here.has(item.id)).map((item) => item.id),
+  ]);
+  return sortRecordings([
+    ...found.filter((item) => !skip.has(item.id)),
+    ...newer,
+  ]);
+};
+
 /** Newest first, like the gallery's default order. */
 export const sortRecordings = (
   items: readonly RecordingItem[]

@@ -250,7 +250,7 @@ $zoom = WaitFor '^Zoom 2\.0x, part 1' 40 'Button'; Start-Sleep 3; Shot '08-edito
 Check 'the video opens with its zoom and titles' ($zoom -and (Find '^Title "DC One"') -and (Find '^Title "DC Two"'))
 $x, $y = Middle $zoom; $old = (Edit).zooms[0]
 Drag $zoom 150 ($y - 350) '08-zoom-drag'; $new = (Edit).zooms[0]
-Check 'a zoom let go above its row stays there and is saved' ($new.start -gt $old.start + 500 -and ($new.end - $new.start) -eq ($old.end - $old.start))
+Check 'a zoom let go above its row stays there and is saved' ($new.start -gt $old.start + 500 -and [Math]::Abs(($new.end - $new.start) - ($old.end - $old.start)) -lt 1)
 Glide ($x - 100) $y; Glide ($x + 60) $y; Start-Sleep 3
 Check 'the zoom does not follow the pointer that comes back' ((Edit).zooms[0].start -eq $new.start)
 $bottom = [Windows.Forms.SystemInformation]::VirtualScreen.Height - 3

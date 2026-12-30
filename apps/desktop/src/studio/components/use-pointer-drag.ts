@@ -51,8 +51,9 @@ interface ActiveDrag<T> {
  * Pointer-captured drag with an optional history transaction around it, so a
  * drag is one undo step and a click is none. Text is not selected while
  * dragging. The drag goes on when the pressed element leaves the page (a part
- * of a zoom does when it is dragged over a cut): the window then sees the
- * pointer in its place.
+ * of a zoom does when it is dragged over a cut) or gets another place in it (a
+ * title does when it passes another one): the browser then ends the capture,
+ * and the window sees the pointer in its place.
  */
 export const usePointerDrag = <T>(
   options: PointerDragOptions<T>
@@ -95,10 +96,10 @@ export const usePointerDrag = <T>(
     }
   };
 
-  /** Follows the pointer on the window for when `element` is gone. */
+  /** Follows the pointer on the window where `element` does not see it. */
   const watchWindow = (element: HTMLElement): (() => void) => {
     const onMove = (event: PointerEvent) => {
-      if (!element.isConnected) {
+      if (!(element.isConnected && event.composedPath().includes(element))) {
         moveTo(event);
       }
     };
@@ -110,6 +111,20 @@ export const usePointerDrag = <T>(
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
     };
+  };
+
+  /** Takes the pointer back when moving the element in the page lost it. */
+  const recapture = ({ pointerId }: PointerPlace) => {
+    const active = activeRef.current;
+    if (active?.pointerId !== pointerId || !active.element.isConnected) {
+      return;
+    }
+    try {
+      active.element.setPointerCapture(pointerId);
+    } catch {
+      // The pointer is gone, so no release will come.
+      finish({ clientX: active.startX, pointerId });
+    }
   };
 
   return {
@@ -139,6 +154,6 @@ export const usePointerDrag = <T>(
     onPointerMove: moveTo,
     onPointerUp: finish,
     onPointerCancel: finish,
-    onLostPointerCapture: finish,
+    onLostPointerCapture: recapture,
   };
 };

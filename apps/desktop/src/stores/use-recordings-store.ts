@@ -13,6 +13,7 @@ import { openEditorFor } from "@/studio/lib/open-editors";
 import { loadProject, saveProject } from "@/studio/lib/project-storage";
 import {
   isProjectDirInside,
+  keepNewer,
   mergeScanned,
   POSTER_FILE_NAME,
   type RecordingItem,
@@ -163,6 +164,7 @@ export const useRecordingsStore = create<RecordingsState>()((set, get) => {
 
     load: async () => {
       let known: RecordingItem[] = [];
+      let before = get().items;
       try {
         known = await loadRows();
       } catch (error) {
@@ -170,7 +172,8 @@ export const useRecordingsStore = create<RecordingsState>()((set, get) => {
         set({ dbError: messageOf(error) });
       }
       // Rows first, so the gallery shows something while the folder is read.
-      set({ items: sortRecordings(known) });
+      set((state) => ({ items: keepNewer(before, state.items, known) }));
+      before = get().items;
       let scanned: RecordingItem[] = [];
       try {
         scanned = await scanFolder();
@@ -178,9 +181,15 @@ export const useRecordingsStore = create<RecordingsState>()((set, get) => {
         logger.warn({ err: error }, "[Recordings] Folder scan failed");
       }
       const merged = mergeScanned(known, scanned);
-      set({ items: merged.items, isLoaded: true });
+      set((state) => ({
+        items: keepNewer(before, state.items, merged.items),
+        isLoaded: true,
+      }));
       for (const item of [...merged.added, ...merged.changed]) {
-        await persist(item, "Failed to index a project");
+        // Not one that was changed or deleted since: its row is newer.
+        if (get().items.includes(item)) {
+          await persist(item, "Failed to index a project");
+        }
       }
     },
 
