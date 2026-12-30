@@ -4,7 +4,7 @@ description: Choose the frame rate and countdown of a recording, and control it 
 icon: SlidersHorizontal
 ---
 
-You set the frame rate and the countdown in the record dialog, next to the camera and microphone. Keyboard shortcuts open the recorder, pause it and stop it.
+You set the frame rate and the countdown in the record dialog, next to the camera and microphone. Keyboard shortcuts start a recording, pause it and stop it.
 
 ## Frame rate
 
@@ -45,16 +45,43 @@ The open, pause and stop shortcuts also work while you type in a text field.
 
 ### Shortcuts from other apps
 
-These keys work while another app is in front, for example the app you are recording.
+These keys work from any app, also when no Backstage window is open:
 
 | Action | Windows and Linux | macOS |
 | --- | --- | --- |
-| Start recording, cancel the countdown or stop | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
-| Pause or resume | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> |
+| Show or hide the capture toolbar | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> |
+| Record with the toolbar's choice, or stop | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
+| Record the display | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd> |
+| Record an area | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>2</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>2</kbd> |
+| Record a window (Windows only) | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>3</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>3</kbd> |
+| Record the last area again | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd> |
+| Screenshot of an area | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> |
+| Screenshot of the display under the pointer | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> |
+| Screenshot of a window (Windows only) | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>5</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>5</kbd> |
+| Screenshot of the last area again | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>6</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>6</kbd> |
 
-The record key works any time while Backstage runs. It starts with the choice you made on the [capture toolbar](/docs/record/screenshots). The pause key works only while a recording runs or is paused. You can change the record key, or turn off **Global shortcuts**, in [Settings](/docs/reference/settings#capture). With the switch off, the record key only stops a recording that runs.
+Backstage holds these keys only while a recording runs or is paused:
 
-If another program already uses one of these keys, the recording goes on without it. A warning sign on the recording bar says which key is taken. The in-app shortcut still works while Backstage is in front. The recording bar always shows the pause and stop keys that work.
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Pause or resume the recording | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> |
+| Stop the recording | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
+| Delete the recording (the toolbar asks first) | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> |
+
+To change a key, open **Settings**, **Capture**, click the key and press the new one. The **X** next to it clears it. **Reset shortcuts to defaults** puts back the keys above. If another program already uses a key, a message under it says so.
+
+If a pause or stop key is taken, the recording goes on without it. A warning sign on the recording bar says which key it is. The in-app shortcut still works while Backstage is in front. The recording bar always shows the pause and stop keys that work.
+
+### Record without a window
+
+On Windows and macOS, Backstage stays in the tray or the menu bar when you close its window, so the shortcuts go on working. Click the icon to open the app, start a recording or a screenshot, choose the display to record, or quit. On Windows, a left click opens the app and a right click opens the menu.
+
+In **Settings**, **Capture**:
+
+- **Stay in the tray** (**Stay in the menu bar** on macOS) is on at first. Turn it off to make closing the window quit Backstage.
+- **Launch at startup** starts Backstage there when you sign in to your computer.
+
+After you quit Backstage, nothing listens any more and the shortcuts do nothing until you open it again. On Linux there is no tray icon, so closing the window quits.
 
 For every shortcut in the app, see [Keyboard shortcuts](/docs/reference/keyboard-shortcuts).
 
