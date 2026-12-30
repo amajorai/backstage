@@ -45,6 +45,36 @@ socialTest("pressing Schedule twice makes one post", async (bench) => {
 });
 
 socialTest(
+  "another post under the same id is refused, not lost",
+  async (bench) => {
+    const { clock, linkBluesky, linkByPage, social } = bench;
+    const [one, two] = [await linkBluesky(), await linkByPage("mastodon")];
+    const id = randomUUID();
+    const input = inputOf(bench, one._id);
+    await createPost(social, ANN, id, input);
+    for (const other of [
+      { ...input, text: "Other words" },
+      { ...input, dueAt: new Date(clock.at + 2 * HOUR) },
+      { ...input, targets: [{ accountId: one._id, text: "Other words" }] },
+      { ...input, targets: [{ accountId: two._id, text: "Hello" }] },
+    ]) {
+      await expect(createPost(social, ANN, id, other)).rejects.toThrow(
+        "scheduled this post before"
+      );
+    }
+    expect((await readPost(social, ANN, id)).text).toBe("Hello");
+
+    // Each press of "Post now" has its own time, and is still one post.
+    const now = randomUUID();
+    const at = (ms: number) => ({ ...input, dueAt: new Date(clock.at + ms) });
+    await createPost(social, ANN, now, at(0));
+    clock.at += 30_000;
+    await createPost(social, ANN, now, at(0));
+    expect(await social.posts.countDocuments()).toBe(2);
+  }
+);
+
+socialTest(
   "nothing is scheduled that a network would refuse",
   async (bench) => {
     const { linkBluesky, linkByPage, schedule, social, upload } = bench;

@@ -12,7 +12,7 @@ import {
   dropOtherResetLinks,
   mailResetLink,
   RESET_LINK_SECONDS,
-  requireMailForReset,
+  requireMailForLinks,
 } from "./password-reset";
 import { requireOwnSession } from "./verification-session";
 
@@ -54,7 +54,7 @@ export const auth = betterAuth({
     ),
     onPasswordReset: dropResetLinks,
   },
-  hooks: { before: createAuthMiddleware(requireMailForReset) },
+  hooks: { before: createAuthMiddleware(requireMailForLinks) },
   emailVerification: {
     sendOnSignUp: true,
     sendOnSignIn: true,

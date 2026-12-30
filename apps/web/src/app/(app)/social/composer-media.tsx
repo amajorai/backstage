@@ -4,7 +4,12 @@ import { formatBytes, formatSeconds } from "@backstage/social/check";
 import { MEDIA_MAX_BYTES } from "@backstage/social/networks";
 import { Upload } from "lucide-react";
 import { type DragEvent, useEffect, useId, useRef, useState } from "react";
-import { errorWords, mediaUrl, uploadMedia } from "@/lib/social/api";
+import {
+  errorWords,
+  isMediaGone,
+  mediaUrl,
+  uploadMedia,
+} from "@/lib/social/api";
 import type { Draft } from "@/lib/social/draft";
 import type { SocialMedia } from "@/lib/social/types";
 import {
@@ -32,6 +37,37 @@ function Preview({
   /** The server does not have the file any more. */
   onGone: () => void;
 }) {
+  const [hidden, setHidden] = useState(false);
+  const here = useRef(false);
+
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  /** The browser shows nothing: the file is gone, or only its preview is. */
+  async function look() {
+    const gone = await isMediaGone(media.id);
+    if (!here.current) {
+      return;
+    }
+    if (gone) {
+      onGone();
+    } else {
+      setHidden(true);
+    }
+  }
+
+  if (hidden) {
+    return (
+      <p aria-live="polite" className="so-quiet">
+        This browser cannot show the file. It is uploaded and stays in your
+        post.
+      </p>
+    );
+  }
   return media.kind === "image" ? (
     // biome-ignore lint/performance/noImgElement: a private file of this account
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: only listens for a file that is gone
@@ -39,7 +75,7 @@ function Preview({
       alt={media.name}
       className="so-preview"
       height={media.height ?? undefined}
-      onError={onGone}
+      onError={look}
       src={mediaUrl(media.id)}
       width={media.width ?? undefined}
     />
@@ -49,7 +85,7 @@ function Preview({
       aria-label={media.name}
       className="so-preview"
       controls
-      onError={onGone}
+      onError={look}
       playsInline
       preload="metadata"
       src={mediaUrl(media.id)}
@@ -197,6 +233,7 @@ export function MediaField({
       {media && progress === null ? (
         <>
           <Preview
+            key={media.id}
             media={media}
             onGone={() => {
               onChange({ media: null });

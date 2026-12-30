@@ -132,6 +132,11 @@ export function Composer({
       toast.success(draft.now ? "Your post is going out." : "Post scheduled.");
       router.push("/social");
     } catch (error) {
+      if (!post && error instanceof SocialError && error.status === 409) {
+        // This id is taken by a post that is not the one in the form. Pressing
+        // again, after reading why, makes a post of its own.
+        change({ id: crypto.randomUUID() });
+      }
       setRefused({
         accounts: error instanceof SocialError ? error.accounts : {},
         post: [errorWords(error)],

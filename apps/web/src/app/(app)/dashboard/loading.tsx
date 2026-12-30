@@ -20,7 +20,7 @@ export default function DashboardLoading() {
         </div>
       </section>
       <div className="bh-wrap ac-room">
-        <Dashboard ownership="owned" />
+        <Dashboard email="sample@example.com" ownership="owned" />
         <SettingsTab />
       </div>
     </Skeleton>

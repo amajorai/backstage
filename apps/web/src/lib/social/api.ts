@@ -106,6 +106,22 @@ export const unlinkAccount = (id: string) => send(`/accounts/${id}/unlink`, {});
 
 export const mediaUrl = (id: string) => `${BASE}/media/${id}`;
 
+/** Whether the account server says it has no such file. No answer is no yes. */
+export async function isMediaGone(id: string): Promise<boolean> {
+  try {
+    const response = await fetch(mediaUrl(id), {
+      cache: "no-store",
+      credentials: "include",
+      headers: { Range: "bytes=0-0" },
+      signal: AbortSignal.timeout(PATIENCE),
+    });
+    await response.body?.cancel();
+    return response.status === 404;
+  } catch {
+    return false;
+  }
+}
+
 /** One part of a file. A broken connection gets it sent again. */
 async function sendPart(path: string, data: Blob, signal: AbortSignal) {
   for (let tries = 1; ; tries += 1) {

@@ -34,17 +34,21 @@ export function mailResetLink(landing: string) {
   };
 }
 
+/** Routes that do nothing but mail a link. */
+const LINK_ROUTES = ["/request-password-reset", "/send-verification-email"];
+
 /**
- * Runs before every auth route. A request for a reset mail is refused while
- * mail is down, and before the account is looked up, so the refusal is the
- * same for every address.
+ * Runs before every auth route. A request for a mail with a link is refused
+ * while mail is down, because better-auth answers "sent" also when it was not.
+ * It is refused before the account is looked up, so the refusal is the same
+ * for every address.
  */
-export async function requireMailForReset({
+export async function requireMailForLinks({
   path,
 }: {
   path?: string;
 }): Promise<void> {
-  if (path === "/request-password-reset") {
+  if (path && LINK_ROUTES.includes(path)) {
     await requireMailService();
   }
 }

@@ -4,13 +4,14 @@ import { createAuthMiddleware } from "better-auth/api";
 // Another test file here replaces "better-auth" with a stub for the whole run,
 // so this one takes the real library by its second entry point.
 import { betterAuth } from "better-auth/minimal";
+import { sendAccountVerification } from "./email-verification";
 import { MAIL_DOWN } from "./mail-delivery";
 import {
   dropOtherResetLinks,
   type LinkStore,
   mailResetLink,
   RESET_LINK_SECONDS,
-  requireMailForReset,
+  requireMailForLinks,
 } from "./password-reset";
 
 const SITE = "https://site.test";
@@ -44,7 +45,11 @@ const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: mailResetLink(LANDING),
   },
-  hooks: { before: createAuthMiddleware(requireMailForReset) },
+  emailVerification: {
+    sendVerificationEmail: ({ user, url }) =>
+      sendAccountVerification(user, url),
+  },
+  hooks: { before: createAuthMiddleware(requireMailForLinks) },
 });
 
 const mails: { text: string; to: string[]; url: string }[] = [];
@@ -217,4 +222,21 @@ test("the answer is the same with and without an account, also while mail is dow
 
   Reflect.deleteProperty(process.env, "USESEND_API_KEY");
   expect((await answers()).status).toBe(503);
+});
+
+test("a new verification link is mailed, and refused while mail is down", async () => {
+  const email = "new@example.com";
+  await signUp(email);
+  mails.length = 0;
+  const askForLink = () =>
+    post("/send-verification-email", { callbackURL: "/dashboard", email });
+  expect((await askForLink()).status).toBe(200);
+  expect(mails.map((mail) => mail.to)).toEqual([[email]]);
+  expect(mails[0]?.text).toContain("/verify-email?token=");
+
+  check = () => new Response(null, { status: 503 });
+  const refused = await askForLink();
+  expect(refused.status).toBe(503);
+  expect(await refused.text()).toContain(MAIL_DOWN);
+  expect(mails).toHaveLength(1);
 });

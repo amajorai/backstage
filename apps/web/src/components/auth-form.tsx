@@ -2,6 +2,12 @@ import { useForm } from "@tanstack/react-form";
 import { toast } from "@yusufceng1z/ding-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type AuthCallbacks,
+  type AuthError,
+  authErrorWords,
+  runAuthCall,
+} from "@/lib/auth-answer";
 import { type AuthRule, emailRule, lengthRule } from "@/lib/auth-rules";
 import {
   click as playClick,
@@ -10,7 +16,12 @@ import {
 } from "@/lib/sounds";
 import { AuthStage } from "./auth-stage";
 import { Skeleton } from "./skeleton";
-import { CAPTCHA_HEADER, Turnstile, type TurnstileHandle } from "./turnstile";
+import {
+  CAPTCHA_FAILED,
+  CAPTCHA_HEADER,
+  Turnstile,
+  type TurnstileHandle,
+} from "./turnstile";
 
 // Email fields: the email keyboard on phones, and no capitals or
 // corrections from the phone's keyboard.
@@ -45,21 +56,6 @@ export const passwordField: AuthFieldSpec<"password"> = {
   autoComplete: "current-password",
   rule: lengthRule(8),
 };
-
-/** What went wrong, from the account server or on the way to it. */
-export interface AuthError {
-  code?: string;
-  message?: string;
-  statusText: string;
-}
-
-/** The fetch options handed to the better-auth call. */
-export interface AuthCallbacks {
-  /** Carries the human check's token to the account server. */
-  headers: Record<string, string>;
-  onError: (context: { error: AuthError }) => void;
-  onSuccess: () => void;
-}
 
 interface AuthFormProps<Name extends string> {
   /** Shown between the fields and the button, such as a link or an error. */
@@ -198,32 +194,35 @@ export function AuthForm<Name extends string>({
       fields.map((field) => [field.name, initial[field.name] ?? ""])
     ) as Record<string, string>,
     onSubmit: async ({ value }) => {
-      await submit(value as Record<Name, string>, {
-        headers: captchaToken.current
-          ? { [CAPTCHA_HEADER]: captchaToken.current }
-          : {},
-        onSuccess: () => {
-          if (onSuccess) {
-            onSuccess();
-          } else {
-            router.push("/dashboard");
-          }
-          if (successTitle) {
-            toast.success(successTitle);
-          }
-          playSuccess();
-        },
-        onError: ({ error }) => {
-          if (onError) {
-            onError(error);
-          } else {
-            toast.error(error.message || error.statusText);
-          }
-          playError();
-          // A token works once, so the next try needs a new one.
-          captcha.current?.reset();
-        },
-      });
+      await runAuthCall(
+        (callbacks) => submit(value as Record<Name, string>, callbacks),
+        {
+          headers: captchaToken.current
+            ? { [CAPTCHA_HEADER]: captchaToken.current }
+            : {},
+          onSuccess: () => {
+            if (onSuccess) {
+              onSuccess();
+            } else {
+              router.push("/dashboard");
+            }
+            if (successTitle) {
+              toast.success(successTitle);
+            }
+            playSuccess();
+          },
+          onError: ({ error }) => {
+            if (onError) {
+              onError(error);
+            } else {
+              toast.error(authErrorWords(error));
+            }
+            playError();
+            // A token works once, so the next try needs a new one.
+            captcha.current?.reset();
+          },
+        }
+      );
     },
     // A failed submit puts the cursor in the first field that needs a fix.
     onSubmitInvalid: ({ formApi }) => {
@@ -288,8 +287,7 @@ export function AuthForm<Name extends string>({
               )}
               {humanCheck === "failed" && (
                 <p className="ac-captcha-note" role="alert">
-                  The check that you are human could not load. Turn off content
-                  blockers for this page, then reload it.
+                  {CAPTCHA_FAILED}
                 </p>
               )}
 

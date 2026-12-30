@@ -11,6 +11,10 @@ export const TURNSTILE_SITE_KEY =
 /** The request header the account server reads the check's token from. */
 export const CAPTCHA_HEADER = "x-captcha-response";
 
+/** What to say when the check cannot run. */
+export const CAPTCHA_FAILED =
+  "The check that you are human could not load. Turn off content blockers for this page, then reload it.";
+
 const SCRIPT_SRC =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 

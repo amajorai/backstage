@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -12,7 +13,7 @@ const SHUT = {
     title: "We could not open this page.",
   },
   unverified: {
-    body: "We sent a link to your email when you made your Backstage account. Open it to confirm the address, then come back here.",
+    body: "We sent a link to your email when you made your Backstage account. Open it to confirm the address, then come back here. Your account page can send a new link.",
     title: "Check your inbox first.",
   },
 } as const;
@@ -28,6 +29,18 @@ export function SocialShut({ reason }: { reason: keyof typeof SHUT }) {
         <section className="ac-card">
           <h2 className="bh-display bh-h3">{SHUT[reason].title}</h2>
           <p className="ac-card-body">{SHUT[reason].body}</p>
+          {reason === "unverified" ? (
+            <div className="bh-cta-row">
+              <Link
+                className="bh-btn"
+                data-look="ink"
+                data-size="sm"
+                href="/dashboard"
+              >
+                Go to your account
+              </Link>
+            </div>
+          ) : null}
         </section>
       </div>
     </>

@@ -38,7 +38,11 @@ async function lookUpOwnership(cookie: string | null): Promise<Ownership> {
   }
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
   const session = await authClient.getSession({
     fetchOptions: {
       headers: await headers(),
@@ -55,6 +59,9 @@ export default async function DashboardPage() {
     ? await Promise.all([lookUpOwnership(cookie), lookUpSocial()])
     : (["unverified", "unverified"] as const);
 
+  // The account server adds an error when it sends a visitor here from a
+  // verification link that is too old or not whole.
+  const spentLink = (await searchParams).error !== undefined;
   const firstName = session.user.name.split(" ")[0] || session.user.name;
 
   return (
@@ -69,7 +76,11 @@ export default async function DashboardPage() {
         </div>
       </section>
       <div className="bh-wrap ac-room">
-        <Dashboard ownership={ownership} />
+        <Dashboard
+          email={session.user.email}
+          ownership={ownership}
+          spentLink={spentLink}
+        />
         <SettingsTab />
         {typeof social === "string" ? null : (
           <SocialCard linked={social.accounts.length} />

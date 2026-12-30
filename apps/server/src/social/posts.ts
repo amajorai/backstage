@@ -21,6 +21,8 @@ const MAX_LISTED = 500;
 const FIXED: TargetStatus[] = ["sending", "posted", "unknown"];
 const CHANGED =
   "This post changed in the meantime. Look at it again before you go on.";
+const ALREADY =
+  "You scheduled this post before, with other words, accounts, media or another time. Find it in your posts to change it. If this one is a new post, press the button again.";
 
 export interface PostInput {
   alt: string;
@@ -132,14 +134,44 @@ async function ownPost(
   return post;
 }
 
-/** Schedules a post. The same id twice, as after a double click, is one post. */
+/**
+ * Whether a post is what the form asks for now. Two times that are both here
+ * already are the same: "Post now" gives each press its own.
+ */
+function isSamePost(post: PostDoc, input: PostInput, now: Date): boolean {
+  const soon = now.getTime() + MINUTE;
+  const [was, wanted] = [post.dueAt.getTime(), input.dueAt.getTime()];
+  const words = new Map(
+    input.targets.map((target) => [target.accountId, target.text])
+  );
+  return (
+    (was === wanted || Math.max(was, wanted) <= soon) &&
+    post.alt === input.alt &&
+    post.mediaId === input.mediaId &&
+    post.text === input.text &&
+    post.targets.length === words.size &&
+    post.targets.every((target) => words.get(target.accountId) === target.text)
+  );
+}
+
+/**
+ * Schedules a post. The same id twice, as after a double click, is one post.
+ * The same id for another post is refused: saying yes would lose that post.
+ */
 export async function createPost(
   social: Social,
   userId: string,
   id: string,
   input: PostInput
 ): Promise<void> {
-  if (await social.posts.findOne({ _id: id, userId })) {
+  const refuseOther = (post: PostDoc) => {
+    if (!isSamePost(post, input, social.now())) {
+      throw new SocialProblem(409, ALREADY);
+    }
+  };
+  const before = await social.posts.findOne({ _id: id, userId });
+  if (before) {
+    refuseOther(before);
     return;
   }
   const waiting = await social.posts.countDocuments({
@@ -173,7 +205,7 @@ export async function createPost(
       throw error;
     }
     // The other click was faster, or the id belongs to somebody else.
-    await ownPost(social, userId, id);
+    refuseOther(await ownPost(social, userId, id));
   }
 }
 
