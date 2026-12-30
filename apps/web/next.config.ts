@@ -32,7 +32,12 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/client-errors": [`./.next/${CLIENT_MAPS_DIR}/**/*`],
   },
-  experimental: { serverSourceMaps: true },
+  experimental: {
+    // The styles come inside the page instead of in files of their own, so the
+    // text shows as soon as the page arrives, before the scripts have run.
+    inlineCss: true,
+    serverSourceMaps: true,
+  },
   headers: () =>
     Promise.resolve([
       {

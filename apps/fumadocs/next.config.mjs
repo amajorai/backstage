@@ -14,6 +14,9 @@ const config = {
     // one, and each worker loads the whole app. Two keep the Docker build small
     // on the deploy host.
     cpus: 2,
+    // The styles come inside the page instead of in files of their own, so the
+    // text shows as soon as the page arrives, before the scripts have run.
+    inlineCss: true,
   },
   headers() {
     return Promise.resolve([

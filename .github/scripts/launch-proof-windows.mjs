@@ -26,6 +26,9 @@
 // file the proof is therefore: it installs, the app starts, its window
 // stays open, and a picture of the desktop shows it, once with Windows in
 // dark and once in light. Checks 1 to 5 need a debug build.
+//
+// Both runs also print how long the start took and how much memory the app
+// and its WebView2 use. Those are numbers to compare, not checks.
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
@@ -55,11 +58,18 @@ const report = {
   exceptions: [],
   consoleErrors: [],
   screenshots: [],
+  measured: {},
 };
 
 function check(name, ok, detail = "") {
   report.checks.push({ name, ok, detail });
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? ` (${detail})` : ""}`);
+}
+
+/** Prints and keeps a number of this run. It never fails the proof. */
+function measured(name, value) {
+  report.measured[name] = value;
+  console.log(`     ${name}: ${value}`);
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -160,6 +170,29 @@ const windowTitle = (pid) =>
   );
 
 /**
+ * Waits for the app's window and says how long after the start of its process
+ * Windows had it, in ms. What the window shows can still be loading then.
+ */
+const windowTime = (pid) =>
+  powershell(
+    `$app = Get-Process -Id ${pid} -ErrorAction Stop;
+     while (-not $app.HasExited -and $app.MainWindowHandle -eq 0 -and ((Get-Date) - $app.StartTime).TotalSeconds -lt 90) { Start-Sleep -Milliseconds 50; $app.Refresh() }
+     if ($app.HasExited -or $app.MainWindowHandle -eq 0) { 'no window' } else { '{0:0} ms' -f ((Get-Date) - $app.StartTime).TotalMilliseconds }`
+  );
+
+/**
+ * The memory of the app and every process under it (its WebView2). The
+ * working set counts memory the processes share once for each of them.
+ */
+const memoryUse = (pid) =>
+  powershell(
+    `$all = Get-CimInstance Win32_Process; $ids = @(${pid});
+     do { $before = $ids.Count; $ids = @($all | Where-Object { $ids -contains $_.ProcessId -or $ids -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) } while ($ids.Count -gt $before);
+     $tree = $all | Where-Object { $ids -contains $_.ProcessId };
+     '{0:0} MB private, {1:0} MB working set, {2} processes' -f (($tree | Measure-Object PrivatePageCount -Sum).Sum / 1MB), (($tree | Measure-Object WorkingSetSize -Sum).Sum / 1MB), $ids.Count`
+  );
+
+/**
  * The proof for a released build: per theme, the app starts, shows its
  * window, keeps running for half a minute, and the desktop is photographed.
  */
@@ -168,6 +201,7 @@ async function releaseWalk(exe) {
   for (const theme of ["dark", "light"]) {
     setWindowsTheme(theme);
     const app = start(exe);
+    measured(`release, ${theme}: start to window`, windowTime(app.pid));
     let title = "";
     for (let second = 0; second < 90 && app.exitCode === null && !title; second++) {
       await sleep(1000);
@@ -177,6 +211,7 @@ async function releaseWalk(exe) {
     await sleep(30_000);
     const alive = app.exitCode === null;
     check(`release, ${theme}: the app is still running after 30 s`, alive, alive ? "" : `exit code ${app.exitCode}`);
+    measured(`release, ${theme}: memory after 30 s`, memoryUse(app.pid));
     check(`release, ${theme}: desktop picture taken`, desktopShot(`release-${theme}-01-home`));
     spawnSync("taskkill", ["/PID", String(app.pid), "/T", "/F"]);
     await sleep(3000);
@@ -344,6 +379,7 @@ async function main() {
     await releaseWalk(exe);
     return;
   }
+  const startedAt = Date.now();
   const app = start(exe);
   try {
     const target = await mainTarget(app);
@@ -364,6 +400,12 @@ async function main() {
           window.__cspViolations.push({ directive: e.violatedDirective, blocked: e.blockedURI, source: e.sourceFile, line: e.lineNumber });
         });`,
     });
+
+    // The first load, before walk() reloads the page.
+    const ready = await waitFor(cdp, `Boolean(document.querySelector(${JSON.stringify(READY)}))`, 90_000);
+    measured("debug build: start to interface", ready ? `${Date.now() - startedAt} ms` : "not on screen");
+    await sleep(10_000);
+    measured("debug build: memory at Home", memoryUse(app.pid));
 
     await walk(cdp, "dark");
     await walk(cdp, "light");
