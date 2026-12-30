@@ -5,9 +5,9 @@ $mine = "$PSScriptRoot\layersa.py"
 function Stack($id, $page = 0) { $text = python $mine stack $data $id $page; Say "saved $id page $($page + 1): $text"; $text | ConvertFrom-Json }
 # The rows of the Layers panel from top to bottom.
 function Rows {
-  Els | Where-Object { $_.Current.ControlType.ProgrammaticName -match 'Button' -and $_.Current.Name -match '(DC \w+|Group|Background|Image)$' -and $_.Current.BoundingRectangle.X -ge 1560 } | ForEach-Object {
+  Els | Where-Object { $_.Current.ControlType.ProgrammaticName -match 'Button' -and $_.Current.Name -match '(DC \w+|Group|Background)$' -and $_.Current.BoundingRectangle.X -ge 1560 -and $_.Current.BoundingRectangle.Y -gt 125 } | ForEach-Object {
     $r = $_.Current.BoundingRectangle
-    [pscustomobject]@{ Name = $_.Current.Name -replace '^.*?(DC \w+|Group|Background|Image)$', '$1'; X = $r.X; Top = $r.Y; Height = $r.Height; Mid = $r.Y + $r.Height / 2; El = $_ }
+    [pscustomobject]@{ Name = $_.Current.Name -replace '^.*?(DC \w+|Group|Background)$', '$1'; X = $r.X; Top = $r.Y; Height = $r.Height; Mid = $r.Y + $r.Height / 2; El = $_ }
   } | Sort-Object Top
 }
 function Names { @(Rows | ForEach-Object Name) }
@@ -62,11 +62,18 @@ foreach ($hurt in @(@('dc-hurta', 'DC Hurta', 'DC Outer', @('DC Outer', 'DC Ant'
 }
 
 # ---------- A row lands where the line is (#191) ----------
+# Drags a row and holds it, so that the picture shows the line of its last place.
+function Hold-Row($e, $toY, $shot) {
+  Front; Start-Sleep -Milliseconds 300; $x, $y = Middle $e
+  [void][U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200; [U]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 100
+  Glide $x (($y + $toY) / 2); Start-Sleep -Milliseconds 200; Glide $x $toY; Start-Sleep -Milliseconds 400; Glide ($x + 2) $toY; Start-Sleep -Milliseconds 700; Shot $shot
+  [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 2; [void][U]::SetCursorPos(1200, 1050); Start-Sleep 1
+}
 # Lets a row go in the upper or lower part of another one. The line is read from
 # the picture taken just before; the rows it moves with a group are in $with.
 function Move-Row($id, $name, $target, $part, $step, $with = @()) {
   $before = @(Rows); $to = $before | Where-Object Name -eq $target | Select-Object -First 1
-  $y = [int]($to.Top + $to.Height * $part); Drag (Row $name).El 0 $y "13-$step-held"
+  $y = [int]($to.Top + $to.Height * $part); Hold-Row (Row $name).El $y "13-$step-held"
   $line = [double](python $mine line "$Out\13-$step-held.png" 1740 1850 125 485)
   $unit = @($name) + $with; $rest = @($before | Where-Object Name -notin $unit)
   $want = @(@($rest | Where-Object Mid -lt $line | ForEach-Object Name) + $unit + @($rest | Where-Object Mid -gt $line | ForEach-Object Name))

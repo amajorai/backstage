@@ -4,7 +4,7 @@
 # no account and no key.
 $mine = "$PSScriptRoot\layersa.py"; $png = 'C:\data-care\clip.png'
 function Stack($id, $page = 0) { $text = python $mine stack $data $id $page; Say "saved $id page $($page + 1): $text"; $text | ConvertFrom-Json }
-function Rows { @(Els | Where-Object { $_.Current.ControlType.ProgrammaticName -match 'Button' -and $_.Current.Name -match '(DC \w+|Background|Image)$' -and $_.Current.BoundingRectangle.X -ge 1560 } | Sort-Object { $_.Current.BoundingRectangle.Y } | ForEach-Object { $_.Current.Name }) }
+function Rows { @(Els | Where-Object { $_.Current.ControlType.ProgrammaticName -match 'Button' -and $_.Current.Name -match '(DC \w+|Background|Image)$' -and $_.Current.BoundingRectangle.X -ge 1560 -and $_.Current.BoundingRectangle.Y -gt 125 } | Sort-Object { $_.Current.BoundingRectangle.Y } | ForEach-Object { $_.Current.Name }) }
 function OpenProject($name, $row) { Launch; $tile = WaitFor "^$name$" 30 'Image'; if ($tile) { ClickEl $tile }; [void](WaitFor "$row$" 30 'Button'); Start-Sleep 3 }
 function Save($id) {
   $file = "$data\thumbnails\$id\layers.json"; $old = (Get-Item $file).LastWriteTimeUtc; Keys '^s'
@@ -23,14 +23,20 @@ python $mine pictures $data $png; Check 'projects with pictures made' ($LASTEXIT
 OpenProject 'DC Paste' 'DC Box'; $projects = (Db).thumbnails.Count
 CopyPicture; Check 'a picture is on the Windows clipboard' (Board).image
 Click 'DC Box$' 'Button'; Keys '^c'; Start-Sleep 1; $board = Board; Say "after the copy of a layer: $($board | ConvertTo-Json -Compress)"
-Keys '^v'; Start-Sleep 4; Shot '20-pasted'; Dump '20-pasted'; Say "rows: $((Rows) -join ', ')"
+Keys '^v'
+# The first paste asks "http://tauri.localhost wants to see text and images copied to the clipboard".
+# That window is not in the list of the app's controls. Without it, the click is on the empty edge of the canvas.
+Start-Sleep 3; Shot '20-ask'; $named = New-Object Windows.Automation.PropertyCondition $AE::NameProperty, 'Allow'
+$ask = $AE::RootElement.FindFirst($DESC, $named); Say "the window asks for the clipboard: $([bool]$ask)"
+if ($ask) { $x, $y = Middle $ask; [void][U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300; Press } else { ClickAt 269 170 }
+Start-Sleep 4; Shot '20-pasted'; Dump '20-pasted'; Say "rows: $((Rows) -join ', ')"
 Save 'dc-paste'; $s = Stack 'dc-paste'
 Check 'Ctrl+V after the copy of a layer brings the layer, not the picture (#194)' (Eq $s.layers ('Background', 'DC Box', 'DC Box'))
 Check 'the paste of a layer adds no project (#194)' ((Db).thumbnails.Count -eq $projects)
 Check 'the copied layer took the place of the picture on the Windows clipboard (#194)' (-not $board.image)
 # The same with the menu on the canvas: DC Box is at 250, 190 of the page, which starts at 172, 172.
-CopyPicture; ClickAt 440 380 -Right; Click '^Copy$' 'MenuItem'; Start-Sleep 1
-ClickAt 1200 750 -Right; Click '^Paste$' 'MenuItem'; Start-Sleep 4; Shot '21-pasted-menu'; Save 'dc-paste'; $s = Stack 'dc-paste'
+CopyPicture; ClickAt 440 380 -Right; Click '^Copy$'; Start-Sleep 1
+ClickAt 1200 750 -Right; Click '^Paste$'; Start-Sleep 4; Shot '21-pasted-menu'; Save 'dc-paste'; $s = Stack 'dc-paste'
 Check 'Copy and Paste in the canvas menu bring the layer, and no project (#194)' ((Eq $s.layers ('Background', 'DC Box', 'DC Box', 'DC Box')) -and (Db).thumbnails.Count -eq $projects)
 # The other way round: the picture is copied last.
 CopyPicture; Keys '^v'; Start-Sleep 5; Shot '22-picture'; Dump '22-picture'; Save 'dc-paste'; $s = Stack 'dc-paste'
@@ -38,27 +44,42 @@ Check 'a picture copied after the layer is pasted as a picture (#194)' ($s.layer
 Say "projects: $projects before, $((Db).thumbnails.Count) after the picture"
 CloseApp
 
-# ---------- Remove Background and a page change (#193), one edit at a time (#217) ----------
-OpenProject 'DC Pages' 'DC Photo'; Shot '23-pages'
-Click 'DC Photo$' 'Button'; Keys 'x'; $start = Get-Date
-$busy = [bool](WaitFor '^Removing background' 15); Shot '23-running'; Dump '23-running'; Check 'Remove Background runs with the local model' $busy
-ClickAt 572 512 -Right; Click '^Remove Background$' 'MenuItem'
-Check 'a second edit from the canvas menu is refused with a message while the first runs (#217)' ((Message 'Another AI edit is still running' '23-second' 6) -ne '')
-$running = [bool](Find '^Removing background'); ClickAt 807 938; $there = [bool](WaitFor 'DC Other$' 10 'Button'); $still = [bool](Find '^Removing background'); Shot '23-other-page'; Dump '23-other-page'
-Say "running before the page change: $running, page 2 on the screen: $there, still running there: $still"
-$end = WaitFor '^(Background removed|Failed to remove background)|(rror|ailed)' 240; Say "end after $([int]((Get-Date) - $start).TotalSeconds) s: $(if ($end) { $end.Current.Name })"; Start-Sleep 2; Shot '23-done'; Dump '23-done'
-if ($there -and $still -and (Find '^Background removed$')) {
-  $rows = Rows
-  Check "page 2 is still on the screen, without the result: $($rows -join ', ') (#193)" ($rows.Count -eq 2 -and -not ($rows -match 'Image|DC Photo'))
-  Save 'dc-pages'; $one = Stack 'dc-pages' 0; $two = Stack 'dc-pages' 1
-  Check 'saved: the result is on page 1, over its picture, and only once (#193, #217)' (Eq $one.layers ('Background', 'DC Photo', 'Image'))
-  Check 'saved: page 2 has nothing new (#193)' (Eq $two.layers ('Background', 'DC Other'))
-  $a, $b = $one.boxes[1], $one.boxes[-1]
-  Check 'the result lies on its picture: same left side and width, same middle (#193)' ($a.x -eq $b.x -and $a.width -eq $b.width -and [Math]::Abs($a.y + $a.height / 2 - $b.y - $b.height / 2) -lt 1)
-  ClickAt 691 938; [void](WaitFor 'DC Photo$' 10 'Button'); Start-Sleep 1; Shot '23-page-one'; $rows = Rows; Check "page 1 shows the result: $($rows -join ', ') (#193)" ([bool]($rows -match 'Image$'))
-  Keys '^z'; Start-Sleep 2; Shot '23-undone'; Save 'dc-pages'
-  Check 'one undo takes the result off page 1 (#193)' (Eq (Stack 'dc-pages' 0).layers ('Background', 'DC Photo'))
-} else { Check 'the edit ran on after the page change and ended well (#193)' $false }
+# ---------- An AI edit and a page change (#193), one edit at a time (#217) ----------
+# Upscale runs on this machine, without an account. It needs Vulkan: a runner has no
+# graphics card, so Windows gets the software one that comes with WebView2.
+$view = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\vk_swiftshader_icd.json" -EA SilentlyContinue | Select-Object -Last 1
+if ($view) {
+  $env:PATH += ";$($view.DirectoryName)"; New-Item 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers' -Force | Out-Null
+  New-ItemProperty 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers' -Name $view.FullName -Value 0 -PropertyType DWord -Force | Out-Null
+}
+Say "software Vulkan: $($view.FullName)"
+$running = '^(Downloading upscaler|Upscaling)'
+OpenProject 'DC Pages' 'DC Other'; ClickAt 807 938; Check 'page 2 with its picture opens' ([bool](WaitFor 'DC Photo$' 10 'Button')); Shot '23-pages'
+Click 'DC Photo$' 'Button'; Click '^Upscale Layer$' 'Button'; Start-Sleep 1; Click '^2. Photo$' 'MenuItem'; $start = Get-Date
+Check 'Upscale runs' ([bool](WaitFor $running 15)); Shot '23-running'
+ClickAt 572 512 -Right; Click '^Remove Background$'; $second = Message 'Another AI edit is still running' '23-second' 6
+$still = [bool](Find $running)
+if ($still) { Check 'a second edit from the canvas menu is refused with a message while the first runs (#217)' ($second -ne '') } else { Check 'the first edit runs long enough for a second one' $false }
+ClickAt 691 938; $there = [bool](WaitFor 'DC Other$' 10 'Button'); $still = [bool](Find $running); Shot '23-other-page'; Dump '23-other-page'
+Check 'page 1 is on the screen while the edit of the picture on page 2 runs' ($there -and $still)
+$end = WaitFor '^Upscaled|ailed|rror' 900; Say "end after $([int]((Get-Date) - $start).TotalSeconds) s: $(if ($end) { $end.Current.Name })"; Start-Sleep 2; Shot '23-done'; Dump '23-done'
+Check 'the edit ended well' ([bool](Find '^Upscaled'))
+$rows = Rows; Check "page 1 is still on the screen, without the result: $($rows -join ', ') (#193)" (Eq $rows ('DC Other', 'Background'))
+Save 'dc-pages'; $one = Stack 'dc-pages' 0; $two = Stack 'dc-pages' 1
+Check 'saved: page 1 has nothing new (#193)' (Eq $one.layers ('Background', 'DC Other'))
+Check 'saved: the result is on page 2, over its picture, and only once (#193)' (Eq $two.layers ('Background', 'DC Photo', 'Image'))
+$a, $b = $two.boxes[1], $two.boxes[-1]
+Check 'the result lies on its picture (#193)' ($two.layers.Count -eq 3 -and $a.x -eq $b.x -and $a.y -eq $b.y -and $a.width -eq $b.width -and $a.height -eq $b.height)
+ClickAt 807 938; if (-not (WaitFor 'DC Photo$' 5 'Button')) { Start-Sleep 6; ClickAt 807 938; [void](WaitFor 'DC Photo$' 5 'Button') }
+Shot '23-page-two'; $rows = Rows; Check "page 2 shows the result above its picture: $($rows -join ', ') (#193)" (Eq $rows ('Image', 'DC Photo', 'Background'))
+Keys '^z'; Start-Sleep 2; Shot '23-undone'; Save 'dc-pages'
+Check 'one undo takes the result off page 2 (#193)' (Eq (Stack 'dc-pages' 1).layers ('Background', 'DC Photo'))
+CloseApp
+
+# Remove Background with the model that the app downloads by itself, as it is set at first.
+OpenProject 'DC Pages' 'DC Other'; ClickAt 807 938; [void](WaitFor 'DC Photo$' 10 'Button'); Click 'DC Photo$' 'Button'; Keys 'x'
+$end = WaitFor '^Background removed|ailed|rror' 240; $said = if ($end) { $end.Current.Name }; Shot '24-removed'; Dump '24-removed'
+Check "Remove Background with the local model ends well: $said" ($said -match '^Background removed')
 CloseApp
 
 # ---------- Auto-rename (#217) ----------

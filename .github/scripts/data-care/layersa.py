@@ -91,15 +91,14 @@ def pictures(data, png):
 
     Image.new("RGB", (300, 200), "#ff8000").save(png)
     file = io.BytesIO()
-    portrait().save(file, "PNG")
+    portrait().resize((100, 80)).save(file, "PNG")  # small: the software Vulkan of a test machine is slow
     url = "data:image/png;base64," + base64.b64encode(file.getvalue()).decode()
     photo = layer("photo", "DC Photo", "image", 100, 100, dataUrl=url, width=600, height=480, cornerRadius=0)
     projects(data, {
         "dc-paste": ("DC Paste", [ground(), box("DC Box", 1)]),
-        "dc-pages": ("DC Pages", [{"id": "one", "layers": [ground("bg1"), photo]}, {"id": "two", "layers": [ground("bg2"), box("DC Other", 4)]}]),
+        "dc-pages": ("DC Pages", [{"id": "one", "layers": [ground("bg1"), box("DC Other", 4)]}, {"id": "two", "layers": [ground("bg2"), photo]}]),
         "dc-names": ("DC Names", [ground(), box("DC Box", 1), words("caption", "DC Caption", "Hello there", 400)]),
     })
-    care.merge(data / "settings.json", {"bg_removal_quality": "fast"})
 
 
 def stack(data, key, page):
