@@ -5,11 +5,13 @@
   compare <a.json> <b.json> [prefix...]  prints what differs, exit code 1 if so
   zip <backup.zip>                       what a backup holds, as JSON
   db <data folder>                       ids per table, as JSON
+  read <regex> <picture...>              the message at the bottom of the screen
 """
 import hashlib
 import json
 import os
 import pathlib
+import re
 import sqlite3
 import sys
 import time
@@ -24,7 +26,7 @@ BIG_FILES, BIG_MB, SMALL_FILES = 5, 440, 10500
 
 def write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content if isinstance(content, bytes) else json.dumps(content).encode())
+    path.write_bytes(content if isinstance(content, bytes) else json.dumps(content, separators=(",", ":")).encode())
 
 
 def picture(path, color, size):
@@ -142,6 +144,29 @@ def held(path):
     }
 
 
+def read(pattern, pictures):
+    """The first picture whose message matches. Text is compared without spaces,
+    which the reader sometimes drops. x and y are the middle of the line."""
+    import numpy
+    from PIL import Image
+    from rapidocr_onnxruntime import RapidOCR
+
+    reader, wanted, seen = RapidOCR(), re.compile(pattern.replace(" ", ""), re.I), ""
+    for picture in pictures:
+        image = Image.open(picture).convert("RGB")
+        left, top = image.width // 4, int(image.height * 0.76)
+        part = image.crop((left, top, image.width - left, int(image.height * 0.95)))
+        lines, _ = reader(numpy.array(part)[:, :, ::-1])
+        text = " ".join(line[1] for line in lines or [])
+        seen = text or seen
+        if not wanted.search(text.replace(" ", "")):
+            continue
+        box = next((line[0] for line in lines if wanted.search(line[1].replace(" ", ""))), lines[0][0])
+        x, y = (sum(corner[i] for corner in box) / 4 for i in (0, 1))
+        return {"found": True, "text": text, "picture": picture, "x": int(left + x), "y": int(top + y)}
+    return {"found": False, "text": seen}
+
+
 def main():
     command, *rest = sys.argv[1:]
     if command == "seed":
@@ -152,6 +177,8 @@ def main():
         return compare(rest[0], rest[1], rest[2:])
     elif command == "zip":
         print(json.dumps(held(rest[0])))
+    elif command == "read":
+        print(json.dumps(read(rest[0], rest[1:])))
     elif command == "db":
         print(json.dumps(ids(pathlib.Path(rest[0]))))
     return 0

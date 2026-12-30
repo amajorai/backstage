@@ -61,6 +61,25 @@ function Shot($n) { $s = [Windows.Forms.SystemInformation]::VirtualScreen; $b = 
 function Dump($n) { Els | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType.','') $($_.Current.Name)" } | Set-Content "$Out\$n.txt" }
 # Waits for a message, takes its picture and answers its text.
 function Message($rx, $shot, $sec = 20) { $e = WaitFor $rx $sec; $text = if ($e) { $e.Current.Name }; Shot $shot; Dump $shot; Say "message: $text"; "$text" }
+# While Settings is open, Windows does not list the messages under it, so they
+# are read from pictures. Takes one each second until $done, then four more.
+function Toast($rx, $shot, [scriptblock]$done, $sec = 60) {
+  $t = Get-Date; $n = 0
+  while (((Get-Date) - $t).TotalSeconds -lt $sec) { Shot "ring-$($n++ % 8)"; if (& $done) { break }; Start-Sleep 1 }
+  foreach ($i in 1..4) { Shot "ring-$($n++ % 8)"; Start-Sleep -Milliseconds 400 }
+  $pictures = Get-ChildItem "$Out\ring-*.png" | Sort-Object LastWriteTime -Descending | ForEach-Object FullName
+  $read = python $helper read $rx @pictures | ConvertFrom-Json
+  if ($read.found) { Copy-Item $read.picture "$Out\$shot.png" }; Remove-Item $pictures
+  Say "message after $([int]((Get-Date) - $t).TotalSeconds) s: $($read.text)"; if ($read.found) { $read.text -replace ' ', '' } else { '' }
+}
+function ToastClick($text) {
+  foreach ($try in 1..4) {
+    Shot 'toast'; $read = python $helper read $text "$Out\toast.png" | ConvertFrom-Json
+    if ($read.found) { [void][U]::SetCursorPos($read.x, $read.y); Start-Sleep -Milliseconds 200; [U]::mouse_event(2, 0, 0, 0, 0); [U]::mouse_event(4, 0, 0, 0, 0); Say "click $text"; return }
+    Start-Sleep 1
+  }
+  Say "no message to click: $text"
+}
 function CloseApp { Get-Process backstage -EA SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }; Start-Sleep 6; Get-Process backstage -EA SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 function Launch { Start-Process $app; [void](WaitFor '.' 60 'Document'); Start-Sleep 8; Front }
 function Restarted($id) { foreach ($i in 1..60) { $p = Proc; if ($p -and $p.Id -ne $id) { Start-Sleep 8; return $true }; Start-Sleep 1 }; $false }
@@ -77,7 +96,7 @@ function Confirm($button) { Click "^$button$" 'Button'; Start-Sleep 1; Click "^$
 
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -EA Stop } catch { Say "screen size not changed: $_" }
 Say "screen $([Windows.Forms.SystemInformation]::VirtualScreen.Size)"
-python -m pip install --quiet --disable-pip-version-check pillow
+python -m pip install --quiet --disable-pip-version-check pillow rapidocr-onnxruntime
 CloseApp; Remove-Item $data, $cache, (Split-Path $zip) -Recurse -Force -EA SilentlyContinue
 New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null
 
@@ -147,8 +166,7 @@ if ($Part -eq 'backup') {
 # ---------- 5. Backup (#211, #212) ----------
 Launch; Storage; Start-Sleep 5; Say "before the backup: $((Find '^All projects, images').Current.Name)"; Shot '05-storage'; Dump '05-storage'
 Click '^Export$' 'Button'; Path $zip
-Check 'the backup is made' ((Message 'Full backup exported|Export failed' '05-backup' 1200) -match 'exported')
-Say "after the backup: $((Find '^Size: ').Current.Name)"
+Check 'the backup is made' ((Toast 'Full backup exported|Export failed' '05-backup' { Find '^Export$' 'Button' } 900) -match 'exported')
 $held = python $helper zip $zip; Say "backup: $held"; $held = $held | ConvertFrom-Json
 Check 'the backup holds the recordings' ($held.recordingFiles -gt 10000 -and $held.recordingBytes -gt 2GB)
 Check 'the backup is past every limit of the old restore' ($held.archiveBytes -gt 512MB -and $held.files -gt 10000 -and $held.largestFile -gt 256MB -and $held.totalBytes -gt 2GB)
@@ -157,8 +175,8 @@ CloseApp; Hash 'h5-backup'; $rows5 = Db | ConvertTo-Json -Compress
 # ---------- 7. Restore on an empty computer (#211) ----------
 Remove-Item $data, $cache -Recurse -Force; Check 'the data folder is gone' (-not (Test-Path $data))
 Launch; if (Find 'Skip setup') { Click 'Skip setup' 'Button' }; Start-Sleep 3
-Storage; $id = (Proc).Id; Click '^Import$' 'Button'; Path $zip; Click '^Yes, restore backup$' 'Button'
-Check 'the backup is restored' ((Message 'Backup restored|Import failed' '07-restore' 1200) -match 'restored')
+Storage; $id = (Proc).Id; Click '^Import$' 'Button'; Path $zip; Start-Sleep 2; ToastClick 'Yes, restore backup'
+Check 'the backup is restored' ((Toast 'Backup restored|Import failed' '07-restore' { (Find '^Import$' 'Button') -or (Proc).Id -ne $id } 900) -match 'restored')
 Check 'the restore restarts the app' (Restarted $id)
 Check 'the restored projects show' ([bool](WaitFor '^DC Beta$' 30 'Image')); Shot '07-restored'; Dump '07-restored'
 CloseApp; Hash 'h7-restored'
@@ -170,10 +188,10 @@ Check 'settings, license and presets are back' ((Marked 'settings.json') -and (M
 if ($Part -eq 'wipe') {
 # ---------- 6. Wipe (#218) ----------
 Launch; Storage; $busy = Lock 'thumbnails\dc-beta\layers.json'
-Click '^Wipe$' 'Button'; Click '^Yes, delete everything$' 'Button'
-Check 'a wipe with a file in use says that it failed' ((Message 'Wipe failed|Workspace wiped' '06-wipe-busy' 40) -match 'Wipe failed.*thumbnails')
+Click '^Wipe$' 'Button'; ToastClick 'Yes, delete everything'
+Check 'a wipe with a file in use says that it failed' ((Toast 'Wipe failed|Workspace wiped' '06-wipe-busy' { Find '^Wipe$' 'Button' } 40) -match 'Wipefailed.*thumbnails')
 $busy.Dispose(); $id = (Proc).Id; Start-Sleep 5
-Click '^Wipe$' 'Button'; Click '^Yes, delete everything$' 'Button'
+Click '^Wipe$' 'Button'; ToastClick 'Yes, delete everything'
 Check 'the wipe restarts the app' (Restarted $id); Shot '06-wiped'; Dump '06-wiped'
 Check 'the app starts as new' ([bool](WaitFor 'Skip setup' 30))
 foreach ($when in 'after the restart', 'after it closed') {
