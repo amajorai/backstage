@@ -11,6 +11,7 @@ import {
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Check, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { saveKey } from "@/components/onboarding/save-key";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import {
   PROVIDERS as AI_PROVIDERS,
@@ -50,9 +51,15 @@ export function AiKeyStep() {
     if (!apiKey.trim()) {
       return;
     }
-    await setProviderKey(providerId, apiKey.trim());
+    const name = getProvider(providerId)?.name ?? providerId;
+    const saved = await saveKey(`${name} key`, () =>
+      setProviderKey(providerId, apiKey.trim())
+    );
+    if (!saved) {
+      return;
+    }
     await keyAdded(providerId);
-    setSavedName(getProvider(providerId)?.name ?? providerId);
+    setSavedName(name);
     setApiKeyValue("");
   }, [apiKey, providerId, keyAdded]);
 
@@ -169,9 +176,13 @@ export function YoutubeKeyStep() {
     if (!youtubeKey.trim()) {
       return;
     }
-    await setYoutubeApiKey(youtubeKey.trim());
-    setHasYoutubeKey(true);
-    setYoutubeKeyValue("");
+    const saved = await saveKey("YouTube API key", () =>
+      setYoutubeApiKey(youtubeKey.trim())
+    );
+    if (saved) {
+      setHasYoutubeKey(true);
+      setYoutubeKeyValue("");
+    }
   }, [youtubeKey]);
 
   const form = (

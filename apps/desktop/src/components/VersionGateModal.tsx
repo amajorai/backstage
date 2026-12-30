@@ -11,7 +11,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "@yusufceng1z/ding-react";
 import { Info, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { checkVersionGate, resetUpdateSession } from "@/hooks/use-app-updater";
+import { checkRenewal } from "@/hooks/use-app-updater";
 import { releaseTagUrl } from "@/lib/github-releases";
 import { POLAR_CONFIG } from "@/lib/polar-config";
 import { WATERMARK_TEXT } from "@/lib/watermark";
@@ -19,21 +19,15 @@ import { useLicenseStore } from "@/stores/use-license-store";
 import { useVersionGateStore } from "@/stores/use-version-gate-store";
 
 /**
- * Shown once per launch when the running version came out after the
- * license's update window. Nothing is blocked: this version works like the
- * free one (exports carry the badge) until the user renews or reinstalls the
- * version their license covers.
+ * Shown once per launch, and again from "Remove watermark", when the running
+ * version came out after the license's update window. Nothing is blocked:
+ * this version works like the free one (exports carry the badge) until the
+ * user renews or reinstalls the version their license covers.
  */
 export function VersionGateModal() {
-  const {
-    uncovered,
-    dismissed,
-    runningVersion,
-    entitledVersion,
-    clearGate,
-    dismiss,
-  } = useVersionGateStore();
-  const loadStoredLicense = useLicenseStore((s) => s.loadStoredLicense);
+  const { uncovered, dismissed, runningVersion, entitledVersion, dismiss } =
+    useVersionGateStore();
+  const closeLicenseGate = useLicenseStore((s) => s.closeLicenseGate);
   const [refreshing, setRefreshing] = useState(false);
 
   if (!uncovered || dismissed) {
@@ -42,17 +36,17 @@ export function VersionGateModal() {
 
   const releaseUrl = releaseTagUrl(entitledVersion);
 
+  // Back to the export dialog the notice was opened from, if any.
+  const close = () => {
+    dismiss();
+    closeLicenseGate();
+  };
+
   const handleCheckRenewal = async () => {
     setRefreshing(true);
     try {
-      // Pull fresh license state from Polar to see if the user just renewed.
-      await loadStoredLicense();
-
-      // If the validation fell back to disk cache (server unreachable), we
-      // genuinely don't know whether the renewal landed — show that honestly
-      // instead of clearing the gate based on stale data.
-      const { usingCachedValidation } = useLicenseStore.getState();
-      if (usingCachedValidation) {
+      const result = await checkRenewal();
+      if (result === "offline") {
         toast.error("Couldn't reach license server", {
           description:
             "Check your internet connection and try again. We can't verify a renewal while offline.",
@@ -60,23 +54,25 @@ export function VersionGateModal() {
         return;
       }
 
-      resetUpdateSession();
-      // Clear first so a successful renewal lets the modal close immediately;
-      // checkVersionGate will re-engage the gate if the user is still outside
-      // their entitlement window.
-      clearGate();
-      await checkVersionGate();
-      const stillUncovered = useVersionGateStore.getState().uncovered;
-      if (stillUncovered) {
+      if (result === "uncovered") {
         toast.info("Still outside entitlement", {
           description:
             "Your renewal may not have processed yet. Try again in a minute.",
         });
+        return;
+      }
+      if (result === "inactive") {
+        toast.error("Your license is not active", {
+          description:
+            useLicenseStore.getState().error ??
+            "Activate it again in Settings, under Billing.",
+        });
       } else {
         toast.success("License refreshed", {
-          description: "Your update window has been extended.",
+          description: "Your license covers this version.",
         });
       }
+      closeLicenseGate();
     } catch {
       toast.error("Couldn't refresh license", {
         description: "Check your internet connection and try again.",
@@ -90,7 +86,7 @@ export function VersionGateModal() {
     <Credenza
       onOpenChange={(open) => {
         if (!open) {
-          dismiss();
+          close();
         }
       }}
       open
@@ -145,12 +141,7 @@ export function VersionGateModal() {
             />
             I've already renewed, refresh license
           </Button>
-          <Button
-            className="w-full"
-            onClick={dismiss}
-            size="sm"
-            variant="ghost"
-          >
+          <Button className="w-full" onClick={close} size="sm" variant="ghost">
             Keep using this version
           </Button>
         </div>

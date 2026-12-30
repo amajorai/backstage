@@ -15,9 +15,14 @@
 //! `studio-recorder-hotkey { key: "stop" }`, the event the recorder already
 //! handles). Registration here and there is serialized by one lock.
 //!
+//! While Settings waits for the keys of a new shortcut, all of them are let
+//! go (`set_paused`): the system gives a registered combination to its owner
+//! only, so the field would never see it and the action would run instead.
+//!
 //! `studio-capture-shortcut` tells `main` what a key asked for that only the
 //! recorder in the webview can do, or that a key could not run.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::Serialize;
@@ -68,6 +73,8 @@ pub struct CaptureShortcutState {
     /// The report of the last registration run.
     availability: Mutex<Option<[ShortcutAvailability; KEY_COUNT]>>,
     latch: Arc<Mutex<PressLatch<KEY_COUNT>>>,
+    /// Let go for a shortcut field (`set_paused`). Changed under `sync`.
+    paused: AtomicBool,
 }
 
 impl CaptureShortcutState {
@@ -157,24 +164,60 @@ pub fn start(app: &AppHandle) {
 /// the report. Never fails. Blocks (the plugin waits for the main thread):
 /// call it from a blocking thread.
 pub fn apply(app: &AppHandle, settings: &CaptureSettings) -> [ShortcutAvailability; KEY_COUNT] {
-    let checks = plan(settings);
     let Some(studio) = app.try_state::<StudioState>() else {
-        return availability(settings, &checks, [false; KEY_COUNT]);
+        return availability(settings, &plan(settings), [false; KEY_COUNT]);
+    };
+    let _sync = studio.capture_shortcuts.registration_lock();
+    register(app, &studio.capture_shortcuts, settings)
+}
+
+/// Lets go of every shortcut while a field in Settings waits for keys, and
+/// registers the saved ones again after. Blocks like `apply`.
+pub fn set_paused(app: &AppHandle, paused: bool) {
+    let Some(studio) = app.try_state::<StudioState>() else {
+        return;
     };
     let state = &studio.capture_shortcuts;
     let _sync = state.registration_lock();
-    let plugin = app.try_state::<GlobalShortcut<Wry>>();
+    if paused {
+        state.paused.store(true, Ordering::Relaxed);
+        let_go(app, state);
+    } else if state.paused.load(Ordering::Relaxed) {
+        // Read under the lock, so a shortcut saved meanwhile is not undone.
+        register(app, state, &load(app));
+    }
+}
 
+pub fn is_paused(app: &AppHandle) -> bool {
+    app.try_state::<StudioState>()
+        .is_some_and(|studio| studio.capture_shortcuts.paused.load(Ordering::Relaxed))
+}
+
+/// Unregisters the permanent keys and those of a running recording. Call it
+/// with the registration lock held.
+fn let_go(app: &AppHandle, state: &CaptureShortcutState) {
     let previous = std::mem::take(&mut *lock(&state.held));
-    if let Some(plugin) = plugin.as_ref() {
+    if let Some(plugin) = app.try_state::<GlobalShortcut<Wry>>() {
         for (shortcut, _) in previous.iter().flatten() {
             let _ = plugin.unregister(*shortcut);
         }
     }
     *lock(&state.latch) = PressLatch::default();
+    global_hotkeys::release_keys(app);
+}
+
+/// `apply` with the registration lock held.
+fn register(
+    app: &AppHandle,
+    state: &CaptureShortcutState,
+    settings: &CaptureSettings,
+) -> [ShortcutAvailability; KEY_COUNT] {
     // A running recording's own keys may hold a combination a permanent key
     // wants; they come back below.
-    global_hotkeys::release_keys(app);
+    let_go(app, state);
+    state.paused.store(false, Ordering::Relaxed);
+    let checks = plan(settings);
+    let plugin = app.try_state::<GlobalShortcut<Wry>>();
 
     let mut registered = [false; KEY_COUNT];
     for key in ALL_CAPTURE_KEYS.into_iter().filter(|key| !key.recording_only()) {

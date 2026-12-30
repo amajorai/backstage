@@ -9,7 +9,12 @@ use aes_gcm::{
 };
 use base64::{engine::general_purpose, Engine as _};
 use std::fs;
+use std::io::Write as _;
 use std::path::Path;
+use std::sync::Mutex;
+
+/// Two saves of one entry share its staged file: one at a time.
+static REPLACING: Mutex<()> = Mutex::new(());
 
 /// The AES key of 32 raw bytes.
 pub(super) fn aes_key(bytes: &[u8]) -> Key<Aes256Gcm> {
@@ -125,19 +130,24 @@ impl SecureStorageManager {
 
     /// Writes `value` sealed with the master key next to `path`, checks that
     /// it opens to the same value, and only then puts it in place of `path`.
-    fn replace_entry(&self, path: &Path, value: &str) -> SecureStorageResult<()> {
+    pub(super) fn replace_entry(&self, path: &Path, value: &str) -> SecureStorageResult<()> {
         let json = serde_json::to_string(&self.encrypt(value)?).map_err(|e| {
             SecureStorageError::EncryptionFailed(format!("JSON serialization failed: {}", e))
         })?;
         let staged = path.with_extension("enc.tmp");
-        let result = fs::write(&staged, &json)
+        let _one_at_a_time = REPLACING.lock().unwrap_or_else(|e| e.into_inner());
+        let result = fs::File::create(&staged)
+            .and_then(|mut file| {
+                file.write_all(json.as_bytes())?;
+                file.sync_all()
+            })
             .map_err(SecureStorageError::from)
             .and_then(|()| {
                 let written: EncryptedData = serde_json::from_str(&fs::read_to_string(&staged)?)
                     .map_err(|e| SecureStorageError::InvalidFormat(e.to_string()))?;
                 if decrypt_with(&self.master_key, &written)? != value {
                     return Err(SecureStorageError::EncryptionFailed(
-                        "the re-sealed entry does not read back".to_string(),
+                        "the sealed entry does not read back".to_string(),
                     ));
                 }
                 fs::rename(&staged, path).map_err(SecureStorageError::from)

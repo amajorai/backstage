@@ -3,18 +3,18 @@
 import { toast } from "@yusufceng1z/ding-react";
 import { type DragEvent, useRef, useState } from "react";
 import { updateNewLayer } from "@/components/editor/new-layer-placement";
+import { addImages } from "@/components/gallery/add-images";
+import { reportNotAdded } from "@/components/gallery/report-not-added";
 import type { Size } from "@/lib/export-options";
 import type { LoadedImageFile } from "@/lib/image-file-utils";
 import { loadImage } from "@/lib/load-image";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
-import { useGalleryStore } from "@/stores/use-gallery-store";
 
 const hasFiles = (e: DragEvent): boolean =>
   e.dataTransfer.types.includes("Files");
 
 export function useAddImages() {
   const editorStore = useEditorStoreApi();
-  const addThumbnail = useGalleryStore((s) => s.addThumbnail);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const dragDepth = useRef(0);
 
@@ -52,15 +52,21 @@ export function useAddImages() {
     }
     const { loadDroppedImageFiles } = await import("@/lib/image-file-utils");
     const images = await loadDroppedImageFiles(files);
+    const notAdded: string[] = [];
     for (const image of images) {
-      await addThumbnail(image.dataUrl, image.fileName);
-      await addFile(image);
+      const { failed } = await addImages([
+        { name: image.fileName, load: () => image.dataUrl },
+      ]);
+      if (failed.length === 0) {
+        await addFile(image);
+      }
+      notAdded.push(...failed);
     }
-    if (images.length > 0) {
-      toast.success(
-        `Added ${images.length} image${images.length > 1 ? "s" : ""}`
-      );
+    const added = images.length - notAdded.length;
+    if (added > 0) {
+      toast.success(`Added ${added} image${added > 1 ? "s" : ""}`);
     }
+    reportNotAdded(notAdded);
   };
 
   return {

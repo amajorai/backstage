@@ -20,9 +20,20 @@ export async function getEmbeddingModelStatus(): Promise<EmbeddingModelStatus> {
   return await invoke<EmbeddingModelStatus>("embedding_model_status");
 }
 
-export async function downloadEmbeddingModels(): Promise<void> {
-  await invoke("download_embedding_models");
+let download: Promise<void> | null = null;
+
+/** Gets the models. A call during a download joins it: two would collide. */
+export function downloadEmbeddingModels(): Promise<void> {
+  download ??= invoke("download_embedding_models")
+    .then(() => undefined)
+    .finally(() => {
+      download = null;
+    });
+  return download;
 }
+
+/** The download that is going on now, for a screen opened during it. */
+export const runningEmbeddingDownload = (): Promise<void> | null => download;
 
 export async function embedImage(dataUrl: string): Promise<number[]> {
   return await invoke<number[]>("embed_image", { dataUrl });

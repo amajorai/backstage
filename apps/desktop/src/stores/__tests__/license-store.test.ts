@@ -198,6 +198,16 @@ describe("validateLicense (activation)", () => {
       "This license is already activated on another device. Deactivate it from your account portal first, then try again.",
     ],
     [
+      "key past its update window",
+      json(403, { detail: "License key has expired." }),
+      "The update period of this license has ended, so it can't be activated on a new device. Renew your updates, then try again.",
+    ],
+    [
+      "key revoked before activation",
+      json(403, { detail: "License key is no longer active." }),
+      "This license is no longer active.",
+    ],
+    [
       "validation detail from the server",
       json(422, { detail: [{ msg: "Key has expired" }] }),
       "Key has expired",
@@ -290,9 +300,9 @@ describe("loadStoredLicense", () => {
       "Activation deactivated",
     ],
     [
-      "server refuses the key",
-      json(403, {}, "Forbidden"),
-      "License validation rejected: Forbidden",
+      "key was revoked",
+      json(404, { detail: "License key is no longer active." }),
+      "License key not found",
     ],
     [
       "license was revoked",
@@ -362,10 +372,15 @@ describe("loadStoredLicense", () => {
     expect(store()).toMatchObject({ ...UNLICENSED, error: "Failed to fetch" });
   });
 
+  // Polar refuses a key with 404. The others come from a rate limit or from a
+  // proxy on the way, and say nothing about the license.
   test.each([
+    [401, "Unauthorized"],
+    [403, "Forbidden"],
+    [407, "Proxy Authentication Required"],
     [408, "Request Timeout"],
     [429, "Too Many Requests"],
-  ])("a %i from Polar keeps the stored license and uses the cache", async (status, text) => {
+  ])("a %i keeps the stored license and uses the cache", async (status, text) => {
     setSystemTime(new Date(NOW));
     storeLicense(cached(NOW - DAY));
     reply("validate", json(status, {}, text));
@@ -397,15 +412,15 @@ describe("clearLicense", () => {
     expect(store()).toMatchObject({ ...UNLICENSED, error: null });
   });
 
-  test("a failed deactivation request still clears the license on this device", async () => {
+  test("a failed deactivation request keeps the license on this device", async () => {
     reply("activate", json(200, { id: "act_9", license_key: polarKey() }));
     await store().validateLicense("KEY-123");
     reply("deactivate", new TypeError("Failed to fetch"));
 
-    await store().clearLicense();
+    expect(await store().clearLicense()).toBe(false);
 
-    expect([...saved().keys()]).toEqual([]);
-    expect(store().isValidated).toBe(false);
+    expect(saved().get("activation_id")).toBe("act_9");
+    expect(store().isValidated).toBe(true);
   });
 
   test("without an active license nothing is sent to the server", async () => {

@@ -1,6 +1,7 @@
 // Exports several images of the gallery into one folder.
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
+import { messageOf } from "@/lib/error-message";
 import { fileInFolder, uniqueFileStems } from "@/lib/export-file-name";
 import {
   type ExportFormat,
@@ -106,7 +107,10 @@ export async function exportThumbnails(
       return false;
     }
     console.error("Batch export failed:", error);
-    toast.error("Export failed. Check console.", { id: toastId });
+    toast.error("Export failed", {
+      description: messageOf(error),
+      id: toastId,
+    });
     return false;
   }
 }

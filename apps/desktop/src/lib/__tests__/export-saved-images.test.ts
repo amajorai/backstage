@@ -7,9 +7,13 @@ import { until } from "@/test-support/until";
 // loads before the browser fakes. Its messages are not shown here.
 const { toast } = await import("@yusufceng1z/ding-react");
 const { dismiss, error, loading, success } = toast;
+const errors: string[] = [];
 Object.assign(toast, {
   dismiss: () => undefined,
-  error: () => "toast-1",
+  error: (title: string, options?: { description?: unknown }) => {
+    errors.push(`${title}: ${options?.description}`);
+    return "toast-1";
+  },
   loading: () => "toast-1",
   success: () => "toast-1",
 });
@@ -44,7 +48,13 @@ Object.assign(globalThis, { Image: SizedImage });
 Object.assign(document, {
   createElement: () => ({
     getContext: () => context,
-    toBlob: (done: (blob: Blob) => void) => done(new Blob(["picture"])),
+    // Like the web view of a Mac: a format it cannot write comes as a PNG.
+    toBlob: (done: (blob: Blob) => void, mime: string) =>
+      done(
+        new Blob(["picture"], {
+          type: mime === "image/webp" ? "image/png" : mime,
+        })
+      ),
   }),
 });
 
@@ -99,11 +109,15 @@ describe("export of several images", () => {
     fake.commands.set("pick_folder", () => "/out");
   });
 
-  const run = (names: string[], signal: AbortSignal) =>
+  const run = (
+    names: string[],
+    signal: AbortSignal,
+    format: "png" | "webp" = "png"
+  ) =>
     exportThumbnails({
       dims: null,
       fallbackSize: { width: 1920, height: 1080 },
-      format: "png",
+      format,
       pixelRatio: 1,
       quality: 0.9,
       signal,
@@ -132,5 +146,16 @@ describe("export of several images", () => {
     };
     expect(await run(["One", "Two", "Three"], stop.signal)).toBe(false);
     expect(exported()).toEqual(["/out/One.png"]);
+  });
+
+  test("a format the web view cannot write is refused, not misnamed", async () => {
+    errors.length = 0;
+    expect(await run(["One"], new AbortController().signal, "webp")).toBe(
+      false
+    );
+    expect(exported()).toEqual([]);
+    expect(errors).toEqual([
+      "Export failed: WebP cannot be written here. Choose PNG or JPEG.",
+    ]);
   });
 });

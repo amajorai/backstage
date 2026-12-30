@@ -72,7 +72,56 @@ function getScaledDimensions(
   };
 }
 
-async function encodeImageAsWebp(
+/** Rows read at a time, so a very large picture is not in memory twice. */
+const OPAQUE_SCAN_ROWS = 256;
+
+/** Whether no pixel is see-through. False when the pixels cannot be read. */
+function isOpaque(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): boolean {
+  try {
+    for (let top = 0; top < height; top += OPAQUE_SCAN_ROWS) {
+      const rows = Math.min(OPAQUE_SCAN_ROWS, height - top);
+      const { data } = ctx.getImageData(0, top, width, rows);
+      for (let alpha = 3; alpha < data.length; alpha += 4) {
+        if (data[alpha] !== 255) {
+          return false;
+        }
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The canvas as WebP. When it cannot be written as WebP (the macOS webview has
+ * no encoder, and WebP ends at 16383 pixels a side) an opaque picture becomes
+ * a JPEG, and one with transparency a PNG.
+ */
+function encodeCanvas(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  quality: number
+): string {
+  const encoded = canvas.toDataURL("image/webp", quality);
+  if (encoded.startsWith("data:image/webp;base64,")) {
+    return encoded;
+  }
+  const type = isOpaque(ctx, canvas.width, canvas.height)
+    ? "image/jpeg"
+    : "image/png";
+  const fallback = canvas.toDataURL(type, quality);
+  if (!fallback.startsWith(`data:${type};base64,`)) {
+    throw new Error("Failed to encode image");
+  }
+  return fallback;
+}
+
+async function encodeImage(
   dataUrl: string,
   quality: number,
   maxDimension?: number
@@ -89,18 +138,28 @@ async function encodeImageAsWebp(
   }
 
   ctx.drawImage(img, 0, 0, dimensions.width, dimensions.height);
-  const encoded = canvas.toDataURL("image/webp", quality);
-  if (!encoded.startsWith("data:image/webp;base64,")) {
-    throw new Error("Failed to encode image as WebP");
+  return encodeCanvas(canvas, ctx, quality);
+}
+
+/**
+ * A stored image as a data URL. The files are always named .webp, but hold
+ * JPEG or PNG when the webview could not write WebP, so the bytes decide.
+ */
+function storedImageUrl(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    return bytesToDataUrl(bytes, "image/jpeg");
   }
-  return encoded;
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) {
+    return bytesToDataUrl(bytes, "image/png");
+  }
+  return bytesToDataUrl(bytes, "image/webp");
 }
 
 /**
  * Generate a preview thumbnail from a data URL.
  */
 function generatePreview(dataUrl: string): Promise<string> {
-  return encodeImageAsWebp(dataUrl, PREVIEW_IMAGE_QUALITY, PREVIEW_SIZE);
+  return encodeImage(dataUrl, PREVIEW_IMAGE_QUALITY, PREVIEW_SIZE);
 }
 
 /**
@@ -138,17 +197,16 @@ export async function saveThumbnail(
   dataUrl: string
 ): Promise<{ previewUrl: string }> {
   const thumbDir = await getThumbDir(id);
+
+  // Encode both before touching the disk: a damaged picture leaves nothing
+  const fullDataUrl = await encodeImage(dataUrl, FULL_IMAGE_QUALITY);
+  const previewDataUrl = await generatePreview(fullDataUrl);
+
   await ensureDir(thumbDir);
-
-  const fullDataUrl = await encodeImageAsWebp(dataUrl, FULL_IMAGE_QUALITY);
-
-  // Save full image
   const fullPath = await join(thumbDir, "full.webp");
   const fullBytes = dataUrlToBytes(fullDataUrl);
   await writeFileWhole(fullPath, fullBytes);
 
-  // Generate and save preview
-  const previewDataUrl = await generatePreview(fullDataUrl);
   const previewPath = await join(thumbDir, "preview.webp");
   const previewBytes = dataUrlToBytes(previewDataUrl);
   await writeFileWhole(previewPath, previewBytes);
@@ -169,7 +227,7 @@ export async function loadPreview(id: string): Promise<string | null> {
     }
 
     const bytes = await readFile(previewPath);
-    return bytesToDataUrl(bytes, "image/webp");
+    return storedImageUrl(bytes);
   } catch (error) {
     logger.error(
       { err: error, thumbnailId: id },
@@ -192,7 +250,7 @@ export async function loadFullImage(id: string): Promise<string | null> {
     }
 
     const bytes = await readFile(fullPath);
-    return bytesToDataUrl(bytes, "image/webp");
+    return storedImageUrl(bytes);
   } catch (error) {
     logger.error(
       { err: error, thumbnailId: id },
@@ -426,7 +484,7 @@ export async function loadTrashPreview(id: string): Promise<string | null> {
     }
 
     const bytes = await readFile(previewPath);
-    return bytesToDataUrl(bytes, "image/webp");
+    return storedImageUrl(bytes);
   } catch (error) {
     logger.error(
       { err: error, thumbnailId: id },

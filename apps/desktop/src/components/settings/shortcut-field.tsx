@@ -2,6 +2,7 @@ import { Button } from "@repo/ui/button";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { shortcutFromKeyEvent, shortcutLabel } from "@/capture/shortcuts";
+import { pauseCaptureShortcuts } from "@/components/settings/pause-capture-shortcuts";
 import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { isMacPlatform } from "@/studio/recorder/recorder-hotkeys";
@@ -30,6 +31,12 @@ export const ShortcutField = ({
   const [recording, setRecording] = useState(false);
   const [preview, setPreview] = useState("");
   const [hint, setHint] = useState<string | null>(null);
+
+  // A registered shortcut never reaches the page: its action would run here.
+  useEffect(
+    () => (recording ? pauseCaptureShortcuts() : undefined),
+    [recording]
+  );
 
   useEffect(() => {
     if (!recording) {

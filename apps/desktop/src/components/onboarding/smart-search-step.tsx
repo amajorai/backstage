@@ -3,6 +3,8 @@ import { Switch } from "@repo/ui/switch";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import { SkeletonBox } from "@/components/shared/loading-skeleton";
+import { messageOf } from "@/lib/error-message";
+import { runningEmbeddingDownload } from "@/lib/local-embedding";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
 function smartSearchDescription({
@@ -43,7 +45,9 @@ export function SmartSearchStep() {
   const [provider, setProvider] = useState<"local" | "gemini" | "cloud">(
     "local"
   );
-  const [isWorking, setIsWorking] = useState(false);
+  const [isWorking, setIsWorking] = useState(
+    () => runningEmbeddingDownload() !== null
+  );
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +74,33 @@ export function SmartSearchStep() {
     );
     return () => {
       p.then((un) => un());
+    };
+  }, []);
+
+  // Back on this step during a download: follow it. The step that started it
+  // turns search on when it is done.
+  useEffect(() => {
+    let open = true;
+    const follow = async (running: Promise<void>) => {
+      let problem: string | null = null;
+      try {
+        await running;
+      } catch (err) {
+        problem = messageOf(err);
+      }
+      if (open) {
+        setReady(problem === null);
+        setError(problem);
+        setIsWorking(false);
+        setDownloadPct(null);
+      }
+    };
+    const running = runningEmbeddingDownload();
+    if (running) {
+      follow(running);
+    }
+    return () => {
+      open = false;
     };
   }, []);
 

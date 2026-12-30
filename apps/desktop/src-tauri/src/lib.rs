@@ -24,6 +24,7 @@ mod vault_helper;
 mod data_migration;
 mod image_header;
 mod private_settings;
+mod settings_file;
 mod windows_aliases;
 pub mod hf;
 pub mod security;
@@ -176,6 +177,8 @@ pub fn run() {
             let app_name = app.package_info().name.clone();
 
             data_migration::migrate_app_data_to(&app_data_dir).map_err(std::io::Error::other)?;
+            // Before anything opens the store: a damaged settings file is put back.
+            settings_file::protect(&app_data_dir);
             // Never a panic: without a key store the app starts with secure
             // storage off and tells the user (`secure_storage_status`).
             secure_storage_status::start(&app_name, &app_data_dir);
@@ -403,6 +406,7 @@ pub fn run() {
             studio::capture_windows::studio_hud_hide,
             studio::capture_settings::studio_capture_settings_get,
             studio::capture_settings::studio_capture_settings_set,
+            studio::capture_settings::studio_capture_shortcuts_pause,
             studio::screenshot::studio_overlay_display,
             studio::capture_displays::studio_capture_display_previews,
             studio::capture_displays::studio_capture_display_get,

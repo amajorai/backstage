@@ -73,10 +73,13 @@ export interface GalleryState {
   updateThumbnailName: (id: string, name: string) => Promise<void>;
   updateThumbnail: (id: string, dataUrl: string) => Promise<void>;
   setThumbnailFolder: (id: string, folderId: string | null) => Promise<void>;
+  /** Takes the projects of a deleted folder out of it; the database already did. */
+  leaveDeletedFolder: (folderId: string) => void;
   /** False when the project could not be moved and is still there. */
   deleteThumbnail: (id: string) => Promise<boolean>;
   restoreThumbnail: (trashItem: TrashedProject) => Promise<void>;
-  archiveThumbnail: (id: string) => Promise<void>;
+  /** False when the project could not be archived and is still there. */
+  archiveThumbnail: (id: string) => Promise<boolean>;
   archiveThumbnailsBatch: (ids: string[]) => Promise<void>;
   restoreFromArchive: (archiveItem: ProjectMeta) => Promise<void>;
   loadFromDb: () => Promise<void>;

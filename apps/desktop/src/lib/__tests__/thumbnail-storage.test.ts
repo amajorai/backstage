@@ -21,6 +21,40 @@ afterEach(() => {
 
 const fileText = (path: string) => fake.readText(path);
 
+/**
+ * Runs `work` with a canvas that cannot write WebP, as in the macOS webview:
+ * asked for WebP it answers with a PNG. `alpha` is that of every pixel. With
+ * `encodes` false it can write nothing, as a canvas over the size limit.
+ */
+const withoutWebp = async (
+  alpha: number,
+  work: () => Promise<void>,
+  encodes = true
+) => {
+  const { createElement } = document;
+  document.createElement = (() => {
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        drawImage: () => undefined,
+        getImageData: () => ({ data: [0, 0, 0, alpha] }),
+      }),
+      toDataURL: (type: string): string => {
+        const written = type === "image/jpeg" ? type : "image/png";
+        const size = `${canvas.width}x${canvas.height}`;
+        return encodes ? `data:${written};base64,${btoa(size)}` : "data:,";
+      },
+    };
+    return canvas;
+  }) as never;
+  try {
+    await work();
+  } finally {
+    document.createElement = createElement;
+  }
+};
+
 describe("saveThumbnail", () => {
   test("keeps the full image at its size and caps the preview at 1920 on the long side", async () => {
     const { previewUrl } = await storage.saveThumbnail(
@@ -38,12 +72,44 @@ describe("saveThumbnail", () => {
     expect(fileText(`${THUMBS}/small/preview.webp`)).toBe("800x600");
   });
 
-  test("refuses to store an image the canvas could not encode as WebP", async () => {
-    browser.webpSupported = false;
-    await expect(
-      storage.saveThumbnail("t", sourceImage(10, 10))
-    ).rejects.toThrow("Failed to encode image as WebP");
+  // Regression: the macOS webview has no WebP encoder, so every save threw.
+  test("without a WebP encoder an opaque image is stored as JPEG, a transparent one as PNG", async () => {
+    await withoutWebp(255, async () => {
+      const { previewUrl } = await storage.saveThumbnail(
+        "opaque",
+        sourceImage(4000, 1000)
+      );
+      expect(previewUrl).toBe(`data:image/jpeg;base64,${btoa("1920x480")}`);
+      expect(fileText(`${THUMBS}/opaque/full.webp`)).toBe("4000x1000");
+    });
+    await withoutWebp(128, async () => {
+      const { previewUrl } = await storage.saveThumbnail(
+        "clear",
+        sourceImage(10, 10)
+      );
+      expect(previewUrl).toBe(`data:image/png;base64,${btoa("10x10")}`);
+    });
+  });
+
+  test("refuses to store an image the canvas could not encode at all", async () => {
+    await withoutWebp(
+      255,
+      async () => {
+        await expect(
+          storage.saveThumbnail("t", sourceImage(10, 10))
+        ).rejects.toThrow("Failed to encode image");
+      },
+      false
+    );
     expect(fake.files.size).toBe(0);
+  });
+
+  test("a damaged image is refused and leaves no folder behind", async () => {
+    await expect(
+      storage.saveThumbnail("t", "data:image/png;base64,AAAA")
+    ).rejects.toThrow("Failed to load image data URL");
+    expect(fake.files.size).toBe(0);
+    expect([...fake.dirs]).not.toContain(`${THUMBS}/t`);
   });
 
   test("refuses identifiers that could leave the thumbnails folder", async () => {
@@ -82,6 +148,15 @@ describe("loading images", () => {
     expect(await storage.thumbnailFilesExist("t")).toBe(true);
     expect(await storage.thumbnailFilesExist("none")).toBe(false);
     expect(await storage.thumbnailFilesExist("../t")).toBe(false);
+  });
+
+  test("a file that holds JPEG or PNG is labelled as what it is", async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    fake.files.set(`${THUMBS}/t/preview.webp`, jpeg);
+    fake.files.set(`${THUMBS}/t/full.webp`, png);
+    expect(await storage.loadPreview("t")).toStartWith("data:image/jpeg;");
+    expect(await storage.loadFullImage("t")).toStartWith("data:image/png;");
   });
 
   test("a read error loads as null instead of throwing", async () => {

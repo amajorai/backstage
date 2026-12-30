@@ -163,19 +163,9 @@ impl SecureStorageManager {
             ));
         }
 
-        // Encrypt data
-        let encrypted = self.encrypt(data)?;
-
-        // Serialize to JSON
-        let json = serde_json::to_string(&encrypted).map_err(|e| {
-            SecureStorageError::EncryptionFailed(format!("JSON serialization failed: {}", e))
-        })?;
-
-        // Write to file
+        // Staged first: a write that stops halfway keeps the saved entry.
         let file_path = self.storage_dir.join(format!("{}.enc", key));
-        fs::write(&file_path, json)?;
-
-        Ok(())
+        self.replace_entry(&file_path, data)
     }
 
     /// Retrieve and decrypt data from storage

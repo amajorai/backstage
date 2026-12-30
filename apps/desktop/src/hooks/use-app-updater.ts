@@ -32,6 +32,7 @@ import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import {
   isUpdateWindowExpired,
   useLicenseStore,
+  type ValidatedLicenseData,
 } from "@/stores/use-license-store";
 import { useVersionGateStore } from "@/stores/use-version-gate-store";
 
@@ -67,13 +68,13 @@ function notifyManualUpdate(update: ManualUpdate) {
 // ─── Session guards (resettable so renewal mid-session can re-fire checks) ───
 
 let sessionChecked = false;
-let sessionGateChecked = false;
+/** The license and window the version gate was last checked for. */
+let gateCheckedFor: string | null = null;
 
-/** Reset session guards so a license refresh re-fires update + gate checks. */
-export function resetUpdateSession(): void {
-  sessionChecked = false;
-  sessionGateChecked = false;
-}
+/** Names a license and its update window; null without a license. */
+export const updateWindowOf = (
+  data: ValidatedLicenseData | null
+): string | null => (data ? `${data.id} ${data.expiresAt}` : null);
 
 // ─── Install kind ─────────────────────────────────────────────────────────────
 
@@ -173,13 +174,16 @@ setUpdateCheck((manual) => checkForUpdate({ manual }));
 
 // ─── Version gate check ───────────────────────────────────────────────────────
 
+/**
+ * Turns the version gate on or off for the current license. A check that
+ * cannot tell (offline, GitHub out of reach) leaves it as it is.
+ */
 export async function checkVersionGate() {
   const { validatedData: licenseData, usingCachedValidation } =
     useLicenseStore.getState();
-  if (!licenseData?.expiresAt) {
-    return;
-  }
-  if (!isUpdateWindowExpired(licenseData)) {
+  const { clearGate, setGate } = useVersionGateStore.getState();
+  if (!(licenseData?.expiresAt && isUpdateWindowExpired(licenseData))) {
+    clearGate();
     return;
   }
 
@@ -200,15 +204,20 @@ export async function checkVersionGate() {
       currentVersion,
       updatesUntil
     );
-    if (!outside) {
+    const maxVersion = outside
+      ? await getMaxEntitledVersion(updatesUntil)
+      : null;
+    const { validatedData: licenseNow } = useLicenseStore.getState();
+    if (updateWindowOf(licenseNow) !== updateWindowOf(licenseData)) {
+      // Another license since: `followLicense` checks that one.
       return;
     }
-
-    const maxVersion = await getMaxEntitledVersion(updatesUntil);
     // Guard against degenerate case: no releases within the entitlement window
     // means we can't render a useful download link. Skip the gate.
-    if (maxVersion && maxVersion.length > 0) {
-      useVersionGateStore.getState().setGate(currentVersion, maxVersion);
+    if (maxVersion) {
+      setGate(currentVersion, maxVersion);
+    } else {
+      clearGate();
     }
   } catch (error) {
     logger.warn(
@@ -218,12 +227,50 @@ export async function checkVersionGate() {
   }
 }
 
+/**
+ * Checks the gate once per license and window: at start, and again when a
+ * license is activated, renewed or removed while the app runs, so the gate
+ * never outlives the license it was about.
+ */
+export function followLicense(updateWindow: string | null): void {
+  if (updateWindow === gateCheckedFor) {
+    return;
+  }
+  gateCheckedFor = updateWindow;
+  const { validatedData } = useLicenseStore.getState();
+  if (!(validatedData && isUpdateWindowExpired(validatedData))) {
+    useVersionGateStore.getState().clearGate();
+    return;
+  }
+  // Delay slightly so license data is fully settled
+  setTimeout(() => checkVersionGate(), 4000);
+}
+
+export type RenewalResult = "offline" | "inactive" | "uncovered" | "covered";
+
+/** Asks Polar again after the user renewed, then checks for updates again. */
+export async function checkRenewal(): Promise<RenewalResult> {
+  // Before the license loads: the hook starts the update check right after it.
+  sessionChecked = false;
+  await useLicenseStore.getState().loadStoredLicense();
+  const { isValidated, usingCachedValidation } = useLicenseStore.getState();
+  // From the disk cache we genuinely don't know whether the renewal landed.
+  if (usingCachedValidation) {
+    return "offline";
+  }
+  await checkVersionGate();
+  if (!isValidated) {
+    return "inactive";
+  }
+  return useVersionGateStore.getState().uncovered ? "uncovered" : "covered";
+}
+
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export function useAppUpdater() {
   const isInitialLoadDone = useAppSettingsStore((s) => s.isInitialLoadDone);
   const autoCheckForUpdates = useAppSettingsStore((s) => s.autoCheckForUpdates);
-  const isValidated = useLicenseStore((s) => s.isValidated);
+  const updateWindow = useLicenseStore((s) => updateWindowOf(s.validatedData));
   const isValidating = useLicenseStore((s) => s.isValidating);
 
   useEffect(() => {
@@ -233,11 +280,7 @@ export function useAppUpdater() {
       return;
     }
 
-    if (isValidated && !sessionGateChecked) {
-      sessionGateChecked = true;
-      // Delay slightly so license data is fully settled
-      setTimeout(() => checkVersionGate(), 4000);
-    }
+    followLicense(updateWindow);
 
     if (!autoCheckForUpdates) {
       return;
@@ -247,7 +290,7 @@ export function useAppUpdater() {
     }
     sessionChecked = true;
     setTimeout(() => checkForUpdate(), 3000);
-  }, [isInitialLoadDone, autoCheckForUpdates, isValidated, isValidating]);
+  }, [isInitialLoadDone, autoCheckForUpdates, updateWindow, isValidating]);
 
   // Again every 4 hours while the app runs.
   useEffect(() => {

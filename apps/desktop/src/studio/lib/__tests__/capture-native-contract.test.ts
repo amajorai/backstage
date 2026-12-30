@@ -150,6 +150,11 @@ describe("commands send the spec's names and arguments", () => {
       command: "studio_capture_settings_set",
       args: { settings },
     });
+    await capture.captureShortcutsPause(true);
+    expect(last()).toEqual({
+      command: "studio_capture_shortcuts_pause",
+      args: { paused: true },
+    });
   });
 
   test("the display to record, the last area and closing", async () => {

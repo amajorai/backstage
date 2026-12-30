@@ -4,6 +4,7 @@ import { Input } from "@repo/ui/input";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Check, Download, ExternalLink, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { saveKey } from "@/components/onboarding/save-key";
 import { type BriaModelState, useBriaModels } from "@/hooks/use-bria-models";
 import { hasHfToken, setHfToken } from "@/lib/hf-store";
 import { isComposing } from "@/lib/shortcut-match";
@@ -116,9 +117,13 @@ export function BgRemovalStep() {
     if (!hfToken.trim()) {
       return;
     }
-    await setHfToken(hfToken.trim());
-    setHfTokenSaved(true);
-    setHfTokenValue("");
+    const saved = await saveKey("Hugging Face token", () =>
+      setHfToken(hfToken.trim())
+    );
+    if (saved) {
+      setHfTokenSaved(true);
+      setHfTokenValue("");
+    }
   }, [hfToken]);
 
   const visibleProviders = PROVIDERS.filter(

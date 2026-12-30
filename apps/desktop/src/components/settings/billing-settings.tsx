@@ -3,7 +3,7 @@ import { Button } from "@repo/ui/button";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "@yusufceng1z/ding-react";
 import { ExternalLink } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { SettingRow } from "@/components/settings/setting-row";
 import { POLAR_CONFIG } from "@/lib/polar-config";
 import { click as playClick, delete_ as playDelete } from "@/lib/sounds";
@@ -17,14 +17,24 @@ const FREE_TEXT =
 export function BillingSettings() {
   const { isValidated, validatedData, clearLicense, openLicenseGate } =
     useLicenseStore();
+  const [deactivating, setDeactivating] = useState(false);
 
   const handleManageLicense = useCallback(() => {
     openUrl(POLAR_CONFIG.customerPortalUrl);
   }, []);
 
   const handleDeactivate = useCallback(async () => {
-    await clearLicense();
-    toast.success("License deactivated");
+    setDeactivating(true);
+    const deactivated = await clearLicense();
+    setDeactivating(false);
+    if (deactivated) {
+      toast.success("License deactivated");
+      return;
+    }
+    toast.error("License not deactivated", {
+      description:
+        "The license server could not be reached, so your license is still active on this device. Check your internet connection and try again.",
+    });
   }, [clearLicense]);
 
   const email = validatedData?.customerEmail;
@@ -52,6 +62,7 @@ export function BillingSettings() {
                 Manage
               </Button>
               <Button
+                disabled={deactivating}
                 onClick={() => {
                   playDelete();
                   handleDeactivate();

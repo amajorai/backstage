@@ -221,6 +221,10 @@ fn report(app: &AppHandle, settings: CaptureSettings, availability: [ShortcutAva
 
 #[tauri::command]
 pub async fn studio_capture_settings_get(app: AppHandle) -> StudioResult<CaptureSettingsReport> {
+    if capture_shortcuts::is_paused(&app) {
+        // The page was loaded again while a shortcut field waited for keys.
+        pause_shortcuts(&app, false).await?;
+    }
     let settings = load(&app);
     let availability = capture_shortcuts::current_availability(&app, &settings);
     report(&app, settings, availability)
@@ -247,6 +251,21 @@ pub async fn studio_capture_settings_set(app: AppHandle, settings: CaptureSettin
         .map_err(|e| StudioError::new(format!("Cannot register the shortcuts: {e}")))?;
     super::tray::refresh(&app);
     report(&app, settings, availability)
+}
+
+/// Lets go of the shortcuts while a field in Settings waits for keys
+/// (`capture_shortcuts::set_paused`).
+#[tauri::command]
+pub async fn studio_capture_shortcuts_pause(app: AppHandle, paused: bool) -> StudioResult<()> {
+    pause_shortcuts(&app, paused).await
+}
+
+async fn pause_shortcuts(app: &AppHandle, paused: bool) -> StudioResult<()> {
+    let handle = app.clone();
+    // The plugin waits for the main thread, so this runs off it.
+    tauri::async_runtime::spawn_blocking(move || capture_shortcuts::set_paused(&handle, paused))
+        .await
+        .map_err(|e| StudioError::new(format!("Cannot register the shortcuts: {e}")))
 }
 
 #[cfg(test)]

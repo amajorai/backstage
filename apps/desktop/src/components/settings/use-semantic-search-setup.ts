@@ -8,6 +8,7 @@ import {
   getEmbeddingProviderStatus,
 } from "@/lib/embedding-provider";
 import { messageOf } from "@/lib/error-message";
+import { runningEmbeddingDownload } from "@/lib/local-embedding";
 import { logger } from "@/lib/logger";
 import { indexMissingProjects } from "@/lib/semantic-index";
 import {
@@ -77,7 +78,9 @@ export function useSemanticSearchSetup() {
   const galleryLoaded = useGalleryStore((s) => s.isLoaded);
 
   const [status, setStatus] = useState<EmbeddingProviderStatus | null>(null);
-  const [download, setDownload] = useState<DownloadState | null>(null);
+  const [download, setDownload] = useState<DownloadState | null>(() =>
+    runningEmbeddingDownload() ? { percent: null } : null
+  );
   const [index, setIndex] = useState<IndexState | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
   const [askClear, setAskClear] = useState(false);
@@ -131,7 +134,7 @@ export function useSemanticSearchSetup() {
         const { downloaded, total } = event.payload;
         if (total > 0) {
           const percent = Math.round((downloaded / total) * 100);
-          // Only while a download started here is going: a late event must
+          // Only while a download is shown here: a late event must
           // not bring the note back.
           setDownload((going) => (going ? { percent } : going));
         }
@@ -141,6 +144,21 @@ export function useSemanticSearchSetup() {
       unlisten.then((stop) => stop()).catch(() => undefined);
     };
   }, []);
+
+  // Opened during a download from another screen: show it until it is done.
+  useEffect(() => {
+    let open = true;
+    const done = () => {
+      if (open) {
+        setDownload(null);
+        checkStatus();
+      }
+    };
+    runningEmbeddingDownload()?.then(done, done);
+    return () => {
+      open = false;
+    };
+  }, [checkStatus]);
 
   /** Gallery projects in the index, out of how many there are. */
   const counts = useMemo(() => {

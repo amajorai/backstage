@@ -127,6 +127,28 @@ fn an_entry_with_a_valid_name_is_stored_read_and_removed() {
     assert!(!storage.exists("gemini_api_key").unwrap());
 }
 
+/// A save that cannot be finished (a full disk, a crash) must not cost the
+/// value saved before: the new one is staged and only then takes its place.
+#[test]
+fn a_save_that_stops_halfway_keeps_the_saved_value() {
+    let root = tempfile::tempdir().unwrap();
+    let storage = manager(root.path().to_path_buf());
+    storage.store("gemini_api_key", "saved").unwrap();
+
+    // The staged file cannot be written: a folder has its name.
+    let staged = root.path().join("gemini_api_key.enc.tmp");
+    fs::create_dir(&staged).unwrap();
+    assert!(storage.store("gemini_api_key", "new").is_err());
+    let kept = storage.retrieve("gemini_api_key").unwrap();
+    assert_eq!(kept.as_deref(), Some("saved"));
+
+    fs::remove_dir(&staged).unwrap();
+    storage.store("gemini_api_key", "new").unwrap();
+    let replaced = storage.retrieve("gemini_api_key").unwrap();
+    assert_eq!(replaced.as_deref(), Some("new"));
+    assert!(!staged.exists());
+}
+
 #[test]
 fn a_name_that_leaves_the_storage_folder_is_refused_and_touches_nothing() {
     let root = tempfile::tempdir().unwrap();

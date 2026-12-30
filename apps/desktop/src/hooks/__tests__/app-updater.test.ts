@@ -17,6 +17,7 @@ import {
   useUpdateStore,
   useVersionGateStore,
 } from "@/hooks/__tests__/updater-test-setup";
+import { jsonResponse } from "@/test-support/fake-fetch";
 
 // Checks inside and after the license's update window, betas, and the
 // version gate. The background download, restart and quit flow is in
@@ -24,7 +25,13 @@ import {
 
 await installUpdaterTest();
 
-const { checkForUpdate, checkVersionGate } = updater;
+const {
+  checkForUpdate,
+  checkRenewal,
+  checkVersionGate,
+  followLicense,
+  updateWindowOf,
+} = updater;
 
 describe("checkForUpdate inside the update window", () => {
   test("a stable update downloads quietly, then one Update ready prompt", async () => {
@@ -218,5 +225,99 @@ describe("checkVersionGate", () => {
     http.respond = () => new Response("", { status: 503 });
     await checkVersionGate();
     expect(useVersionGateStore.getState().uncovered).toBe(false);
+  });
+
+  const uncovered = () => useVersionGateStore.getState().uncovered;
+  const ENDED = "2026-06-01T00:00:00Z";
+  const RENEWED = "2027-06-01T00:00:00Z";
+
+  test("a renewed license turns the gate off again", async () => {
+    useLicenseStore.setState({ validatedData: license(ENDED) });
+    serveReleases(RELEASES);
+    await checkVersionGate();
+    expect(uncovered()).toBe(true);
+
+    useLicenseStore.setState({ validatedData: license(RENEWED) });
+    await checkVersionGate();
+    expect(uncovered()).toBe(false);
+  });
+
+  test("the gate goes with the license it was about", () => {
+    const renewed = license(RENEWED);
+    useVersionGateStore.getState().setGate("1.5.0", "1.4.0");
+    useLicenseStore.setState({ validatedData: renewed });
+    followLicense(updateWindowOf(renewed));
+    expect(uncovered()).toBe(false);
+
+    // The same license is not checked twice
+    useVersionGateStore.getState().setGate("1.5.0", "1.4.0");
+    followLicense(updateWindowOf(renewed));
+    expect(uncovered()).toBe(true);
+
+    // Deactivated
+    useLicenseStore.setState({ validatedData: null });
+    followLicense(updateWindowOf(null));
+    expect(uncovered()).toBe(false);
+  });
+
+  test("a check that ends after the license was replaced changes nothing", async () => {
+    useLicenseStore.setState({ validatedData: license(ENDED) });
+    http.respond = () => {
+      useLicenseStore.setState({ validatedData: license(RENEWED) });
+      return jsonResponse(RELEASES);
+    };
+    await checkVersionGate();
+    expect(uncovered()).toBe(false);
+  });
+
+  describe("I've already renewed", () => {
+    const polar = { status: 200, key: "granted", expires: ENDED };
+    beforeEach(() => {
+      Object.assign(polar, { status: 200, key: "granted", expires: ENDED });
+      fake.storeFiles.set(
+        "license.json",
+        new Map([
+          ["license_key", "KEY"],
+          ["activation_id", "act_1"],
+        ])
+      );
+      useVersionGateStore.getState().setGate("1.5.0", "1.4.0");
+      http.respond = ({ url }) =>
+        url.host === "api.github.com"
+          ? jsonResponse(RELEASES)
+          : jsonResponse(
+              polar.status === 404
+                ? { detail: "License key has expired." }
+                : { id: "lk_1", status: polar.key, expires_at: polar.expires },
+              polar.status
+            );
+    });
+
+    test("a renewal that landed covers this version", async () => {
+      polar.expires = RENEWED;
+      expect(await checkRenewal()).toBe("covered");
+      expect(uncovered()).toBe(false);
+    });
+
+    test("no renewal yet keeps the notice", async () => {
+      expect(await checkRenewal()).toBe("uncovered");
+      expect(uncovered()).toBe(true);
+    });
+
+    test("a window that Polar reports as ended keeps the notice and the license", async () => {
+      fake.storeFiles
+        .get("license.json")
+        ?.set("validated_data_cache", license(ENDED));
+      polar.status = 404;
+      expect(await checkRenewal()).toBe("uncovered");
+      expect(uncovered()).toBe(true);
+      expect(useLicenseStore.getState().licenseKey).toBe("KEY");
+    });
+
+    test("a revoked license is not reported as renewed", async () => {
+      polar.key = "revoked";
+      expect(await checkRenewal()).toBe("inactive");
+      expect(useLicenseStore.getState().error).toBe("License is revoked");
+    });
   });
 });

@@ -1,8 +1,15 @@
 import { load } from "@tauri-apps/plugin-store";
 import { create } from "zustand";
+import {
+  activateLicenseKey,
+  deactivateLicenseKey,
+  LicenseAuthError,
+  UpdateWindowEndedError,
+  validateLicenseKey,
+  withEndedWindow,
+} from "@/lib/license-api";
 import { logger } from "@/lib/logger";
-import { POLAR_CONFIG } from "@/lib/polar-config";
-import { postToPolar } from "@/lib/polar-request";
+import { useVersionGateStore } from "@/stores/use-version-gate-store";
 
 const LICENSE_STORE_NAME = "license.json";
 const LICENSE_KEY_FIELD = "license_key";
@@ -54,10 +61,12 @@ interface LicenseState {
 
   validateLicense: (key: string) => Promise<boolean>;
   loadStoredLicense: () => Promise<void>;
-  clearLicense: () => Promise<void>;
+  /** False when Polar could not be asked: the license then stays as it was. */
+  clearLicense: () => Promise<boolean>;
   /**
-   * Opens the activation page. `resume` runs once when it closes, activated
-   * or not, so the user lands back where they were (an export dialog).
+   * Opens the activation page, or the version notice when the license is
+   * active but does not cover this version. `resume` runs once when it
+   * closes, so the user lands back where they were (an export dialog).
    */
   openLicenseGate: (resume?: () => void) => void;
   closeLicenseGate: () => void;
@@ -74,158 +83,50 @@ export function isUpdateWindowExpired(data: ValidatedLicenseData): boolean {
   return new Date(data.expiresAt) < new Date();
 }
 
-async function activateLicenseKey(
-  key: string
-): Promise<ValidatedLicenseData | null> {
-  const deviceLabel = `Desktop-${Date.now()}`;
-
-  const response = await postToPolar(
-    "/v1/customer-portal/license-keys/activate",
-    {
-      key,
-      organization_id: POLAR_CONFIG.organizationId,
-      label: deviceLabel,
+/**
+ * Checks this device's stored activation at Polar. An ended update window is
+ * not a refusal: the license stays, with the window as this device knew it.
+ */
+async function checkStoredActivation(
+  key: string,
+  activationId: string
+): Promise<ValidatedLicenseData> {
+  try {
+    return await validateLicenseKey(key, activationId);
+  } catch (error) {
+    if (!(error instanceof UpdateWindowEndedError)) {
+      throw error;
     }
-  );
-
-  if (!response.ok) {
-    if (response.status === 404) {
-      throw new Error("License key not found");
-    }
-    if (response.status === 403) {
-      throw new Error(
-        "This license is already activated on another device. Deactivate it from your account portal first, then try again."
-      );
-    }
-    if (response.status === 422) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail?.[0]?.msg || "Invalid license key");
-    }
-    throw new Error(`Activation failed: ${response.statusText}`);
+    const store = await load(LICENSE_STORE_NAME, {
+      autoSave: false,
+      defaults: {},
+    });
+    const known = await store.get<ValidatedLicenseData>(VALIDATED_DATA_FIELD);
+    return withEndedWindow(key, activationId, known);
   }
-
-  const data = await response.json();
-
-  if (data.license_key?.status !== "granted") {
-    throw new Error(`License is ${data.license_key?.status || "invalid"}`);
-  }
-
-  return {
-    id: data.license_key.id,
-    key: data.license_key.key,
-    displayKey: data.license_key.display_key,
-    status: data.license_key.status,
-    customerId: data.license_key.customer_id,
-    customerEmail: data.license_key.customer?.email,
-    customerName: data.license_key.customer?.name,
-    expiresAt: data.license_key.expires_at ?? null,
-    usage: data.license_key.usage,
-    limitUsage: data.license_key.limit_usage,
-    activationId: data.id,
-    validatedAt: Date.now(),
-  };
 }
 
 /**
- * Error thrown when the license is *definitively* invalid (revoked, missing,
- * deactivated). Callers should clear stored credentials.
- * Distinguished from transient network / server errors which should NOT nuke
- * a valid stored license.
+ * This device's own activation of `key`, when it is stored and still good.
+ * Activating the key again would take a second of its device slots.
  */
-export class LicenseAuthError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "LicenseAuthError";
-  }
-}
-
-/** Request timeout and rate limit: they say nothing about the license. */
-const TRANSIENT_CLIENT_ERRORS = new Set([408, 429]);
-
-async function validateLicenseKey(
-  key: string,
-  activationId: string
+async function reuseActivation(
+  key: string
 ): Promise<ValidatedLicenseData | null> {
-  const response = await postToPolar(
-    "/v1/customer-portal/license-keys/validate",
-    {
-      key,
-      organization_id: POLAR_CONFIG.organizationId,
-      activation_id: activationId,
-    }
-  );
-
-  if (!response.ok) {
-    // 4xx → definitive auth failure (revoked / not found / bad request)
-    if (response.status === 404) {
-      throw new LicenseAuthError("License key not found");
-    }
-    if (response.status === 422) {
-      const errorData = await response.json();
-      throw new LicenseAuthError(
-        errorData.detail?.[0]?.msg || "Invalid license key"
-      );
-    }
-    if (
-      response.status >= 400 &&
-      response.status < 500 &&
-      !TRANSIENT_CLIENT_ERRORS.has(response.status)
-    ) {
-      throw new LicenseAuthError(
-        `License validation rejected: ${response.statusText}`
-      );
-    }
-    // 408 / 429 / 5xx / network → transient, don't nuke credentials
-    throw new Error(`Validation failed (transient): ${response.statusText}`);
+  const store = await load(LICENSE_STORE_NAME, {
+    autoSave: false,
+    defaults: {},
+  });
+  const activationId = await store.get<string>(ACTIVATION_ID_FIELD);
+  if (!activationId || (await store.get(LICENSE_KEY_FIELD)) !== key) {
+    return null;
   }
-
-  const data = await response.json();
-
-  // Revoked / disabled is a definitive auth failure
-  if (data.status !== "granted") {
-    throw new LicenseAuthError(`License is ${data.status}`);
-  }
-
-  // Revoked / disabled status is still a hard block.
-  // An expired expiresAt is intentionally NOT a hard block here —
-  // it only restricts which app versions can be installed (handled in
-  // use-app-updater). The app itself keeps working.
-
-  return {
-    id: data.id,
-    key: data.key,
-    displayKey: data.display_key,
-    status: data.status,
-    customerId: data.customer_id,
-    customerEmail: data.customer?.email,
-    customerName: data.customer?.name,
-    expiresAt: data.expires_at ?? null,
-    usage: data.usage,
-    limitUsage: data.limit_usage,
-    activationId,
-    validatedAt: Date.now(),
-  };
-}
-
-async function deactivateLicenseKey(
-  key: string,
-  activationId: string
-): Promise<void> {
-  const response = await postToPolar(
-    "/v1/customer-portal/license-keys/deactivate",
-    {
-      key,
-      organization_id: POLAR_CONFIG.organizationId,
-      activation_id: activationId,
+  return checkStoredActivation(key, activationId).catch((error) => {
+    if (error instanceof LicenseAuthError) {
+      return null;
     }
-  );
-
-  if (!response.ok && response.status !== 404) {
-    logger.warn(
-      { status: response.status },
-      "[License] Deactivation API returned non-success"
-    );
-  }
+    throw error;
+  });
 }
 
 /** The stored key with its cached validation, or null when missing or too old. */
@@ -277,6 +178,12 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
 
   openLicenseGate: (resume) => {
     resumeAfterGate = resume ?? null;
+    const versionGate = useVersionGateStore.getState();
+    if (get().isValidated && versionGate.uncovered) {
+      // The activation page closes at once for an active license.
+      versionGate.reopen();
+      return;
+    }
     set({ gateOpen: true });
   },
   closeLicenseGate: () => {
@@ -290,10 +197,8 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
     set({ isValidating: true, error: null });
     try {
       logger.info("[License] Activating license key...");
-      const validatedData = await activateLicenseKey(key);
-      if (!validatedData) {
-        throw new Error("Activation returned no data");
-      }
+      const validatedData =
+        (await reuseActivation(key)) ?? (await activateLicenseKey(key));
 
       const store = await load(LICENSE_STORE_NAME, {
         autoSave: true,
@@ -343,13 +248,10 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
         return;
       }
 
-      const validatedData = await validateLicenseKey(
+      const validatedData = await checkStoredActivation(
         storedKey,
         storedActivationId
       );
-      if (!validatedData) {
-        throw new Error("Stored license validation failed");
-      }
 
       // Refresh the cache with the latest validated data
       const writeStore = await load(LICENSE_STORE_NAME, {
@@ -425,7 +327,7 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
     }
   },
 
-  clearLicense: async (): Promise<void> => {
+  clearLicense: async (): Promise<boolean> => {
     const { licenseKey, validatedData } = get();
     logger.info("[License] Deactivating license...");
 
@@ -434,7 +336,9 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
         await deactivateLicenseKey(licenseKey, validatedData.activationId);
         logger.info("[License] Deactivated via API");
       } catch (error) {
+        // The key stays: without it this device could not be freed later.
         logger.error({ err: error }, "[License] Failed to deactivate via API");
+        return false;
       }
     }
 
@@ -452,5 +356,6 @@ export const useLicenseStore = create<LicenseState>()((set, get) => ({
     }
 
     set({ ...UNLICENSED_STATE });
+    return true;
   },
 }));

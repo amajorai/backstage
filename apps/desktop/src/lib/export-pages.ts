@@ -1,6 +1,7 @@
 // Exports the pages of a design as pictures, SVG files or one PDF.
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
+import { messageOf } from "@/lib/error-message";
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
 import {
   DOCUMENT_FORMATS,
@@ -135,7 +136,10 @@ export async function exportPages(job: StaticExport): Promise<boolean> {
       return false;
     }
     console.error("Export failed:", error);
-    toast.error("Export failed. Check console.", { id: toastId });
+    toast.error("Export failed", {
+      description: messageOf(error),
+      id: toastId,
+    });
     return false;
   }
 }

@@ -296,6 +296,13 @@ export const captureSettingsSet = (
 ): Promise<CaptureSettingsReport> =>
   invoke("studio_capture_settings_set", { settings });
 
+/**
+ * Lets go of the system-wide shortcuts while a field waits for new keys, and
+ * registers the saved ones again with `false`.
+ */
+export const captureShortcutsPause = (paused: boolean): Promise<void> =>
+  invoke("studio_capture_shortcuts_pause", { paused });
+
 // ---------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------

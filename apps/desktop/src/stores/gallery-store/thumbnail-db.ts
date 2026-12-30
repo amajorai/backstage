@@ -5,8 +5,7 @@ import {
   insertRows,
   type SqlExecutor,
 } from "@/lib/sql-batch";
-import type { ProjectMeta } from "@/stores/project-meta";
-import type { GallerySet } from "./types";
+import type { GallerySet, ThumbnailItem } from "./types";
 
 const THUMBNAIL_COLUMNS = [
   "id",
@@ -15,11 +14,12 @@ const THUMBNAIL_COLUMNS = [
   "updatedAt",
   "canvasWidth",
   "canvasHeight",
+  "folderId",
 ] as const;
 
 export function insertThumbnailRows(
   db: SqlExecutor,
-  items: ProjectMeta[]
+  items: ThumbnailItem[]
 ): Promise<void> {
   return insertRows(
     db,
@@ -32,6 +32,7 @@ export function insertThumbnailRows(
       item.updatedAt,
       item.canvasWidth || null,
       item.canvasHeight || null,
+      item.folderId ?? null,
     ])
   );
 }
@@ -45,6 +46,21 @@ export function deleteThumbnailRows(
     ids,
     (list) => `DELETE FROM thumbnails WHERE id IN (${list})`
   );
+}
+
+/** The folder a project is in, or null when it has none or cannot be read. */
+export async function readFolderId(id: string): Promise<string | null> {
+  try {
+    const db = await getDb();
+    const [row] = await db.select<{ folderId: string | null }[]>(
+      "SELECT folderId FROM thumbnails WHERE id = $1",
+      [id]
+    );
+    return row?.folderId ?? null;
+  } catch (error) {
+    logger.error({ err: error }, "[Gallery] Failed to read a project's folder");
+    return null;
+  }
 }
 
 /**

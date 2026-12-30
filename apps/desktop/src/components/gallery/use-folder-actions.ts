@@ -1,5 +1,6 @@
 import { toast } from "@yusufceng1z/ding-react";
 import { useState } from "react";
+import { deleteGalleryFolder } from "@/components/gallery/delete-folder";
 import {
   type DropSide,
   folderMoveMessage,
@@ -54,8 +55,15 @@ export function useFolderActions(thumbnails: ThumbnailItem[]) {
     }
     const { useArchiveStore } = await import("@/stores/use-archive-store");
     const archive = useArchiveStore.getState();
+    try {
+      await useGalleryStore.getState().archiveThumbnailsBatch(ids);
+    } catch {
+      toast.error(
+        `Could not archive folder "${folder.name}". Its projects are still in your gallery.`
+      );
+      return;
+    }
     const archiveFolder = await archive.createArchiveFolder(folder.name);
-    await useGalleryStore.getState().archiveThumbnailsBatch(ids);
     await archive.moveItemsBatchToArchiveFolder(ids, archiveFolder.id);
     leaveFolder(folder.id);
     toast.success(`Archived folder "${folder.name}" (${ids.length} items)`);
@@ -65,8 +73,12 @@ export function useFolderActions(thumbnails: ThumbnailItem[]) {
     if (!deleteTarget) {
       return;
     }
-    await folderStore().deleteFolder(deleteTarget.id);
+    const deleted = await deleteGalleryFolder(deleteTarget.id);
     setDeleteTarget(null);
+    if (!deleted) {
+      toast.error(`Could not delete folder "${deleteTarget.name}"`);
+      return;
+    }
     leaveFolder(deleteTarget.id);
     toast.success(`Folder "${deleteTarget.name}" deleted`);
   };

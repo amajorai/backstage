@@ -3,10 +3,11 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
+import { addImages } from "@/components/gallery/add-images";
+import { reportNotAdded } from "@/components/gallery/report-not-added";
 import { ModalBackdrop } from "@/components/shared/ModalBackdrop";
 import { withClickSound } from "@/lib/click-sound";
 import { delete_, success } from "@/lib/sounds";
-import { useGalleryStore } from "@/stores/use-gallery-store";
 
 interface VideoExtractorProps {
   onClose: () => void;
@@ -38,7 +39,6 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
   const [selectedFrames, setSelectedFrames] = useState<SelectedFrame[]>([]);
   const [previewFrame, setPreviewFrame] = useState<SelectedFrame | null>(null);
   const [isImporting, setIsImporting] = useState(false);
-  const addThumbnail = useGalleryStore((s) => s.addThumbnail);
 
   const handleSelectVideo = useCallback(async () => {
     const selected = await open({
@@ -122,14 +122,19 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
 
   const handleImport = useCallback(async () => {
     setIsImporting(true);
-    for (const frame of selectedFrames) {
-      await addThumbnail(
-        frame.dataUrl,
-        `Frame ${formatClock(frame.timestamp)}`
-      );
+    const { added, failed } = await addImages(
+      selectedFrames.map((frame) => ({
+        name: `Frame ${formatClock(frame.timestamp)}`,
+        load: () => frame.dataUrl,
+      }))
+    );
+    reportNotAdded(failed);
+    setIsImporting(false);
+    // With nothing added the picked frames stay, to try again
+    if (added > 0) {
+      onClose();
     }
-    onClose();
-  }, [selectedFrames, addThumbnail, onClose]);
+  }, [selectedFrames, onClose]);
 
   const togglePreview = (frame: SelectedFrame) =>
     setPreviewFrame(previewFrame?.id === frame.id ? null : frame);

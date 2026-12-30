@@ -27,6 +27,10 @@ const { startGallery, useGalleryStore } = await import(
 );
 const { useTrashStore } = await import("@/stores/use-trash-store");
 const { useArchiveStore } = await import("@/stores/use-archive-store");
+const { useFolderStore } = await import("@/stores/use-folder-store");
+const { deleteGalleryFolder } = await import(
+  "@/components/gallery/delete-folder"
+);
 await import("@/stores/use-embedding-store");
 // Bun loads a module once per run: when another test file imported these
 // stores first, importing them here starts nothing. So the start up runs here
@@ -35,6 +39,7 @@ await Promise.all([
   startGallery(),
   useTrashStore.getState().loadFromDb(),
   useArchiveStore.getState().loadFromDb(),
+  useFolderStore.getState().loadFolders(),
 ]);
 await until(
   () =>
@@ -73,6 +78,7 @@ const resetAll = async () => {
     { ...blank.archiveOf, archiveItems: [], previewCache: new Map() },
     true
   );
+  useFolderStore.setState({ folders: [] });
   await closeDb();
   fake.reset();
   browser.reset();
@@ -219,7 +225,48 @@ describe("adding and saving", () => {
   });
 });
 
+describe("deleting a folder", () => {
+  // Regression: the projects kept the deleted folder until a restart, so they
+  // showed neither in a folder nor under "No folder".
+  test("its projects count as unfiled at once, others keep their folder", async () => {
+    const { createFolder } = useFolderStore.getState();
+    const box = await createFolder("Box");
+    const other = await createFolder("Other");
+    const a = await gallery().addThumbnail(sourceImage(10, 10), "A");
+    const b = await gallery().addThumbnail(sourceImage(10, 10), "B");
+    await gallery().setThumbnailFolder(a, box.id);
+    await gallery().setThumbnailFolder(b, other.id);
+    expect(await deleteGalleryFolder(box.id)).toBe(true);
+    expect(gallery().thumbnails.map((t) => [t.id, t.folderId])).toEqual([
+      [b, other.id],
+      [a, null],
+    ]);
+  });
+
+  test("a folder that cannot be deleted keeps its projects", async () => {
+    const box = await useFolderStore.getState().createFolder("Box");
+    const a = await gallery().addThumbnail(sourceImage(10, 10), "A");
+    await gallery().setThumbnailFolder(a, box.id);
+    fake.sqlFault = () => {
+      throw new Error("database is locked");
+    };
+    expect(await deleteGalleryFolder(box.id)).toBe(false);
+    expect(gallery().thumbnails[0]?.folderId).toBe(box.id);
+  });
+});
+
 describe("duplicating", () => {
+  test("a duplicate stays in the folder of its original", async () => {
+    const id = await gallery().addThumbnail(sourceImage(10, 10), "A");
+    await gallery().setThumbnailFolder(id, "folder-1");
+    await gallery().duplicateThumbnail(id);
+    expect(gallery().thumbnails[0]?.folderId).toBe("folder-1");
+    expect(rows("SELECT folderId FROM thumbnails")).toEqual([
+      { folderId: "folder-1" },
+      { folderId: "folder-1" },
+    ]);
+  });
+
   test("a duplicate copies image and layers under a new id", async () => {
     const id = await gallery().saveProject(
       null,
@@ -371,7 +418,8 @@ describe("archive", () => {
   test("archiving hides a project from the gallery until it is restored", async () => {
     at(7);
     const id = await gallery().addThumbnail(sourceImage(10, 10), "Old work");
-    await gallery().archiveThumbnail(id);
+    await gallery().setThumbnailFolder(id, "folder-1");
+    expect(await gallery().archiveThumbnail(id)).toBe(true);
     expect(ids()).toEqual([]);
     expect(rows("SELECT archivedAt FROM thumbnails")).toEqual([
       { archivedAt: T0 + 7 },
@@ -382,6 +430,7 @@ describe("archive", () => {
     const [item] = await useArchiveStore.getState().unarchiveItemsBatch([id]);
     await gallery().restoreFromArchive(item as never);
     expect(ids()).toEqual([id]);
+    expect(gallery().thumbnails[0]?.folderId).toBe("folder-1");
     await gallery().loadFromDb();
     expect(ids()).toEqual([id]);
   });
@@ -410,7 +459,7 @@ describe("archive", () => {
         throw new Error("database is locked");
       }
     };
-    await gallery().archiveThumbnail(a);
+    expect(await gallery().archiveThumbnail(a)).toBe(false);
     expect(ids()).toEqual([a]);
     expect(useArchiveStore.getState().archiveItems).toEqual([]);
     fake.sqlFault = null;

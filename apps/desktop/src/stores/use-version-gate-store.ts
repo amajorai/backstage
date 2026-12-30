@@ -14,6 +14,8 @@ interface VersionGateStore {
   setGate: (running: string, entitled: string) => void;
   clearGate: () => void;
   dismiss: () => void;
+  /** Shows the notice again after it was dismissed. */
+  reopen: () => void;
 }
 
 export const useVersionGateStore = create<VersionGateStore>()((set) => ({
@@ -30,4 +32,5 @@ export const useVersionGateStore = create<VersionGateStore>()((set) => ({
     }),
   clearGate: () => set({ uncovered: false, dismissed: false }),
   dismiss: () => set({ dismissed: true }),
+  reopen: () => set({ dismissed: false }),
 }));

@@ -20,6 +20,7 @@ import {
 import { setProviderKey } from "@/lib/ai-providers/keys";
 import { resolveBaseUrl } from "@/lib/ai-providers/sdk";
 import type { ProviderEndpoints } from "@/lib/ai-providers/settings";
+import { messageOf } from "@/lib/error-message";
 import { isComposing } from "@/lib/shortcut-match";
 import {
   click as playClick,
@@ -111,9 +112,11 @@ export function ProviderKeyDialog({
     if (open && provider) {
       setApiKey("");
       setTestResult(null);
-      setEndpointValue(currentEndpointValue(provider, endpoints));
+      // Read once: saving the endpoint must not clear a key that failed.
+      const saved = useAiSettingsStore.getState().settings.endpoints;
+      setEndpointValue(currentEndpointValue(provider, saved));
     }
-  }, [open, provider, endpoints]);
+  }, [open, provider]);
 
   if (!provider) {
     return null;
@@ -182,8 +185,10 @@ export function ProviderKeyDialog({
       playSuccess();
       toast.success(`${provider.name} connected`);
       onOpenChange(false);
-    } catch {
-      toast.error(`Could not save the ${provider.name} key`);
+    } catch (error) {
+      toast.error(`Could not save the ${provider.name} key`, {
+        description: messageOf(error),
+      });
     } finally {
       setSaving(false);
     }
@@ -245,7 +250,12 @@ export function ProviderKeyDialog({
                 id="provider-key"
                 onChange={(e) => setApiKey(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !isComposing(e) && canSave) {
+                  if (
+                    e.key === "Enter" &&
+                    !isComposing(e) &&
+                    canSave &&
+                    !saving
+                  ) {
                     handleSave();
                   }
                 }}

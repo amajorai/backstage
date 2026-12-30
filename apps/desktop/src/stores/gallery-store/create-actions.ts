@@ -46,6 +46,7 @@ async function copyProjectFiles(
       updatedAt: createdAt,
       canvasWidth: original.canvasWidth,
       canvasHeight: original.canvasHeight,
+      folderId: original.folderId,
       previewUrl,
     };
   } catch (error) {

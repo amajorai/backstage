@@ -94,7 +94,11 @@ export const renderPageForExport = async (
   return canvas;
 };
 
-/** Encode the canvas (quality 0..1 for lossy formats). */
+/**
+ * Encode the canvas (quality 0..1 for lossy formats). A web view that cannot
+ * write a format gives a PNG instead (WebP on a Mac); that is an error here,
+ * so a file never holds another format than its name says.
+ */
 export const canvasToBytes = (
   canvas: HTMLCanvasElement,
   mime: string,
@@ -105,6 +109,13 @@ export const canvasToBytes = (
       (blob) => {
         if (!blob) {
           reject(new Error(`Could not encode ${mime}`));
+          return;
+        }
+        if (blob.type === "image/png" && mime !== "image/png") {
+          const name = mime === "image/webp" ? "WebP" : mime;
+          reject(
+            new Error(`${name} cannot be written here. Choose PNG or JPEG.`)
+          );
           return;
         }
         blob

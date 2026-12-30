@@ -16,10 +16,11 @@ import {
   Video,
 } from "lucide-react";
 import { useCallback, useState } from "react";
+import { addImages } from "@/components/gallery/add-images";
+import { reportNotAdded } from "@/components/gallery/report-not-added";
 import { openAndLoadImages } from "@/lib/image-file-utils";
 import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
-import { useGalleryStore } from "@/stores/use-gallery-store";
 import { CaptureToolbarMenuItem } from "@/studio/capture-bridge/CaptureToolbarEntry";
 import { openRecorder } from "@/studio/stores/studio-ui-store";
 import { importVideoFromDisk } from "@/studio/studio-actions";
@@ -43,16 +44,19 @@ export function AddMenu({
   className,
 }: AddMenuProps) {
   const [open, setOpen] = useState(false);
-  const addThumbnail = useGalleryStore((s) => s.addThumbnail);
 
   const handleAddImage = useCallback(async () => {
     playClick();
     setOpen(false);
     const images = await openAndLoadImages();
-    for (const { dataUrl, fileName } of images) {
-      addThumbnail(dataUrl, fileName);
-    }
-  }, [addThumbnail]);
+    const { failed } = await addImages(
+      images.map(({ dataUrl, fileName }) => ({
+        name: fileName,
+        load: () => dataUrl,
+      }))
+    );
+    reportNotAdded(failed);
+  }, []);
 
   const handleAddVideo = useCallback(() => {
     playClick();

@@ -6,6 +6,7 @@ import { scheduleRemoveEmbeddings } from "./embedding-sync";
 import {
   deleteThumbnailRows,
   insertThumbnailRows,
+  readFolderId,
   writeOrRecordError,
 } from "./thumbnail-db";
 import type {
@@ -93,6 +94,7 @@ export function createTransferActions(
     if (archived) {
       dropFromState(ids);
     }
+    return archived;
   };
 
   return {
@@ -123,11 +125,8 @@ export function createTransferActions(
       );
     },
 
-    archiveThumbnail: async (id) => {
-      if (pick([id]).length > 0) {
-        await archive([id], "single");
-      }
-    },
+    archiveThumbnail: async (id) =>
+      pick([id]).length === 0 || (await archive([id], "single")),
 
     archiveThumbnailsBatch: async (ids) => {
       if (ids.length > 0) {
@@ -135,13 +134,14 @@ export function createTransferActions(
       }
     },
 
-    restoreFromArchive: (archiveItem) => {
+    restoreFromArchive: async (archiveItem) => {
       logger.info(
         { itemName: archiveItem.name },
         "[Gallery] Restoring from archive"
       );
-      prepend(toProjectMeta(archiveItem));
-      return Promise.resolve();
+      // An archived project stays in its folder, which only its row knows
+      const folderId = await readFolderId(archiveItem.id);
+      prepend({ ...toProjectMeta(archiveItem), folderId });
     },
   };
 }

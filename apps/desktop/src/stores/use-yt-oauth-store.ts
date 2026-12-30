@@ -63,6 +63,8 @@ const failureOf = (error: unknown): SignInFailure =>
   describeSignInFailure(error instanceof SignInError ? error.code : "internal");
 
 let listening: Promise<unknown> | null = null;
+/** Counts sign-ins and cancels, so a sign-in knows it was cancelled. */
+let latestAttempt = 0;
 
 export const useYtOAuthStore = create<YtOAuthState>()((set, get) => {
   const onOutcome = (outcome: SignInOutcome) => {
@@ -134,13 +136,25 @@ export const useYtOAuthStore = create<YtOAuthState>()((set, get) => {
       if (get().isConnecting) {
         return;
       }
+      latestAttempt += 1;
+      const attempt = latestAttempt;
       set({ isConnecting: true, failure: null, authUrl: null });
       await listening;
       let authUrl: string;
       try {
         authUrl = await startSignIn();
       } catch (error) {
-        set({ isConnecting: false, failure: failureOf(error) });
+        if (attempt === latestAttempt) {
+          set({ isConnecting: false, failure: failureOf(error) });
+        }
+        return;
+      }
+      if (attempt !== latestAttempt) {
+        // Cancelled while it was starting: that cancel found nothing to end
+        // in Rust. A newer sign-in has already replaced this one there.
+        if (!get().isConnecting) {
+          await cancelSignIn().catch(() => undefined);
+        }
         return;
       }
       set({ authUrl });
@@ -170,6 +184,7 @@ export const useYtOAuthStore = create<YtOAuthState>()((set, get) => {
     },
 
     cancel: async () => {
+      latestAttempt += 1;
       set({ isConnecting: false, authUrl: null });
       try {
         if (await cancelSignIn()) {

@@ -288,6 +288,37 @@ describe("connect", () => {
     });
   });
 
+  test("a cancel while the sign-in is still starting opens no browser", async () => {
+    serveCommands();
+    serveStatus(SIGNED_OUT_STATUS);
+    let started: (url: string) => void = () => undefined;
+    fake.commands.set(
+      "youtube_oauth_initiate",
+      () =>
+        new Promise<string>((resolve) => {
+          started = resolve;
+        })
+    );
+    const connecting = oauth().connect();
+    await until(
+      () => sent("youtube_oauth_initiate").length > 0,
+      "the start of the sign-in"
+    );
+    await oauth().cancel();
+    started(CONSENT_URL);
+    await connecting;
+
+    expect(fake.opened).toEqual([]);
+    // Once for the click, once more when there was a sign-in to end.
+    expect(sent("youtube_oauth_cancel")).toHaveLength(2);
+    expect(oauth()).toMatchObject({
+      isConnecting: false,
+      isConnected: false,
+      authUrl: null,
+      failure: null,
+    });
+  });
+
   test("a cancel that lands after Rust stored the sign-in shows the channel", async () => {
     serveCommands();
     fake.commands.set("youtube_oauth_cancel", () => true);

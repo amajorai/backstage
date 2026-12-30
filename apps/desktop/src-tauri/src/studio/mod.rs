@@ -26,7 +26,8 @@
 //!   `studio_screenshot_reveal`, `studio_screenshot_copy`
 //! - `capture_windows::studio_overlay_set_passthrough`, `studio_overlay_hide`,
 //!   `studio_hud_show`, `studio_hud_hide`
-//! - `capture_settings::studio_capture_settings_get`, `studio_capture_settings_set`
+//! - `capture_settings::studio_capture_settings_get`, `studio_capture_settings_set`,
+//!   `studio_capture_shortcuts_pause`
 //! - `capture_displays::studio_capture_display_previews`, `studio_capture_display_get`,
 //!   `studio_capture_display_set`, `studio_capture_area_remember`
 //! - `background::studio_close_quits` (the app without its window, with `tray.rs`)

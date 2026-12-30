@@ -20,6 +20,7 @@ export function createUpdateActions(
   | "updateThumbnailName"
   | "updateThumbnail"
   | "setThumbnailFolder"
+  | "leaveDeletedFolder"
 > {
   /** Merges `patch` into one thumbnail and, when given, its new preview into the cache. */
   const patchThumbnail = (id: string, patch: Partial<ThumbnailItem>) =>
@@ -129,5 +130,12 @@ export function createUpdateActions(
         "[Gallery] Failed to update folder"
       );
     },
+
+    leaveDeletedFolder: (folderId) =>
+      set((state) => ({
+        thumbnails: state.thumbnails.map((t) =>
+          t.folderId === folderId ? { ...t, folderId: null } : t
+        ),
+      })),
   };
 }

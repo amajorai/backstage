@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { file } from "bun";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 
 const fake = await installFakeTauri();
@@ -25,7 +26,9 @@ describe("local embedding commands", () => {
       loaded: false,
     });
     await local.downloadEmbeddingModels();
-    expect(await local.embedImage("data:image/webp;base64,A")).toEqual([0.1, 0.2]);
+    expect(await local.embedImage("data:image/webp;base64,A")).toEqual([
+      0.1, 0.2,
+    ]);
     expect(await local.embedText("cats")).toEqual([0.3]);
     await local.setEmbeddingIdleTimeout(90);
     await local.unloadEmbeddingModels();
@@ -40,13 +43,44 @@ describe("local embedding commands", () => {
     ]);
   });
 
+  test("a second download joins the one that is going on", async () => {
+    let finish: () => void = () => undefined;
+    fake.commands.set(
+      "download_embedding_models",
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    expect(local.runningEmbeddingDownload()).toBeNull();
+    const first = local.downloadEmbeddingModels();
+    const second = local.downloadEmbeddingModels();
+    await Promise.resolve();
+    expect(local.runningEmbeddingDownload()).not.toBeNull();
+    expect(fake.calls).toHaveLength(1);
+    finish();
+    await Promise.all([first, second]);
+    expect(local.runningEmbeddingDownload()).toBeNull();
+  });
+
+  test("a failed download can be started again", async () => {
+    fake.commands.set("download_embedding_models", () => {
+      throw new Error("offline");
+    });
+    await expect(local.downloadEmbeddingModels()).rejects.toThrow("offline");
+    expect(local.runningEmbeddingDownload()).toBeNull();
+    fake.commands.set("download_embedding_models", () => null);
+    await expect(local.downloadEmbeddingModels()).resolves.toBeUndefined();
+    expect(fake.calls).toHaveLength(2);
+  });
+
   test("a failed unload is logged, not thrown; other failures reject", async () => {
     await expect(local.unloadEmbeddingModels()).resolves.toBeUndefined();
     await expect(local.embedText("x")).rejects.toThrow("unexpected command");
   });
 
   test("the model label matches the Rust CURRENT_MODEL_VERSION", async () => {
-    const rust = await Bun.file(
+    const rust = await file(
       new URL("../../../src-tauri/src/embeddings.rs", import.meta.url)
     ).text();
     expect(rust).toContain(

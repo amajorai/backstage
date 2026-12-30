@@ -49,8 +49,11 @@ const VideoExtractor = lazy(() =>
 );
 
 async function archiveThumbnail(thumbnail: ThumbnailItem) {
-  await useGalleryStore.getState().archiveThumbnail(thumbnail.id);
-  toast.success(`Archived "${thumbnail.name}"`);
+  if (await useGalleryStore.getState().archiveThumbnail(thumbnail.id)) {
+    toast.success(`Archived "${thumbnail.name}"`);
+  } else {
+    toast.error(`Could not archive "${thumbnail.name}"`);
+  }
 }
 
 async function queueAutoRename(thumbnail: ThumbnailItem) {

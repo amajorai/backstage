@@ -33,6 +33,7 @@ const MAIN_ONLY: &[&str] = &[
     "studio_export_start",
     "studio_capture_settings_get",
     "studio_capture_settings_set",
+    "studio_capture_shortcuts_pause",
     "studio_overlay_set_passthrough",
     "studio_capture_display_set",
     "studio_capture_area_remember",

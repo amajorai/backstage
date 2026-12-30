@@ -77,8 +77,14 @@ export function useBulkActions() {
 
   const archive = async () => {
     const { ids } = readSelection();
-    await gallery().archiveThumbnailsBatch(ids);
-    finish(bulkActionTitle.archived(ids.length));
+    try {
+      await gallery().archiveThumbnailsBatch(ids);
+      finish(bulkActionTitle.archived(ids.length));
+    } catch {
+      toast.error(
+        "Could not archive the projects. They are still in your gallery."
+      );
+    }
   };
 
   const removeBackground = () => {
