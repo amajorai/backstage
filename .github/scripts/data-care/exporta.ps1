@@ -12,7 +12,8 @@ function ExportAll($count, $folder) {
   Click '^Export$' 'Button'; Check "the Export window for $count images is open" ([bool](WaitFor "^Export $count Thumbnails$" 20)); Shot "40-dialog-$count"; Dump "40-dialog-$count"
   Click '^PNG$'; Click "^Export $count Thumbnails$" 'Button'; Start-Sleep 4
   # Alt+N is the "Folder" box of the Windows dialog.
-  Keys '%n'; Keys '^a'; Keys $folder; Shot "40-folder-$count"; Keys '{ENTER}'; Start-Sleep 2
+  # The path is pasted: typed letters can get lost while the dialog loads.
+  Set-Clipboard $folder; Keys '%n'; Keys '^a'; Keys '^v'; Shot "40-folder-$count"; Keys '{ENTER}'; Start-Sleep 2
   if (FolderWindow) { Shot "40-folder-$count-again"; Keys '{ENTER}'; Start-Sleep 1 }
 }
 if ($Part -ne 'exporta') { return }

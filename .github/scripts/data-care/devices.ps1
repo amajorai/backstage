@@ -1,9 +1,19 @@
 # A camera or microphone that breaks off during a recording (#209).
 # Dot-sourced by data-care-windows.ps1. This machine has no camera and no
 # microphone, so the webview of the installed app gets the test devices that
-# Chromium has built in. Everything after them is the released app.
+# Chromium has built in. A released app takes no browser switches from the
+# environment (src-tauri/src/webview_args.rs), so this throwaway machine gets
+# them as a WebView2 policy, which only an administrator can set. Everything
+# after them is the released app.
 python $helper video $data; Check 'the recorder is set up' ($LASTEXITCODE -eq 0)
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream'
+$switches = '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --use-fake-device-for-media-stream --use-fake-ui-for-media-stream'
+foreach ($hive in 'HKLM:', 'HKCU:') {
+  $policy = "$hive\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+  New-Item -Force $policy | Out-Null; Set-ItemProperty $policy 'backstage.exe' $switches
+}
+Launch; $given = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -match 'use-fake-device-for-media-stream').Count; CloseApp
+Check 'the webview has the test devices' ($given -gt 0)
+if (-not $given) { return }
 $known = @(Takes | ForEach-Object Name)
 
 function Choose($label, $text) {
