@@ -28,11 +28,20 @@ has_mac_restart() { grep -aq "backstage-mac-restart" "$EXE"; }
 
 app_pid() { pgrep -nx backstage || true; }
 
-dock_reset() { # a new Dock shows one icon again
-  killall Dock || true
+DOCK_KEPT=() # the icon a user keeps in the Dock, empty for a recent app
+DOCK_CLEAN=0
+
+# A new Dock with one icon. It remembers recent apps, old icons of Backstage
+# too, and shows only a few of them: with those left in, a further icon does
+# not show. SIGKILL, because a Dock that ends by itself writes its list back.
+dock_reset() {
+  DOCK_CLEAN=0
+  defaults write com.apple.dock persistent-apps -array ${DOCK_KEPT[@]+"${DOCK_KEPT[@]}"}
+  defaults write com.apple.dock recent-apps -array
+  killall -KILL Dock || true
   for _ in $(seq 1 15); do
     sleep 1
-    if [ "$(dock_count)" = 1 ]; then sleep 2; return 0; fi
+    if [ "$(dock_line)" = running ]; then DOCK_CLEAN=1; sleep 2; return 0; fi
   done
   log "the Dock does not start with one icon: $(dock_line)"
 }
@@ -49,12 +58,13 @@ swap_bundle() { # another folder under the same path, as an update leaves it
 }
 
 # One restart of the running app. "tauri": what the released apps do, the new
-# process first and then the end of the old one. "app": mac_restart.sh.
-dock_restart() { # dock_restart <tauri|app> <name of the case>
+# process first and then the end of the old one. "app": mac_restart.sh. "same":
+# mac_restart.sh without a new bundle, as after a restored backup.
+dock_restart() { # dock_restart <tauri|app|same> <name of the case>
   local how="$1" name="$2" old new=""
   old="$(app_pid)"
   dock_reset
-  swap_bundle
+  if [ "$how" != same ]; then swap_bundle; fi
   if [ "$how" = tauri ]; then
     open -n -g "$APP" --args
     kill "$old" || true
@@ -71,16 +81,16 @@ dock_restart() { # dock_restart <tauri|app> <name of the case>
   shot "04-dock-$name"
   DOCK_LAST="$(dock_count)"
   log "dock $name: process ${old:-none} -> ${new:-none}, $DOCK_LAST icon(s): $(dock_line)"
-  if [ -z "$new" ] || [ "$new" = "$old" ]; then DOCK_LAST=0; fi
+  if [ "$DOCK_CLEAN" = 0 ] || [ -z "$new" ] || [ "$new" = "$old" ]; then DOCK_LAST=0; fi
 }
 
 dock_check() {
-  local place i good tauri_two
+  local place i good same tauri_two
   for place in recent kept; do
     if [ "$place" = kept ]; then
-      defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$APP</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>"
+      DOCK_KEPT=("<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$APP</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>")
     fi
-    tauri_two=0 good=0
+    tauri_two=0 good=0 same=0
     for i in 1 2; do
       dock_restart tauri "$place-tauri-$i"
       if [ "$DOCK_LAST" -gt 1 ]; then tauri_two=$((tauri_two + 1)); fi
@@ -89,8 +99,13 @@ dock_check() {
       dock_restart app "$place-app-$i"
       if [ "$DOCK_LAST" = 1 ]; then good=$((good + 1)); fi
     done
+    for i in 1 2; do
+      dock_restart same "$place-same-$i"
+      if [ "$DOCK_LAST" = 1 ]; then same=$((same + 1)); fi
+    done
     log "dock $place: Tauri's restart left a second icon in $tauri_two of 2"
     check "dock $place: mac_restart.sh came back with one icon in 5 of 5 (was $good)" test "$good" = 5
+    check "dock $place: and with the same bundle in 2 of 2 (was $same)" test "$same" = 2
   done
   # The Dock's own words for it, where the system keeps them.
   log show --last 15m --info --debug --predicate 'process == "Dock"' 2>/dev/null \
