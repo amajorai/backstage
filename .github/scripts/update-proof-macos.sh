@@ -92,32 +92,45 @@ shot "02-prompt"
 check "the app shows \"$PROMPT\" by itself" test "$found" = 1
 check "the installed app is still $FROM_VERSION before the restart" test "$(app_version)" = "$FROM_VERSION"
 
-# The prompt goes away by itself, so its button comes before the slow checks.
-# After a few seconds only its title is left, and the pointer over it opens it
-# again. When it is gone, the test takes the other way a user has: the command
-# palette.
-started=0
+# The prompt folds to its title after a few seconds, faster than the test reads
+# the screen, and goes away by itself. The pointer over it opens it and keeps it
+# open, so that comes first.
 press() { # press <text>: true when the text was there to click
   local hit rc=0
   hit="$(ui click "$1" 2>/dev/null)" || rc=$?
   log "click $1: $hit"
   return "$rc"
 }
-if press "$BUTTON"; then started=1; elif ui hover "$PROMPT" >/dev/null 2>&1; then
+OLD_PID="$(app_pid)"
+restarting() { # restarting <seconds>: the app installs the update or has quit
+  for _ in $(seq 1 "$1"); do
+    if [ "$(app_version)" != "$FROM_VERSION" ] || [ "$(app_pid)" != "$OLD_PID" ]; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+started=0
+if ui hover "$PROMPT" >/dev/null 2>&1; then
   sleep 1
   shot "02b-prompt-open"
-  if press "$BUTTON"; then started=1; fi
 fi
+if press "$BUTTON" && restarting 40; then started=1; fi
+# Without the prompt the test takes the other way a user has: the command
+# palette.
 if [ "$started" = 0 ]; then
-  log "no $BUTTON button in the prompt; the command palette instead"
+  log "no restart from the prompt; the command palette instead"
+  shot "02c-before-palette"
   ui key cmdk; sleep 2
   ui type "restart to update"; sleep 2
-  shot "02c-palette"
+  shot "02d-palette"
   # The typed words stand in the search field; Return takes the first command.
-  screen_text "02c-palette"
-  if grep -q "Restart to Update" "$OUT/02c-palette.ocr.txt"; then ui key return; started=1; fi
+  screen_text "02d-palette"
+  if grep -q "Restart to Update" "$OUT/02d-palette.ocr.txt"; then
+    ui key return
+    if restarting 60; then started=1; fi
+  fi
 fi
-check "the update could be started" test "$started" = 1
+check "the update starts after \"$BUTTON\"" test "$started" = 1
 back=0
 for _ in $(seq 1 150); do
   if [ "$(app_version)" = "$TO_VERSION" ] && pgrep -f "$APP/Contents/MacOS" >/dev/null \
