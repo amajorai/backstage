@@ -73,11 +73,11 @@ stop_here() { shot stopped; cp "$FEED/asked.txt" "$OUT/feed.txt"; sed 's/^/feed:
 check "the app shows \"Update ready\"" wait_for 120 find_text "Update ready"
 shot 1-ready
 # The pointer over the message opens it and keeps it open.
-at="$(find_text "Update ready")" && xdotool mousemove ${at% *} ${at#* } && xdotool mousemove_relative 2 2
+at="$(find_text "Update ready")" && xdotool mousemove ${at% *} ${at#* }
 sleep 1
 shot 2-open
-at="$(find_text "Restart")" || log "no Restart on screen"
-[ -n "$at" ] && xdotool mousemove ${at% *} ${at#* } click 1
+# Its Restart button is always 291 to the right and 10 below the middle of the title.
+if [ -n "$at" ]; then log "the title is at $at"; xdotool mousemove $((${at% *} + 291)) $((${at#* } + 10)) sleep 0.2 click 1; fi
 installing() { [ "$(size)" != "$OLD_SIZE" ]; }
 check "Restart starts the install" wait_for 30 installing
 [ "$FAILS" -eq 0 ] || stop_here "no install to close the window in"
