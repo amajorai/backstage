@@ -89,6 +89,9 @@ export const defaultFinishRecordingDeps: FinishRecordingDeps = {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** A track that ends this long before the screen did not record to the end. */
+const SHORT_TRACK_MS = 5000;
+
 const DEVICE_NAMES = { camera: "camera", microphone: "microphone" } as const;
 
 /** Sentence for a device whose recording is missing from the project. */
@@ -172,7 +175,7 @@ export const buildRecordedProject = (
 
 const finalizeTrack = async (
   outcome: WebviewTrackOutcome | undefined,
-  projectDir: string,
+  { display, projectDir }: RecordingResult,
   deps: FinishRecordingDeps,
   warnings: string[]
 ): Promise<VideoTrackSource | AudioTrackSource | undefined> => {
@@ -190,8 +193,15 @@ const finalizeTrack = async (
       inputName: outcome.inputName,
       offsetMs: outcome.offsetMs,
     });
-    if (outcome.endedEarly) {
-      warnings.push(shortTrackWarning(outcome.kind, outcome.endedEarly));
+    // A device can also go quiet without any event, so the length counts too.
+    const endMs = track.offsetMs + track.durationMs;
+    const endedEarly =
+      outcome.endedEarly ??
+      (endMs < display.durationMs - SHORT_TRACK_MS
+        ? `The ${DEVICE_NAMES[outcome.kind]} stopped sending.`
+        : undefined);
+    if (endedEarly) {
+      warnings.push(shortTrackWarning(outcome.kind, endedEarly));
     }
     return track;
   } catch (error) {
@@ -221,8 +231,8 @@ export const finishRecording = async (
   const cameraWarnings: string[] = [];
   const microphoneWarnings: string[] = [];
   const [cameraTrack, microphoneTrack] = await Promise.all([
-    finalizeTrack(cameraOutcome, projectDir, deps, cameraWarnings),
-    finalizeTrack(microphoneOutcome, projectDir, deps, microphoneWarnings),
+    finalizeTrack(cameraOutcome, result, deps, cameraWarnings),
+    finalizeTrack(microphoneOutcome, result, deps, microphoneWarnings),
   ]);
   warnings.push(...cameraWarnings, ...microphoneWarnings);
 

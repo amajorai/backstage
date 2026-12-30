@@ -4,6 +4,7 @@
 import { toast } from "@yusufceng1z/ding-react";
 import { logger } from "@/lib/logger";
 import { success as successSound } from "@/lib/sounds";
+import { showRecordingWarnings } from "@/studio/recorder/recording-warnings";
 import { recorderStore } from "@/studio/stores/recorder-store";
 
 export const stopRecordingWithFeedback = async (): Promise<void> => {
@@ -14,9 +15,7 @@ export const stopRecordingWithFeedback = async (): Promise<void> => {
   }
   successSound();
   toast.success("Recording saved", { description: output.project.name });
-  for (const warning of output.warnings) {
-    toast.warning("Part of the recording is missing", { description: warning });
-  }
+  showRecordingWarnings(output.warnings);
 };
 
 export const discardRecordingWithFeedback = async (): Promise<void> => {

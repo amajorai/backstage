@@ -235,6 +235,35 @@ describe("finishRecording", () => {
     expect(output.warnings[0]).toContain("disconnected");
   });
 
+  test("a microphone that went quiet without an event is reported", async () => {
+    const deps = fakeDeps({
+      finalizeWebviewTrack: async ({ offsetMs }) => ({
+        path: "mic.m4a",
+        durationMs: 8000,
+        offsetMs,
+      }),
+    });
+    const output = await finishRecording(
+      {
+        result: RESULT,
+        projectName: "Demo",
+        headMs: 0,
+        tracks: [
+          {
+            kind: "microphone",
+            ok: true,
+            inputName: "microphone-raw.webm",
+            offsetMs: 50,
+          },
+        ],
+      },
+      deps
+    );
+    expect(deps.saved[0].sources.microphone?.durationMs).toBe(8000);
+    expect(output.warnings).toHaveLength(1);
+    expect(output.warnings[0]).toContain("microphone recording stopped early");
+  });
+
   test("a missing cursor file is not a warning", async () => {
     const deps = fakeDeps({ readCursorTrack: async () => null });
     const output = await finishRecording(

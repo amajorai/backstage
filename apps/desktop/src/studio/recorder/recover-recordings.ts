@@ -14,6 +14,7 @@ import {
   type FinishRecordingOutput,
   finishRecording,
 } from "@/studio/recorder/finish-recording";
+import { showRecordingWarnings } from "@/studio/recorder/recording-warnings";
 
 export interface RecoverRecordingsDeps {
   recover: () => Promise<RecoveredRecording[]>;
@@ -70,10 +71,6 @@ export const recoverRecordingsOnStart = async (): Promise<void> => {
   started = true;
   for (const { project, warnings } of await recoverLostRecordings()) {
     toast.success("Recording recovered", { description: project.name });
-    for (const warning of warnings) {
-      toast.warning("Part of the recording is missing", {
-        description: warning,
-      });
-    }
+    showRecordingWarnings(warnings);
   }
 };
