@@ -101,7 +101,9 @@ foreach ($try in 1..3) {
   $wrong = @(); $direct = @()
   foreach ($f in $mine) {
     $sizes = @($eye.Sizes[$f]); $own = @($eye.Events | Where-Object { $_ -match " $([regex]::Escape($f))$" }); Say "watched ${try}: $f sizes $($sizes -join ' -> '); events: $(($own | Select-Object -First 4) -join ', ')"
-    if ($sizes | Where-Object { $_ -ne $was[$f].bytes -and $_ -ne $now[$f].bytes }) { $wrong += $f }; if ("$($own[0])" -notlike 'Renamed*') { $direct += $f }
+    if (@($sizes | Where-Object { $_ -ne $was[$f].bytes -and $_ -ne $now[$f].bytes }).Count) { $wrong += $f }
+    # Windows reports a rename over a file as Deleted and Renamed. A write into the file itself is Changed or Created.
+    if (-not ($own -match '^Renamed') -or ($own -match '^(Changed|Created)')) { $direct += $f }
   }
   Say "watched ${try}: $($eye.Looks) looks, at most $([Math]::Round($eye.Gap, 1)) ms apart"
   Check "watched during Save, try ${try}: each file goes from the old size to the new one with nothing between" ($saved -and "$((Verdict $was $now).Values)" -eq 'new new new' -and -not $wrong)

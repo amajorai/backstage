@@ -139,7 +139,10 @@ def main():
     elif command == "setting":
         setting(data, rest[0], json.loads(rest[1]))
     elif command == "layers":
-        print(json.dumps(layers(data, rest[0])))
+        database = sqlite3.connect(data / "gallery.db")
+        size = database.execute("SELECT canvasWidth, canvasHeight FROM thumbnails WHERE id = ?", (rest[0],)).fetchone()
+        database.close()
+        print(json.dumps({**layers(data, rest[0]), "size": "x".join(map(str, size or ()))}))
     elif command == "state":
         print(json.dumps(state(data, rest[0])))
 

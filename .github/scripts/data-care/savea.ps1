@@ -96,7 +96,7 @@ else { Check 'loading: a save by an assistant is refused and says why' ($save.fa
 Check 'loading: every file is the same (sha256)' ((Sha 'sv-big') -eq $old)
 CloseApp
 # With the real mouse and keys only. The bridge is asked nothing before the tab is open again.
-Copy-Item "$data\thumbnails\sv-big" 'C:\data-care\sv-big' -Recurse
+Copy-Item "$data\thumbnails\sv-big" 'C:\data-care\sv-big' -Recurse; New-Item 'C:\data-care\sv-db' -ItemType Directory | Out-Null; Copy-Item "$data\gallery.db*" 'C:\data-care\sv-db'
 foreach ($step in 'first 0', 'first 50', 'first 100', 'first 200', 'first 400', 'first 800', 'first 1500', 'first 4000', 'second 0', 'second 100', 'second 800') {
   $order, $ms = $step -split ' '; $what = "tab of the $order project closed $ms ms after the click on it and opened again"
   Launch; if ($order -eq 'second') { OpenTile 'SV Orig'; Start-Sleep 4; ClickEl (Find '^Home' 'TabItem'); Start-Sleep 2 }
@@ -109,5 +109,6 @@ foreach ($step in 'first 0', 'first 50', 'first 100', 'first 200', 'first 400', 
   $saved = Save 'sv-big' 30; $disk = OnDisk 'sv-big'; Say "${what}: $(@($names).Count) layers on the canvas, files untouched before the last save: $same, that save wrote: $saved"
   Check "$what has all layers" $full
   Check "$what and saved keeps all layers and pictures on the disk" ($saved -and $disk.whole -and ($disk.names -join '|') -eq ($whole.names -join '|') -and $disk.pictures -eq $whole.pictures)
-  CloseApp; Remove-Item "$data\thumbnails\sv-big" -Recurse -Force; Copy-Item 'C:\data-care\sv-big' "$data\thumbnails\sv-big" -Recurse
+  Check "$what and saved keeps the size of the canvas ($($disk.size))" ($disk.size -eq $whole.size)
+  CloseApp; Remove-Item "$data\thumbnails\sv-big" -Recurse -Force; Copy-Item 'C:\data-care\sv-big' "$data\thumbnails\sv-big" -Recurse; Remove-Item "$data\gallery.db*" -Force; Copy-Item 'C:\data-care\sv-db\*' $data
 }
