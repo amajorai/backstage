@@ -1,7 +1,11 @@
 # Cuts by words and silences in the video editor: titles stay on their picture
 # (#197), a cut is plain (#199), and a locked Video lane does not change (#200).
 . "$PSScriptRoot\linea.ps1"
-function Word($text) { Click "^$text\s*$" 'ListItem' }
+# Windows lists the words as plain texts in the list of the transcript.
+function Word($text) {
+  try { (Find '^Transcript\. Click a word').GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep 1 } catch {}
+  Click "^$text\s*$" 'Text'
+}
 function Silences { Click '^Find (silences|again)$' 'Button'; $found = WaitFor '^Cut [1-9]\d* silences?$' 120 'Button'; Shot '21-silences'; if ($found) { Say $found.Current.Name; ClickEl $found }; [bool]$found }
 
 OpenLine; $old = State
@@ -26,7 +30,7 @@ Keys '^z'; Check 'one undo brings the silences back' ((Text (State)) -eq (Text $
 # ---------- Locked Video lane (#200) ----------
 Word 'bravo'; Click '^Cut 1 word$' 'Button'; $cut = State; Check 'a word is cut again' ($cut.clips.Count -eq 3)
 Click '^Lock Video$' 'Button'; Start-Sleep 2; Shot '21-locked'
-function Same2($what) { Check "Video lane locked: $what changes nothing (#200)" ((Text (State)) -eq (Text $cut)) }
+function Same2($what) { Check "Video lane locked: $what changes nothing (#200)" ($cut.clips.Count -eq 3 -and (Text (State)) -eq (Text $cut)) }
 Click '^Restore 1 word$' 'Button'; Same2 'Restore'
 Word 'delta'; Click '^Cut 1 word$' 'Button'; Same2 'Cut word'
 Click '^Keep only these$' 'Button'; Same2 'Keep only these'
