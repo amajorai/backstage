@@ -1,6 +1,9 @@
 // Measures the live site the way PageSpeed Insights does: Lighthouse's own
 // mid-range phone (slow 4G, a 4 times slower processor), several cold loads of
-// each page, the middle one reported. Then it presses the parts every page has
+// each page, the middle one reported. That number is an estimate: Lighthouse
+// loads the page fast and works out what the phone would have needed. So each
+// page is also loaded with the connection and the processor really slowed down,
+// and the moment its main text appeared is noted. Then it presses the parts every page has
 // (the menu, the light switch, the Download button) and reports the slowest
 // answer, keeps pictures of the pages, and times each server route a few times from this runner.
 //
@@ -68,8 +71,12 @@ const launch = () =>
     args: ["--no-sandbox"],
   });
 
-/** One cold load in a fresh browser: the numbers the table needs. */
-async function load(page, run, slug) {
+/**
+ * One cold load in a fresh browser: the numbers the table needs. `slowed`
+ * really slows the connection and the processor down, instead of working out
+ * afterwards what a slow phone would have needed.
+ */
+async function load(page, run, slug, slowed = false) {
   const browser = await launch();
   try {
     const result = await lighthouse(
@@ -79,11 +86,13 @@ async function load(page, run, slug) {
         logLevel: "error",
         output: "json",
         onlyCategories: ["performance"],
+        throttlingMethod: slowed ? "devtools" : "simulate",
       },
       undefined
     );
     const { lhr } = result;
-    writeFileSync(`${OUT}/${slug}-${run}.json`, JSON.stringify(lhr));
+    const file = `${slug}-${slowed ? "slowed-" : ""}${run}`;
+    writeFileSync(`${OUT}/${file}.json`, JSON.stringify(lhr));
     if (lhr.runtimeError) {
       throw new Error(lhr.runtimeError.message);
     }
@@ -112,6 +121,21 @@ async function load(page, run, slug) {
     await browser.close();
   }
 }
+
+/** `RUNS` cold loads, the fastest first. A load that fails is named in the log. */
+async function loads(page, slug, slowed) {
+  const runs = [];
+  for (let run = 1; run <= RUNS; run += 1) {
+    try {
+      runs.push(await load(page, run, slug, slowed));
+    } catch (error) {
+      console.log(`${page.name}, load ${run}: ${error.message}`);
+    }
+  }
+  return runs.sort((a, b) => a.lcp - b.lcp);
+}
+
+const middleOf = (runs) => runs[Math.floor((runs.length - 1) / 2)];
 
 /** The answer to each tap, in ms, on the same slowed-down phone. */
 async function tap(page, slug) {
@@ -296,22 +320,22 @@ print(
   "| Page | Score | FCP | LCP (range) | CLS | TBT | Slowest tap (INP) | JS | CSS | Fonts | Images | Total |"
 );
 print("|---|---|---|---|---|---|---|---|---|---|---|---|");
+const slowedRows = [];
 for (const page of PAGES) {
-  const runs = [];
   const slug = page.name.toLowerCase().replaceAll(" ", "-");
-  for (let run = 1; run <= RUNS; run += 1) {
-    try {
-      runs.push(await load(page, run, slug));
-    } catch (error) {
-      console.log(`${page.name}, load ${run}: ${error.message}`);
-    }
-  }
+  const runs = await loads(page, slug, false);
   if (!runs.length) {
     print(`| ${page.name} | not measured |||||||||||`);
     continue;
   }
-  runs.sort((a, b) => a.lcp - b.lcp);
-  const middle = runs[Math.floor((runs.length - 1) / 2)];
+  const middle = middleOf(runs);
+  const slow = await loads(page, slug, true);
+  if (slow.length) {
+    const { fcp, lcp } = middleOf(slow);
+    slowedRows.push(
+      `| ${page.name} | ${seconds(fcp)} | ${seconds(lcp)} (${seconds(slow[0].lcp)} to ${seconds(slow.at(-1).lcp)}) |`
+    );
+  }
   let pressed = {};
   if (page.taps.length) {
     try {
@@ -344,6 +368,17 @@ for (const page of PAGES) {
       kb(bytes.total),
     ].join(" | ")} |`
   );
+}
+
+print();
+print(
+  `The same phone with the connection and the processor really slowed down, middle of ${RUNS} cold loads.`
+);
+print();
+print("| Page | First text or picture | Main text (range) |");
+print("|---|---|---|");
+for (const row of slowedRows) {
+  print(row);
 }
 
 print();
