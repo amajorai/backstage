@@ -102,9 +102,10 @@ $before | Set-Content "$Out\data-before.txt"
 Say "data files before the update: $($before.Count)"
 
 # From here the app checks for updates and downloads by itself; nothing is
-# clicked until its prompt shows.
+# clicked until its prompt shows. The prompt of 2.0.9 and 2.0.10 is one button
+# whose name is the whole message.
 $found = $null; $t = Get-Date
-while (((Get-Date) - $t).TotalSeconds -lt 400) { $found = Find "^$([regex]::Escape($Prompt))$"; if ($found) { break }; Start-Sleep 2 }
+while (((Get-Date) - $t).TotalSeconds -lt 400) { $found = Find "^(Sileo Notification .*)?$([regex]::Escape($Prompt))( Backstage .*)?$"; if ($found) { break }; Start-Sleep 2 }
 # The prompt slides in; the screenshot waits for it to settle (it stays 20 s).
 Start-Sleep -Milliseconds 1500
 Shot '02-prompt'; Dump '02-prompt'
@@ -114,9 +115,18 @@ Check "the installed app is still $FromVersion before the restart" ((Version) -e
 
 # Up to 2.0.16 the prompt came from another toast library, with a link as its button.
 $btn = Find "^$([regex]::Escape($Button))$" 'Button|Hyperlink'
-if ($btn) { ClickEl $btn; Say "click $Button" } else { Say "no $Button button" }
+if ($btn) { ClickEl $btn; Say "click $Button" } else {
+  # In 2.0.9 and 2.0.10 the prompt's button has no name of its own, so the test
+  # takes the other way a user has: Settings, Updates.
+  Say "no $Button button in the prompt; Settings, Updates instead"
+  $e = WaitFor '^Settings$' 12 'Button'; if ($e) { ClickEl $e }; Start-Sleep 2
+  $e = WaitFor '^Updates$' 12 'TabItem'; if ($e) { ClickEl $e }
+  $btn = WaitFor '^Restart to update$' 15 'Button'; Shot '02b-settings-restart'; Dump '02b-settings-restart'
+  if ($btn) { ClickEl $btn; Say 'click Restart to update' }
+}
+Check 'the update could be started' ([bool]$btn)
 $back = $false; $t = Get-Date
-while (((Get-Date) - $t).TotalSeconds -lt 300) {
+while (((Get-Date) - $t).TotalSeconds -lt $(if ($btn) { 300 } else { 5 })) {
   if ((Version) -eq $ToVersion -and (Proc)) { $back = $true; break }
   Start-Sleep 2
 }
