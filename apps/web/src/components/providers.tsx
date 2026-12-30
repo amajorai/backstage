@@ -10,6 +10,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       attribute="class"
       defaultTheme="system"
       disableTransitionOnChange
+      // The site's own light switch (tokens.css) sets the color scheme.
+      enableColorScheme={false}
       enableSystem
     >
       <PostHogProvider>
