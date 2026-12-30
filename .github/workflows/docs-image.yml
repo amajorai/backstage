@@ -42,7 +42,8 @@ jobs:
             --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
             -t "backstage-docs-uxlisz:$TAG" .
 
-      # The same start the server does: the page and its stylesheet must answer.
+      # The same start the server does: the page must answer with its styles
+      # inside (inlineCss in next.config.mjs), and so must one of its scripts.
       - name: Start it and open a page
         run: |
           set -euo pipefail
@@ -51,9 +52,11 @@ jobs:
             curl -fsSL -o page.html http://127.0.0.1:3002/docs && break
             sleep 1
           done
-          CSS=$(grep -oE '/_next/static/[^"]+\.css' page.html | head -1)
-          curl -fsS -o style.css "http://127.0.0.1:3002$CSS"
-          echo "/docs $(wc -c < page.html) bytes, $CSS $(wc -c < style.css) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          CSS=$(python3 -c 'import re; print(sum(map(len, re.findall(r"<style[^>]*>(.*?)</style>", open("page.html").read(), re.S))))')
+          JS=$(grep -oE '/_next/static/[^"\\]+\.js' page.html | sort | sed -n 1p)
+          curl -fsS -o script.js "http://127.0.0.1:3002$JS"
+          echo "/docs $(wc -c < page.html) bytes with $CSS of styles, $JS $(wc -c < script.js) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$CSS" -gt 10000 ]
           docker rm -f docs
 
       - name: Pack
