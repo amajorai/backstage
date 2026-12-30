@@ -49,7 +49,8 @@ function LicenseStart {
   $real = @($names | Where-Object { $_ -like '*polar*' } | ForEach-Object { [Net.Dns]::GetHostAddresses($_) } | ForEach-Object ToString | Sort-Object -Unique)
   New-NetFirewallRule -DisplayName 'data care: no real license server' -Direction Outbound -Action Block -RemoteAddress $real | Out-Null
   Copy-Item $hosts "$work\hosts.before"
-  New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress $here -PrefixLength 32 -SkipAsSource $true | Out-Null
+  try { New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress $here -PrefixLength 32 -SkipAsSource $true -PolicyStore ActiveStore -EA Stop | Out-Null }
+  catch { Say "address: $_"; netsh interface ipv4 add address 'Loopback Pseudo-Interface 1' $here 255.255.255.255 store=active skipassource=true | ForEach-Object { Say "netsh: $_" } }
   Add-Content $hosts "`r`n$(($names | ForEach-Object { "$here $_" }) -join "`r`n")"; Clear-DnsClientCache
   Answers; ServerOn; $ok = Ours
   Check 'the license server of this test answers on this machine, with a certificate Windows trusts' $ok; $ok
