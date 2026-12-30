@@ -6,6 +6,7 @@
 //   screen-ui clickword <word>  click one word, also when it stands in a line
 //                               with others (two buttons side by side)
 //   screen-ui rightclick <word> open the menu of that word
+//   screen-ui hover <text>      move the pointer over the text
 //   screen-ui clickxy <x> <y>   click a point
 //   screen-ui drag <x1> <y1> <x2> <y2>  drag from one point to another
 //   screen-ui type <string>     type a string
@@ -184,11 +185,18 @@ func screenText() -> [Hit] {
   return visionHits
 }
 
+// The exact text first. A text of two or more words is then also found in other
+// upper and lower case, because a style can change it on screen: the prompt
+// "Update ready" of 2.0.9 shows as "Update Ready".
 func find(_ target: String) -> Hit? {
   let hits = screenText()
-  return hits.last(where: { $0.text == target })
+  let exact = hits.last(where: { $0.text == target })
     ?? hits.last(where: { $0.text.hasPrefix(target) })
     ?? hits.last(where: { $0.text.contains(target) })
+  if exact != nil || !target.contains(" ") { return exact }
+  let lower = target.lowercased()
+  return hits.last(where: { $0.text.lowercased() == lower })
+    ?? hits.last(where: { $0.text.lowercased().contains(lower) })
 }
 
 func post(_ event: CGEvent?) {
@@ -202,6 +210,14 @@ func click(_ x: Double, _ y: Double) {
   post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left))
   post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: p, mouseButton: .left))
   post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left))
+}
+
+func hover(_ x: Double, _ y: Double) {
+  // Two moves: a page sees the pointer enter only when it moves inside too.
+  for dx in [-2.0, 0.0] {
+    let p = CGPoint(x: x + dx, y: y)
+    post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left))
+  }
 }
 
 func rightClick(_ x: Double, _ y: Double) {
@@ -267,14 +283,19 @@ guard args.count >= 2 else { exit(64) }
 switch args[1] {
 case "text":
   for h in screenText() { print("\(Int(h.x)) \(Int(h.y)) \(h.text)") }
-case "find", "click", "clickword", "rightclick":
+case "find", "hover", "click", "clickword", "rightclick":
   byWord = args[1] == "clickword" || args[1] == "rightclick"
   guard args.count >= 3, let hit = find(args[2]) else {
     print("not found")
     exit(1)
   }
   print("\(Int(hit.x)) \(Int(hit.y)) \(hit.text)")
-  if args[1] == "rightclick" { rightClick(hit.x, hit.y) } else if args[1] != "find" { click(hit.x, hit.y) }
+  switch args[1] {
+  case "find": break
+  case "hover": hover(hit.x, hit.y)
+  case "rightclick": rightClick(hit.x, hit.y)
+  default: click(hit.x, hit.y)
+  }
 case "clickxy":
   click(Double(args[2]) ?? 0, Double(args[3]) ?? 0)
 case "width":

@@ -79,7 +79,6 @@ screen_text "01-started-$FROM_VERSION"
 if ui find "Skip setup" >/dev/null 2>&1; then
   click "Skip setup" 6
   shot "01b-after-onboarding"
-  screen_text "01b-after-onboarding"
 fi
 
 # From here the app checks for updates and downloads by itself; nothing is
@@ -90,12 +89,35 @@ for _ in $(seq 1 80); do
   sleep 5
 done
 shot "02-prompt"
-log "Dock before the restart: $(dock_line)"
-screen_text "02-prompt"
 check "the app shows \"$PROMPT\" by itself" test "$found" = 1
 check "the installed app is still $FROM_VERSION before the restart" test "$(app_version)" = "$FROM_VERSION"
 
-click "$BUTTON" 1
+# The prompt goes away by itself, so its button comes before the slow checks.
+# After a few seconds only its title is left, and the pointer over it opens it
+# again. When it is gone, the test takes the other way a user has: the command
+# palette.
+started=0
+press() { # press <text>: true when the text was there to click
+  local hit rc=0
+  hit="$(ui click "$1" 2>/dev/null)" || rc=$?
+  log "click $1: $hit"
+  return "$rc"
+}
+if press "$BUTTON"; then started=1; elif ui hover "$PROMPT" >/dev/null 2>&1; then
+  sleep 1
+  shot "02b-prompt-open"
+  if press "$BUTTON"; then started=1; fi
+fi
+if [ "$started" = 0 ]; then
+  log "no $BUTTON button in the prompt; the command palette instead"
+  ui key cmdk; sleep 2
+  ui type "restart to update"; sleep 2
+  shot "02c-palette"
+  # The typed words stand in the search field; Return takes the first command.
+  screen_text "02c-palette"
+  if grep -q "Restart to Update" "$OUT/02c-palette.ocr.txt"; then ui key return; started=1; fi
+fi
+check "the update could be started" test "$started" = 1
 back=0
 for _ in $(seq 1 150); do
   if [ "$(app_version)" = "$TO_VERSION" ] && pgrep -f "$APP/Contents/MacOS" >/dev/null \
