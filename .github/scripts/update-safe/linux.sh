@@ -50,7 +50,8 @@ eval "$(dbus-launch --sh-syntax)"
 openbox >/dev/null 2>&1 &
 cp "$APPIMAGE_FILE" "$HOME/real/Backstage.AppImage"
 chmod +x "$HOME/real/Backstage.AppImage"
-bindfs --write-rate="$RATE" "$HOME/real" "$HOME/slow"
+bindfs --no-allow-other --write-rate="$RATE" "$HOME/real" "$HOME/slow"
+if [ ! -x "$APP" ]; then log "the slow folder is not there"; exit 1; fi
 OLD="$(sum)"; OLD_SIZE="$(size)"
 NEW="$(sha256sum "$FEED/files/$FEED_FILE" | cut -d' ' -f1)"; NEW_SIZE="$(stat -c %s "$FEED/files/$FEED_FILE")"
 log "app $OLD ($OLD_SIZE bytes); update $NEW ($NEW_SIZE bytes); writes $RATE a second"
@@ -59,6 +60,9 @@ touch "$FEED/go"
 
 start
 check "the app starts" wait_for 60 window
+# What follows says nothing about the app when a step before it did not work.
+stop_here() { shot stopped; ps -ef >"$OUT/processes.txt"; log "stopped: $1"; exit 1; }
+[ "$FAILS" -eq 0 ] || stop_here "no window"
 check "the app shows \"Update ready\"" wait_for 120 find_text "Update ready"
 shot 1-ready
 # The pointer over the message opens it and keeps it open.
@@ -73,6 +77,7 @@ sleep 3
 log "the window is closed now; on disk: $(size) of $NEW_SIZE bytes"
 part="$(size)"
 check "the test closes the window during the install" test "$part" != "$NEW_SIZE"
+[ "$FAILS" -eq 0 ] || stop_here "no install to close the window in"
 shot 3-installing
 wmctrl -c Backstage
 began=$SECONDS
