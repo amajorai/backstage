@@ -17,6 +17,7 @@ import {
 } from "@/lib/updates/update-machine";
 import { notify } from "@/lib/updates/update-notices";
 import { useUpdateStore } from "@/lib/updates/update-store";
+import { windowShown } from "@/lib/updates/window-shown";
 
 /** How long the prompt stays; letting it go counts as "later". */
 export const PROMPT_MS = 20_000;
@@ -140,6 +141,30 @@ const clearPromptTimer = () => {
   }
 };
 
+/** The prompt that a download is ready; without an answer it is "later". */
+const showPrompt = (version: string): void => {
+  const { phase } = useUpdateStore.getState();
+  if (phase.status !== "ready" || phase.version !== version) {
+    return; // Answered in the meantime.
+  }
+  clearPromptTimer();
+  notify.ready(version, PROMPT_MS, restartToUpdate);
+  promptTimer = setTimeout(() => {
+    promptTimer = null;
+    dispatch({ type: "userLater" });
+  }, PROMPT_MS);
+};
+
+/** In the tray nobody sees the prompt, and it would run out unanswered. */
+const promptWhenSeen = async (version: string): Promise<void> => {
+  try {
+    await windowShown();
+  } catch (error) {
+    logger.warn({ err: error }, "[Updater] Window state unknown");
+  }
+  showPrompt(version);
+};
+
 /** Restart to update, from the prompt, Settings or the command palette. */
 export const restartToUpdate = (): void => {
   clearPromptTimer();
@@ -185,12 +210,7 @@ function runEffect(effect: UpdateEffect): void {
       return;
     }
     case "showPrompt":
-      clearPromptTimer();
-      notify.ready(effect.version, PROMPT_MS, restartToUpdate);
-      promptTimer = setTimeout(() => {
-        promptTimer = null;
-        dispatch({ type: "userLater" });
-      }, PROMPT_MS);
+      promptWhenSeen(effect.version).catch(() => undefined);
       return;
     case "scheduleRetry":
       if (retryTimer) {

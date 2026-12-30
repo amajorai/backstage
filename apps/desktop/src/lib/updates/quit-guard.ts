@@ -1,23 +1,44 @@
-// Install on the way out: while a downloaded update waits and this install
-// needs no prompt, closing the main window first gives the update flow a
-// moment to install. The listener exists only then, so a normal quit never
-// passes through here. A close that only leaves Backstage in the tray
-// installs nothing and keeps the window. On a real quit the handler never
-// cancels the close: whatever happens (an error, a slow step, the install
-// not starting), the window closes once it returns.
+// What a quit still has to do before the main window closes: write the
+// recovery copy of each image tab with unsaved changes, then, while a
+// downloaded update waits and this install needs no prompt, give the update
+// flow a moment to install. The listener exists only while one of the two is
+// needed, so any other quit never passes through here. A close that only
+// leaves Backstage in the tray does neither and keeps the window. On a real
+// quit the handler never cancels the close: whatever happens (an error, a
+// slow step, the install not starting), the window closes once it returns.
 
 import {
   type CloseRequestedEvent,
   getCurrentWindow,
 } from "@tauri-apps/api/window";
 import { logger } from "@/lib/logger";
+import { saveRecoveryCopies } from "@/lib/updates/quit-recovery";
+import { dirtyProjectTabs } from "@/lib/updates/unsaved-work";
 import { requestQuit } from "@/lib/updates/update-runner";
 import { readyVersion, useUpdateStore } from "@/lib/updates/update-store";
+import { useLiveHistoryIndexes } from "@/stores/editor-store-registry";
+import { useTabsStore } from "@/stores/use-tabs-store";
 import { closeQuits } from "@/studio/lib/capture-native";
 
 let unlisten: (() => void) | null = null;
 let arming: Promise<void> | null = null;
 let quitting: Promise<void> | null = null;
+
+/** An update can install on this quit, or its install already runs. */
+const updateWaits = (): boolean => {
+  const { phase, installInfo } = useUpdateStore.getState();
+  return (
+    installInfo?.silent === true &&
+    (readyVersion(phase) !== null || phase.status === "installing")
+  );
+};
+
+const prepareQuit = async (): Promise<void> => {
+  await saveRecoveryCopies();
+  if (updateWaits()) {
+    await requestQuit();
+  }
+};
 
 const onClose = async (event: CloseRequestedEvent): Promise<void> => {
   const quits = await closeQuits().catch(() => true);
@@ -27,7 +48,7 @@ const onClose = async (event: CloseRequestedEvent): Promise<void> => {
   }
   try {
     // A second close while the first one runs waits for the same work.
-    quitting ??= requestQuit();
+    quitting ??= prepareQuit();
     await quitting;
   } catch (error) {
     logger.warn({ err: error }, "[Updater] Quit install skipped");
@@ -42,14 +63,14 @@ const arm = (): void => {
     .onCloseRequested(onClose)
     .then((stop) => {
       unlisten = stop;
+      arming = null;
+      // The update or the unsaved work may have gone in the meantime.
+      sync();
     })
     .catch((error: unknown) => {
-      logger.warn({ err: error }, "[Updater] Could not watch the close");
-    })
-    .finally(() => {
+      // The next change tries again.
       arming = null;
-      // The update may have gone in the meantime.
-      sync();
+      logger.warn({ err: error }, "[Updater] Could not watch the close");
     });
 };
 
@@ -61,24 +82,29 @@ const disarm = (): void => {
   unlisten = null;
 };
 
-/** Listens for the close exactly while an install on quit is possible. */
+/** Listens for the close exactly while a quit has something left to do. */
 function sync(): void {
-  const { phase, installInfo } = useUpdateStore.getState();
-  const wanted = readyVersion(phase) !== null && installInfo?.silent === true;
-  if (wanted) {
+  if (updateWaits() || dirtyProjectTabs().length > 0) {
     arm();
-  } else if (phase.status !== "installing") {
+  } else {
     disarm();
   }
 }
 
-/** Starts following the update store; returns the function that stops. */
+/** Follows the update and the image tabs; returns the function that stops. */
 export const watchQuitInstall = (): (() => void) => {
   sync();
-  const stop = useUpdateStore.subscribe(sync);
+  const stops = [
+    useUpdateStore.subscribe(sync),
+    useTabsStore.subscribe(sync),
+    useLiveHistoryIndexes.subscribe(sync),
+  ];
   return () => {
-    stop();
+    for (const stop of stops) {
+      stop();
+    }
     unlisten?.();
     unlisten = null;
+    quitting = null;
   };
 };

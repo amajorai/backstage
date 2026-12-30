@@ -70,6 +70,9 @@ export const updateCommand = async (
       return { value: await download(record) };
     case "plugin:updater|install":
       return { value: null };
+    // The prompt waits while the window is in the tray.
+    case "plugin:window|is_visible":
+      return { value: true };
     case "update_install_info":
       return { value: { kind: "nsisCurrentUser", silent: true } };
     case "mark_update_quit":

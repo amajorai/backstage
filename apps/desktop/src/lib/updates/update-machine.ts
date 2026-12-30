@@ -270,6 +270,11 @@ export const step = (state: UpdateState, event: UpdateEvent): Step => {
     case "userLater":
       return onUser(state, event);
     case "quitRequested":
+      if (state.status === "installing") {
+        // The app may be half replaced: the close waits for the install,
+        // and then the app ends instead of starting again.
+        return stay({ ...state, reason: "quit" });
+      }
       // A prompt still on screen counts as later: the user quit instead.
       return isReady(state) && event.silent && !event.unsaved
         ? install(state.version, "quit")

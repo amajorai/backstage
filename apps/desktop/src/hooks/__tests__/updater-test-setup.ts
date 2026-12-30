@@ -36,7 +36,68 @@ export const app = {
   installs: 0,
   unsaved: false,
   saveOk: true,
+  /** False while Backstage is in the tray (see `showWindow`). */
+  windowVisible: true,
 };
+const focusHandlers = new Set<(event: { payload: boolean }) => void>();
+
+/** Brings the main window back from the tray, as `show_main` in Rust does. */
+export const showWindow = (): void => {
+  app.windowVisible = true;
+  for (const handler of [...focusHandlers]) {
+    handler({ payload: true });
+  }
+};
+
+/** Fakes the main window while the calling test file runs. */
+const fakeWindow = async (): Promise<void> => {
+  const earlier = { ...(await import("@tauri-apps/api/window")) };
+  let active = true;
+  afterAll(() => {
+    active = false;
+  });
+  const main = {
+    isVisible: () => Promise.resolve(app.windowVisible),
+    onFocusChanged: (handler: (event: { payload: boolean }) => void) => {
+      focusHandlers.add(handler);
+      return Promise.resolve(() => {
+        focusHandlers.delete(handler);
+      });
+    },
+  };
+  mock.module("@tauri-apps/api/window", () => ({
+    ...earlier,
+    getCurrentWindow: () => (active ? main : earlier.getCurrentWindow()),
+  }));
+};
+
+/**
+ * Unsaved work is the tab strip's own check (tested with the tabs store);
+ * here it is a switch, so the flow around it can be followed. A later test
+ * file gets the real check back.
+ */
+const fakeUnsavedWork = async (): Promise<void> => {
+  const earlier = { ...(await import("@/lib/updates/unsaved-work")) };
+  let active = true;
+  afterAll(() => {
+    active = false;
+  });
+  const saveAll = () => {
+    if (app.saveOk) {
+      app.unsaved = false;
+    }
+    return Promise.resolve(app.saveOk);
+  };
+  mock.module("@/lib/updates/unsaved-work", () => ({
+    ...earlier,
+    hasUnsavedWork: () => (active ? app.unsaved : earlier.hasUnsavedWork()),
+    recordingInProgress: () => !active && earlier.recordingInProgress(),
+    busyWith: () => (active ? null : earlier.busyWith()),
+    saveAllUnsaved: () => (active ? saveAll() : earlier.saveAllUnsaved()),
+    dirtyProjectTabs: () => (active ? [] : earlier.dirtyProjectTabs()),
+  }));
+};
+
 interface Toast {
   kind: string;
   title?: string;
@@ -77,24 +138,10 @@ export const installUpdaterTest = async (): Promise<void> => {
       return Promise.resolve();
     },
   }));
-  // Unsaved work is the tab strip's own check (tested with the tabs store);
-  // here it is a switch, so the flow around it can be followed.
-  mock.module("@/lib/updates/unsaved-work", () => ({
-    hasUnsavedWork: () => app.unsaved,
-    recordingInProgress: () => false,
-    busyWith: () => null,
-    saveAllUnsaved: () => {
-      if (app.saveOk) {
-        app.unsaved = false;
-      }
-      return Promise.resolve(app.saveOk);
-    },
-    registerProjectSaver: () => () => undefined,
-    dirtyProjectTabs: () => [],
-  }));
-
+  await fakeWindow();
   installFakeBrowser();
   fake = await installFakeTauri();
+  await fakeUnsavedWork();
   http = installFakeFetch();
 
   const { toast } = await import("@yusufceng1z/ding-react");
@@ -155,7 +202,9 @@ export const installUpdaterTest = async (): Promise<void> => {
       installs: 0,
       unsaved: false,
       saveOk: true,
+      windowVisible: true,
     });
+    focusHandlers.clear();
     toasts.length = 0;
     http.reset();
     fake.reset();

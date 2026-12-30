@@ -379,6 +379,33 @@ describe("later, then quit", () => {
   });
 });
 
+describe("closing the window while a restart installs", () => {
+  const closing = run(
+    ready,
+    { type: "workSaved", ok: true },
+    { type: "quitRequested", silent: true, unsaved: false }
+  );
+
+  test("the close waits: no quit while files are replaced", () => {
+    expect(closing).toEqual({
+      state: { status: "installing", version: "2.1.0", reason: "quit" },
+      effects: [],
+    });
+  });
+
+  test("installed: the app ends and does not start again", () => {
+    expect(step(closing.state, { type: "installDone" }).effects).toEqual([
+      { type: "quit" },
+    ]);
+  });
+
+  test("the install fails: the app still ends", () => {
+    expect(
+      step(closing.state, { type: "installFailed", reason: "disk full" })
+    ).toEqual({ state: ready, effects: [{ type: "quit" }] });
+  });
+});
+
 describe("events out of place change nothing", () => {
   test("late download events after an install started are ignored", () => {
     const installing: UpdateState = {

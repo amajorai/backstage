@@ -9,6 +9,7 @@ import {
   phase,
   runner,
   settle,
+  showWindow,
   stableUpdate,
   toasts,
   until,
@@ -112,6 +113,41 @@ describe("checkForUpdate guards and failures", () => {
   });
 });
 
+describe("an update that is ready while Backstage is in the tray", () => {
+  test("the prompt waits until the window is back", async () => {
+    app.windowVisible = false;
+    app.update = stableUpdate("1.6.0");
+    await checkForUpdate();
+    await settle();
+    expect(phase()).toEqual({ status: "ready", version: "1.6.0" });
+    expect(toasts).toEqual([]);
+
+    showWindow();
+    await settle();
+    expect(toasts).toMatchObject([
+      { title: "Update ready", action: { label: "Restart" } },
+    ]);
+
+    // Once: the next look at the window says nothing more.
+    showWindow();
+    await settle();
+    expect(toasts).toHaveLength(1);
+  });
+
+  test("no prompt when it was answered before the window came back", async () => {
+    app.windowVisible = false;
+    app.update = stableUpdate("1.6.0");
+    await checkForUpdate();
+    await settle();
+    useUpdateStore.setState({
+      phase: { status: "deferred", version: "1.6.0" },
+    });
+    showWindow();
+    await settle();
+    expect(toasts).toEqual([]);
+  });
+});
+
 describe("restart to update", () => {
   const readyUpdate = async () => {
     app.update = stableUpdate("1.6.0");
@@ -157,6 +193,29 @@ describe("restart to update", () => {
     expect(app.installs).toBe(0);
     expect(phase()).toEqual({ status: "deferred", version: "1.6.0" });
     expect(toasts).toMatchObject([{ kind: "error", title: "Not restarted" }]);
+  });
+
+  test("closing the window waits for the install and then ends", async () => {
+    await readyUpdate();
+    let finish = (): void => undefined;
+    (app.update as FakeUpdate).install = () =>
+      new Promise<void>((resolve) => {
+        app.installs++;
+        finish = resolve;
+      });
+    restartToUpdate();
+    await until(() => app.installs === 1);
+
+    let closed = false;
+    const close = requestQuit().then(() => {
+      closed = true;
+    });
+    await settle();
+    expect(closed).toBe(false);
+
+    finish();
+    await close;
+    expect(app.relaunches).toBe(0);
   });
 
   test("an install that fails goes back to ready with an error", async () => {

@@ -28,6 +28,8 @@ mod settings_file;
 mod windows_aliases;
 pub mod hf;
 pub mod security;
+#[cfg(target_os = "macos")]
+mod mac_quit;
 #[cfg(target_os = "windows")]
 mod single_instance;
 mod telemetry;
@@ -233,6 +235,8 @@ pub fn run() {
             // The tray icon, which also keeps the shortcuts working after the
             // window is closed.
             studio::background::start(app.handle());
+            #[cfg(target_os = "macos")]
+            mac_quit::install(app.handle());
             #[cfg(target_os = "windows")]
             single_instance::listen(app.handle());
 
