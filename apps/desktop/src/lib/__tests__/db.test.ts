@@ -85,6 +85,18 @@ describe("getDb on a new install", () => {
     expect(await getSqliteSchemaVersion()).toBe(LATEST);
   });
 
+  // Regression: the plugin runs each statement on any of its connections, so
+  // one could miss the transaction and meet its lock. The setup then stopped,
+  // and new pictures were in no table.
+  test("never begins a transaction", async () => {
+    const statements: string[] = [];
+    fake.sqlFault = (query) => {
+      statements.push(query.trim().split(" ")[0] ?? "");
+    };
+    await getDb();
+    expect(new Set(statements)).toEqual(new Set(["PRAGMA", "CREATE", "ALTER"]));
+  });
+
   test("opens the database once, also when callers race on first use", async () => {
     const [a, b, c] = await Promise.all([getDb(), getDb(), getDb()]);
     expect(a).toBe(b);
@@ -176,7 +188,6 @@ describe("getDb on an existing install", () => {
       statements.push(query.trim());
     };
     await getDb();
-    expect(statements.some((q) => q.startsWith("BEGIN"))).toBe(false);
     expect(statements.some((q) => q.includes("CREATE TABLE"))).toBe(false);
   });
 
@@ -190,7 +201,7 @@ describe("getDb on an existing install", () => {
 });
 
 describe("getDb when a migration fails", () => {
-  test("rolls every step back, closes the handle and retries on the next call", async () => {
+  test("keeps the finished steps, closes the handle and goes on from there on the next call", async () => {
     fake.sqlFault = (query) => {
       if (query.includes("CREATE TABLE IF NOT EXISTS recordings")) {
         throw new Error("disk I/O error");
@@ -199,8 +210,11 @@ describe("getDb when a migration fails", () => {
 
     await expect(getDb()).rejects.toThrow("disk I/O error");
 
-    expect(userVersion()).toBe(0);
-    expect(tables()).toEqual([]);
+    expect(userVersion()).toBe(9);
+    expect(tables()).toEqual(ALL_TABLES.filter((t) => t !== "recordings"));
+    sqlite().run(
+      "INSERT INTO ai_projects (id, name, createdAt, updatedAt) VALUES ('p', 'Project', 1, 2)"
+    );
     expect(
       fake.calls.filter((call) => call.command === "plugin:sql|close")
     ).toHaveLength(1);
@@ -209,6 +223,36 @@ describe("getDb when a migration fails", () => {
     await getDb();
     expect(userVersion()).toBe(LATEST);
     expect(tables()).toEqual(ALL_TABLES);
+    expect(sqlite().query("SELECT id FROM ai_projects").all()).toEqual([
+      { id: "p" },
+    ]);
+  });
+
+  test("a step that stops after any of its statements is finished on the next call", async () => {
+    let total = 0;
+    fake.sqlFault = () => {
+      total += 1;
+    };
+    await getDb();
+    const schema = () =>
+      sqlite().query("SELECT name, sql FROM sqlite_master ORDER BY name").all();
+    const complete = schema();
+    for (let stopAt = 1; stopAt <= total; stopAt++) {
+      await closeDb();
+      fake.reset();
+      let seen = 0;
+      fake.sqlFault = () => {
+        seen += 1;
+        if (seen === stopAt) {
+          throw new Error("database is locked");
+        }
+      };
+      await expect(getDb()).rejects.toThrow("database is locked");
+      fake.sqlFault = null;
+      await getDb();
+      expect(userVersion()).toBe(LATEST);
+      expect(schema()).toEqual(complete);
+    }
   });
 
   test("an ALTER TABLE error other than a duplicate column is not swallowed", async () => {

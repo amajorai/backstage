@@ -66,7 +66,7 @@ On restore, **reject the backup with a clear error** if any `dataSchemaVersions`
 
 ## SQLite Schema Versioning
 
-Use `PRAGMA user_version` to track the schema version. Run migrations in a transaction at app startup:
+Use `PRAGMA user_version` to track the schema version. Run migrations at app startup, each one able to run again, and store the version after each. Never send `BEGIN` / `COMMIT` through the SQL plugin: it runs each statement on any of its connections, so one can miss the transaction and fail on its lock (#252):
 
 ```typescript
 const version = db.pragma('user_version', { simple: true }) as number;

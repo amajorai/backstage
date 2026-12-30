@@ -24,7 +24,9 @@ async function safeAddColumn(database: Database, sql: string): Promise<void> {
     await database.execute(sql);
   } catch (err) {
     const msg = String(err).toLowerCase();
-    if (msg.includes("duplicate column name")) return;
+    if (msg.includes("duplicate column name")) {
+      return;
+    }
     throw err;
   }
 }
@@ -207,32 +209,33 @@ async function runMigrations(database: Database): Promise<void> {
   );
   const current = rows[0]?.user_version ?? 0;
 
-  if (current >= TARGET_SCHEMA_VERSION) return;
+  if (current >= TARGET_SCHEMA_VERSION) {
+    return;
+  }
 
   logger.info(
     { from: current, to: TARGET_SCHEMA_VERSION },
     "[DB] Running migrations"
   );
 
-  // CLAUDE.md mandates running migrations in a transaction so a partial
-  // failure rolls back cleanly. Every migration is idempotent (CREATE IF
-  // NOT EXISTS, safeAddColumn) so running them all from current+1 is safe
-  // even on a pre-tracker install that already has v1-v6 columns/tables.
-  await database.execute("BEGIN TRANSACTION");
-  try {
-    for (let v = current + 1; v <= TARGET_SCHEMA_VERSION; v++) {
-      const fn = migrations[v];
+  // No BEGIN / COMMIT here: the SQL plugin runs each statement on any of its
+  // connections, so one can miss the transaction, wait for its lock and fail.
+  // Every migration can run again (CREATE IF NOT EXISTS, safeAddColumn) and
+  // the version is stored after each one, so a setup that stops goes on from
+  // there at the next try. The same holds for an install from before version
+  // tracking, which already has some of the tables and columns.
+  for (let v = current + 1; v <= TARGET_SCHEMA_VERSION; v++) {
+    const fn = migrations[v];
+    try {
       if (fn) {
         logger.info({ version: v }, "[DB] Applying migration");
         await fn(database);
       }
       await database.execute(`PRAGMA user_version = ${v}`);
+    } catch (err) {
+      logger.error({ err, version: v }, "[DB] Migration failed");
+      throw err;
     }
-    await database.execute("COMMIT");
-  } catch (err) {
-    await database.execute("ROLLBACK");
-    logger.error({ err }, "[DB] Migration failed, rolled back");
-    throw err;
   }
 }
 
@@ -263,8 +266,12 @@ async function initDb(): Promise<Database> {
 }
 
 export async function getDb(): Promise<Database> {
-  if (db) return db;
-  if (!dbInitPromise) dbInitPromise = initDb();
+  if (db) {
+    return db;
+  }
+  if (!dbInitPromise) {
+    dbInitPromise = initDb();
+  }
   db = await dbInitPromise;
   return db;
 }

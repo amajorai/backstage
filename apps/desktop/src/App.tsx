@@ -29,6 +29,7 @@ import { useAppExport } from "@/hooks/use-app-export";
 import { useAppStartup } from "@/hooks/use-app-startup";
 import { useAppUpdater } from "@/hooks/use-app-updater";
 import { useDialogWindowDrag } from "@/hooks/use-dialog-window-drag";
+import { useLibraryProblem } from "@/hooks/use-library-problem";
 import { useMountedImageTabs } from "@/hooks/use-mounted-image-tabs";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
 import { useWindowBounds } from "@/hooks/use-window-bounds";
@@ -98,6 +99,11 @@ export type Page =
 function UpdateChecker() {
   useAppUpdater();
   return <UpdateUnsavedDialog />;
+}
+
+function LibraryProblemNotice() {
+  useLibraryProblem();
+  return null;
 }
 
 function WindowBoundsManager() {
@@ -403,6 +409,7 @@ export default function App() {
           <AutoRenameQueue />
           <UpdateChecker />
           <VersionGateModal />
+          <LibraryProblemNotice />
           <WindowBoundsManager />
           <DialogWindowDrag />
           <AgentPermissionPrompt />
