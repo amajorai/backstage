@@ -5,7 +5,8 @@
 # builds of 60 in December 2026 were this, with no fault in the code (#183).
 #
 # A build with any other failure stays red. When a newer push has a build of
-# its own, that one brings the Mac installers, so the old one is left alone.
+# its own, that one brings the Mac installers, so the old one is left alone,
+# also by hand: a build from an older commit can cancel the newer one.
 # By hand: gh workflow run no-machine.yml -f run=<id of the build>
 name: No machine, try again
 
@@ -44,10 +45,8 @@ jobs:
         run: |
           set -euo pipefail
           api="repos/$GH_REPO/actions"
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
-            newest=$(gh api "$api/workflows/build.yml/runs?branch=master&event=push&per_page=1" --jq '.workflow_runs[0].id')
-            [ "$newest" = "$RUN" ] || { echo "Run $newest is newer and builds the same"; exit 0; }
-          fi
+          newest=$(gh api "$api/workflows/build.yml/runs?branch=master&event=push&per_page=1" --jq '.workflow_runs[0].id')
+          [ "$newest" = "$RUN" ] || { echo "Run $newest is newer and builds the same"; exit 0; }
           jobs=$(gh api "$api/runs/$RUN/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
           [ -n "$jobs" ] || { echo "Every job of run $RUN passed"; exit 0; }
