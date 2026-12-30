@@ -1,0 +1,107 @@
+name: Update safety test
+
+# Quitting, hiding or closing the installed app around an update (#238, #239,
+# #240), on throwaway test machines. The build to test and the last release run
+# the same steps side by side, so a fault of the release shows that the test
+# catches it. The update comes from a feed on the test machine itself: an old
+# release as published, announced as 2.0.25 (update-safe/feed.sh). Pictures and
+# logs are uploaded as "update-safe-<test>-<build>".
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Build run to test
+        required: true
+      release_tag:
+        description: Release to compare with
+        default: v2.0.24
+        required: true
+      tests:
+        description: Tests to run, as a JSON list
+        default: '["macos-quit", "macos-tray", "windows-tray", "windows-close", "linux-close", "linux-slow"]'
+        required: true
+      builds:
+        description: Builds to run them on, as a JSON list
+        default: '["candidate", "release"]'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # The last release signed without a version: the only kind the app takes under another number.
+  FEED_TAG: v2.0.19
+
+jobs:
+  test:
+    name: ${{ matrix.test }}, ${{ matrix.build }}
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ${{ fromJSON(inputs.tests) }}
+        build: ${{ fromJSON(inputs.builds) }}
+    runs-on: ${{ startsWith(matrix.test, 'macos') && 'macos-15' || startsWith(matrix.test, 'windows') && 'windows-latest' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Download the app and set up the feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST: ${{ matrix.test }}
+          BUILD: ${{ matrix.build }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          case "$TEST" in
+            macos-*) artifact=macos-arm64; end=_aarch64.dmg; var=DMG; FEED_FILE=Backstage_aarch64.app.tar.gz ;;
+            windows-*) artifact=windows-x64; end=x64-setup.exe; var=SETUP; FEED_FILE=Backstage_${FEED_TAG#v}_x64-setup.exe ;;
+            linux-*) artifact=linux-x64; end=.AppImage; var=APPIMAGE_FILE; FEED_FILE=Backstage_${FEED_TAG#v}_amd64.AppImage ;;
+          esac
+          if [ "$BUILD" = candidate ]; then
+            gh run download "$BUILD_RUN_ID" -R "$GITHUB_REPOSITORY" -p "backstage-*-$artifact" -D "$RUNNER_TEMP/app"
+          else
+            gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p "*$end" -D "$RUNNER_TEMP/app"
+          fi
+          file=$(find "$RUNNER_TEMP/app" -name "*$end" | head -1)
+          openssl dgst -sha256 "$file"
+          export FEED="$RUNNER_TEMP/feed" FEED_FILE
+          printf '%s\n' "$var=$file" "FEED=$FEED" "FEED_FILE=$FEED_FILE" "PART=${TEST#*-}" "OUT=$RUNNER_TEMP/update-safe" >>"$GITHUB_ENV"
+          # Before github.com leads to this machine.
+          if [ "$RUNNER_OS" = macOS ]; then HOMEBREW_NO_AUTO_UPDATE=1 brew install -q tesseract; fi
+          bash .github/scripts/update-safe/feed.sh
+
+      - name: Run the test (macOS)
+        if: runner.os == 'macOS'
+        run: bash .github/scripts/update-safe/macos.sh
+
+      - name: Run the test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./.github/scripts/update-safe/windows.ps1 -Setup $env:SETUP -Out $env:OUT -Part $env:PART
+
+      - name: Screen tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends xvfb openbox wmctrl xdotool imagemagick tesseract-ocr tesseract-ocr-eng bindfs libfuse2t64 dbus-x11 libwebkit2gtk-4.1-0 libegl1 libgl1-mesa-dri fonts-dejavu-core
+
+      - name: Run the test (Linux)
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/update-safe/linux.sh
+
+      - name: Upload pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-safe-${{ matrix.test }}-${{ matrix.build }}
+          path: ${{ runner.temp }}/update-safe
+          retention-days: 14
+          if-no-files-found: warn
