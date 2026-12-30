@@ -116,8 +116,8 @@ Check "the installed app is still $FromVersion before the restart" ((Version) -e
 # Up to 2.0.16 the prompt came from another toast library, with a link as its button.
 $btn = Find "^$([regex]::Escape($Button))$" 'Button|Hyperlink'
 if ($btn) { ClickEl $btn; Say "click $Button" } else {
-  # In 2.0.9 and 2.0.10 the prompt's button has no name of its own, so the test
-  # takes the other way a user has: Settings, Updates.
+  # When the prompt's button is not found, the test takes the other way a user
+  # has: Settings, Updates.
   Say "no $Button button in the prompt; Settings, Updates instead"
   $e = WaitFor '^Settings$' 12 'Button'; if ($e) { ClickEl $e }; Start-Sleep 2
   $e = WaitFor '^Updates$' 12 'TabItem'; if ($e) { ClickEl $e }

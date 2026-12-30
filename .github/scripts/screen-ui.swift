@@ -192,6 +192,7 @@ func find(_ target: String) -> Hit? {
 }
 
 func post(_ event: CGEvent?) {
+  if event?.type != .keyDown, event?.type != .keyUp { event?.flags = [] }
   event?.post(tap: .cghidEventTap)
   usleep(30_000)
 }
@@ -245,13 +246,17 @@ func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
   post(up)
 }
 
+// Without flags of its own an event takes over the keys of the last shortcut: an
+// "a" typed after Command+Shift+G opened Applications in the file panel.
 func type(_ text: String) {
   for unit in text.utf16 {
     var u = unit
     let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)
+    down?.flags = []
     down?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u)
     post(down)
     let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false)
+    up?.flags = []
     up?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u)
     post(up)
   }
