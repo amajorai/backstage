@@ -26,7 +26,8 @@ $signIn = '^Sign in with Google$'; $waiting = '^Finish signing in in your browse
 function OpenSettings($tab) { Click '^Settings$' 'Button'; Start-Sleep 2; Click "^$tab$" 'TabItem'; Start-Sleep 2 }
 # Started browsers that were given the sign-in page.
 function Opened { @(Get-Content $list -EA SilentlyContinue | Where-Object { $_ -match 'accounts\.google\.com' }) }
-function Started { @(Get-Content $list -EA SilentlyContinue).Count }
+# Every other start too. Only the housekeeping that Firefox runs by the clock does not count.
+function Started { @(Get-Content $list -EA SilentlyContinue | Where-Object { $_ -notmatch '--backgroundtask ' }).Count }
 # The ports where the app waits for the answer of a browser.
 function Ports { $ids = (Get-Process backstage -EA SilentlyContinue).Id; @(Get-NetTCPConnection -State Listen -EA SilentlyContinue | Where-Object { $_.OwningProcess -in $ids } | ForEach-Object LocalPort | Sort-Object -Unique) }
 function Ready { [bool](WaitFor $signIn 15 'Button') }
