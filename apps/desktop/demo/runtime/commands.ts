@@ -157,6 +157,7 @@ const DESKTOP_ONLY: Record<string, string> = {
   download_upscaler: "Upscaling",
   embed_image: "Smart search",
   embed_text: "Smart search",
+  export_backup: "Saving a backup",
   import_backup: "Restoring a backup",
   studio_export_start: "Exporting a video",
   studio_ffmpeg_install: "Installing ffmpeg",

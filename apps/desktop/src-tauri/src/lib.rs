@@ -1,4 +1,4 @@
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use tauri_plugin_decorum::WebviewWindowExt;
 
@@ -82,22 +82,6 @@ fn is_bria_available() -> bool {
 #[tauri::command]
 fn local_embeddings_available() -> bool {
     cfg!(feature = "local-embeddings")
-}
-
-#[tauri::command]
-async fn backup_manifest(zip_path: String) -> Result<Option<serde_json::Value>, String> {
-    tauri::async_runtime::spawn_blocking(move || backup::inspect_manifest(std::path::Path::new(&zip_path)))
-        .await.map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn import_backup(app: tauri::AppHandle, zip_path: String) -> Result<(), String> {
-    let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || {
-        backup::restore(std::path::Path::new(&zip_path), &app_data_dir, |completed, total, name| {
-            let _ = app.emit("import-progress", serde_json::json!({ "pct": completed * 100 / total.max(1), "name": name }));
-        })
-    }).await.map_err(|e| e.to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -345,8 +329,11 @@ pub fn run() {
             http_bridge::mcp_bridge_configuration,
             is_bria_available,
             local_embeddings_available,
-            import_backup,
-            backup_manifest,
+            backup::commands::backup_manifest,
+            backup::commands::backup_size,
+            backup::commands::export_backup,
+            backup::commands::import_backup,
+            backup::commands::wipe_app_data,
             migrate_app_data,
             update_install::update_install_info,
             update_install::quit_marker::mark_update_quit,

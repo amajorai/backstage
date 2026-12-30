@@ -11,29 +11,3 @@ export const DATA_SCHEMA_VERSIONS = {
 } as const;
 
 export type DataSchemaKey = keyof typeof DATA_SCHEMA_VERSIONS;
-
-/**
- * Top-level appdata directories included in backup export and removed by wipe.
- * Add a new directory in ONE place, not two.
- */
-export const APP_DATA_DIRS = [
-  "thumbnails",
-  "trash",
-  "revisions",
-  "recovery",
-  "ai-projects",
-] as const;
-
-/**
- * Top-level appdata files that the export ZIPs and the wipe removes.
- * (Database WAL/SHM are skipped on import — Rust regenerates them — but are
- * included in the export for completeness.)
- */
-export const APP_DATA_FILES = [
-  "gallery.db",
-  "embeddings.db",
-  "embeddings.db-wal",
-  "embeddings.db-shm",
-  "settings.json",
-  "license.json",
-] as const;

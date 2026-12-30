@@ -1,11 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import {
-  APP_DATA_DIRS,
-  APP_DATA_FILES,
-  DATA_SCHEMA_VERSIONS,
-} from "@/lib/data-versions";
+import { backupSection } from "@/lib/backup-texts";
+import { DATA_SCHEMA_VERSIONS } from "@/lib/data-versions";
 
 const BACKUP_RS = path.resolve(
   import.meta.dir,
@@ -32,26 +29,28 @@ describe("data versions", () => {
   });
 
   test("no folder or file is listed twice", () => {
-    expect(new Set(APP_DATA_DIRS).size).toBe(APP_DATA_DIRS.length);
-    expect(new Set(APP_DATA_FILES).size).toBe(APP_DATA_FILES.length);
+    for (const list of [rustList("DIRS"), rustList("FILES")]) {
+      expect(new Set<string>(list).size).toBe(list.length);
+    }
   });
 
-  test("the backup import in Rust accepts exactly what the export writes", () => {
-    // backup.rs refuses any archive entry outside its own lists, so a folder
-    // added here but not there would make every new backup fail to restore.
-    expect<string[]>([...APP_DATA_DIRS].sort()).toEqual(
-      rustList("DIRS").sort()
-    );
-    expect([...APP_DATA_FILES, "manifest.json"].sort()).toEqual(
-      rustList("FILES").sort()
-    );
+  test("no list names the keys, the private settings or the models", () => {
+    const all = [...rustList("DIRS"), ...rustList("FILES")];
+    for (const name of ["secure_storage", "private", "models"]) {
+      expect(all).not.toContain(name);
+    }
   });
 
-  test("screen recordings are in neither list, as the docs say", () => {
-    // A backup does not hold recordings and a wipe leaves them where they are
-    // (data-and-privacy.mdx): they are too large for the 512 MB archive limit
-    // in backup.rs. Adding the folder to one list alone would break that.
-    expect<readonly string[]>(APP_DATA_DIRS).not.toContain("recordings");
-    expect(rustList("DIRS")).not.toContain("recordings");
+  test("the progress names every part of a backup in plain words", () => {
+    const parts = [...rustList("DIRS"), ...rustList("FILES")].filter(
+      // Not written: the search index. Written before the progress starts:
+      // the manifest.
+      (name) => !name.startsWith("embeddings.db") && name !== "manifest.json"
+    );
+    for (const name of parts) {
+      expect(backupSection(name)).not.toBe("data");
+    }
+    expect(backupSection("recordings/one/screen.mp4")).toBe("recordings");
+    expect(backupSection("something-new/file")).toBe("data");
   });
 });

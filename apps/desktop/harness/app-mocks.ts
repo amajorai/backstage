@@ -395,6 +395,13 @@ const nativeCommand = (cmd: string, record: Row): Answer => {
       return value(false);
     case "secure_storage_retrieve":
       return value(null);
+    case "backup_size":
+      return value({ total: 3_400_000_000, recordings: 3_100_000_000 });
+    case "export_backup":
+      return value({
+        bytes: 3_300_000_000,
+        leftOut: { count: 0, example: null },
+      });
     case "studio_ffmpeg_status":
       return value(
         params.get("ffmpeg") === "missing"

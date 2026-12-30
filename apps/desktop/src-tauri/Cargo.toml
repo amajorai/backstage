@@ -31,7 +31,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # SQLite links once per binary, so this must use the same libsqlite3-sys as the
 # sqlx inside tauri-plugin-sql (0.9.1 takes versions below 0.41).
-rusqlite = { version = "0.43", features = ["bundled"] }
+# `backup` copies the gallery into a full backup while the app uses it.
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
 sqlite-vec = "0.1"
 
 # Secure Storage Dependencies
@@ -107,12 +108,13 @@ cpal = "=0.18.2"
 # The same version as tauri and wry, so `hwnd()` hands back this crate's
 # HWND; only these API features.
 # Also the window icons at the display scale's sizes (`window_icon`), the
-# monitors' own names (`studio::capture_displays`) and one running copy of the
-# app (`single_instance`).
+# monitors' own names (`studio::capture_displays`), one running copy of the
+# app (`single_instance`) and the free disk space (`backup::space`).
 windows = { version = "0.62", features = [
   "Win32_Devices_Display",
   "Win32_Graphics_DirectWrite",
   "Win32_Security",
+  "Win32_Storage_FileSystem",
   "Win32_System_LibraryLoader",
   "Win32_System_Threading",
   "Win32_UI_HiDpi",

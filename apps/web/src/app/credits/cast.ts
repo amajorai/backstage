@@ -94,7 +94,6 @@ export const APP_LIBRARIES: Billing[] = [
   ["Recharts", "MIT", "https://github.com/recharts/recharts"],
   ["cmdk", "MIT", "https://github.com/pacocoursey/cmdk"],
   ["Ding", "MIT", "https://github.com/YusufCeng1z/ding"],
-  ["JSZip", "MIT or GPL-3.0-or-later", "https://github.com/Stuk/jszip"],
   ["gifenc", "MIT", "https://github.com/mattdesl/gifenc"],
   ["Lucide", "ISC", "https://lucide.dev"],
   ["Tabler Icons", "MIT", "https://github.com/tabler/tabler-icons"],

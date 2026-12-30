@@ -11,13 +11,19 @@ import { toast } from "@yusufceng1z/ding-react";
 import { Download, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
+  checkBackupVersions,
   deleteAppData,
   writeBackup,
 } from "@/components/settings/app-data-backup";
 import { formatBytes } from "@/components/settings/bria-model-row";
 import { SettingRow } from "@/components/settings/setting-row";
-import { DATA_SCHEMA_VERSIONS } from "@/lib/data-versions";
-import { closeDb, getDb, getSqliteSchemaVersion } from "@/lib/db";
+import {
+  type BackupSize,
+  backupSection,
+  backupSizeText,
+  writtenBackupText,
+} from "@/lib/backup-texts";
+import { closeDb, getDb } from "@/lib/db";
 import {
   click as playClick,
   delete_ as playDelete,
@@ -28,42 +34,6 @@ import { useRunningJob } from "@/lib/updates/running-jobs";
 // Backup export and restore each keep one toast and update it in place.
 const EXPORT_TOAST_ID = "export-backup";
 const IMPORT_TOAST_ID = "import-backup";
-
-/**
- * Read manifest from the ZIP to verify schema compatibility before touching the DB.
- * - Missing manifest is OK (legacy backups from before manifest support).
- * - Present but malformed → abort (don't risk corrupting current data).
- * - Present and any data schema version exceeds what this app supports → abort.
- */
-async function checkBackupVersions(zipPath: string): Promise<void> {
-  const manifest = await invoke<{
-    dataSchemaVersions?: Record<string, number>;
-  } | null>("backup_manifest", { zipPath });
-  if (!manifest) {
-    return;
-  }
-  const backupVersions = manifest.dataSchemaVersions ?? {};
-  const currentSqliteVersion = await getSqliteSchemaVersion();
-  const currentVersions: Record<string, number> = {
-    ...DATA_SCHEMA_VERSIONS,
-    sqlite: currentSqliteVersion,
-  };
-  for (const [key, backupVer] of Object.entries(backupVersions)) {
-    const currentVer = currentVersions[key];
-    if (currentVer === undefined) {
-      // Backup carries a versioned surface this app doesn't know about
-      // → newer app made the backup. Refuse to restore.
-      throw new Error(
-        `This backup contains data type "${key}" (v${backupVer}) that this version of the app doesn't recognise. Please update the app before restoring this backup.`
-      );
-    }
-    if (backupVer > currentVer) {
-      throw new Error(
-        `This backup requires ${key} schema v${backupVer} but you are running v${currentVer}. Please update the app before restoring this backup.`
-      );
-    }
-  }
-}
 
 function storageLabel(size: number | null): string {
   if (size === null) {
@@ -79,6 +49,7 @@ export function StorageSettings({
 }) {
   const [isPurging, setIsPurging] = useState(false);
   const [storageSize, setStorageSize] = useState<number | null>(null);
+  const [backupSize, setBackupSize] = useState<BackupSize | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [exportPhase, setExportPhase] = useState("Preparing…");
@@ -107,6 +78,13 @@ export function StorageSettings({
   useEffect(() => {
     loadSize();
   }, [loadSize]);
+
+  useEffect(() => {
+    // Only a hint. When it fails, the export itself says what is wrong.
+    invoke<BackupSize | null>("backup_size")
+      .then(setBackupSize)
+      .catch(() => setBackupSize(null));
+  }, []);
 
   const handlePurge = async () => {
     setIsPurging(true);
@@ -172,12 +150,15 @@ export function StorageSettings({
         id: EXPORT_TOAST_ID,
         description: "Preparing…",
       });
-      await writeBackup(savePath, {
+      const written = await writeBackup(savePath, {
         onPhase: setExportPhase,
         onProgress: setExportProgress,
         toastId: EXPORT_TOAST_ID,
       });
-      toast.success("Full backup exported", { id: EXPORT_TOAST_ID });
+      toast.success("Full backup exported", {
+        id: EXPORT_TOAST_ID,
+        description: writtenBackupText(written),
+      });
     } catch (err) {
       toast.error(`Export failed: ${err}`, { id: EXPORT_TOAST_ID });
     } finally {
@@ -214,8 +195,7 @@ export function StorageSettings({
       (event) => {
         const { pct, name } = event.payload;
         setImportProgress(pct);
-        const section = name.split("/")[0];
-        setPhase(`Restoring ${section}…`);
+        setPhase(`Restoring ${backupSection(name)}…`);
         emitToast(`${name.split("/").pop()} · ${pct}%`, pct / 100);
       }
     );
@@ -281,7 +261,7 @@ export function StorageSettings({
     const zipPath = filePath as string;
     toast.warning("Replace all current data?", {
       description:
-        "This will overwrite all your projects and settings. The app will restart automatically. This cannot be undone.",
+        "This will overwrite all your projects and settings. A large backup takes a while. The app will restart automatically. This cannot be undone.",
       duration: 0,
       action: {
         label: "Yes, restore backup",
@@ -308,6 +288,7 @@ export function StorageSettings({
   const busy = exporting || importing;
 
   const sizeLabel = storageLabel(storageSize);
+  const backupHint = backupSize ? ` ${backupSizeText(backupSize)}` : "";
 
   return (
     <div className="space-y-6">
@@ -317,7 +298,7 @@ export function StorageSettings({
         </p>
         <div className="space-y-2">
           <SettingRow
-            description="All projects, images, revision history, and settings."
+            description={`All projects, images, screen recordings, revision history, presets and settings.${backupHint}`}
             title="Export Full Backup"
           >
             <Button
@@ -355,7 +336,7 @@ export function StorageSettings({
             </Button>
           </SettingRow>
           <SettingRow
-            description="Replaces your projects, images, revision history, trash, AI projects, settings and license with the ones in a backup ZIP. API keys saved on this computer stay as they are."
+            description="Replaces your projects, images, revision history, trash, AI projects, presets, settings and license with the ones in a backup ZIP, and adds its screen recordings. API keys saved on this computer stay as they are."
             title="Import Backup"
           >
             <Button
@@ -460,8 +441,9 @@ export function StorageSettings({
             <div className="flex-1 pr-4">
               <p className="font-medium text-sm">Delete Workspace</p>
               <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-                Permanently delete all projects, images, settings, and revision
-                history. This cannot be undone.
+                Permanently delete all projects, images, settings, revision
+                history and your license on this computer. This cannot be
+                undone.
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -470,7 +452,7 @@ export function StorageSettings({
                 onClick={() => {
                   toast.warning("Delete everything permanently?", {
                     description:
-                      "All projects, images, thumbnails, revision history, and settings will be wiped. The app will restart. This cannot be undone.",
+                      "All projects, images, revision history, settings and your license on this computer will be deleted. Press Deactivate under License first if you want to use it elsewhere. Screen recordings stay. The app will restart. This cannot be undone.",
                     duration: 0,
                     action: {
                       label: "Yes, delete everything",

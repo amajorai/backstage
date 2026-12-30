@@ -79,7 +79,6 @@
         "date-fns": "^4.1.0",
         "gifenc": "^1.0.3",
         "hugeicons-react": "^0.3.0",
-        "jszip": "^3.10.1",
         "konva": "^10.0.12",
         "loro-crdt": "^1.18.0",
         "lottie-react": "^2.4.1",
