@@ -17,6 +17,7 @@
 #              the app's test page, then runs the Playwright script `walk`
 #   windows    debug build of the Windows app, then the script `windows-walk`
 #   installer  the Windows installer, kept as an artifact, then `windows-walk`
+#   mac        the bash script `mac-walk` on macOS, without a build of the app
 # A script is a file in the repository or in the change itself. It writes its
 # pictures to the folder in OUT, which is kept as an artifact.
 name: Try a change
@@ -30,7 +31,7 @@ on:
         required: true
         type: string
       parts:
-        description: Any of desktop site docs rust ffmpeg walk windows installer
+        description: Any of desktop site docs rust ffmpeg walk windows installer mac
         default: desktop site
         type: string
       walk:
@@ -39,6 +40,10 @@ on:
         type: string
       windows-walk:
         description: PowerShell or Bun script for the parts windows and installer
+        default: ""
+        type: string
+      mac-walk:
+        description: Bash script for the part mac
         default: ""
         type: string
 
@@ -326,3 +331,32 @@ jobs:
           path: ${{ runner.temp }}/out
           retention-days: 14
           if-no-files-found: warn
+
+  mac:
+    name: macOS script (${{ matrix.system }})
+    if: contains(inputs.parts, 'mac')
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, macos-26]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the change
+        env: { GH_TOKEN: "${{ github.token }}", PATCH: "${{ inputs.patch }}" }
+        run: bash .github/scripts/apply-patch.sh "$PATCH"
+      - name: Walk
+        env:
+          SCRIPT: ${{ inputs.mac-walk }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          export OUT="$RUNNER_TEMP/out"
+          bash "$SCRIPT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-${{ matrix.system }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+          if-no-files-found: ignore
