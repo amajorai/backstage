@@ -10,14 +10,16 @@
 # 5. Backup: past every limit of the old restore, recordings included.
 # 6. Wipe: a file in use is reported. After it only recordings and presets stay.
 # 7. Restore into an empty data folder, as on a new computer: every file by hash.
+# 8. Video editor and recorder: drags that end outside their row, keys in an
+#    open dialog, a recording cut off by a crash, a screenshot folder that is gone.
 # Every part does 1 and 2. Then "projects" does 3 and 4, "backup" 5 and 7 (with
-# gigabytes of recordings), "wipe" 6, so that they can run side by side.
+# gigabytes of recordings), "wipe" 6, "video" 8, so that they can run side by side.
 # Screenshots and control listings go to $Out. Exit code 1 when a check fails.
 param(
   [Parameter(Mandatory)][string]$OldSetup,
   [Parameter(Mandatory)][string]$NewSetup,
   [Parameter(Mandatory)][string]$Out,
-  [Parameter(Mandatory)][ValidateSet('projects', 'backup', 'wipe')][string]$Part
+  [Parameter(Mandatory)][ValidateSet('projects', 'backup', 'wipe', 'video')][string]$Part
 )
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -93,6 +95,31 @@ function Storage { Click '^Settings$' 'Button'; Start-Sleep 2; Click '^Storage$'
 function Trash { Click '^Trash$' 'Button'; Start-Sleep 2 }
 function Path($path) { Start-Sleep 4; [Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait($path); Start-Sleep 1; Shot "dialog-$(Get-Date -Format HHmmss)"; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1 }
 function Confirm($button) { Click "^$button$" 'Button'; Start-Sleep 1; Click "^$button$" 'Button' }
+
+# Dragging with the real mouse: $dx and $dy from the middle of $e, held for a moment at $via.
+function Glide($x, $y) { $p = [Windows.Forms.Cursor]::Position; foreach ($i in 1..25) { [void][U]::SetCursorPos([int]($p.X + ($x - $p.X) * $i / 25), [int]($p.Y + ($y - $p.Y) * $i / 25)); Start-Sleep -Milliseconds 15 } }
+function Middle($e) { $r = $e.Current.BoundingRectangle; @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+function Drag($e, $dx, $toY = 0, $shot = '') {
+  Front; Start-Sleep -Milliseconds 300; $x, $y = Middle $e; if (-not $toY) { $toY = $y }
+  [void][U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200; [U]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 100
+  Glide ($x + $dx / 2) (($y + $toY) / 2); Start-Sleep -Milliseconds 200; Glide ($x + $dx) $toY; if ($shot) { Shot $shot }
+  [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 3; Say "drag by $dx to height $toY"
+}
+function Edit { $text = python $helper edit $data; Say "saved edit: $text"; $text | ConvertFrom-Json }
+function Keys($keys) { [Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 400 }
+# Looks in every window of the app: the capture toolbar is one of its own.
+function Anywhere($rx, $sec = 15) {
+  $t = Get-Date
+  while (((Get-Date) - $t).TotalSeconds -lt $sec) {
+    foreach ($id in (Get-Process backstage -EA SilentlyContinue).Id) {
+      $mine = New-Object Windows.Automation.PropertyCondition $AE::ProcessIdProperty, $id
+      foreach ($w in $AE::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $mine)) { foreach ($e in $w.FindAll($DESC, [Windows.Automation.Condition]::TrueCondition)) { try { if ($e.Current.Name -match $rx) { return $e.Current.Name } } catch {} } }
+    }
+    Start-Sleep -Milliseconds 300
+  }
+  ''
+}
+function Takes { Get-ChildItem "$data\recordings" -Directory | Where-Object Name -notlike 'dc-*' }
 
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -EA Stop } catch { Say "screen size not changed: $_" }
 Say "screen $([Windows.Forms.SystemInformation]::VirtualScreen.Size)"
@@ -190,7 +217,10 @@ if ($Part -eq 'wipe') {
 Launch; Storage; $busy = Lock 'thumbnails\dc-beta\layers.json'
 Click '^Wipe$' 'Button'; ToastClick 'Yes, delete everything'
 Check 'a wipe with a file in use says that it failed' ((Toast 'Wipe failed|Workspace wiped' '06-wipe-busy' { Find '^Wipe$' 'Button' } 40) -match 'Wipefailed.*thumbnails')
-$busy.Dispose(); $id = (Proc).Id; Start-Sleep 5
+$busy.Dispose(); CloseApp; Hash 'h6-busy'; $rows = Db
+Check 'the wipe that failed left every file' (Same 'h2-updated' 'h6-busy')
+Check 'the wipe that failed left the projects, settings and license' ($rows.thumbnails -contains 'dc-beta' -and (Marked 'settings.json') -and (Marked 'license.json'))
+Launch; Check 'the projects still show' ([bool](WaitFor '^DC Beta$' 30 'Image')); Storage; $id = (Proc).Id
 Click '^Wipe$' 'Button'; ToastClick 'Yes, delete everything'
 Check 'the wipe restarts the app' (Restarted $id); Shot '06-wiped'; Dump '06-wiped'
 Check 'the app starts as new' ([bool](WaitFor 'Skip setup' 30))
@@ -203,6 +233,72 @@ foreach ($when in 'after the restart', 'after it closed') {
 }
 Hash 'h6-wiped'
 Check 'the wipe kept recordings and presets' ((Same 'h2-updated' 'h6-wiped' 'recordings/' 'preset-images/') -and (Marked 'presets.json'))
+}
+
+if ($Part -eq 'video') {
+# ---------- 8a. Video editor (#198, #201, #202) ----------
+python $helper video $data; Check 'video tools and a video made' ($LASTEXITCODE -eq 0)
+Launch; Click '^Open DC Video in the video editor$' 'Button' 30
+$zoom = WaitFor '^Zoom 2\.0x, part 1' 40 'Button'; Start-Sleep 3; Shot '08-editor'; Dump '08-editor'
+Check 'the video opens with its zoom and titles' ($zoom -and (Find '^Title "DC One"') -and (Find '^Title "DC Two"'))
+$x, $y = Middle $zoom; $old = (Edit).zooms[0]
+Drag $zoom 150 ($y - 350) '08-zoom-drag'; $new = (Edit).zooms[0]
+Check 'a zoom let go above its row stays there and is saved' ($new.start -gt $old.start + 500 -and ($new.end - $new.start) -eq ($old.end - $old.start))
+Glide ($x - 100) $y; Glide ($x + 60) $y; Start-Sleep 3
+Check 'the zoom does not follow the pointer that comes back' ((Edit).zooms[0].start -eq $new.start)
+$bottom = [Windows.Forms.SystemInformation]::VirtualScreen.Height - 3
+Drag (Find '^Resize end of Zoom 2\.0x') 80 $bottom '08-zoom-edge'; $edge = (Edit).zooms[0]
+Check 'the edge of a zoom let go below the window stays there and is saved' ($edge.end -gt $new.end + 300 -and $edge.start -eq $new.start)
+Glide ($x - 100) $y; Glide ($x + 60) $y; Start-Sleep 3
+Check 'the edge does not follow the pointer that comes back' ((Edit).zooms[0].end -eq $edge.end)
+
+$one = Find '^Title "DC One"'; $two = Find '^Title "DC Two"'
+$second = ($two.Current.BoundingRectangle.X - $one.Current.BoundingRectangle.X) / 4; Say "one second is $second px"
+Drag $one ([int]($second * 9)) 0 '08-title-past'; $lanes = @((Edit).lanes)
+Check 'a title passes another one and stays on its lane' ($lanes.Count -eq 1 -and [Math]::Abs((@($lanes[0]) | Where-Object id -eq 'DC One').start - 10000) -lt 500)
+Drag (Find '^Title "DC One"') ([int]($second * -4)) 0 '08-title-on'
+Check 'only a title let go on a taken spot gets another lane' (@((Edit).lanes).Count -eq 2); Shot '08-titles'
+
+Click '^Title "DC Two"' 'Button'; Start-Sleep 2; $old = Edit | ConvertTo-Json -Depth 9
+Click '^Export$' 'Button'; Check 'the Export window is open' ([bool](WaitFor '^Export video$' 15)); Shot '08-export'; Dump '08-export'
+foreach ($key in '{DELETE}', '{BACKSPACE}', 's', 't', 'z', '{LEFT}', '{RIGHT}') { Keys $key }; Start-Sleep 3; Shot '08-export-keys'
+Check 'keys in the Export window leave the video as it was' ((Edit | ConvertTo-Json -Depth 9) -eq $old)
+Keys '{ESC}'; Start-Sleep 2; Keys '{DELETE}'; Start-Sleep 3
+Check 'the same key works again once the window is closed' (-not ((Edit).lanes | ForEach-Object { $_ } | Where-Object id -eq 'DC Two')); Shot '08-deleted'
+CloseApp
+
+# ---------- 8b. A recording cut off by a crash (#184) ----------
+Launch; Keys '%+(1)'; $t = Get-Date; $take = $null
+while (-not $take -and ((Get-Date) - $t).TotalSeconds -lt 45) { Start-Sleep 1; $take = Takes | Where-Object { (Test-Path "$_\recording.json") -and (Get-ChildItem "$_\display-*.ts" -EA SilentlyContinue | Where-Object Length -gt 0) } | Select-Object -First 1 }
+foreach ($i in 1..5) { Glide 400 300; Glide 1200 700 }; Shot '08-recording'
+Check 'the recording runs' ([bool]$take); Get-ChildItem "$take" -EA SilentlyContinue | ForEach-Object { Say "  $($_.Name) $($_.Length)" }
+Get-Process backstage | Stop-Process -Force; Start-Sleep 5
+Check 'the crash left no project and no ffmpeg' ($take -and -not (Test-Path "$take\project.json") -and -not (Get-Process ffmpeg -EA SilentlyContinue))
+Start-Process $app
+Check 'the next start says that the recording is recovered' ((Message '^Recording recovered' '08-recovered' 90) -ne '')
+Start-Sleep 5; $name = if ($take) { (Get-Content "$take\project.json" -Raw -EA SilentlyContinue | ConvertFrom-Json).name }
+Check 'the recovered recording is in the library with its video' ($name -and (Db).recordings -contains $take.Name -and (Get-Item "$take\display.mp4" -EA SilentlyContinue).Length -gt 10000 -and (Find "^Open $([regex]::Escape($name)) in the video editor$"))
+Front; Click "^Open $([regex]::Escape("$name")) in the video editor$" 'Button'; Start-Sleep 8; Shot '08-recovered-open'; Dump '08-recovered-open'
+Check 'the recovered recording opens in the editor' ([bool](Find '^Timeline$')); CloseApp
+Launch; $card = WaitFor "^Open $([regex]::Escape("$name")) in the video editor$" 20 'Button'; if ($card) { ClickEl $card -Right }; Click '^Delete$' 'MenuItem'; Click '^Delete$' 'Button'; Start-Sleep 3; CloseApp
+Launch; Start-Sleep 5; Shot '08-after-delete'
+Check 'a deleted recording does not come back' ($take -and (Db).recordings -notcontains $take.Name -and -not (Takes))
+Check 'the other recordings are still there' ((Db).recordings -contains 'dc-video' -and (Db).recordings -contains 'dc-recording')
+CloseApp
+
+# ---------- 8c. Screenshots into a folder that is gone (#210) ----------
+$shots = 'C:\data-care\shots'
+foreach ($folder in 'Q:\gone\Screenshots', $shots) {
+  python $helper capture $data $folder; Launch
+  foreach ($kind in @('an area', '%+(s)'), @('a window', '%+(5)')) {
+    Keys $kind[1]; Start-Sleep 3; [void][U]::SetCursorPos(500, 300); Start-Sleep -Milliseconds 500
+    $label = "08-shot-$(if ($folder -eq $shots) { 'good' } else { 'gone' })-$($kind[0] -replace ' ', '-')"; Shot "$label-overlay"
+    [U]::mouse_event(2, 0, 0, 0, 0); if ($kind[0] -eq 'an area') { Glide 1100 700 }; [U]::mouse_event(4, 0, 0, 0, 0)
+    if ($folder -eq $shots) { Start-Sleep 6; Shot $label; Check "a screenshot of $($kind[0]) is saved into a folder that is there" (@(Get-ChildItem $shots -Filter *.png -EA SilentlyContinue).Count -eq $(if ($kind[0] -eq 'an area') { 1 } else { 2 })) }
+    else { $why = Anywhere 'screenshot folder|screenshot could not'; Shot $label; Say "message: $why"; Check "a screenshot of $($kind[0]) into a folder that is gone says why" ($why -ne ''); Start-Sleep 12 }
+  }
+  CloseApp
+}
 }
 
 foreach ($d in @(@('local', "$cache\logs"), @('roaming', "$data\logs"))) { if (Test-Path $d[1]) { Copy-Item $d[1] "$Out\app-logs-$($d[0])" -Recurse -Force -EA SilentlyContinue } }

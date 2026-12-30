@@ -5,16 +5,22 @@
   compare <a.json> <b.json> [prefix...]  prints what differs, exit code 1 if so
   zip <backup.zip>                       what a backup holds, as JSON
   db <data folder>                       ids per table, as JSON
+  video <data folder>                    ffmpeg, and a video with a zoom and two titles
+  capture <data folder> <save folder>    where screenshots are saved
+  edit <data folder>                     clips, zooms and tracks of that video, as JSON
   read <regex> <picture...>              the message at the bottom of the screen
 """
+import gzip
 import hashlib
 import json
 import os
 import pathlib
 import re
 import sqlite3
+import subprocess
 import sys
 import time
+import urllib.request
 import zipfile
 
 DIRS = ["thumbnails", "trash", "revisions", "recovery", "ai-projects", "preset-images", "recordings"]
@@ -22,6 +28,9 @@ MARK = "data-care-throwaway"
 # Past every limit the restore had up to 2.0.23: 256 MB for one file, 10,000
 # files, a 512 MB archive and 2 GB in total. Random bytes do not compress.
 BIG_FILES, BIG_MB, SMALL_FILES = 5, 440, 10500
+# The same file as in apps/desktop/src-tauri/src/studio/ffmpeg/pins.rs.
+FFMPEG_URL = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz"
+FFMPEG_SHA256 = "8883a3dffbd0a16cf4ef95206ea05283f78908dbfb118f73c83f4951dcc06d77"
 
 
 def write(path, content):
@@ -90,6 +99,54 @@ def seed(data, big):
     merge(data / "settings.json", {"onboarding_completed": True, "app_theme": "light", "dc_mark": MARK})
     merge(data / "license.json", {"dc_mark": MARK})
     merge(data / "presets.json", {"dc_mark": MARK})
+
+
+def video(data):
+    packed = urllib.request.urlopen(FFMPEG_URL, timeout=120).read()
+    if hashlib.sha256(packed).hexdigest() != FFMPEG_SHA256:
+        raise SystemExit("ffmpeg is not the pinned file")
+    ffmpeg = pathlib.Path("C:/data-care/ffmpeg.exe")
+    write(ffmpeg, gzip.decompress(packed))
+    merge(data / "private/settings.json", {"studio_ffmpeg_path": str(ffmpeg), "studio_ffmpeg_sha256": digest(ffmpeg)})
+    folder = data / "recordings/dc-video"
+    folder.mkdir(parents=True, exist_ok=True)
+    source = "testsrc=size=1280x720:rate=30:duration=30"
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", source, "-c:v", "libx264", "-pix_fmt", "yuv420p", folder / "display.mp4"], check=True)
+
+    def title(key, start, end):
+        text = {
+            "content": key, "fontFamily": "Inter, sans-serif", "fontSize": 0.08, "fontWeight": 700, "italic": False, "color": "#ffffff",
+            "align": "center", "lineHeight": 1.2, "letterSpacing": 0, "strokeColor": "#000000", "strokeWidth": 0, "background": None, "shadow": True,
+        }
+        return {"id": key, "type": "text", "start": start, "durationMs": end - start, "text": text}
+
+    write(folder / "project.json", {
+        "schemaVersion": 3, "id": "dc-video", "name": "DC Video", "kind": "recording", "transcripts": [],
+        "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z",
+        "sources": {"display": {"path": "display.mp4", "width": 1280, "height": 720, "fps": 30, "durationMs": 30000, "offsetMs": 0}},
+        "edit": {
+            "clips": [{"id": "c1", "sourceStart": 0, "sourceEnd": 30000, "speed": 1}],
+            "zooms": [{"id": "z1", "start": 4000, "end": 8000, "scale": 2, "focus": {"mode": "cursor"}, "origin": "manual"}],
+            "tracks": [{"id": "t1", "kind": "overlay", "items": [title("DC One", 1000, 3000), title("DC Two", 5000, 8000)]}],
+        },
+    })
+    now = int(time.time() * 1000)
+    database = sqlite3.connect(data / "gallery.db")
+    insert(database, "recordings", {"id": "dc-video", "name": "DC Video", "projectDir": str(folder), "kind": "video", "createdAt": now, "updatedAt": now, "durationMs": 30000, "width": 1280, "height": 720})
+    database.commit()
+    database.close()
+
+
+def capture(data, folder):
+    path = data / "private/settings.json"
+    old = json.loads(path.read_text("utf-8")).get("capture") or {}
+    merge(path, {"capture": {**old, "saveFolder": folder}})
+
+
+def edit(data):
+    saved = json.loads((data / "recordings/dc-video/project.json").read_text("utf-8"))["edit"]
+    lanes = [[{"id": i["id"], "start": i["start"]} for i in t["items"]] for t in saved["tracks"]]
+    return {"clips": len(saved["clips"]), "zooms": [{k: z[k] for k in ("id", "start", "end")} for z in saved["zooms"]], "lanes": lanes}
 
 
 def digest(path):
@@ -181,6 +238,12 @@ def main():
         print(json.dumps(read(rest[0], rest[1:])))
     elif command == "db":
         print(json.dumps(ids(pathlib.Path(rest[0]))))
+    elif command == "video":
+        video(pathlib.Path(rest[0]))
+    elif command == "capture":
+        capture(pathlib.Path(rest[0]), rest[1])
+    elif command == "edit":
+        print(json.dumps(edit(pathlib.Path(rest[0]))))
     return 0
 
 
