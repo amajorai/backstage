@@ -87,7 +87,7 @@ Check 'full disk: the app says that it did not save' ($why -eq 'Failed to save')
 Check 'full disk: layers.json is the old one (sha256)' ($v['layers.json'] -eq 'old')
 Check 'full disk: no file is a part' ("$($v.Values)" -notmatch 'PART|GONE')
 Check 'full disk: no unfinished file is left' (@($now.Keys).Count -eq 3)
-Check 'full disk: the edit is still open and unsaved' ((Names) -contains 'full disk' -and (Asks 'c2-asks'))
+Check 'full disk: the edit is still open and unsaved' ((Names) -contains 'full disk' -and (Asks 'c2-asks' -Cross))
 $saved = Save 'sv-big'; $now = State; Check 'full disk: with room again the same Save works' ($saved -and "$((Verdict $was $now).Values)" -eq 'new new new' -and $now['layers.json'].names -contains 'full disk'); CloseApp
 
 # ---------- layers.json is held by another program ----------

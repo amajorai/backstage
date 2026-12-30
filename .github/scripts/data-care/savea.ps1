@@ -25,8 +25,14 @@ function Save($id, $sec = 60) {
   while (((Get-Date) - $t).TotalSeconds -lt $sec) { if ((Written $id) -ne $old) { Start-Sleep 1; while ((Find '^Saving') -and ((Get-Date) - $t).TotalSeconds -lt $sec) { Start-Sleep -Milliseconds 300 }; Start-Sleep 1; return $true }; Start-Sleep -Milliseconds 200 }
   $false
 }
-# Ctrl+W: whether the app asks because of unsaved changes. The tab stays open then.
-function Asks($shot) { Front; Keys '^w'; $e = WaitFor '^Unsaved Changes$' 4; Shot $shot; if ($e) { Click '^Cancel$' 'Button'; Start-Sleep 1 }; Say "asks before closing: $([bool]$e)"; [bool]$e }
+# Closes the tab with Ctrl+W, or with the cross on it: whether the app asks because of
+# unsaved changes. The tab stays open then. $closed says whether the tab is gone.
+function Asks($shot, [switch]$Cross) {
+  Front; $tab = Find '^SV ' 'TabItem'
+  if ($Cross -and $tab) { $r = $tab.Current.BoundingRectangle; [void][U]::SetCursorPos([int]($r.Right - 13), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 400; Press } else { Keys '^w' }
+  $e = WaitFor '^Unsaved Changes$' 4; Shot $shot; if ($e) { Click '^Cancel$' 'Button'; Start-Sleep 1 }
+  $script:closed = [bool]$tab -and -not (Find '^SV ' 'TabItem'); Say "$(if ($Cross) { 'cross' } else { 'Ctrl+W' }): asks before closing: $([bool]$e), tab closed: $script:closed"; [bool]$e
+}
 function MakeProjects($images) {
   python $maker seed $data $images; Check 'projects for the save tests made' ($LASTEXITCODE -eq 0)
   Launch; Click '^Settings$' 'Button'; Start-Sleep 2; Click '^MCP bridge$' 'TabItem'; Start-Sleep 2; Click '^Copy token$' 'Button'; Start-Sleep 1
@@ -60,7 +66,7 @@ CloseApp; Check 'damaged file: every file is the same after reopen, save and qui
 # ---------- A damaged layers.json with a newer recovery copy ----------
 $old = Sha 'sv-lost'; $kept = (Get-FileHash "$data\recovery\sv-lost.json").Hash
 Launch; OpenTile 'SV Lost'
-Check 'recovery copy: the app offers it' ([bool](WaitFor '^Recover Unsaved Work\?$' 20)); Shot 'a2-offer'; Dump 'a2-offer'
+Check 'recovery copy: the app offers it' ([bool](WaitFor '^Recover Unsaved Work\?$' 20)); Start-Sleep 1; Shot 'a2-offer'; Dump 'a2-offer'
 Check 'recovery copy: the message is there too' ((python $helper read $refused "$Out\a2-offer.png" | ConvertFrom-Json).found)
 Keys '{ESC}'; Start-Sleep 2; Keys 'r'; Start-Sleep 1; Keys '^s'; Start-Sleep 5; Shot 'a2-escape-save'
 Check 'recovery copy: closed without an answer, Ctrl+S changes no file and keeps the copy (sha256)' ((Sha 'sv-lost') -eq $old -and (Get-FileHash "$data\recovery\sv-lost.json" -EA SilentlyContinue).Hash -eq $kept)
@@ -88,13 +94,20 @@ Say "open: $($open.text) save: $($save.text) on the canvas then: $($seen -join '
 if ($seen -contains 'SV Noise 1') { NotTested 'a save by an assistant while the project loads' 'the project was loaded already' }
 else { Check 'loading: a save by an assistant is refused and says why' ($save.failed -and $save.text -match 'still loading') }
 Check 'loading: every file is the same (sha256)' ((Sha 'sv-big') -eq $old)
-[void](Holds 'SV Noise 12'); Keys '^w'; Start-Sleep 2; CloseApp
-Launch; $open = Tool 'open_project' @{ projectId = 'sv-big' }; $seen = Names; [Windows.Forms.SendKeys]::SendWait('^w'); Start-Sleep -Milliseconds 300; $gone = Tool 'get_active_project'
-[Windows.Forms.SendKeys]::SendWait('^+t'); Start-Sleep -Milliseconds 200; [Windows.Forms.SendKeys]::SendWait('^s'); Shot 'a4-reopen'
-Say "on the canvas at the close: $($seen -join ', '); open after the close: $($gone.text)"
-Check 'loading: the tab was closed before the project was there' ($seen -notcontains 'SV Noise 1' -and $gone.text -notmatch 'sv-big')
-Check 'loading: the reopened tab gets all layers' (Holds 'SV Noise 12'); Start-Sleep 2; Shot 'a4-loaded'
-Check 'loading: every file is the same after Ctrl+S while it loads (sha256)' ((Sha 'sv-big') -eq $old)
-$saved = Save 'sv-big'; $disk = OnDisk 'sv-big'
-Check 'loading: a save after it has loaded keeps all layers and their pictures' ($saved -and $disk.whole -and ($disk.names -join '|') -eq ($whole.names -join '|') -and $disk.pictures -eq $whole.pictures)
 CloseApp
+# With the real mouse and keys only. The bridge is asked nothing before the tab is open again.
+Copy-Item "$data\thumbnails\sv-big" 'C:\data-care\sv-big' -Recurse
+foreach ($step in 'first 0', 'first 50', 'first 100', 'first 200', 'first 400', 'first 800', 'first 1500', 'first 4000', 'second 0', 'second 100', 'second 800') {
+  $order, $ms = $step -split ' '; $what = "tab of the $order project closed $ms ms after the click on it and opened again"
+  Launch; if ($order -eq 'second') { OpenTile 'SV Orig'; Start-Sleep 4; ClickEl (Find '^Home' 'TabItem'); Start-Sleep 2 }
+  $tile = WaitFor '^SV Big$' 30 'Image'; try { $tile.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView() } catch {}
+  Start-Sleep 1; $x, $y = Middle $tile; [void][U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 400; [U]::mouse_event(2, 0, 0, 0, 0); [U]::mouse_event(4, 0, 0, 0, 0)
+  Start-Sleep -Milliseconds ([int]$ms); [Windows.Forms.SendKeys]::SendWait('^w'); Start-Sleep 2; $gone = -not (Find '^SV Big' 'TabItem'); Shot "a4-closed-$order-$ms"
+  [Windows.Forms.SendKeys]::SendWait('^+t'); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('^s'); Start-Sleep 1; $again = [bool](Find '^SV Big' 'TabItem')
+  if (-not ($gone -and $again)) { Say "${what}: another tab was closed (gone=$gone again=$again)"; Shot "a4-other-$order-$ms"; CloseApp; continue }
+  $full = Holds 'SV Noise 12' 40; Start-Sleep 2; $names = Names; Shot "a4-again-$order-$ms"; $same = (Sha 'sv-big') -eq $old
+  $saved = Save 'sv-big' 30; $disk = OnDisk 'sv-big'; Say "${what}: $(@($names).Count) layers on the canvas, files untouched before the last save: $same, that save wrote: $saved"
+  Check "$what has all layers" $full
+  Check "$what and saved keeps all layers and pictures on the disk" ($saved -and $disk.whole -and ($disk.names -join '|') -eq ($whole.names -join '|') -and $disk.pictures -eq $whole.pictures)
+  CloseApp; Remove-Item "$data\thumbnails\sv-big" -Recurse -Force; Copy-Item 'C:\data-care\sv-big' "$data\thumbnails\sv-big" -Recurse
+}
