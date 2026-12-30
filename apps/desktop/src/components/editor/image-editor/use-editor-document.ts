@@ -19,8 +19,10 @@ import {
 } from "@/stores/editor-store-context";
 import {
   applyEditorSnapshot,
+  holdsProject,
   isEditorStoreLoaded,
   markEditorStoreLoaded,
+  setHoldsProject,
 } from "@/stores/editor-store-registry";
 import type { EditorSnapshot } from "@/stores/use-editor-store";
 import {
@@ -60,11 +62,14 @@ export function useEditorDocument({
   const [isSaving, setIsSaving] = useState(false);
   const recovery = useCrashRecovery(projectId, savedHistoryIndex);
 
-  const markSaved = useCallback(() => {
-    const index = editorStore.getState().historyIndex;
-    setSavedHistoryIndex(index);
-    useTabsStore.getState().markTabSaved(tabId, index);
-  }, [editorStore, tabId]);
+  /** `index` is the history index of the work that is on disk. */
+  const markSaved = useCallback(
+    (index: number) => {
+      setSavedHistoryIndex(index);
+      useTabsStore.getState().markTabSaved(tabId, index);
+    },
+    [tabId]
+  );
 
   // Once: every image tab has an editor of its own
   const isOpened = useRef(false);
@@ -75,8 +80,9 @@ export function useEditorDocument({
     isOpened.current = true;
 
     // The tab's store outlives this component. When it already holds the
-    // tab's work (the editor was remounted), keep that work as it is.
-    if (isEditorStoreLoaded(tabId)) {
+    // tab's work (the editor was remounted), keep that work as it is. A
+    // project that could not be read before gets another try.
+    if (isEditorStoreLoaded(tabId) && holdsProject(editorStore)) {
       const tab = useTabsStore.getState().tabs.find((t) => t.id === tabId);
       if (tab?.kind === "project") {
         setSavedHistoryIndex(tab.savedHistoryIndex);
@@ -92,12 +98,17 @@ export function useEditorDocument({
       return;
     }
     loadEditorProject(editorStore, thumbnail)
-      .then(() => {
-        markSaved();
-        return recovery.check(thumbnail);
+      .then(() => markSaved(editorStore.getState().historyIndex))
+      .catch((error) => {
+        console.error("[ImageEditor] Failed to load project:", error);
+        toast.error("This project could not be opened", {
+          description:
+            "Its file cannot be read. Saving is off, so the file stays as it is. An earlier version may be in Revisions.",
+        });
       })
+      .then(() => recovery.check(thumbnail))
       .catch((error) =>
-        console.error("[ImageEditor] Failed to load project:", error)
+        console.error("[ImageEditor] Failed to look for unsaved work:", error)
       )
       .finally(() => setIsLoading(false));
   }, [editorStore, markSaved, recovery.check, snapshot, tabId, thumbnail]);
@@ -124,19 +135,32 @@ export function useEditorDocument({
   // flow says "Not restarted" itself, one message instead of two.
   const saveNow = useCallback(
     async (notifyFailure: boolean, announce = true): Promise<boolean> => {
-      if (!exportRef.current || isSaving) {
+      if (!exportRef.current || isSaving || isLoading) {
+        return false;
+      }
+      // The canvas is empty because the project could not be read
+      if (!holdsProject(editorStore)) {
+        if (notifyFailure) {
+          toast.error("Not saved: the project could not be opened", {
+            description:
+              "Saving would replace it with this canvas. Use Save as new to keep what is on the canvas.",
+          });
+        }
         return false;
       }
       setIsSaving(true);
       try {
-        const { pages } = editorStore.getState();
+        // An edit made while the file is written is not in the file
+        const { historyIndex: writtenIndex, pages } = editorStore.getState();
         const savedId = await write(projectId, name, exportRef.current());
         if (announce) {
           toast.success("Project saved");
         }
-        markSaved();
+        markSaved(writtenIndex);
         await createRevision(savedId, pages);
-        await deleteRecovery(savedId);
+        if (editorStore.getState().historyIndex === writtenIndex) {
+          await deleteRecovery(savedId);
+        }
         return true;
       } catch (error) {
         console.error("Save failed:", error);
@@ -152,6 +176,7 @@ export function useEditorDocument({
       createRevision,
       editorStore,
       exportRef,
+      isLoading,
       isSaving,
       markSaved,
       name,
@@ -166,11 +191,24 @@ export function useEditorDocument({
   useProjectSaver(tabId, isLoading ? null : saveForUpdate);
 
   const saveAsNew = async () => {
-    if (exportRef.current) {
-      const copyName = `${name} (Copy)`;
-      setProjectId(await write(null, copyName, exportRef.current()));
+    if (!exportRef.current || isLoading) {
+      return;
+    }
+    const copyName = `${name} (Copy)`;
+    const { historyIndex: writtenIndex } = editorStore.getState();
+    try {
+      const copyId = await write(null, copyName, exportRef.current());
+      // From here on the tab is the copy's: what it saves, and what it
+      // opens again after a close or a restart
+      useTabsStore.getState().moveTabToProject(tabId, copyId, copyName);
+      setHoldsProject(editorStore, true);
+      setProjectId(copyId);
       setName(copyName);
+      markSaved(writtenIndex);
       toast.success("Saved as new project");
+    } catch (error) {
+      console.error("Save as new failed:", error);
+      toast.error("Failed to save");
     }
   };
 

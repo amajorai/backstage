@@ -52,13 +52,20 @@ const uncoveredParts = (
   return parts;
 };
 
-/** True when two clips differ only in where they start and end. */
+/**
+ * True when two clips differ only in where they start and end. Fades at the
+ * outer ends do not count: a cut leaves them there. A fade at the cut itself
+ * was set by the user, unless both clips have the same ones (cuts made by an
+ * older version copied them).
+ */
 const joinable = (left: Clip, right: Clip): boolean => {
   const {
     id: _leftId,
     sourceStart: _leftStart,
     sourceEnd: _leftEnd,
     transitionIn: _leftTransition,
+    fadeInMs: leftFadeIn = 0,
+    fadeOutMs: leftFadeOut = 0,
     ...leftRest
   } = left;
   const {
@@ -66,9 +73,23 @@ const joinable = (left: Clip, right: Clip): boolean => {
     sourceStart: _rightStart,
     sourceEnd: _rightEnd,
     transitionIn: _rightTransition,
+    fadeInMs: rightFadeIn = 0,
+    fadeOutMs: rightFadeOut = 0,
     ...rightRest
   } = right;
-  return deepEqual(leftRest, rightRest);
+  const plainCut = leftFadeOut === 0 && rightFadeIn === 0;
+  const sameFades = leftFadeIn === rightFadeIn && leftFadeOut === rightFadeOut;
+  return (plainCut || sameFades) && deepEqual(leftRest, rightRest);
+};
+
+/** One clip from the start of `left` to the end of `right`. */
+const joined = (left: Clip, right: Clip): Clip => {
+  const { fadeOutMs: _fadeOut, ...rest } = left;
+  return {
+    ...rest,
+    sourceEnd: right.sourceEnd,
+    ...(right.fadeOutMs === undefined ? {} : { fadeOutMs: right.fadeOutMs }),
+  };
 };
 
 const findFootage = (
@@ -118,11 +139,10 @@ const fillGap = (
     const left = { ...clips[ending], sourceEnd: gap.end };
     const right = starting === ending + 1 ? clips[starting] : null;
     if (right && joinable(left, right)) {
-      const merged = { ...left, sourceEnd: right.sourceEnd };
       return {
         clips: [
           ...clips.slice(0, ending),
-          merged,
+          joined(left, right),
           ...clips.slice(starting + 1),
         ],
         speed: left.speed,
@@ -146,7 +166,12 @@ const fillGap = (
   if (!template) {
     return null;
   }
-  const { transitionIn: _transition, ...rest } = template;
+  const {
+    transitionIn: _transition,
+    fadeInMs: _fadeIn,
+    fadeOutMs: _fadeOut,
+    ...rest
+  } = template;
   const clip: Clip = {
     ...rest,
     id: createId(),

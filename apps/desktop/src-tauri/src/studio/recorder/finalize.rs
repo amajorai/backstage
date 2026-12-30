@@ -46,11 +46,64 @@ pub(super) async fn finalize(session: &mut Session) -> StudioResult<RecordingRes
         return Err(StudioError::new("Nothing was recorded."));
     }
 
+    join_segments(&session.binary, &dir, &usable).await?;
+    // The ones without a frame are left.
+    for segment in &session.segments {
+        let _ = std::fs::remove_file(dir.join(&segment.file_name));
+    }
+
+    let output = dir.join(DISPLAY_FILE);
+    let probe = media::probe_file(&session.binary, &output).await.ok();
+    let counted_ms = total_frames as f64 * 1000.0 / fps;
+    let (width, height, real_fps, duration_ms) = match probe.as_ref() {
+        Some(probe) => (
+            probe.width.unwrap_or(session.width),
+            probe.height.unwrap_or(session.height),
+            probe.fps.filter(|value| *value > 0.0).unwrap_or(fps),
+            if probe.duration_ms > 0.0 {
+                probe.duration_ms
+            } else {
+                counted_ms
+            },
+        ),
+        None => (session.width, session.height, fps, counted_ms),
+    };
+
+    Ok(RecordingResult {
+        project_id: session.info.project_id.clone(),
+        project_dir: session.info.project_dir.clone(),
+        display: VideoTrackSource {
+            path: DISPLAY_FILE.to_string(),
+            width,
+            height,
+            fps: real_fps,
+            duration_ms: duration_ms.round(),
+            offset_ms: 0.0,
+            has_audio: None,
+        },
+        cursor_path: if cursor_written {
+            Some(CURSOR_FILE.to_string())
+        } else {
+            None
+        },
+        capture: session.info.capture.clone(),
+        system_audio: audio.track,
+        system_audio_warning: audio.warning,
+    })
+}
+
+/// Joins `usable` (file name, exact length in seconds when it is known) into
+/// `display.mp4` and removes them. After a failure every segment is still there.
+pub(super) async fn join_segments(
+    binary: &ReadyBinary,
+    dir: &Path,
+    usable: &[(String, Option<f64>)],
+) -> StudioResult<()> {
     let output = dir.join(DISPLAY_FILE);
     let part = dir.join(DISPLAY_PART_FILE);
     let list_path = dir.join(CONCAT_LIST_FILE);
 
-    let mut cmd = ffmpeg_command(&session.binary.path, StdinMode::Closed);
+    let mut cmd = ffmpeg_command(&binary.path, StdinMode::Closed);
     cmd.args(["-loglevel", "error"]);
     if usable.len() == 1 {
         cmd.arg("-i");
@@ -61,7 +114,7 @@ pub(super) async fn finalize(session: &mut Session) -> StudioResult<RecordingRes
         // demuxer's default safe mode accepts them. The exact length of each
         // segment (frames over frame rate) places the next one on the frame.
         let mut list = String::from("ffconcat version 1.0\n");
-        for (name, exact) in &usable {
+        for (name, exact) in usable {
             list.push_str(&format!("file '{name}'\n"));
             if let Some(seconds) = exact {
                 list.push_str(&format!("duration {seconds:.6}\n"));
@@ -100,46 +153,9 @@ pub(super) async fn finalize(session: &mut Session) -> StudioResult<RecordingRes
     })?;
 
     // Only now, with display.mp4 in place, are the segments removed.
-    for segment in &session.segments {
-        let _ = std::fs::remove_file(dir.join(&segment.file_name));
+    for (name, _) in usable {
+        let _ = std::fs::remove_file(dir.join(name));
     }
     let _ = std::fs::remove_file(&list_path);
-
-    let probe = media::probe_file(&session.binary, &output).await.ok();
-    let counted_ms = total_frames as f64 * 1000.0 / fps;
-    let (width, height, real_fps, duration_ms) = match probe.as_ref() {
-        Some(probe) => (
-            probe.width.unwrap_or(session.width),
-            probe.height.unwrap_or(session.height),
-            probe.fps.filter(|value| *value > 0.0).unwrap_or(fps),
-            if probe.duration_ms > 0.0 {
-                probe.duration_ms
-            } else {
-                counted_ms
-            },
-        ),
-        None => (session.width, session.height, fps, counted_ms),
-    };
-
-    Ok(RecordingResult {
-        project_id: session.info.project_id.clone(),
-        project_dir: session.info.project_dir.clone(),
-        display: VideoTrackSource {
-            path: DISPLAY_FILE.to_string(),
-            width,
-            height,
-            fps: real_fps,
-            duration_ms: duration_ms.round(),
-            offset_ms: 0.0,
-            has_audio: None,
-        },
-        cursor_path: if cursor_written {
-            Some(CURSOR_FILE.to_string())
-        } else {
-            None
-        },
-        capture: session.info.capture.clone(),
-        system_audio: audio.track,
-        system_audio_warning: audio.warning,
-    })
+    Ok(())
 }

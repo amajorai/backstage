@@ -31,6 +31,18 @@ export const dragEndPositions = (
   return updates;
 };
 
+/**
+ * The selected layers a drag or the handles may change. The canvas moves and
+ * resizes the Konva nodes itself, so a locked layer must not be among them.
+ */
+export const movableIds = (
+  layers: readonly { id: string; locked: boolean }[],
+  activeLayerIds: readonly string[]
+): string[] => {
+  const locked = new Set(layers.filter((l) => l.locked).map((l) => l.id));
+  return activeLayerIds.filter((id) => !locked.has(id));
+};
+
 /** The part of an editor store a finished move writes to. */
 export interface MoveCommitStore {
   layers: readonly NodePosition[];

@@ -121,6 +121,48 @@ describe("layer data", () => {
     fake.writeText(`${THUMBS}/c/layers.json`, "{");
     expect(await storage.loadLayerData("c")).toBeNull();
   });
+
+  test("for the editor a damaged file is an error, and only a missing one is null", async () => {
+    expect(await storage.readLayerData("none")).toBeNull();
+    for (const damaged of ["", "{", '{"schemaVersion":1}', "null"]) {
+      fake.writeText(`${THUMBS}/c/layers.json`, damaged);
+      await expect(storage.readLayerData("c")).rejects.toThrow();
+    }
+  });
+});
+
+describe("a save that stops halfway", () => {
+  test("a failed write leaves the saved layers as they were", async () => {
+    await storage.saveLayerData("t", [{ id: "old" }]);
+    // The disk is full after the first bytes: the target of the write is cut.
+    fake.fsFault = (operation, path) => {
+      if (operation === "writeFile") {
+        fake.writeText(path, "{");
+        throw new Error("disk full");
+      }
+    };
+    await expect(storage.saveLayerData("t", [{ id: "new" }])).rejects.toThrow(
+      "disk full"
+    );
+    expect(await storage.loadLayerData("t")).toEqual([{ id: "old" }]);
+    // The half-written file does not stay behind.
+    expect([...fake.files.keys()]).toEqual([`${THUMBS}/t/layers.json`]);
+  });
+
+  test("a failed write leaves the saved picture as it was", async () => {
+    await storage.saveThumbnail("t", sourceImage(800, 600));
+    fake.fsFault = (operation, path) => {
+      if (operation === "writeFile") {
+        fake.writeText(path, "half");
+        throw new Error("disk full");
+      }
+    };
+    await expect(
+      storage.saveThumbnail("t", sourceImage(400, 300))
+    ).rejects.toThrow("disk full");
+    expect(fileText(`${THUMBS}/t/full.webp`)).toBe("800x600");
+    expect(fileText(`${THUMBS}/t/preview.webp`)).toBe("800x600");
+  });
 });
 
 describe("trash", () => {

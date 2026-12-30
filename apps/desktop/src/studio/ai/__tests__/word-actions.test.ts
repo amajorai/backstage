@@ -123,6 +123,38 @@ describe("restore cut words", () => {
   });
 });
 
+describe("titles and the lock of the video lane", () => {
+  test("a title stays on its word through a cut and a restore", () => {
+    const editor = setup();
+    const titleStart = () =>
+      editor.getState().edit.tracks?.[0]?.items[0]?.start;
+    editor.getState().setPlayhead(5700);
+    editor.getState().addTitle();
+    cutWords(editor, 1, 2);
+    // 1150 to 2220 is cut, so "back" is heard 1070 ms earlier.
+    expect(titleStart()).toBe(5700 - 1070);
+    restoreWords(editor, 1, 2);
+    expect(titleStart()).toBe(5700);
+  });
+
+  test("a locked video lane is not cut and nothing comes back", () => {
+    const editor = setup();
+    const lock = (locked: boolean) =>
+      editor.getState().setLaneFlags("main", { locked }, "Lock Video");
+    lock(true);
+    const original = editor.getState().edit.clips;
+    expect(cutWords(editor, 1, 2)).toEqual({ count: 0, removedMs: 0 });
+    expect(keepOnlyWords(editor, 1, 2)).toEqual({ count: 0, removedMs: 0 });
+    expect(editor.getState().edit.clips).toEqual(original);
+    lock(false);
+    cutWords(editor, 1, 2);
+    lock(true);
+    const cut = editor.getState().edit.clips;
+    expect(restoreWords(editor, 1, 2)).toEqual({ count: 0, addedMs: 0 });
+    expect(editor.getState().edit.clips).toEqual(cut);
+  });
+});
+
 describe("keep only the selection", () => {
   test("cuts everything of the recording before and after the words", () => {
     const editor = setup();

@@ -91,6 +91,32 @@ describe("editing clips", () => {
     expect(outputDuration(result)).toBe(1000);
   });
 
+  test("a split keeps the transition and fade in left, the fade out right", () => {
+    const whole: Clip = {
+      ...clip("b", 1000, 5000),
+      transitionIn: { type: "crossfade", durationMs: 400 },
+      fadeInMs: 300,
+      fadeOutMs: 600,
+      volume: 0.5,
+    };
+    const [, left, right] = splitAtOutput(
+      [clip("a", 0, 1000), whole],
+      3000,
+      () => "right"
+    );
+    expect(left).toEqual({
+      ...clip("b", 1000, 3000),
+      transitionIn: { type: "crossfade", durationMs: 400 },
+      fadeInMs: 300,
+      volume: 0.5,
+    });
+    expect(right).toEqual({
+      ...clip("right", 3000, 5000),
+      fadeOutMs: 600,
+      volume: 0.5,
+    });
+  });
+
   test("split respects speed", () => {
     const result = splitAtOutput([clip("a", 0, 2000, 2)], 250, createId);
     expect(result[0].sourceEnd).toBe(500);

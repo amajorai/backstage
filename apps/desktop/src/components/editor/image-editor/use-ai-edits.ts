@@ -2,7 +2,7 @@
 // puts its result on the canvas as a new layer.
 import { toast } from "@yusufceng1z/ding-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { placeResultOverSource } from "@/components/editor/new-layer-placement";
+import { addResultOverSource } from "@/components/editor/new-layer-placement";
 import type { BgRemovalPipelineOptions } from "@/lib/bg-removal-pipeline";
 import { editImageWithGemini } from "@/lib/color-background";
 import { cropToVisible } from "@/lib/crop-to-visible";
@@ -92,8 +92,11 @@ export function useAiEdits() {
   /** Puts the result over the image it was made from. */
   const addResult = async (dataUrl: string, source: ImageLayer) => {
     const { naturalHeight, naturalWidth } = await loadImage(dataUrl);
-    editorStore.getState().addImageLayer(dataUrl, naturalWidth, naturalHeight);
-    placeResultOverSource(editorStore, source, naturalWidth, naturalHeight);
+    addResultOverSource(editorStore, source, {
+      dataUrl,
+      height: naturalHeight,
+      width: naturalWidth,
+    });
   };
 
   /** Like `run`, for the selected image; does nothing without one. */

@@ -34,6 +34,7 @@ type Actions = Pick<
   | "setActiveTab"
   | "updateTabName"
   | "markTabSaved"
+  | "moveTabToProject"
   | "clearAllTabs"
 >;
 
@@ -333,6 +334,15 @@ export const createTabActions = ({
           : t
       ),
     }));
+  },
+
+  moveTabToProject: (tabId, thumbnailId, name) => {
+    set((s) => ({
+      tabs: s.tabs.map((t) =>
+        t.id === tabId && t.kind === "project" ? { ...t, thumbnailId, name } : t
+      ),
+    }));
+    persist();
   },
 
   clearAllTabs: () => {

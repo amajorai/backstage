@@ -11,6 +11,7 @@ import {
 } from "@/components/editor/konva-canvas/stage-view";
 import { useLayerTransform } from "@/components/editor/konva-canvas/use-layer-transform";
 import type { SnapGuides } from "@/lib/canvas-snap";
+import { movableIds } from "@/lib/drag-commit";
 import { getLocalBox, getRenderScale } from "@/lib/layer-geometry";
 import { measureTextLayer } from "@/lib/text-measure";
 import { useEditorStore } from "@/stores/editor-store-context";
@@ -33,7 +34,7 @@ const TEXT_ANCHORS = [
 const isSameNodes = (a: Konva.Node[], b: Konva.Node[]): boolean =>
   a.length === b.length && a.every((node, i) => node === b[i]);
 
-/** Around one layer of a selection of several. */
+/** Around one layer of a selection of several, or around a locked layer. */
 function LayerOutline({ layer, view }: { layer: Layer; view: StageView }) {
   const box = getLocalBox(layer, measureTextLayer);
   if (!(box && layer.visible)) {
@@ -81,13 +82,21 @@ export function SelectionHandles({
     ? layers.filter((l) => activeLayerIds.includes(l.id))
     : NO_LAYERS;
 
+  // A locked layer has an outline and no handles, also in a selection of
+  // several: the handles would move and resize it with the others
+  const movable = selected.filter((l) => !l.locked);
+  const outlined =
+    selected.length > 1 ? selected : selected.filter((l) => l.locked);
+
   // After every render: a layer can be drawn by another node than before
   useEffect(() => {
     const transformer = refs.transformer.current;
     if (!transformer) {
       return;
     }
-    const nodes = isShown ? layerNodes(refs, activeLayerIds) : [];
+    const nodes = isShown
+      ? layerNodes(refs, movableIds(layers, activeLayerIds))
+      : [];
     if (isSameNodes(nodes, transformer.nodes())) {
       transformer.forceUpdate();
     } else {
@@ -96,13 +105,12 @@ export function SelectionHandles({
   });
 
   const isAllText =
-    selected.length > 0 && selected.every((l) => l.type === "text");
+    movable.length > 0 && movable.every((l) => l.type === "text");
   return (
     <>
-      {selected.length > 1 &&
-        selected.map((layer) => (
-          <LayerOutline key={layer.id} layer={layer} view={view} />
-        ))}
+      {outlined.map((layer) => (
+        <LayerOutline key={layer.id} layer={layer} view={view} />
+      ))}
       <Transformer
         {...handleStyle(view.cssZoom)}
         {...handlers}

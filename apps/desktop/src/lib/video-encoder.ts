@@ -1,5 +1,6 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile } from "@ffmpeg/util";
+import { mp4Args } from "./mp4-args";
 import { verifiedAssetURL } from "./verified-asset";
 
 let ffmpegInstance: FFmpeg | null = null;
@@ -8,9 +9,9 @@ let loadPromise: Promise<FFmpeg> | null = null;
 /**
  * Load and initialize FFmpeg WASM
  */
-export async function loadFFmpeg(): Promise<FFmpeg> {
+export function loadFFmpeg(): Promise<FFmpeg> {
   if (ffmpegInstance) {
-    return ffmpegInstance;
+    return Promise.resolve(ffmpegInstance);
   }
 
   if (loadPromise) {
@@ -44,7 +45,9 @@ export async function loadFFmpeg(): Promise<FFmpeg> {
       loadPromise = null;
       throw error;
     } finally {
-      for (const url of urls) URL.revokeObjectURL(url);
+      for (const url of urls) {
+        URL.revokeObjectURL(url);
+      }
     }
 
     ffmpegInstance = ffmpeg;
@@ -70,73 +73,72 @@ export async function exportCanvasFramesToMp4(
   onProgress?: (progress: number) => void
 ): Promise<Blob> {
   const ffmpeg = await loadFFmpeg();
-  const { width, height, fps = 30, bitrate = "2M" } = options;
+  const { fps = 30 } = options;
+  // Every export shares one ffmpeg file system: names of its own keep the
+  // frames of another export, or of one that failed, out of this one.
+  const id = crypto.randomUUID();
+  const output = `${id}.mp4`;
+  const written: string[] = [];
 
-  // Clear any previous files
   try {
-    await ffmpeg.deleteFile("output.mp4");
-  } catch {
-    // File might not exist
-  }
+    // Write each frame as a PNG file
+    for (let i = 0; i < frames.length; i++) {
+      const { canvas } = frames[i];
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (b) =>
+            b
+              ? resolve(b)
+              : reject(new Error(`Frame ${i + 1} could not be drawn.`)),
+          "image/png"
+        );
+      });
+      const data = await fetchFile(blob);
+      const name = `${id}-${String(i).padStart(5, "0")}.png`;
+      written.push(name);
+      await ffmpeg.writeFile(name, data);
 
-  // Write each frame as a PNG file
-  for (let i = 0; i < frames.length; i++) {
-    const { canvas } = frames[i];
-    const blob = await new Promise<Blob>((resolve) => {
-      canvas.toBlob((b) => resolve(b!), "image/png");
-    });
-    const data = await fetchFile(blob);
-    await ffmpeg.writeFile(`frame${String(i).padStart(5, "0")}.png`, data);
+      if (onProgress) {
+        onProgress((i / frames.length) * 0.5); // First 50% is writing frames
+      }
+    }
+
+    // Calculate average frame duration for consistent framerate
+    const totalDuration = frames.reduce((sum, f) => sum + f.delay, 0);
+    const avgFps = Math.round((frames.length / totalDuration) * 1000) || fps;
+
+    // Run FFmpeg to create MP4
+    written.push(output);
+    const exitCode = await ffmpeg.exec(
+      mp4Args(`${id}-%05d.png`, output, { ...options, fps: avgFps })
+    );
+    if (exitCode !== 0) {
+      throw new Error(`ffmpeg could not make the MP4 (exit code ${exitCode})`);
+    }
 
     if (onProgress) {
-      onProgress((i / frames.length) * 0.5); // First 50% is writing frames
+      onProgress(0.9); // 90% done
+    }
+
+    // Read the output file
+    const data = await ffmpeg.readFile(output);
+
+    if (onProgress) {
+      onProgress(1); // 100% done
+    }
+
+    return new Blob([data as unknown as Uint8Array<ArrayBuffer>], {
+      type: "video/mp4",
+    });
+  } finally {
+    for (const name of written) {
+      try {
+        await ffmpeg.deleteFile(name);
+      } catch {
+        // ffmpeg made no such file
+      }
     }
   }
-
-  // Calculate average frame duration for consistent framerate
-  const totalDuration = frames.reduce((sum, f) => sum + f.delay, 0);
-  const avgFps = Math.round((frames.length / totalDuration) * 1000) || fps;
-
-  // Run FFmpeg to create MP4
-  await ffmpeg.exec([
-    "-framerate",
-    String(avgFps),
-    "-i",
-    "frame%05d.png",
-    "-c:v",
-    "libx264",
-    "-pix_fmt",
-    "yuv420p",
-    "-b:v",
-    bitrate,
-    "-s",
-    `${width}x${height}`,
-    "output.mp4",
-  ]);
-
-  if (onProgress) {
-    onProgress(0.9); // 90% done
-  }
-
-  // Read the output file
-  const data = await ffmpeg.readFile("output.mp4");
-
-  // Clean up frame files
-  for (let i = 0; i < frames.length; i++) {
-    try {
-      await ffmpeg.deleteFile(`frame${String(i).padStart(5, "0")}.png`);
-    } catch {
-      // Ignore cleanup errors
-    }
-  }
-
-  if (onProgress) {
-    onProgress(1); // 100% done
-  }
-
-  return new Blob([data as unknown as Uint8Array<ArrayBuffer>], {
-    type: "video/mp4",
-  });
 }
 
 /**

@@ -229,6 +229,59 @@ describe("history entries", () => {
   });
 });
 
+describe("the history index tells saved from unsaved", () => {
+  const index = () => state().historyIndex;
+
+  test("regression: an edit after save and undo does not count as saved", () => {
+    edit("One", "a", 1);
+    edit("Two", "a", 2);
+    const saved = index();
+    state().undo();
+    expect(index()).not.toBe(saved);
+    edit("Other", "a", 77);
+    expect(index()).not.toBe(saved);
+    state().undo();
+    edit("Another", "a", 78);
+    expect(index()).not.toBe(saved);
+  });
+
+  test("undo, redo and a jump back to the saved state count as saved", () => {
+    edit("One", "a", 1);
+    state().undo();
+    edit("Two", "a", 2);
+    const saved = index();
+    edit("Three", "a", 3);
+    state().undo();
+    expect(index()).toBe(saved);
+    state().undo();
+    expect(index()).not.toBe(saved);
+    state().redo();
+    expect(index()).toBe(saved);
+    state().jumpToHistory(0);
+    expect(index()).not.toBe(saved);
+    state().jumpToHistory(1);
+    expect(index()).toBe(saved);
+  });
+
+  test("steps kept by an older version, without a number, still count", () => {
+    edit("One", "a", 1);
+    edit("Two", "a", 2);
+    const saved = index();
+    state().undo();
+    editorStore.setState({
+      historyPast: state().historyPast.map(({ historyIndex: _, ...e }) => e),
+      historyFuture: state().historyFuture.map(
+        ({ historyIndex: _, ...e }) => e
+      ),
+    });
+    state().redo();
+    expect(index()).toBe(saved);
+    state().undo();
+    edit("Other", "a", 77);
+    expect(index()).not.toBe(saved);
+  });
+});
+
 describe("jumpToHistory matches undo and redo", () => {
   const snapshot = () => ({
     x: xOf("a"),

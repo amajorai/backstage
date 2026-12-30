@@ -151,7 +151,9 @@ export function useStagePointer(
     const active = state.layers.find((l) =>
       state.activeLayerIds.includes(l.id)
     );
-    if (active?.type === "text" || active?.type === "shape") {
+    const isFilled = active?.type === "text" || active?.type === "shape";
+    if (isFilled && !active.locked && active.fill !== color) {
+      state.pushHistory("Fill Color");
       state.updateLayer(active.id, { fill: color });
     }
     state.setActiveTool("select");

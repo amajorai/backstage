@@ -176,6 +176,21 @@ export const sourceRangeToOutputRanges = (
 };
 
 /**
+ * The part of a clip before a cut inside it: it keeps the clip's id, the
+ * transition into it and its fade in. The sound does not fade at the cut.
+ */
+const headOf = (clip: Clip, sourceEnd: number): Clip => {
+  const { fadeOutMs: _fadeOut, ...rest } = clip;
+  return { ...rest, sourceEnd };
+};
+
+/** The part of a clip after a cut inside it: it keeps the fade out only. */
+const tailOf = (clip: Clip, sourceStart: number, id: string): Clip => {
+  const { fadeInMs: _fadeIn, transitionIn: _transition, ...rest } = clip;
+  return { ...rest, id, sourceStart };
+};
+
+/**
  * Splits the clip under an output time in two. Returns the same clips when the
  * split point is closer than `MIN_CLIP_SOURCE_MS` to an edge of its clip.
  */
@@ -194,12 +209,10 @@ export const splitAtOutput = (
   if (tooCloseToStart || tooCloseToEnd) {
     return [...clips];
   }
-  const left: Clip = { ...clip, sourceEnd: sourceMs };
-  const right: Clip = { ...clip, id: createId(), sourceStart: sourceMs };
   return [
     ...clips.slice(0, clipIndex),
-    left,
-    right,
+    headOf(clip, sourceMs),
+    tailOf(clip, sourceMs, createId()),
     ...clips.slice(clipIndex + 1),
   ];
 };
@@ -298,15 +311,13 @@ export const removeOutputRange = (
       clip.sourceStart + Math.min(duration, to - clipStart) * clip.speed;
     const keepsHead = cutSourceStart - clip.sourceStart >= MIN_CLIP_SOURCE_MS;
     const keepsTail = clip.sourceEnd - cutSourceEnd >= MIN_CLIP_SOURCE_MS;
-    if (keepsHead) {
+    if (keepsHead && keepsTail) {
+      result.push(headOf(clip, cutSourceStart));
+      result.push(tailOf(clip, cutSourceEnd, createId()));
+    } else if (keepsHead) {
       result.push({ ...clip, sourceEnd: cutSourceStart });
-    }
-    if (keepsTail) {
-      result.push({
-        ...clip,
-        id: keepsHead ? createId() : clip.id,
-        sourceStart: cutSourceEnd,
-      });
+    } else if (keepsTail) {
+      result.push({ ...clip, sourceStart: cutSourceEnd });
     }
   }
   return result.length > 0 ? result : [...clips];

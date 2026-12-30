@@ -12,13 +12,14 @@
 //! recordings folder.
 
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 
+use super::recorder::write_track_offset;
 use super::{
     body_bytes, header_value, lock, project_dir_from_webview, recordings_root, uuid_v4,
     validate_file_name, StudioError, StudioResult, StudioState,
@@ -107,6 +108,38 @@ fn close_file(entry: &ChunkFile) -> StudioResult<()> {
 pub struct ChunkOpenArgs {
     pub project_dir: String,
     pub file_name: String,
+    /// When the track began on the clock of the screen recording. Kept next to
+    /// the file, for a take that is lost before it is saved.
+    #[serde(default)]
+    pub offset_ms: Option<f64>,
+}
+
+/// Opens a chunk file for writing at its end. Not in append mode: Windows
+/// does not let such a file be cut back.
+fn open_for_chunks(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)?;
+    file.seek(SeekFrom::End(0))?;
+    Ok(file)
+}
+
+/// Writes one chunk completely or not at all. A full disk can take a part of
+/// it; the webview sends the whole chunk again, so that part must not stay.
+fn write_chunk(file: &mut std::fs::File, bytes: &[u8]) -> std::io::Result<()> {
+    let before = file.stream_position()?;
+    let written = file.write_all(bytes);
+    if written.is_err() {
+        cut_back(file, before);
+    }
+    written
+}
+
+fn cut_back(file: &mut std::fs::File, length: u64) {
+    let _ = file.set_len(length);
+    let _ = file.seek(SeekFrom::Start(length));
 }
 
 #[tauri::command]
@@ -150,10 +183,7 @@ pub async fn studio_chunk_open(
             return Err(StudioError::new(format!("\"{name}\" is already open.")));
         }
     }
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
+    let file = open_for_chunks(&path)
         .map_err(|e| StudioError::new(format!("Cannot open \"{name}\" for writing: {e}")))?;
 
     // The resolved path must stay inside `<app_data>/recordings/`.
@@ -169,6 +199,10 @@ pub async fn studio_chunk_open(
         return Err(StudioError::new(
             "That file is not inside the recordings folder.",
         ));
+    }
+
+    if let Some(offset_ms) = args.offset_ms {
+        write_track_offset(&dir, name, offset_ms);
     }
 
     let id = uuid_v4();
@@ -216,7 +250,7 @@ pub async fn studio_chunk_append(
         let Some(file) = guard.as_mut() else {
             return Err(StudioError::new("That recording file is already closed."));
         };
-        file.write_all(&bytes)
+        write_chunk(file, &bytes)
             .map_err(|e| StudioError::new(format!("Cannot write the recording: {e}")))
     })
     .await;

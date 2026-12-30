@@ -5,6 +5,7 @@
 
 import {
   cutSourceRanges,
+  isVideoLocked,
   plural,
   type SilenceSummary,
   speechTranscript,
@@ -20,6 +21,7 @@ import {
   wordBounds,
 } from "@/studio/ai/word-edits";
 import { keptWordFlags } from "@/studio/ai/word-timing";
+import { followClips } from "@/studio/lib/editing/follow-clips";
 import { fitTransitions } from "@/studio/lib/editing/main-track";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
 import type { TranscriptWord } from "@/studio/types";
@@ -92,7 +94,8 @@ export interface RestoreSummary {
 
 /**
  * Brings the words `from` to `to` back into the video, with the pauses
- * between them: one undo step. Words already in the video stay as they are.
+ * between them: one undo step. Words already in the video stay as they are,
+ * and nothing comes back while the video lane is locked.
  */
 export const restoreWords = (
   editor: VideoEditorStore,
@@ -100,7 +103,7 @@ export const restoreWords = (
   to: number
 ): RestoreSummary => {
   const transcript = speechTranscript(editor);
-  if (!transcript) {
+  if (!transcript || isVideoLocked(editor)) {
     return { count: 0, addedMs: 0 };
   }
   const { edit, project } = editor.getState();
@@ -121,7 +124,7 @@ export const restoreWords = (
   editor
     .getState()
     .applyEdit(
-      (current) => ({ ...current, clips: fitTransitions(plan.clips) }),
+      (current) => followClips(current, fitTransitions(plan.clips)),
       `Restore ${plural(words, "word", "words")}`
     );
   return { count: plan.restored.length, addedMs: plan.addedOutputMs };

@@ -81,7 +81,10 @@ function layerItems(
     [
       {
         label: layer.locked ? "Unlock Layer" : "Lock Layer",
-        run: (s) => s.updateLayer(id, { locked: !layer.locked }),
+        run: (s) => {
+          s.pushHistory(layer.locked ? "Unlock Layer" : "Lock Layer");
+          s.updateLayer(id, { locked: !layer.locked });
+        },
       },
     ],
     [paste, { isDanger: true, label: "Delete", run: (s) => s.removeLayer(id) }],

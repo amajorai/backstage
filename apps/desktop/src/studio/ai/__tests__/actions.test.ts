@@ -158,6 +158,16 @@ const setup = (overrides: Partial<AiEngines> = {}) => {
 };
 
 describe("remove silences", () => {
+  test("a locked video lane is not cut and the preview stays", async () => {
+    const { editor, ai, context } = setup();
+    await findSilences(editor, ai, context);
+    editor.getState().setLaneFlags("main", { locked: true }, "Lock Video");
+    const { clips } = editor.getState().edit;
+    expect(cutSilences(editor, ai)).toEqual({ count: 0, removedMs: 0 });
+    expect(editor.getState().edit.clips).toEqual(clips);
+    expect(ai.getState().silences).toHaveLength(2);
+  });
+
   test("finds silences in source time (audio offset added) and cuts them in one undo step", async () => {
     const { editor, ai, context } = setup();
     const original = editor.getState().edit.clips;

@@ -6,7 +6,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
 import { watermarkCanvas } from "@/lib/watermark";
 import { isWatermarkRequired } from "@/lib/watermark-entitlement";
-import { editorStoreForTab } from "@/stores/editor-store-registry";
+import {
+  editorStoreForTab,
+  holdsProject,
+  isEditorStoreLoaded,
+} from "@/stores/editor-store-registry";
 import {
   createEditorStore,
   type EditorState,
@@ -233,7 +237,15 @@ const saveActiveProject = async (): Promise<string> => {
     .getState()
     .thumbnails.find((candidate) => candidate.id === tab.thumbnailId);
   const editor = editorStoreForTab(tab.id);
-  const { layers, canvasWidth, canvasHeight, pages } = editor.getState();
+  // The canvas is still empty: saving it would replace the project
+  if (!(isEditorStoreLoaded(tab.id) && holdsProject(editor))) {
+    throw new Error(
+      "The project is still loading or could not be opened, so it was not saved"
+    );
+  }
+  // An edit made while the file is written is not in the file
+  const { layers, canvasWidth, canvasHeight, historyIndex, pages } =
+    editor.getState();
   const canvas = document.createElement("canvas");
   canvas.width = canvasWidth;
   canvas.height = canvasHeight;
@@ -250,7 +262,7 @@ const saveActiveProject = async (): Promise<string> => {
       canvasHeight,
       { pages }
     );
-  useTabsStore.getState().markTabSaved(tab.id, editor.getState().historyIndex);
+  useTabsStore.getState().markTabSaved(tab.id, historyIndex);
   return savedId;
 };
 

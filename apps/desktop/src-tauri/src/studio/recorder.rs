@@ -37,10 +37,13 @@ use super::system_audio::{self, SystemAudioCapture};
 use super::{lock, now_epoch_ms, uuid_v4, StudioError, StudioResult, StudioState};
 
 mod finalize;
+mod recover;
 mod segment;
 mod session;
 mod start;
 
+pub(crate) use recover::write_track_offset;
+pub use recover::RecoveredRecording;
 pub use session::*;
 use finalize::*;
 use segment::*;
@@ -176,6 +179,7 @@ pub async fn studio_start_recording(
         Ok(mut session) => {
             // The control lock is held, so a stop or cancel cannot run
             // between this and the session becoming visible.
+            recover::write_note(&session, &options.project_name);
             session.info.hotkeys = register_hotkeys(&app).await;
             let info = session.info.clone();
             publish(&shared, Phase::Recording, Some(&session));
@@ -331,7 +335,9 @@ pub async fn studio_cancel_recording(
     publish(&shared, Phase::Stopping, Some(&session));
     emit_status(&app, &shared);
 
-    // Nothing is kept, so ffmpeg is killed right away.
+    // Nothing is kept, also when the folder cannot be deleted below.
+    recover::remove_note(&session.project_dir);
+    // So ffmpeg is killed right away.
     if let Some(segment) = session.current.take() {
         let RunningSegment {
             mut child,
@@ -364,9 +370,34 @@ pub async fn studio_recording_status(state: State<'_, StudioState>) -> StudioRes
     Ok(snapshot(&state.recorder.shared))
 }
 
+/// Puts together the takes that an earlier run of Backstage left without a
+/// project (see `recorder/recover.rs`). The webview writes their projects. A
+/// take that cannot be recovered now is tried again at the next start.
+#[tauri::command]
+pub async fn studio_recover_recordings(
+    app: AppHandle,
+    state: State<'_, StudioState>,
+) -> StudioResult<Vec<RecoveredRecording>> {
+    static RECOVERING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _one_at_a_time = RECOVERING.lock().await;
+    let lost = recover::lost_takes(&super::recordings_root(&app)?);
+    if lost.is_empty() {
+        return Ok(Vec::new());
+    }
+    let binary = ffmpeg::require_ready(&app, &state.ffmpeg).await?;
+    let mut recovered = Vec::new();
+    for (dir, note) in lost {
+        match recover::recover(&binary, &dir, note).await {
+            Ok(recording) => recovered.push(recording),
+            Err(error) => eprintln!("[recorder] {} is not recovered: {error}", dir.display()),
+        }
+    }
+    Ok(recovered)
+}
+
 /// Called at app exit (see `studio::shutdown_blocking`): ffmpeg gets `q` and
 /// a short wait, then a kill, and the cursor track is written. The segments
-/// stay in the project folder; they are playable as they are.
+/// stay in the project folder; the next start makes a project of them.
 pub(crate) async fn shutdown(shared: SharedRecorder) {
     shared.abort_start.store(true, Ordering::SeqCst);
     let waited = tokio::time::timeout(Duration::from_secs(8), shared.control.lock()).await;

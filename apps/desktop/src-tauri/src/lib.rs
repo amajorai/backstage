@@ -387,6 +387,7 @@ pub fn run() {
             studio::recorder::studio_stop_recording,
             studio::recorder::studio_cancel_recording,
             studio::recorder::studio_recording_status,
+            studio::recorder::studio_recover_recordings,
             studio::media::studio_probe_media,
             studio::media::studio_finalize_webview_track,
             studio::media_import::studio_import_video,

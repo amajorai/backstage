@@ -23,7 +23,10 @@ const boxBetween = (a: Point, b: Point): Box => ({
   y: Math.min(a.y, b.y),
 });
 
-/** Drag from an empty place: selects every layer the box touches. */
+/**
+ * Drag from an empty place: selects every layer the box touches. Not the
+ * locked ones, as the page's own Background, which nearly every box touches.
+ */
 export function useSelectionBox(view: StageView, refs: StageRefs) {
   const store = useEditorStoreApi();
   const [box, setBox] = useState<Box | null>(null);
@@ -40,8 +43,10 @@ export function useSelectionBox(view: StageView, refs: StageRefs) {
           return false;
         }
         const { activeLayerIds, layers, setActiveLayers } = store.getState();
-        const visible = layers.filter((l) => l.visible).map((l) => l.id);
-        const touched = layerNodes(refs, visible)
+        const free = layers
+          .filter((l) => l.visible && !l.locked)
+          .map((l) => l.id);
+        const touched = layerNodes(refs, free)
           .filter((node) =>
             Konva.Util.haveIntersection(area as Box, boundsOf([node]))
           )

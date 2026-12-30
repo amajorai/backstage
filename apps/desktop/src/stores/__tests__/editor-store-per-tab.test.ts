@@ -248,6 +248,24 @@ describe("image tabs and their stores in the tab store", () => {
     ).toBe(0);
   });
 
+  test("after Save as new, closing and reopening stays with the copy", () => {
+    load(editorStoreForTab("imgA"), [rect("l")]);
+    tabs().moveTabToProject("imgA", "thumbCopy", "Poster (Copy)");
+    tabs().closeTab("imgA");
+    tabs().reopenClosedTab();
+    const reopened = tabs().tabs.find((tab) => tab.id === tabs().activeTabId);
+    expect(reopened).toMatchObject({
+      name: "Poster (Copy)",
+      thumbnailId: "thumbCopy",
+    });
+    // The original has no tab now, so opening it makes one.
+    expect(
+      tabs().tabs.some(
+        (tab) => tab.kind === "project" && tab.thumbnailId === "thumbA"
+      )
+    ).toBe(false);
+  });
+
   test("closing the other tabs frees every store but the kept one", () => {
     editorStoreForTab("imgA");
     const b = editorStoreForTab("imgB");

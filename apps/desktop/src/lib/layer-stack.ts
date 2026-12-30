@@ -105,7 +105,7 @@ const memberRange = (
 };
 
 /** Start index of the sibling unit that contains `index` (same parent). */
-const siblingUnitStart = (
+export const siblingUnitStart = (
   layers: readonly Layer[],
   index: number,
   parentId: string | undefined,
@@ -449,7 +449,7 @@ export const expandSelectionToNodeIds = (
       // Every group between the layer and the root must be visible and unlocked
       const blocked = ancestors.slice(0, index).some((a) => {
         const g = byId.get(a);
-        return !(g && g.visible) || g.locked;
+        return !g?.visible || g.locked;
       });
       if (!(blocked || !root.visible)) {
         out.add(l.id);

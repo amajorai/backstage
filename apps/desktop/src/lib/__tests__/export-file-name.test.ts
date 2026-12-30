@@ -3,6 +3,7 @@ import {
   fileInFolder,
   pagePath,
   safeFileStem,
+  uniqueFileStems,
 } from "@/lib/export-file-name";
 
 describe("folder export file names", () => {
@@ -35,6 +36,28 @@ describe("folder export file names", () => {
     expect(pagePath("/out", undefined, 0, "gif")).toBe(
       "/out/export_page_01.gif"
     );
+  });
+
+  test("images with the same name each get their own file", () => {
+    expect(
+      uniqueFileStems(["AI Generated", "AI Generated", "AI Generated"])
+    ).toEqual(["AI Generated", "AI Generated (2)", "AI Generated (3)"]);
+    // One file on Windows and macOS
+    expect(uniqueFileStems(["Cat", "cat"])).toEqual(["Cat", "cat (2)"]);
+    // Different names that become the same file name
+    expect(uniqueFileStems(["a/b", "a:b", ""])).toEqual([
+      "a_b",
+      "a_b (2)",
+      "export",
+    ]);
+  });
+
+  test("an added number never takes the name of another image", () => {
+    expect(uniqueFileStems(["a", "a", "a (2)"])).toEqual([
+      "a",
+      "a (3)",
+      "a (2)",
+    ]);
   });
 
   test("a picked folder that ends in a separator gets no double separator", () => {

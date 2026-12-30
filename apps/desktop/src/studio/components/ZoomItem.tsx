@@ -1,6 +1,7 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the timeline components are PascalCase files; renaming this one pulls ZoomTrack.tsx into the change
 import { ZoomIn } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import * as sounds from "@/lib/sounds";
+import { select as playSelect } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import {
   msToPx,
@@ -121,7 +122,9 @@ export const ZoomItem = ({
         return (
           <div
             className="group absolute top-1.5 bottom-1.5"
-            key={`${zoom.id}-${range.start}`}
+            // Not by its start: that changes while it is dragged, and a new
+            // element in its place would lose the pointer.
+            key={`${zoom.id}-${index}`}
             style={{ left, width }}
           >
             <button
@@ -136,7 +139,7 @@ export const ZoomItem = ({
                   "ring-2 ring-amber-500 ring-offset-1 ring-offset-background"
               )}
               onClick={() => {
-                sounds.select();
+                playSelect();
                 store.getState().select({ kind: "zoom", id: zoom.id });
               }}
               onKeyDown={(event) => onKeyDown(event, "move")}

@@ -436,3 +436,50 @@ fn the_save_dialog_name_counts_with_and_without_the_added_extension() {
     assert_eq!(save_dialog_names("/home/a/clip.webm", ExportFormat::Mp4), vec!["/home/a/clip.webm"]);
     assert_eq!(save_dialog_names(".mp4", ExportFormat::Mp4), vec![".mp4"]);
 }
+
+#[test]
+fn the_most_sound_files_an_export_takes_fit_a_windows_command_line() {
+    // Every sound clip on the timeline is a file of its own.
+    let dir = tempfile::tempdir().unwrap();
+    let mut many = plan(ExportFormat::Mp4, ExportVideoInput::Mjpeg);
+    // 260 characters is the longest path that Windows takes by default.
+    many.audio_inputs = (0..MAX_AUDIO_FILES)
+        .map(|index| PathBuf::from(format!("/{index:0>259}")))
+        .collect();
+    assert!(many.audio_inputs.len() >= 64);
+    many.audio_graph = Some("a".repeat(INLINE_GRAPH_LIMIT));
+    let (cmd, used) = pipe_command(&binary("7.1"), &many, &dir.path().join("graph.txt")).unwrap();
+    assert!(used.is_none());
+    // Two quotes and a space around every argument.
+    let length: usize = args_of(&cmd).iter().map(|arg| arg.len() + 3).sum();
+    assert!(length < 32_000, "{length}");
+}
+
+#[test]
+fn a_finished_video_is_kept_when_the_file_at_its_place_cannot_be_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("demo.mp4");
+    let part = dir.path().join("demo.mp4.part");
+    // A folder with something in it cannot be replaced on any system.
+    std::fs::create_dir(&output).unwrap();
+    std::fs::write(output.join("inside"), b"x").unwrap();
+    for (name, video) in [("demo (2).mp4", "first"), ("demo (3).mp4", "second")] {
+        std::fs::write(&part, video).unwrap();
+        let message = put_in_place(&part, &output).unwrap_err();
+        assert!(message.contains(name), "{message}");
+        assert_eq!(std::fs::read_to_string(dir.path().join(name)).unwrap(), video);
+        assert!(!part.exists());
+    }
+}
+
+#[test]
+fn a_finished_video_replaces_the_file_the_user_chose() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("demo.mp4");
+    let part = dir.path().join("demo.mp4.part");
+    std::fs::write(&output, b"old").unwrap();
+    std::fs::write(&part, b"new").unwrap();
+    put_in_place(&part, &output).unwrap();
+    assert_eq!(std::fs::read(&output).unwrap(), b"new");
+    assert!(!dir.path().join("demo (2).mp4").exists());
+}

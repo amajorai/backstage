@@ -85,6 +85,32 @@ describe("saving", () => {
     expect(saves).toHaveLength(2);
   });
 
+  test("dispose during a save waits until the newer edit is written too", async () => {
+    let gate = deferred();
+    const { store, saves } = setup({ gate: () => gate.promise });
+    const state = () => store.getState();
+    state().updateFrame({ padding: 0.1 });
+    const first = state().save();
+    await settle();
+    state().updateFrame({ padding: 0.25 });
+    let isClosed = false;
+    const closing = state()
+      .dispose()
+      .then(() => {
+        isClosed = true;
+      });
+    const firstGate = gate;
+    gate = deferred();
+    firstGate.resolve();
+    await settle();
+    // Only the older edit is on disk: whoever closes the editor must wait.
+    expect(isClosed).toBe(false);
+    gate.resolve();
+    await Promise.all([first, closing]);
+    expect(saves.at(-1)?.project.edit.frame.padding).toBe(0.25);
+    expect(state().dirty).toBe(false);
+  });
+
   test("a failed save reports the error and keeps the changes dirty", async () => {
     const gate = deferred();
     const { store } = setup({ gate: () => gate.promise });

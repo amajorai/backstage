@@ -5,11 +5,7 @@
 use super::*;
 
 fn open_entry(path: &Path) -> Arc<ChunkFile> {
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .expect("open a chunk file");
+    let file = open_for_chunks(path).expect("open a chunk file");
     Arc::new(ChunkFile {
         path: path.to_path_buf(),
         file: Mutex::new(Some(file)),
@@ -84,6 +80,22 @@ fn close_file_flushes_what_was_written_and_can_run_twice() {
     assert!(lock(&entry.file).is_none());
     assert_eq!(std::fs::read(&path).unwrap(), b"chunk-1chunk-2");
     close_file(&entry).expect("second close is a no-op");
+}
+
+#[test]
+fn a_chunk_that_was_written_in_part_can_be_sent_again() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("mic.webm");
+    std::fs::write(&path, b"zero-").unwrap();
+    let mut file = open_for_chunks(&path).unwrap();
+    write_chunk(&mut file, b"one-").unwrap();
+    // What a full disk leaves of the next chunk.
+    let before = file.stream_position().unwrap();
+    file.write_all(b"tw").unwrap();
+    cut_back(&mut file, before);
+    write_chunk(&mut file, b"two").unwrap();
+    drop(file);
+    assert_eq!(std::fs::read(&path).unwrap(), b"zero-one-two");
 }
 
 #[test]

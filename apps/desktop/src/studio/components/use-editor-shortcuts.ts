@@ -49,14 +49,24 @@ const isSliderTarget = (target: EventTarget | null): boolean =>
     (target instanceof HTMLInputElement && target.type === "range"));
 
 /**
- * True for controls that only Space can operate, and for open menus and
- * dialogs. Buttons and switches are NOT here: Enter presses them, so Space is
- * free to play and pause wherever the focus is, as in every video editor.
+ * True inside an open dialog, popover or menu. It has the keyboard: S, Z, T or
+ * Delete pressed there must not change the video behind it.
+ */
+const isInOverlay = (target: EventTarget | null): boolean =>
+  target instanceof Element &&
+  target.closest(
+    "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']"
+  ) !== null;
+
+/**
+ * True for controls that only Space can operate. Buttons and switches are NOT
+ * here: Enter presses them, so Space is free to play and pause wherever the
+ * focus is, as in every video editor.
  */
 const needsSpace = (target: EventTarget | null): boolean =>
   target instanceof Element &&
   target.closest(
-    "[role='checkbox'], [role='radio'], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='option'], [role='listbox'], [role='menu'], [role='dialog'], [role='alertdialog']"
+    "[role='checkbox'], [role='radio'], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='option']"
   ) !== null;
 
 /** True for a key press that belongs to the page, not to the editor. */
@@ -177,7 +187,7 @@ export const useEditorShortcuts = (
         handleHistoryKey(event, key, state);
         return;
       }
-      if (event.altKey) {
+      if (event.altKey || isInOverlay(event.target)) {
         return;
       }
       KEY_ACTIONS[key]?.(event, state);

@@ -1,7 +1,7 @@
 // Exports several images of the gallery into one folder.
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
-import { fileInFolder, safeFileStem } from "@/lib/export-file-name";
+import { fileInFolder, uniqueFileStems } from "@/lib/export-file-name";
 import {
   type ExportFormat,
   getOutputSize,
@@ -28,6 +28,8 @@ export interface ThumbnailsExport {
   pixelRatio: PixelRatio;
   /** 0 to 1. */
   quality: number;
+  /** Aborted when the user cancels the export. */
+  signal: AbortSignal;
   thumbnails: ThumbnailItem[];
   transparentBackground: boolean;
   watermark: boolean;
@@ -75,7 +77,7 @@ async function renderThumbnail(
 export async function exportThumbnails(
   job: ThumbnailsExport
 ): Promise<boolean> {
-  const { format, thumbnails } = job;
+  const { format, signal, thumbnails } = job;
   const folder = await pickFolder({ title: "Select Export Directory" });
   if (!folder) {
     return false;
@@ -84,20 +86,25 @@ export async function exportThumbnails(
   const toastId = toast.loading(`Exporting ${count} thumbnails...`, {
     duration: 0,
   });
+  const stems = uniqueFileStems(thumbnails.map((t) => t.name));
   try {
     for (const [i, thumbnail] of thumbnails.entries()) {
       toast.loading(`Exporting ${i + 1}/${count}: ${thumbnail.name}...`, {
         duration: 0,
         id: toastId,
       });
-      await writeFile(
-        fileInFolder(folder, `${safeFileStem(thumbnail.name)}.${format}`),
-        await renderThumbnail(thumbnail, job)
-      );
+      signal.throwIfAborted();
+      const bytes = await renderThumbnail(thumbnail, job);
+      signal.throwIfAborted();
+      await writeFile(fileInFolder(folder, `${stems[i]}.${format}`), bytes);
     }
     toast.success(`Exported ${count} thumbnails`, { id: toastId });
     return true;
   } catch (error) {
+    if (signal.aborted) {
+      toast.dismiss(toastId);
+      return false;
+    }
     console.error("Batch export failed:", error);
     toast.error("Export failed. Check console.", { id: toastId });
     return false;

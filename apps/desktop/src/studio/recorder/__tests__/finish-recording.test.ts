@@ -210,6 +210,31 @@ describe("finishRecording", () => {
     expect(saved.sources.display?.path).toBe("display.mp4");
   });
 
+  test("a microphone that stopped early is kept and reported", async () => {
+    const deps = fakeDeps();
+    const output = await finishRecording(
+      {
+        result: RESULT,
+        projectName: "Demo",
+        headMs: 0,
+        tracks: [
+          {
+            kind: "microphone",
+            ok: true,
+            inputName: "microphone-raw.webm",
+            offsetMs: 50,
+            endedEarly: "The microphone was disconnected.",
+          },
+        ],
+      },
+      deps
+    );
+    expect(deps.saved[0].sources.microphone?.path).toBe("mic.m4a");
+    expect(output.warnings).toHaveLength(1);
+    expect(output.warnings[0]).toContain("stopped early");
+    expect(output.warnings[0]).toContain("disconnected");
+  });
+
   test("a missing cursor file is not a warning", async () => {
     const deps = fakeDeps({ readCursorTrack: async () => null });
     const output = await finishRecording(

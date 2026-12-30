@@ -61,15 +61,17 @@ const makeDeps = (clock: { now: number }) => {
   const files: Record<string, string[]> = {};
   const closed: string[] = [];
   const deps: WebviewTrackDeps = {
-    openChunkFile: async ({ fileName }) => {
+    openChunkFile: ({ fileName }) => {
       files[fileName] = [];
-      return fileName;
+      return Promise.resolve(fileName);
     },
-    appendChunk: async (handle, bytes) => {
+    appendChunk: (handle, bytes) => {
       files[handle].push(new TextDecoder().decode(bytes));
+      return Promise.resolve();
     },
-    closeChunkFile: async (handle) => {
+    closeChunkFile: (handle) => {
       closed.push(handle);
+      return Promise.resolve();
     },
     createRecorder: (kind, _stream, options) => {
       const recorder = new FakeRecorder(options);
@@ -170,9 +172,8 @@ describe("webview tracks", () => {
     expect(outcomes.find((o) => o.kind === "microphone")?.ok).toBe(true);
   });
 
-  test("a recorder error makes the track fail", async () => {
-    const { deps, recorders } = makeDeps({ now: 0 });
-    const tracks = startWebviewTracks(
+  const startMicrophone = (deps: WebviewTrackDeps) =>
+    startWebviewTracks(
       {
         projectDir: "x",
         startedAtEpochMs: 0,
@@ -181,13 +182,85 @@ describe("webview tracks", () => {
       },
       deps
     );
+
+  test("the file is opened with the offset of the track", async () => {
+    const { deps } = makeDeps({ now: 120 });
+    const open = deps.openChunkFile;
+    const offsets: (number | undefined)[] = [];
+    deps.openChunkFile = async (args) => {
+      offsets.push(args.offsetMs);
+      return await open(args);
+    };
+    const tracks = startMicrophone(deps);
     await tick();
+    await tracks.stop();
+    expect(offsets).toEqual([120]);
+  });
+
+  test("a recorder error keeps what was recorded before it", async () => {
+    const { deps, recorders } = makeDeps({ now: 0 });
+    const tracks = startMicrophone(deps);
+    await tick();
+    recorders.microphone.data("m1");
     recorders.microphone.emit("error", { error: new Error("device lost") });
     const [outcome] = await tracks.stop();
     expect(outcome).toEqual({
       kind: "microphone",
+      ok: true,
+      inputName: "microphone-raw.webm",
+      offsetMs: 0,
+      endedEarly: "device lost",
+    });
+  });
+
+  test("an unplugged device keeps its track and says that it ended", async () => {
+    const { deps, recorders, files } = makeDeps({ now: 0 });
+    const tracks = startMicrophone(deps);
+    await tick();
+    recorders.microphone.data("m1");
+    // The browser ends the recorder when its device goes away.
+    recorders.microphone.stop();
+    await tick();
+    const [outcome] = await tracks.stop();
+    expect(outcome).toEqual({
+      kind: "microphone",
+      ok: true,
+      inputName: "microphone-raw.webm",
+      offsetMs: 0,
+      endedEarly: "The microphone was disconnected.",
+    });
+    expect(files["microphone-raw.webm"]).toEqual(["m1", "last"]);
+  });
+
+  test("a write that fails later keeps the part before it", async () => {
+    const { deps, recorders, files } = makeDeps({ now: 0 });
+    const append = deps.appendChunk;
+    deps.appendChunk = async (handle, bytes) => {
+      if (files[handle].length > 0) {
+        throw new Error("The disk is full.");
+      }
+      await append(handle, bytes);
+    };
+    const tracks = startMicrophone(deps);
+    await tick();
+    recorders.microphone.data("m1");
+    const [outcome] = await tracks.stop();
+    expect(outcome).toMatchObject({
+      ok: true,
+      endedEarly: "The disk is full.",
+    });
+  });
+
+  test("a track without any written data fails", async () => {
+    const { deps } = makeDeps({ now: 0 });
+    deps.appendChunk = () => Promise.reject(new Error("The disk is full."));
+    const tracks = startMicrophone(deps);
+    await tick();
+    const [outcome] = await tracks.stop();
+    expect(outcome).toEqual({
+      kind: "microphone",
       ok: false,
-      error: "device lost",
+      error: "The disk is full.",
     });
   });
 });

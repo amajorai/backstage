@@ -8,7 +8,7 @@ import {
   TIMELINE_START_PX,
 } from "@/studio/components/timeline-geometry";
 import { usePointerDrag } from "@/studio/components/use-pointer-drag";
-import { itemDuration, itemEnd } from "@/studio/lib/editing/tracks";
+import { hasRoomAt, itemDuration, itemEnd } from "@/studio/lib/editing/tracks";
 import { formatTime } from "@/studio/lib/format";
 import { useVideoEditorStore } from "@/studio/stores/video-editor-store";
 import type { TrackItem, TrackKind } from "@/studio/types";
@@ -32,6 +32,8 @@ interface ItemDragContext {
   start: number;
   end: number;
   pxPerSecond: number;
+  /** Where a move points to while another item is there: used on release. */
+  busyStart: number | null;
 }
 
 /** What a block shows: the first line of a title, or the kind of item. */
@@ -85,20 +87,37 @@ export const TrackItemBlock = ({
       return null;
     }
     store.getState().setPlaying(false);
-    return { start: item.start, end: itemEnd(item), pxPerSecond };
+    return {
+      start: item.start,
+      end: itemEnd(item),
+      pxPerSecond,
+      busyStart: null,
+    };
   };
 
   const move = usePointerDrag<ItemDragContext>({
     historyLabel: "Move item",
     onStart: beginDrag,
-    onMove: (context, dx) =>
-      store
-        .getState()
-        .moveTrackItem(
-          item.id,
-          context.start + pxToMs(dx, context.pxPerSecond),
-          trackId
-        ),
+    onMove: (context, dx) => {
+      const state = store.getState();
+      const start = Math.max(
+        0,
+        Math.round(context.start + pxToMs(dx, context.pxPerSecond))
+      );
+      // Dropping on a busy spot puts the item on another lane. Doing that
+      // while it only passes over the spot would end the drag there.
+      if (hasRoomAt(state.edit, item.id, start)) {
+        context.busyStart = null;
+        state.moveTrackItem(item.id, start, trackId);
+      } else {
+        context.busyStart = start;
+      }
+    },
+    onEnd: ({ busyStart }) => {
+      if (busyStart !== null) {
+        store.getState().moveTrackItem(item.id, busyStart, trackId);
+      }
+    },
   });
   const trimStart = usePointerDrag<ItemDragContext>({
     historyLabel: "Trim item",

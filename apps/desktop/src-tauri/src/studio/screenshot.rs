@@ -31,6 +31,7 @@ use super::capture_displays::{self, SavedRect};
 use super::capture_image::{crop_rect, BgraImage};
 use super::capture_protocol::frame_url;
 use super::capture_settings::load;
+use super::capture_shortcuts;
 use super::capture_windows::{self, OVERLAY_LABEL};
 use super::screenshot_files::saved_screenshot;
 use super::screenshot_pipeline::finish;
@@ -391,7 +392,10 @@ pub async fn studio_screenshot_commit(app: AppHandle, session_id: String, rect: 
     let display = &run.session.display;
     let crop = crop_rect(&rect, display.width, display.height, frame.width, frame.height)
         .ok_or_else(|| StudioError::new("The selected area is empty."))?;
-    let result = finish(&app, frame, Some(crop), run.session.grab_ms, started).await?;
+    // The overlay is hidden by now, so it cannot show what went wrong.
+    let result = finish(&app, frame, Some(crop), run.session.grab_ms, started)
+        .await
+        .inspect_err(|error| capture_shortcuts::report_problem(&app, error))?;
     let whole = rect.width >= f64::from(display.width) && rect.height >= f64::from(display.height);
     if run.session.mode != OverlayMode::Window && !whole {
         let area = SavedRect {

@@ -57,6 +57,22 @@ export const markEditorStoreLoaded = (tabId: string): void => {
   }
 };
 
+// Stores whose project is still loading, or could not be read. They hold an
+// empty canvas that must never be saved or kept as if it were the project.
+const withoutProject = new WeakSet<EditorStore>();
+
+/** False while the store holds an empty canvas instead of its project. */
+export const holdsProject = (store: EditorStore): boolean =>
+  !withoutProject.has(store);
+
+export const setHoldsProject = (store: EditorStore, holds: boolean): void => {
+  if (holds) {
+    withoutProject.delete(store);
+  } else {
+    withoutProject.add(store);
+  }
+};
+
 /** The store of an image tab, if it has one. Never creates. */
 export const peekEditorStore = (
   tabId: string | null | undefined

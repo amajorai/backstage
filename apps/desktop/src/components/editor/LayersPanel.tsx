@@ -60,12 +60,15 @@ export function LayersPanel() {
   }, []);
 
   const finishEditing = useCallback(() => {
-    if (editingLayerId && editingName.trim()) {
-      updateLayer(editingLayerId, { name: editingName.trim() });
+    const name = editingName.trim();
+    const layer = layers.find((l) => l.id === editingLayerId);
+    if (layer && name && name !== layer.name) {
+      pushHistory("Rename Layer");
+      updateLayer(layer.id, { name });
     }
     setEditingLayerId(null);
     setEditingName("");
-  }, [editingLayerId, editingName, updateLayer]);
+  }, [editingLayerId, editingName, layers, pushHistory, updateLayer]);
 
   const cancelEditing = useCallback(() => {
     setEditingLayerId(null);
@@ -95,7 +98,7 @@ export function LayersPanel() {
     const group = isGroup ? (layer as GroupLayer) : null;
 
     const rowContent = (
-      <div className={cn("relative", depth > 0 ? "ml-4" : "")}>
+      <div className="relative" style={{ marginLeft: `${depth}rem` }}>
         {showLineBefore && (
           <div className="absolute -top-0.5 right-0 left-0 z-10 h-0.5 rounded-full bg-primary" />
         )}
@@ -264,7 +267,12 @@ export function LayersPanel() {
                 {group && !group.collapsed && children.length > 0 && (
                   <div className="mt-0.5 flex flex-col gap-1">
                     {children.map((child) =>
-                      renderLayerRow(child.layer, child.realIdx, 1, true)
+                      renderLayerRow(
+                        child.layer,
+                        child.realIdx,
+                        child.depth,
+                        true
+                      )
                     )}
                   </div>
                 )}

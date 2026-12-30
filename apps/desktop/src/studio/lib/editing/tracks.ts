@@ -98,6 +98,24 @@ export const isRangeFree = (
       item.id === ignoreId || itemEnd(item) <= start || item.start >= end
   );
 
+/** True when the item could start at `startMs` on the track it is on. */
+export const hasRoomAt = (
+  edit: VideoEdit,
+  itemId: string,
+  startMs: number
+): boolean => {
+  const location = findItem(edit, itemId);
+  return (
+    location !== null &&
+    isRangeFree(
+      location.track,
+      startMs,
+      startMs + itemDuration(location.item),
+      itemId
+    )
+  );
+};
+
 /** Writes the tracks back, dropping tracks that have no items left. */
 const withTracks = (edit: VideoEdit, tracks: readonly Track[]): VideoEdit => ({
   ...edit,

@@ -20,9 +20,22 @@ export const currentClipboard = (): Layer[] => {
   return sharedClipboard;
 };
 
+/**
+ * Puts the layers' names on the system clipboard. A paste takes a picture
+ * from there before it takes layers, so a picture copied earlier in another
+ * app must not outlive a copy made here.
+ */
+const replaceSystemClipboard = (layers: Layer[]): void => {
+  const names = layers.map((l) => l.name).join(", ");
+  navigator.clipboard
+    ?.writeText(`Backstage layers: ${names}`)
+    .catch(() => undefined);
+};
+
 /** Stores layers copied in any image tab, also for the next session. */
 export const setLayerClipboard = (layers: Layer[]): void => {
   sharedClipboard = layers;
+  replaceSystemClipboard(layers);
   try {
     localStorage.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify(layers));
   } catch {

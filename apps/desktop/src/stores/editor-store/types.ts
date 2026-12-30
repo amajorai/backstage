@@ -181,6 +181,8 @@ export interface Guides {
 export interface HistoryEntry {
   canvasHeight: number;
   canvasWidth: number;
+  /** The `historyIndex` of this state; missing in older snapshots. */
+  historyIndex?: number;
   label: string;
   pages: Page[];
   userGuides: Guides;
@@ -207,7 +209,9 @@ export interface EditorState {
   // past[i].label = action that will move FROM past[i].pages TO next state
   historyPast: HistoryEntry[];
   historyFuture: HistoryEntry[];
-  historyIndex: number; // absolute counter for unsaved-changes tracking
+  // Names the current state for unsaved-changes tracking: a state keeps its
+  // number through undo and redo, and a new edit never gets a used one
+  historyIndex: number;
   clipboard: Layer[];
   // View toggles
   showRulers: boolean;

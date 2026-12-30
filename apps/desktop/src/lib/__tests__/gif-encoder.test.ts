@@ -1,5 +1,6 @@
+// biome-ignore-all lint/suspicious/noBitwiseOperators: reads the packed bits of the GIF format
 import { describe, expect, test } from "bun:test";
-import { createGifEncoder } from "@/lib/gif-encoder";
+import { createGifEncoder, exportCanvasFramesToGif } from "@/lib/gif-encoder";
 
 type Rgb = [number, number, number];
 
@@ -242,5 +243,26 @@ describe("createGifEncoder", () => {
     const gif = decodeGif(new Uint8Array(await blob.arrayBuffer()));
     expect(gif.frames[0].pixels).toEqual([RED, BLUE]);
     expect(gif.frames[0].delayCs).toBe(4);
+  });
+});
+
+describe("exportCanvasFramesToGif", () => {
+  const lengthOf = async (fps: number) => {
+    const frames = Array.from({ length: fps * 2 }, () => ({
+      canvas: fakeCanvas(1, 1, () => RED),
+      delay: 1000 / fps,
+    }));
+    const blob = await exportCanvasFramesToGif(frames, { width: 1, height: 1 });
+    const gif = decodeGif(new Uint8Array(await blob.arrayBuffer()));
+    return {
+      frames: gif.frames.length,
+      cs: gif.frames.reduce((sum, frame) => sum + frame.delayCs, 0),
+    };
+  };
+
+  test("two seconds of frames play for two seconds at every frame rate", async () => {
+    for (const fps of [5, 10, 15, 20, 25, 30]) {
+      expect(await lengthOf(fps)).toEqual({ frames: fps * 2, cs: 200 });
+    }
   });
 });

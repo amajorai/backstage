@@ -90,6 +90,8 @@ export interface TabsState {
   setActiveTab: (tabId: string) => void;
   updateTabName: (tabId: string, name: string) => void;
   markTabSaved: (tabId: string, historyIndex: number) => void;
+  /** The tab goes on with another project ("Save as new"), its work included. */
+  moveTabToProject: (tabId: string, thumbnailId: string, name: string) => void;
   clearAllTabs: () => void;
 
   /**

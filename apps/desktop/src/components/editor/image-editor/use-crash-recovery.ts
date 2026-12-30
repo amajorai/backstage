@@ -1,5 +1,6 @@
 // Keeps a copy of unsaved work on disk and offers it after a crash.
 import { useEffect, useRef, useState } from "react";
+import { replacePages } from "@/lib/load-editor-project";
 import {
   deleteRecovery,
   loadRecovery,
@@ -9,6 +10,7 @@ import {
   useEditorStore,
   useEditorStoreApi,
 } from "@/stores/editor-store-context";
+import { holdsProject } from "@/stores/editor-store-registry";
 import type { Page } from "@/stores/use-editor-store";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
 
@@ -33,8 +35,12 @@ export function useCrashRecovery(projectId: string, savedHistoryIndex: number) {
     timerRef.current = setTimeout(async () => {
       timerRef.current = null;
       const state = editorStore.getState();
-      // Saved in the meantime: nothing to recover
-      if (state.historyIndex !== savedHistoryIndexRef.current) {
+      // Saved in the meantime: nothing to recover. And the empty canvas of a
+      // project that could not be read never replaces its recovery file.
+      if (
+        holdsProject(editorStore) &&
+        state.historyIndex !== savedHistoryIndexRef.current
+      ) {
         await saveRecovery(projectId, state.pages);
       }
     }, SAVE_EVERY_MS);
@@ -72,13 +78,7 @@ export function useCrashRecovery(projectId: string, savedHistoryIndex: number) {
     // is kept until the next successful save, so it is not lost a second time.
     recover: () => {
       if (found) {
-        editorStore.getState().pushHistory("Recover unsaved work");
-        editorStore.setState({
-          pages: found,
-          layers: found[0]?.layers ?? [],
-          activePageIndex: 0,
-          activeLayerIds: [],
-        });
+        replacePages(editorStore, found, "Recover unsaved work");
       }
       setFound(null);
     },

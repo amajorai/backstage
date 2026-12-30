@@ -1,9 +1,34 @@
-import { exists, mkdir } from "@tauri-apps/plugin-fs";
+import {
+  exists,
+  mkdir,
+  remove,
+  rename,
+  writeFile,
+} from "@tauri-apps/plugin-fs";
 
 /** Create a directory (and parents) if it doesn't already exist. */
 export async function ensureDir(path: string): Promise<void> {
   if (!(await exists(path))) {
     await mkdir(path, { recursive: true });
+  }
+}
+
+/**
+ * Write a file whole or not at all: the bytes go to a file next to it, which
+ * then takes its place. A crash or a full disk halfway leaves the old file.
+ * The name is unique because two tabs can save the same project at once.
+ */
+export async function writeFileWhole(
+  path: string,
+  bytes: Uint8Array
+): Promise<void> {
+  const tempPath = `${path}.${crypto.randomUUID()}.tmp`;
+  try {
+    await writeFile(tempPath, bytes);
+    await rename(tempPath, path);
+  } catch (error) {
+    await remove(tempPath).catch(() => undefined);
+    throw error;
   }
 }
 

@@ -14,6 +14,7 @@ import { Clock, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { useTimeZone } from "@/hooks/use-time-zone";
+import { replacePages } from "@/lib/load-editor-project";
 import * as sounds from "@/lib/sounds";
 import { formatInTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
@@ -45,15 +46,8 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
       toast.error("Failed to load revision");
       return;
     }
-    // Push first so the history entry holds the state being replaced (undo
-    // goes back to the pre-restore work), then apply the revision.
-    editorStore.getState().pushHistory("Restore revision");
-    editorStore.setState({
-      pages,
-      activePageIndex: 0,
-      layers: pages[0]?.layers ?? [],
-      activeLayerIds: [],
-    });
+    // Undo goes back to the work from before the restore
+    replacePages(editorStore, pages, "Restore revision");
     toast.success("Revision restored");
     onRestored();
   };

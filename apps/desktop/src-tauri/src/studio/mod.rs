@@ -10,7 +10,8 @@
 //! - `capture::studio_capture_capabilities`, `studio_list_displays`, `studio_list_windows`,
 //!   `studio_open_capture_permission_settings`
 //! - `recorder::studio_start_recording`, `studio_pause_recording`, `studio_resume_recording`,
-//!   `studio_stop_recording`, `studio_cancel_recording`, `studio_recording_status`
+//!   `studio_stop_recording`, `studio_cancel_recording`, `studio_recording_status`,
+//!   `studio_recover_recordings`
 //! - `media::studio_probe_media`, `studio_finalize_webview_track`, `studio_audio_peaks`
 //! - `media_import::studio_import_video`, `studio_import_stills`
 //! - `chunks::studio_chunk_open`, `studio_chunk_append`, `studio_chunk_close`

@@ -418,6 +418,8 @@ const nativeCommand = (cmd: string, record: Row): Answer => {
       return value(displays);
     case "studio_list_windows":
       return value(windows);
+    case "studio_recover_recordings":
+      return value([]);
     case "studio_recording_status":
       return value({ phase: "idle", elapsedMs: 0, droppedFrames: 0 });
     case "studio_export_start":

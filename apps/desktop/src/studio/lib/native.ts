@@ -244,6 +244,23 @@ export const cancelRecording = (): Promise<void> =>
 export const recordingStatus = (): Promise<RecordingStatus> =>
   invoke("studio_recording_status");
 
+/** A take that an earlier run of Backstage left without a project. */
+export interface RecoveredRecording {
+  projectName: string;
+  startedAtEpochMs: number;
+  result: RecordingResult;
+  /** Camera and microphone files, for `finalizeWebviewTrack`. */
+  tracks: {
+    kind: "camera" | "microphone";
+    inputName: string;
+    offsetMs: number;
+  }[];
+}
+
+/** Puts lost takes together. Their projects still have to be written. */
+export const recoverRecordings = (): Promise<RecoveredRecording[]> =>
+  invoke("studio_recover_recordings");
+
 /** A system-wide recorder key was pressed (only while a recording runs). */
 export interface RecorderHotkeyEvent {
   key: "pause" | "stop";
@@ -431,6 +448,8 @@ export const onExportProgress = (
 export const openChunkFile = (args: {
   projectDir: string;
   fileName: string;
+  /** Kept on disk for a take that is lost before it is saved. */
+  offsetMs?: number;
 }): Promise<string> => invoke("studio_chunk_open", { args });
 
 export const appendChunk = (

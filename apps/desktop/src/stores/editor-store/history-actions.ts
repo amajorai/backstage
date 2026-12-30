@@ -32,7 +32,7 @@ const copyGuides = ({ h, v }: Guides): Guides => ({ h: [...h], v: [...v] });
  * base64 image on each edit.
  */
 const entryOf = (
-  { canvasHeight, canvasWidth, userGuides }: EditorState,
+  { canvasHeight, canvasWidth, historyIndex, userGuides }: EditorState,
   pages: Page[],
   label: string
 ): HistoryEntry => ({
@@ -41,12 +41,27 @@ const entryOf = (
   userGuides: copyGuides(userGuides),
   canvasWidth,
   canvasHeight,
+  historyIndex,
 });
 
-/** What changes when the image goes back or forward to an undo step. */
+/**
+ * The number of a new state: one above every number in use, also those of the
+ * undone states. Counting on from the current one gave the first edit after
+ * "save, undo" the number of the saved state, so it showed as saved.
+ */
+const nextIndex = ({ historyFuture, historyIndex }: EditorState): number =>
+  1 +
+  historyFuture.reduce(
+    (max, entry, i) =>
+      Math.max(max, entry.historyIndex ?? historyIndex + i + 1),
+    historyIndex
+  );
+
+/** What changes when the image goes `steps` back (below 0) or forward. */
 function stateAt(
   entry: HistoryEntry,
-  { activeLayerIds, activePageIndex }: EditorState
+  { activeLayerIds, activePageIndex, historyIndex }: EditorState,
+  steps: number
 ): Partial<EditorState> {
   const index = Math.min(activePageIndex, entry.pages.length - 1);
   const { layers } = entry.pages[index];
@@ -58,6 +73,7 @@ function stateAt(
     userGuides: copyGuides(entry.userGuides),
     canvasWidth: entry.canvasWidth,
     canvasHeight: entry.canvasHeight,
+    historyIndex: entry.historyIndex ?? historyIndex + steps,
   };
 }
 
@@ -77,7 +93,7 @@ export function createHistoryActions(
           -MAX_UNDO_STEPS
         ),
         historyFuture: [],
-        historyIndex: state.historyIndex + 1,
+        historyIndex: nextIndex(state),
       });
     },
 
@@ -86,13 +102,12 @@ export function createHistoryActions(
       const prev = state.historyPast.at(-1);
       if (prev) {
         set({
-          ...stateAt(prev, state),
+          ...stateAt(prev, state, -1),
           historyPast: state.historyPast.slice(0, -1),
           historyFuture: [
             entryOf(state, state.pages, prev.label),
             ...state.historyFuture,
           ],
-          historyIndex: state.historyIndex - 1,
         });
       }
     },
@@ -102,13 +117,12 @@ export function createHistoryActions(
       const [next, ...remaining] = state.historyFuture;
       if (next) {
         set({
-          ...stateAt(next, state),
+          ...stateAt(next, state, 1),
           historyPast: [
             ...state.historyPast,
             entryOf(state, state.pages, next.label),
           ],
           historyFuture: remaining,
-          historyIndex: state.historyIndex + 1,
         });
       }
     },
@@ -137,7 +151,7 @@ export function createHistoryActions(
           ? historyPast[pos - 1].label
           : historyFuture[pos - currentPos - 1].label;
       set({
-        ...stateAt(target, state),
+        ...stateAt(target, state, panelIndex - currentPos),
         historyPast: entries
           .slice(0, panelIndex)
           .map((entry, pos) => ({ ...entry, label: leadingLabel(pos + 1) })),
@@ -145,7 +159,6 @@ export function createHistoryActions(
           ...entry,
           label: leadingLabel(panelIndex + 1 + i),
         })),
-        historyIndex: state.historyIndex + (panelIndex - currentPos),
       });
     },
 

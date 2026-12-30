@@ -25,7 +25,7 @@ export interface EditorAutosaveOptions {
 export interface EditorAutosave {
   /** Marks the project dirty and saves after the delay. */
   markDirty: () => void;
-  /** Saves now (cancels a pending autosave). */
+  /** Saves now (cancels a pending autosave). Resolves once it is written. */
   saveNow: () => Promise<void>;
   /** Saves pending changes and stops the timer. Safe to call twice. */
   dispose: () => Promise<void>;
@@ -75,22 +75,28 @@ export const createEditorAutosave = (
     }
   };
 
+  /** One save, and one more for as long as changes came in meanwhile. */
+  const saveAll = async (): Promise<void> => {
+    try {
+      do {
+        saveQueued = false;
+        await performSave();
+      } while (saveQueued);
+    } finally {
+      inFlight = null;
+    }
+  };
+
+  // Everyone who asks waits for the last write, not for the running one:
+  // that one holds the edit from before the call.
   const saveNow = async (): Promise<void> => {
     clear();
     if (inFlight) {
       saveQueued = true;
-      return await inFlight;
+    } else {
+      inFlight = saveAll();
     }
-    inFlight = performSave();
-    try {
-      await inFlight;
-    } finally {
-      inFlight = null;
-    }
-    if (saveQueued) {
-      saveQueued = false;
-      await saveNow();
-    }
+    await inFlight;
   };
 
   return {

@@ -324,7 +324,7 @@ export const VideoExportDialog = ({
     description = "Your video is ready.";
   } else if (phase.kind === "failed") {
     title = "The export failed";
-    description = "Nothing was saved. Change a setting or try again.";
+    description = "Change a setting or try again.";
   }
 
   return (

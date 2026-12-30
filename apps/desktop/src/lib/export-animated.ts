@@ -2,16 +2,14 @@
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
+import { animationDuration, frameAt } from "@/lib/export-animation";
 import type { AnimatedFormat } from "@/lib/export-options";
 import type { SourcePage } from "@/lib/export-source";
 import { askTarget, type PageExport } from "@/lib/export-target";
 import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
 import { exportCanvasFramesToMp4 } from "@/lib/video-encoder";
 import { watermarkCanvas } from "@/lib/watermark";
-import type { AnimatedImageLayer, Layer } from "@/stores/use-editor-store";
-
-/** Length of the file when nothing on the page moves. */
-const STILL_DURATION_MS = 2000;
+import type { Layer } from "@/stores/use-editor-store";
 
 export interface AnimatedExport extends PageExport {
   format: AnimatedFormat;
@@ -21,23 +19,6 @@ export interface AnimatedExport extends PageExport {
 interface CapturedFrame {
   canvas: HTMLCanvasElement;
   delay: number;
-}
-
-const durationOf = (layer: AnimatedImageLayer): number =>
-  layer.delays.reduce((a, b) => a + b, 0);
-
-/** The picture an animated layer shows at a moment; it starts over at the end. */
-function frameAt(layer: AnimatedImageLayer, time: number): string {
-  let accumulated = 0;
-  for (const [i, delay] of layer.delays.entries()) {
-    accumulated += delay;
-    if (time < accumulated) {
-      return layer.frames[i];
-    }
-  }
-  return layer.frames[
-    accumulated ? Math.floor(time / accumulated) % layer.frames.length : 0
-  ];
 }
 
 /** The page as it looks at a moment, with moving pictures as still ones. */
@@ -80,13 +61,11 @@ async function captureFrames(
   page: SourcePage,
   toastId: string
 ): Promise<CapturedFrame[]> {
-  const animated = page.layers.find((l) => l.type === "animated-image");
-  const duration =
-    (animated?.type === "animated-image" && durationOf(animated)) ||
-    STILL_DURATION_MS;
+  const duration = animationDuration(page.layers);
   const delay = 1000 / job.fps;
   const frames: CapturedFrame[] = [];
   for (let time = 0; time < duration; time += delay) {
+    job.signal.throwIfAborted();
     toast.loading(
       `Capturing frames... ${Math.round((time / duration) * 100)}%`,
       { duration: 0, id: toastId }
@@ -103,7 +82,7 @@ async function captureFrames(
 export async function exportAnimatedPages(
   job: AnimatedExport
 ): Promise<boolean> {
-  const { dims, format, fps, pageIndices, pages } = job;
+  const { dims, format, fps, pageIndices, pages, signal } = job;
   const label = format.toUpperCase();
   const isSingleFile = pageIndices.length === 1;
   const toastId = toast.loading(`Preparing ${label} export...`, {
@@ -132,10 +111,9 @@ export async function exportAnimatedPages(
                 id: toastId,
               })
             );
-      await writeFile(
-        pathOf(pageIndex),
-        new Uint8Array(await blob.arrayBuffer())
-      );
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      signal.throwIfAborted();
+      await writeFile(pathOf(pageIndex), bytes);
     }
     toast.success(
       isSingleFile
@@ -145,6 +123,10 @@ export async function exportAnimatedPages(
     );
     return true;
   } catch (error) {
+    if (signal.aborted) {
+      toast.dismiss(toastId);
+      return false;
+    }
     console.error("Animated export failed:", error);
     toast.error(`${label} export failed. Check console.`, { id: toastId });
     return false;

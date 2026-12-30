@@ -1,7 +1,9 @@
 // Fills an image tab's store with the project it opens.
 import { toPages } from "@/lib/export-source";
 import { loadImage } from "@/lib/load-image";
-import type { EditorStore, Layer } from "@/stores/use-editor-store";
+import { readLayerData } from "@/lib/thumbnail-storage";
+import { holdsProject, setHoldsProject } from "@/stores/editor-store-registry";
+import type { EditorStore, Layer, Page } from "@/stores/use-editor-store";
 import {
   type ThumbnailItem,
   useGalleryStore,
@@ -31,19 +33,19 @@ function openPlainImage(store: EditorStore, img: HTMLImageElement): void {
   store.getState().addImageLayer(src, width, height);
 }
 
-/** Rejects when the project cannot be read. */
-export async function loadEditorProject(
+async function fillStore(
   store: EditorStore,
   thumbnail: ThumbnailItem
 ): Promise<void> {
-  const { loadFullImageForId, loadLayerDataForId } = useGalleryStore.getState();
   store.getState().reset();
   store.setState({
     canvasWidth: thumbnail.canvasWidth || 1280,
     canvasHeight: thumbnail.canvasHeight || 720,
   });
 
-  const saved = toPages(await loadLayerDataForId(thumbnail.id));
+  const saved = toPages(
+    (await readLayerData(thumbnail.id)) as Layer[] | Page[] | null
+  );
   if (saved.length > 0) {
     // Files from before pages have no page id
     const pages = saved.map((page) => ({ id: crypto.randomUUID(), ...page }));
@@ -57,9 +59,45 @@ export async function loadEditorProject(
     return;
   }
 
-  const url = await loadFullImageForId(thumbnail.id);
+  const url = await useGalleryStore.getState().loadFullImageForId(thumbnail.id);
   if (!url) {
     throw new Error("The full image is missing");
   }
   openPlainImage(store, await loadImage(url));
+}
+
+/**
+ * Rejects when the project cannot be read. The store then keeps an empty
+ * canvas and `holdsProject` stays false, so nothing saves it.
+ */
+export async function loadEditorProject(
+  store: EditorStore,
+  thumbnail: ThumbnailItem
+): Promise<void> {
+  setHoldsProject(store, false);
+  await fillStore(store, thumbnail);
+  setHoldsProject(store, true);
+}
+
+/**
+ * Puts other pages of the project (a revision, recovered work) in the editor,
+ * as one undoable step that also marks the project unsaved. When the project
+ * itself could not be read there is nothing to go back to: undo would bring
+ * the empty canvas.
+ */
+export function replacePages(
+  store: EditorStore,
+  pages: Page[],
+  label: string
+): void {
+  // Push first, so the history entry holds the state being replaced
+  store.getState().pushHistory(label);
+  store.setState({
+    pages,
+    layers: pages[0]?.layers ?? [],
+    activePageIndex: 0,
+    activeLayerIds: [],
+    ...(holdsProject(store) ? {} : { historyPast: [] }),
+  });
+  setHoldsProject(store, true);
 }

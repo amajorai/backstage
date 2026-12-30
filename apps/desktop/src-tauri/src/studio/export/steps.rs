@@ -118,6 +118,35 @@ pub(super) fn start_gif(
     Ok(job)
 }
 
+/// The first name beside `output` that is free: `video (2).mp4`, `video (3).mp4`.
+fn free_name_beside(output: &Path) -> Option<PathBuf> {
+    let stem = output.file_stem()?.to_string_lossy().into_owned();
+    let extension = output.extension()?.to_string_lossy().into_owned();
+    (2..100)
+        .map(|number| output.with_file_name(format!("{stem} ({number}).{extension}")))
+        .find(|candidate| std::fs::symlink_metadata(candidate).is_err())
+}
+
+/// Moves the finished file to `output`. The file there may be one that cannot
+/// be replaced: read-only, or on Windows open in a player. The finished
+/// video, which may have taken an hour to make, is then kept under a free name
+/// beside it and the error says where; the job would delete `part` otherwise.
+pub(super) fn put_in_place(part: &Path, output: &Path) -> Result<(), String> {
+    let Err(error) = std::fs::rename(part, output) else {
+        return Ok(());
+    };
+    let kept = free_name_beside(output).filter(|other| std::fs::rename(part, other).is_ok());
+    Err(match kept {
+        Some(other) => format!(
+            "\"{}\" could not be replaced. It may be open in another app or read-only ({error}).\n\
+             The finished video was saved as \"{}\".",
+            output.display(),
+            other.display()
+        ),
+        None => format!("The export was made but could not be put in place: {error}"),
+    })
+}
+
 /// Moves the finished partial file into place. The stage is checked and
 /// changed under one lock, so a cancel that arrives at the same moment
 /// either comes first (nothing is renamed) or finds the job done.
@@ -128,16 +157,14 @@ pub(super) fn conclude(job: &Job, produced: Result<(), String>) -> bool {
         return false;
     }
     match produced {
-        Ok(()) => match std::fs::rename(&job.part, &job.output) {
+        Ok(()) => match put_in_place(&job.part, &job.output) {
             Ok(()) => {
                 state.stage = Stage::Done;
                 state.message = None;
             }
-            Err(error) => {
+            Err(reason) => {
                 state.stage = Stage::Failed;
-                state.message = Some(format!(
-                    "The export was made but could not be put in place: {error}"
-                ));
+                state.message = Some(reason);
             }
         },
         Err(reason) => {

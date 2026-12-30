@@ -218,11 +218,17 @@ pub fn dispatch(app: &AppHandle, key: CaptureShortcutKey) {
     tauri::async_runtime::spawn(async move {
         if let Err(error) = run(&app, key).await {
             eprintln!("[capture] {} failed: {error}", key.title());
-            let mut event = CaptureShortcutEvent::new("problem");
-            event.message = Some(error.to_string());
-            let _ = tell_main(&app, event);
+            report_problem(&app, &error);
         }
     });
+}
+
+/// Shows why a capture did not work: in the main window, or in the toolbar
+/// when the main window is not in front.
+pub(super) fn report_problem(app: &AppHandle, error: &StudioError) {
+    let mut event = CaptureShortcutEvent::new("problem");
+    event.message = Some(error.to_string());
+    let _ = tell_main(app, event);
 }
 
 async fn run(app: &AppHandle, key: CaptureShortcutKey) -> StudioResult<()> {

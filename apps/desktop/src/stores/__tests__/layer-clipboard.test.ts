@@ -50,10 +50,35 @@ describe("layer clipboard", () => {
     expect(JSON.parse(browser.storage.get(KEY) ?? "[]")).toHaveLength(2);
 
     const nextSession = await newSession();
-    expect(nextSession.currentClipboard().map((l) => l.id)).toEqual([
-      "a",
-      "b",
-    ]);
+    expect(nextSession.currentClipboard().map((l) => l.id)).toEqual(["a", "b"]);
+  });
+
+  test("regression: a copy replaces a picture on the system clipboard", async () => {
+    const clipboard = await newSession();
+    const written: string[] = [];
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          written.push(text);
+          return Promise.reject(new Error("not allowed"));
+        },
+      },
+    });
+    try {
+      clipboard.setLayerClipboard([layer("<svg"), layer("b")]);
+    } finally {
+      if (before) {
+        Object.defineProperty(navigator, "clipboard", before);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
+
+    // Never starts like an SVG, which a paste would take as a picture
+    expect(written).toEqual(["Backstage layers: <svg, b"]);
+    expect(clipboard.hasLayerClipboard()).toBe(true);
   });
 
   test("a full storage still copies for this session", async () => {

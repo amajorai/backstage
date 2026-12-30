@@ -33,6 +33,7 @@ import {
   type SilenceSettings,
 } from "@/studio/ai/vad-segments";
 import { sanitizeCaptionSettings } from "@/studio/lib/caption-settings";
+import { followClips } from "@/studio/lib/editing/follow-clips";
 import { fitTransitions } from "@/studio/lib/editing/main-track";
 import type { TimeRange } from "@/studio/lib/timeline";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
@@ -229,9 +230,14 @@ export const updateSilenceSettings = (
   });
 };
 
+/** The video lane's lock: its clips are not cut or restored. */
+export const isVideoLocked = (editor: VideoEditorStore): boolean =>
+  editor.getState().edit.mainTrack?.locked === true;
+
 /**
  * Cuts source ranges out of the video: one undo step, nothing when they cut
- * nothing. Transitions are fitted to the shorter clips.
+ * nothing or the video lane is locked. Transitions are fitted to the shorter
+ * clips, and titles stay on their picture.
  */
 export const cutSourceRanges = (
   editor: VideoEditorStore,
@@ -239,13 +245,13 @@ export const cutSourceRanges = (
   label: (count: number) => string
 ): SilenceSummary => {
   const plan = planCuts(editor.getState().edit.clips, ranges);
-  if (plan.count === 0) {
+  if (plan.count === 0 || isVideoLocked(editor)) {
     return { count: 0, removedMs: 0 };
   }
   editor
     .getState()
     .applyEdit(
-      (edit) => ({ ...edit, clips: fitTransitions(plan.clips) }),
+      (edit) => followClips(edit, fitTransitions(plan.clips)),
       label(plan.count)
     );
   return { count: plan.count, removedMs: plan.removedOutputMs };
@@ -265,7 +271,9 @@ export const cutSilences = (
     silences ?? [],
     (count) => `Cut ${plural(count, "silence", "silences")}`
   );
-  ai.setState({ silences: null });
+  if (!isVideoLocked(editor)) {
+    ai.setState({ silences: null });
+  }
   return result;
 };
 
@@ -361,7 +369,9 @@ export const cutFillers = (
     fillers ?? [],
     (count) => `Cut ${plural(count, "filler word", "filler words")}`
   );
-  ai.setState({ fillers: null });
+  if (!isVideoLocked(editor)) {
+    ai.setState({ fillers: null });
+  }
   return result;
 };
 

@@ -16,6 +16,8 @@ export interface PageExport {
   pages: SourcePage[];
   /** Canvas size of the design (layer units). */
   sourceSize: Size;
+  /** Aborted when the user cancels the export. */
+  signal: AbortSignal;
   watermark: boolean;
 }
 

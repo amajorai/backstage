@@ -3,8 +3,9 @@
 // pushes the recorder snapshot to them (`capture-hud-state`, at most once
 // per animation frame), follows the HUD's visibility to open and close the
 // recorder setup, runs the system-wide recording shortcuts and the tray
-// menu's entries, and hides the area outline on the overlay when its take
-// ends. All of it works while the main window is hidden in the tray.
+// menu's entries, hides the area outline on the overlay when its take ends,
+// and brings back takes that an earlier run lost. All of it works while the
+// main window is hidden in the tray.
 
 import { useEffect } from "react";
 import { onHudCommand, publishHudState, subscribe } from "@/capture/protocol";
@@ -47,6 +48,7 @@ import {
   stopRecordingWithFeedback,
 } from "@/studio/recorder/recorder-actions";
 import { isMacPlatform } from "@/studio/recorder/recorder-hotkeys";
+import { recoverRecordingsOnStart } from "@/studio/recorder/recover-recordings";
 import {
   type MediaDeviceLists,
   useMediaDevices,
@@ -323,6 +325,7 @@ export const useCaptureBridge = (): void => {
       .getState()
       .load()
       .catch(logCaptureFailure("capture settings"));
+    recoverRecordingsOnStart().catch(logCaptureFailure("recording recovery"));
     const stops = [
       recorderStore.subscribe((state, previous) => {
         followRecorderPhase(state, previous);

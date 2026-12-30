@@ -22,7 +22,9 @@ export function createGifEncoder(options: GifExportOptions) {
      */
     addFrame(canvas: HTMLCanvasElement, delay: number) {
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) {
+        return;
+      }
 
       // gifenc reads pixels as RGBA (4 bytes each, viewed as a Uint32Array),
       // so the canvas data goes in as it is. Packing it to RGB first gave
@@ -65,14 +67,22 @@ export function createGifEncoder(options: GifExportOptions) {
 /**
  * Export a sequence of canvas frames as a GIF
  */
-export async function exportCanvasFramesToGif(
+export function exportCanvasFramesToGif(
   frames: { canvas: HTMLCanvasElement; delay: number }[],
   options: GifExportOptions
-): Promise<Blob> {
+): Blob {
   const encoder = createGifEncoder(options);
 
+  // A GIF counts in hundredths of a second. Rounding every delay by itself
+  // made 15 fps play 5% slow and 30 fps 10% fast; rounding the moment each
+  // frame ends keeps the whole file at its length.
+  let time = 0;
+  let writtenCs = 0;
   for (const frame of frames) {
-    encoder.addFrame(frame.canvas, frame.delay);
+    time += frame.delay;
+    const endCs = Math.round(time / 10);
+    encoder.addFrame(frame.canvas, (endCs - writtenCs) * 10);
+    writtenCs = endCs;
   }
 
   return encoder.finish();

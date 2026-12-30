@@ -64,6 +64,31 @@ export const visibleRanges = (
 };
 
 /**
+ * One clip in the pieces that are left of it. The first piece keeps the id,
+ * the transition and the fade in, the last one the fade out: at the cuts
+ * between them the sound does not fade.
+ */
+const clipPieces = (
+  clip: Clip,
+  pieces: readonly TimeRange[],
+  createId: () => string
+): Clip[] =>
+  pieces.map(({ start, end }, index) => {
+    const { id, transitionIn, fadeInMs, fadeOutMs, ...rest } = clip;
+    const isFirst = index === 0;
+    const isLast = index === pieces.length - 1;
+    return {
+      ...rest,
+      id: isFirst ? id : createId(),
+      sourceStart: start,
+      sourceEnd: end,
+      ...(isFirst && transitionIn ? { transitionIn } : {}),
+      ...(isFirst && fadeInMs !== undefined ? { fadeInMs } : {}),
+      ...(isLast && fadeOutMs !== undefined ? { fadeOutMs } : {}),
+    };
+  });
+
+/**
  * Removes the source ranges from the clips. A clip that a range splits keeps
  * its id and its transition for the first piece; later pieces get new ids
  * and no transition. Pieces shorter than
@@ -87,26 +112,13 @@ export const planCuts = (
       continue;
     }
     let pieceStart = clip.sourceStart;
-    let firstPiece = true;
+    const pieces: TimeRange[] = [];
     const pushPiece = (start: number, end: number): void => {
       if (end - start < MIN_CLIP_SOURCE_MS) {
         removedOutputMs += (end - start) / clip.speed;
         return;
       }
-      if (firstPiece) {
-        result.push({ ...clip, sourceStart: start, sourceEnd: end });
-      } else {
-        // A transition belongs to the clip's first cut only; a piece left
-        // over by a cut inside the clip starts with a plain cut.
-        const { transitionIn: _transition, ...rest } = clip;
-        result.push({
-          ...rest,
-          id: createId(),
-          sourceStart: start,
-          sourceEnd: end,
-        });
-      }
-      firstPiece = false;
+      pieces.push({ start, end });
     };
     for (const [cutIndex, cut] of cuts.entries()) {
       const start = Math.max(cut.start, pieceStart);
@@ -121,6 +133,7 @@ export const planCuts = (
       pieceStart = end;
     }
     pushPiece(pieceStart, clip.sourceEnd);
+    result.push(...clipPieces(clip, pieces, createId));
   }
 
   if (result.length === 0) {

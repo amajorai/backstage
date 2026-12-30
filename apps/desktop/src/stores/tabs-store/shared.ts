@@ -4,6 +4,7 @@ import type { StoreApi } from "zustand";
 import {
   captureEditorSnapshot,
   disposeEditorStore,
+  holdsProject,
   peekEditorStore,
 } from "@/stores/editor-store-registry";
 import {
@@ -23,10 +24,13 @@ import type {
   TabsState,
 } from "@/stores/use-tabs-store";
 
-/** The live state of an image tab, or null when its editor never loaded. */
+/**
+ * The live state of an image tab, or null when its editor never loaded, is
+ * still loading, or could not open the project.
+ */
 export function liveSnapshot(tab: ProjectTabEntry): EditorSnapshot | null {
   const store = peekEditorStore(tab.id);
-  return store
+  return store && holdsProject(store)
     ? captureEditorSnapshot(store.getState(), tab.savedHistoryIndex)
     : null;
 }

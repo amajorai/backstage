@@ -24,11 +24,11 @@ import {
 import {
   commitMove,
   dragEndPositions,
+  movableIds,
   type NodePosition,
 } from "@/lib/drag-commit";
 import type { Point } from "@/lib/paint-stroke";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
-import type { EditorState } from "@/stores/use-editor-store";
 
 /** How far the mouse goes before a press is a drag, in screen pixels. */
 const DRAG_DISTANCE = 3;
@@ -53,10 +53,6 @@ const placeOf = (node: Konva.Node): NodePosition => ({
   id: node.id(),
   ...node.position(),
 });
-
-/** What is selected and may be moved. */
-const movableIds = ({ activeLayerIds, layers }: EditorState): string[] =>
-  activeLayerIds.filter((id) => !layers.find((l) => l.id === id)?.locked);
 
 /** Konva makes the pressed layer ready to drag; this takes that back. */
 function cancelDrag(node: Konva.Node | undefined) {
@@ -134,9 +130,15 @@ export function useLayerDrag(
     dragRef.current = null;
   };
 
+  /** What is selected and may be moved. */
+  const selectedIds = (): string[] => {
+    const { activeLayerIds, layers } = store.getState();
+    return movableIds(layers, activeLayerIds);
+  };
+
   /** Whether a selected layer is at the point, maybe below another one. */
   const isUnder = (point: Point): boolean =>
-    isOverLayer(refs, movableIds(store.getState()), point);
+    isOverLayer(refs, selectedIds(), point);
 
   /** Drags the selected layers from below the layer that was pressed. */
   const startUnder = (
@@ -149,9 +151,7 @@ export function useLayerDrag(
     if (pressedId) {
       cancelDrag(layerNode(refs, pressedId));
     }
-    const moving = layerNodes(refs, movableIds(store.getState())).map(
-      movingFrom
-    );
+    const moving = layerNodes(refs, selectedIds()).map(movingFrom);
     let hasMoved = false;
     const moveAll = (dx: number, dy: number) => {
       for (const one of moving) {

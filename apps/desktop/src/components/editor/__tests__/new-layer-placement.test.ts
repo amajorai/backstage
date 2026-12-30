@@ -1,13 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  addResultOverSource,
   placeResultOverSource,
   updateNewLayer,
 } from "@/components/editor/new-layer-placement";
-import type {
-  EditorStore,
-  ImageLayer,
-  Layer,
-} from "@/stores/use-editor-store";
+import type { EditorStore, ImageLayer, Layer } from "@/stores/use-editor-store";
+import { imageLayer, storeWithLayers } from "@/test-support/editor-layers";
 
 /** The part of the editor store the placement reads and writes. */
 const fakeStore = (layers: Layer[], activeLayerIds: string[]) => {
@@ -137,5 +135,58 @@ describe("placeResultOverSource", () => {
     placeResultOverSource(none.store, source, 400, 300);
     expect(onSource.updates).toEqual([]);
     expect(none.updates).toEqual([]);
+  });
+});
+
+describe("addResultOverSource", () => {
+  const RESULT = {
+    dataUrl: "data:image/png;base64,BBBB",
+    height: 1200,
+    width: 1600,
+  };
+  const twoPages = (activePageIndex: number) => {
+    const source = imageLayer("src", { x: 100, y: 50 });
+    const store = storeWithLayers([source]);
+    const pages = [
+      ...store.getState().pages,
+      { id: "page-2", layers: [imageLayer("other")] },
+    ];
+    store.setState({
+      activeLayerIds: [],
+      activePageIndex,
+      layers: pages[activePageIndex].layers,
+      pages,
+    });
+    return { source, store };
+  };
+
+  test("a result for the page on screen is added there and selected", () => {
+    const { source, store } = twoPages(0);
+    addResultOverSource(store, source, RESULT);
+    const { activeLayerIds, historyPast, layers } = store.getState();
+    expect(layers).toHaveLength(2);
+    expect(layers[1]).toMatchObject({ x: 100, y: 50, width: 400, height: 300 });
+    expect(activeLayerIds).toEqual([layers[1].id]);
+    expect(historyPast).toHaveLength(1);
+  });
+
+  test("regression: after a page change it still goes to its source's page", () => {
+    const { source, store } = twoPages(1);
+    addResultOverSource(store, source, RESULT);
+    const { activePageIndex, historyPast, layers, pages } = store.getState();
+    expect(activePageIndex).toBe(1);
+    expect(layers.map((l) => l.id)).toEqual(["other"]);
+    expect(pages[1].layers).toBe(layers);
+    expect(pages[0].layers).toHaveLength(2);
+    expect(pages[0].layers[1]).toMatchObject({
+      dataUrl: RESULT.dataUrl,
+      x: 100,
+      y: 50,
+      width: 400,
+      height: 300,
+    });
+    expect(historyPast.map((e) => e.label)).toEqual(["Add Image"]);
+    store.getState().undo();
+    expect(store.getState().pages[0].layers.map((l) => l.id)).toEqual(["src"]);
   });
 });

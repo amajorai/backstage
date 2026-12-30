@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   commitMove,
   dragEndPositions,
+  movableIds,
   movedPositions,
 } from "@/lib/drag-commit";
 import { createEditorStore, type ShapeLayer } from "@/stores/use-editor-store";
@@ -33,6 +34,18 @@ describe("dragEndPositions (B39)", () => {
       { id: "a", x: 0, y: 0 },
     ]);
     expect(updates.a).toEqual({ x: 99, y: 1 });
+  });
+});
+
+describe("movableIds", () => {
+  test("regression: a locked layer in the selection does not move along", () => {
+    const layers = [
+      { id: "background", locked: true },
+      { id: "photo", locked: false },
+      { id: "title", locked: false },
+    ];
+    expect(movableIds(layers, ["background", "title"])).toEqual(["title"]);
+    expect(movableIds(layers, ["background"])).toEqual([]);
   });
 });
 

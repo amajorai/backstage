@@ -88,7 +88,9 @@ const MAX_BITRATE: f64 = 200_000_000.0;
 /// older ffmpeg versions read the `adelay` sample count into.
 const MAX_MEDIA_MS: f64 = 10.0 * 60.0 * 60.0 * 1000.0;
 const MAX_AUDIO_SEGMENTS: usize = 512;
-const MAX_AUDIO_FILES: usize = 16;
+/// Each file is one `-i` with its whole path on the command line, which holds
+/// at most 32,767 characters on Windows.
+const MAX_AUDIO_FILES: usize = 64;
 const MIN_SPEED: f64 = 0.1;
 const MAX_SPEED: f64 = 16.0;
 const MAX_GAIN: f64 = 8.0;

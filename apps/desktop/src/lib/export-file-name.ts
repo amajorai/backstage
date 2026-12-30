@@ -24,6 +24,31 @@ export const safeFileStem = (
   );
 };
 
+/**
+ * One file name stem per name, in order. A stem that is taken gets " (2)",
+ * " (3)" and so on, so no file of an export replaces another one. Windows and
+ * macOS see "Cat" and "cat" as the same file.
+ */
+export const uniqueFileStems = (names: readonly string[]): string[] => {
+  const stems = names.map((name) => safeFileStem(name));
+  const wanted = new Set(stems.map((stem) => stem.toLowerCase()));
+  const taken = new Set<string>();
+  return stems.map((stem) => {
+    let unique = stem;
+    let key = unique.toLowerCase();
+    for (let n = 2; taken.has(key); n++) {
+      unique = `${stem} (${n})`;
+      key = unique.toLowerCase();
+      // Leave a name that another image already has to that image
+      if (wanted.has(key)) {
+        key = stem.toLowerCase();
+      }
+    }
+    taken.add(key);
+    return unique;
+  });
+};
+
 /** `<folder>/<fileName>`, also when the picked folder ends in a separator. */
 export const fileInFolder = (folder: string, fileName: string): string =>
   `${folder.replace(TRAILING_SEPARATORS, "")}/${fileName}`;

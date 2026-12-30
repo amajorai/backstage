@@ -3,7 +3,9 @@
 // through whichever edit engine the store runs on (solo or shared).
 
 import type { CursorSampler } from "@/studio/lib/cursor";
-import { setTransition } from "@/studio/lib/editing/main-track";
+import { followClips } from "@/studio/lib/editing/follow-clips";
+import { fitTransitions, setTransition } from "@/studio/lib/editing/main-track";
+import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
 import {
   outputToSource,
@@ -26,6 +28,7 @@ import {
   type ZoomDragMode,
 } from "@/studio/stores/video-editor-store";
 import {
+  type Clip,
   DEFAULT_ZOOM_SCALE,
   type VideoEdit,
   type ZoomSegment,
@@ -149,6 +152,28 @@ const clipActions = ({
   // The video lane's lock: clips are not split, trimmed, deleted or retimed.
   const applyEdit = (recipe: (edit: VideoEdit) => VideoEdit, label: string) =>
     apply(unlessLocked("locked", recipe), label);
+
+  // Titles move with the picture they start on. A trim drag sends many edits:
+  // when a title's picture is trimmed off and comes back in the same drag, the
+  // title must go back too. So the places are read from the edit before this
+  // run of clip edits, for as long as nothing else changed clips or tracks.
+  let lastRun: { from: VideoEdit; to: VideoEdit } | null = null;
+  const editClips = (
+    recipe: (clips: readonly Clip[]) => Clip[],
+    label: string
+  ) =>
+    applyEdit((edit) => {
+      const from =
+        lastRun &&
+        deepEqual(lastRun.to.clips, edit.clips) &&
+        deepEqual(lastRun.to.tracks, edit.tracks)
+          ? lastRun.from
+          : edit;
+      const to = followClips(edit, recipe(edit.clips), from);
+      lastRun = { from, to };
+      return to;
+    }, label);
+
   return {
     splitAtPlayhead: () => {
       const { playheadMs, selection } = get();
@@ -156,37 +181,23 @@ const clipActions = ({
         get().splitTrackItem(selection.id);
         return;
       }
-      applyEdit(
-        (edit) => ({ ...edit, clips: splitAtOutput(edit.clips, playheadMs) }),
+      editClips(
+        // The part before the split can be too short for its transition.
+        (clips) => fitTransitions(splitAtOutput(clips, playheadMs)),
         "Split clip"
       );
     },
     removeClip: (clipId) =>
-      applyEdit(
-        (edit) => ({ ...edit, clips: removeClip(edit.clips, clipId) }),
-        "Delete clip"
-      ),
+      editClips((clips) => removeClip(clips, clipId), "Delete clip"),
     trimClipStart: (clipId, sourceMs) =>
-      applyEdit(
-        (edit) => ({
-          ...edit,
-          clips: trimClipStart(edit.clips, clipId, sourceMs),
-        }),
-        "Trim clip"
-      ),
+      editClips((clips) => trimClipStart(clips, clipId, sourceMs), "Trim clip"),
     trimClipEnd: (clipId, sourceMs) =>
-      applyEdit(
-        (edit) => ({
-          ...edit,
-          clips: trimClipEnd(edit.clips, clipId, sourceMs, sourceDurationMs),
-        }),
+      editClips(
+        (clips) => trimClipEnd(clips, clipId, sourceMs, sourceDurationMs),
         "Trim clip"
       ),
     setClipSpeed: (clipId, speed) =>
-      applyEdit(
-        (edit) => ({ ...edit, clips: setClipSpeed(edit.clips, clipId, speed) }),
-        "Change speed"
-      ),
+      editClips((clips) => setClipSpeed(clips, clipId, speed), "Change speed"),
     setClipTransition: (clipId, transition) =>
       applyEdit(
         (edit) => setTransition(edit, clipId, transition),

@@ -119,9 +119,22 @@ const startTrack = (
 ): TrackRecorder => {
   const format = pickRecorderFormat(kind, deps.isTypeSupported);
   const fileName = webviewTrackFileName(kind, format);
+  let startedAtEpochMs: number | null = null;
   const queue = createChunkQueue({
+    // Opened with the first chunk, so the recorder has started by then.
     open: () =>
-      deps.openChunkFile({ projectDir: options.projectDir, fileName }),
+      deps.openChunkFile({
+        projectDir: options.projectDir,
+        fileName,
+        ...(startedAtEpochMs === null
+          ? {}
+          : {
+              offsetMs: trackOffsetMs(
+                startedAtEpochMs,
+                options.startedAtEpochMs
+              ),
+            }),
+      }),
     append: deps.appendChunk,
     close: deps.closeChunkFile,
   });
@@ -133,10 +146,20 @@ const startTrack = (
   };
   const recorder = deps.createRecorder(kind, stream, recorderOptions);
 
-  let startedAtEpochMs: number | null = null;
+  let stopping: Promise<WebviewTrackOutcome> | null = null;
   let failure: string | null = null;
   const stopped = new Promise<void>((resolve) => {
-    recorder.addEventListener("stop", () => resolve(), { once: true });
+    recorder.addEventListener(
+      "stop",
+      () => {
+        // Nobody asked for it: the device is gone.
+        if (!stopping) {
+          failure ??= `The ${kind} was disconnected.`;
+        }
+        resolve();
+      },
+      { once: true }
+    );
   });
   recorder.addEventListener("start", () => {
     startedAtEpochMs = deps.now();
@@ -150,7 +173,6 @@ const startTrack = (
   });
   recorder.start(CHUNK_TIMESLICE_MS);
 
-  let stopping: Promise<WebviewTrackOutcome> | null = null;
   const stop = (): Promise<WebviewTrackOutcome> => {
     if (!stopping) {
       stopping = (async () => {
@@ -160,21 +182,20 @@ const startTrack = (
         await waitFor(stopped, STOP_TIMEOUT_MS);
         await queue.close();
         const error = failure ?? queue.error;
-        if (error) {
-          return { kind, ok: false, error };
-        }
         if (startedAtEpochMs === null || queue.written === 0) {
           return {
             kind,
             ok: false,
-            error: `The ${kind} did not deliver any data.`,
+            error: error ?? `The ${kind} did not deliver any data.`,
           };
         }
+        // What was written before the problem plays, so it is kept.
         return {
           kind,
           ok: true,
           inputName: fileName,
           offsetMs: trackOffsetMs(startedAtEpochMs, options.startedAtEpochMs),
+          ...(error ? { endedEarly: error } : {}),
         };
       })();
     }

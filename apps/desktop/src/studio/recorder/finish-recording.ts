@@ -33,6 +33,8 @@ export type WebviewTrackOutcome =
       /** Raw file name inside the project folder. */
       inputName: string;
       offsetMs: number;
+      /** Why it stopped before the end of the take, when it did. */
+      endedEarly?: string;
     }
   | { kind: "camera" | "microphone"; ok: false; error: string };
 
@@ -95,6 +97,13 @@ export const missingTrackWarning = (
   reason: string
 ): string =>
   `The ${DEVICE_NAMES[kind]} recording could not be saved, so the project has no ${DEVICE_NAMES[kind]}. ${reason}`.trim();
+
+/** Sentence for a device that stopped before the take did. */
+export const shortTrackWarning = (
+  kind: "camera" | "microphone",
+  reason: string
+): string =>
+  `The ${DEVICE_NAMES[kind]} recording stopped early, so the rest of the project has no ${DEVICE_NAMES[kind]}. ${reason}`.trim();
 
 const isVideoTrack = (
   track: VideoTrackSource | AudioTrackSource
@@ -175,12 +184,16 @@ const finalizeTrack = async (
     return undefined;
   }
   try {
-    return await deps.finalizeWebviewTrack({
+    const track = await deps.finalizeWebviewTrack({
       projectDir,
       kind: outcome.kind,
       inputName: outcome.inputName,
       offsetMs: outcome.offsetMs,
     });
+    if (outcome.endedEarly) {
+      warnings.push(shortTrackWarning(outcome.kind, outcome.endedEarly));
+    }
+    return track;
   } catch (error) {
     warnings.push(missingTrackWarning(outcome.kind, messageOf(error)));
     return undefined;

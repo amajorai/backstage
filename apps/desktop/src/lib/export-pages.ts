@@ -69,7 +69,7 @@ async function renderFile(
 
 /** Returns whether the files were written. */
 export async function exportPages(job: StaticExport): Promise<boolean> {
-  const { format, name, pageIndices, pages } = job;
+  const { format, name, pageIndices, pages, signal } = job;
   // A PDF holds every chosen page in one file
   const isPdf = format === "pdf";
   const isSingleFile = pageIndices.length === 1 || isPdf;
@@ -102,22 +102,23 @@ export async function exportPages(job: StaticExport): Promise<boolean> {
         title: name,
         watermark: job.watermark,
       });
+      signal.throwIfAborted();
       await writeFile(pathOf(0), pdf);
       toast.success("PDF exported", { id: toastId });
       return true;
     }
 
     for (const pageIndex of pageIndices) {
+      signal.throwIfAborted();
       if (!isSingleFile) {
         toast.loading(`Exporting slide ${pageIndex + 1}...`, {
           duration: 0,
           id: toastId,
         });
       }
-      await writeFile(
-        pathOf(pageIndex),
-        await renderFile(job, pageIndex, toastId)
-      );
+      const bytes = await renderFile(job, pageIndex, toastId);
+      signal.throwIfAborted();
+      await writeFile(pathOf(pageIndex), bytes);
     }
     toast.success(
       isSingleFile
@@ -127,6 +128,12 @@ export async function exportPages(job: StaticExport): Promise<boolean> {
     );
     return true;
   } catch (error) {
+    if (signal.aborted) {
+      if (toastId) {
+        toast.dismiss(toastId);
+      }
+      return false;
+    }
     console.error("Export failed:", error);
     toast.error("Export failed. Check console.", { id: toastId });
     return false;

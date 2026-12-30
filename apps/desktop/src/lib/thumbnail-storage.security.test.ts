@@ -37,6 +37,11 @@ mock.module("@tauri-apps/plugin-fs", () => ({
   },
   rename: (path: string, target: string) => {
     operations.push({ name: "rename", path, target });
+    const file = files.get(path);
+    if (file) {
+      files.delete(path);
+      files.set(target, file);
+    }
   },
 }));
 // Same rule for our own modules: keep the real pure helpers (data URL
@@ -103,6 +108,8 @@ test("ordinary generated identifiers retain layer persistence and trash moves", 
   expect(await storage.loadLayerData(id)).toEqual([
     { type: "text", value: "Title" },
   ]);
+  // The save has a rename of its own, inside the project's folder
+  operations.length = 0;
   await storage.moveFilesToTrash(id);
   await storage.restoreFilesFromTrash(id);
   expect(operations.filter((operation) => operation.name === "rename")).toEqual(

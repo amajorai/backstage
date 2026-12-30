@@ -257,6 +257,8 @@ export const appCommand = async (
       return captureReport();
     case "studio_capture_settings_get":
       return captureReport();
+    case "studio_recover_recordings":
+      return [];
     case "studio_recording_status":
       return { phase: "idle", elapsedMs: 0, droppedFrames: 0 };
     case "studio_audio_peaks": {

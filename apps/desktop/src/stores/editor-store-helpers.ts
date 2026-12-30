@@ -1,4 +1,5 @@
 import type { AlignEdge, LayerMoves } from "@/lib/layer-arrange";
+import { getSpanEnd } from "@/lib/layer-stack";
 import type { EditorState, Layer, Page } from "@/stores/use-editor-store";
 
 // Pure helpers of the editor store: no state, no store access.
@@ -66,24 +67,20 @@ const POLYGON_NAMES: Record<number, string> = {
 };
 
 /**
- * Put a layer just after the last child of a group, or right after the group
- * header when it has no children. Appends when the group is not found.
+ * Put a layer just after the last layer in a group (also after what is in a
+ * group inside it), or right after the group header when it has no children.
+ * Appends when the group is not found.
  */
 export function insertIntoGroup(
   layers: Layer[],
   layer: Layer,
   groupId: string
 ) {
-  let insertAt = -1;
-  for (let i = 0; i < layers.length; i++) {
-    if (layers[i].id === groupId || layers[i].groupId === groupId) {
-      insertAt = i + 1;
-    }
-  }
-  if (insertAt === -1) {
+  const header = layers.findIndex((l) => l.id === groupId);
+  if (header === -1) {
     layers.push(layer);
   } else {
-    layers.splice(insertAt, 0, layer);
+    layers.splice(getSpanEnd(layers, header), 0, layer);
   }
 }
 

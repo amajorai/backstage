@@ -42,14 +42,18 @@ function TextLayerComponent(
   const textRef = useRef<Konva.Text>(null);
   const [bgSize, setBgSize] = useState({ width: 0, height: 0 });
 
+  // After every render: the text, its font and its width all change the size
   useLayoutEffect(() => {
     if (textRef.current && layer.backgroundColor) {
-      setBgSize({
-        width: textRef.current.width(),
-        height: textRef.current.height(),
-      });
+      const width = textRef.current.width();
+      const height = textRef.current.height();
+      setBgSize((size) =>
+        size.width === width && size.height === height
+          ? size
+          : { width, height }
+      );
     }
-  }, [layer.backgroundColor]);
+  });
 
   const displayText = applyTextTransform(layer.text, layer.textTransform);
   const padding = layer.backgroundPadding ?? 4;

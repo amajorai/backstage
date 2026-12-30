@@ -1,5 +1,5 @@
 // Making groups, and moving layers in and out of them.
-import { planRemoveFromGroup } from "@/lib/layer-group-move";
+import { planGroup, planRemoveFromGroup } from "@/lib/layer-group-move";
 import {
   NEW_LAYER,
   pageLayers,
@@ -31,15 +31,6 @@ export function createGroupActions(
 ): GroupActions {
   return {
     createGroup: (layerIds, name = "Group") => {
-      const layers = pageLayers(get);
-      const chosen = new Set(layerIds);
-      // Topmost (highest index) selected layer; none selected means no group
-      const topIndex = layers.map((l) => chosen.has(l.id)).lastIndexOf(true);
-      if (topIndex === -1) {
-        return;
-      }
-      get().pushHistory("Group Layers");
-
       const group: GroupLayer = {
         ...NEW_LAYER,
         id: crypto.randomUUID(),
@@ -47,21 +38,11 @@ export function createGroupActions(
         name,
         collapsed: false,
       };
-      const isLeft = (l: Layer) => !chosen.has(l.id);
-      // The group sits where the topmost selected layer was
-      setPageLayers(
-        set,
-        get,
-        [
-          ...layers.slice(0, topIndex).filter(isLeft),
-          group,
-          ...layers
-            .filter((l) => chosen.has(l.id))
-            .map((l) => withParent(l, group.id)),
-          ...layers.slice(topIndex + 1),
-        ],
-        { activeLayerIds: [group.id] }
-      );
+      const grouped = planGroup(pageLayers(get), layerIds, group);
+      if (grouped) {
+        get().pushHistory("Group Layers");
+        setPageLayers(set, get, grouped, { activeLayerIds: [group.id] });
+      }
     },
 
     ungroup: (groupId) => {

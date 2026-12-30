@@ -149,6 +149,22 @@ describe("plan cuts", () => {
     ]);
   });
 
+  test("the sound fades at the ends of the clip, not at the cuts", () => {
+    const plan = planCuts(
+      [{ ...clip("a", 0, 10_000), fadeInMs: 500, fadeOutMs: 800 }],
+      [
+        { start: 2000, end: 3000 },
+        { start: 6000, end: 6500 },
+      ],
+      ids()
+    );
+    expect(plan.clips).toEqual([
+      { ...clip("a", 0, 2000), fadeInMs: 500 },
+      clip("new-1", 3000, 6000),
+      { ...clip("new-2", 6500, 10_000), fadeOutMs: 800 },
+    ]);
+  });
+
   test("the input clips are not changed", () => {
     const clips = [clip("a", 0, 10_000)];
     const copy = structuredClone(clips);

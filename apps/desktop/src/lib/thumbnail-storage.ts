@@ -1,12 +1,11 @@
 import { appDataDir, join } from "@tauri-apps/api/path";
+import { exists, readFile, remove, rename } from "@tauri-apps/plugin-fs";
 import {
-  exists,
-  readFile,
-  remove,
-  rename,
-  writeFile,
-} from "@tauri-apps/plugin-fs";
-import { bytesToDataUrl, dataUrlToBytes, ensureDir } from "@/lib/fs-utils";
+  bytesToDataUrl,
+  dataUrlToBytes,
+  ensureDir,
+  writeFileWhole,
+} from "@/lib/fs-utils";
 import { logger } from "@/lib/logger";
 import { migrate } from "@/lib/schema-migration";
 
@@ -120,7 +119,7 @@ export async function regeneratePreviewFromFull(
     const previewDataUrl = await generatePreview(fullDataUrl);
     const thumbDir = await getThumbDir(id);
     const previewPath = await join(thumbDir, "preview.webp");
-    await writeFile(previewPath, dataUrlToBytes(previewDataUrl));
+    await writeFileWhole(previewPath, dataUrlToBytes(previewDataUrl));
     return previewDataUrl;
   } catch (error) {
     logger.error(
@@ -146,13 +145,13 @@ export async function saveThumbnail(
   // Save full image
   const fullPath = await join(thumbDir, "full.webp");
   const fullBytes = dataUrlToBytes(fullDataUrl);
-  await writeFile(fullPath, fullBytes);
+  await writeFileWhole(fullPath, fullBytes);
 
   // Generate and save preview
   const previewDataUrl = await generatePreview(fullDataUrl);
   const previewPath = await join(thumbDir, "preview.webp");
   const previewBytes = dataUrlToBytes(previewDataUrl);
-  await writeFile(previewPath, previewBytes);
+  await writeFileWhole(previewPath, previewBytes);
 
   return { previewUrl: previewDataUrl };
 }
@@ -224,33 +223,48 @@ export async function saveLayerData(
 
   const layersPath = await join(thumbDir, "layers.json");
   const data: LayerFileV1 = { schemaVersion: LAYERS_SCHEMA_VERSION, layers };
-  await writeFile(layersPath, new TextEncoder().encode(JSON.stringify(data)));
+  await writeFileWhole(
+    layersPath,
+    new TextEncoder().encode(JSON.stringify(data))
+  );
 }
 
 /**
- * Load layer data from file
+ * Read the layer data of a project: null when it has none (an image that was
+ * never edited). Throws when the file is there but cannot be read, so the
+ * editor never takes a damaged project for a plain image and saves over it.
+ */
+export async function readLayerData(id: string): Promise<unknown[] | null> {
+  const thumbDir = await getThumbDir(id);
+  const layersPath = await join(thumbDir, "layers.json");
+
+  if (!(await exists(layersPath))) {
+    return null;
+  }
+
+  const bytes = await readFile(layersPath);
+  const raw = JSON.parse(new TextDecoder().decode(bytes));
+  // v0 wrote a bare layer array
+  if (Array.isArray(raw)) {
+    return raw;
+  }
+  const { layers } = migrate<LayerFileV1>(
+    raw,
+    layerMigrations,
+    LAYERS_SCHEMA_VERSION
+  );
+  if (!Array.isArray(layers)) {
+    throw new Error("The layer file holds no layers");
+  }
+  return layers;
+}
+
+/**
+ * Load layer data to look at (an export). A damaged file reads as none.
  */
 export async function loadLayerData(id: string): Promise<unknown[] | null> {
   try {
-    const thumbDir = await getThumbDir(id);
-    const layersPath = await join(thumbDir, "layers.json");
-
-    if (!(await exists(layersPath))) {
-      return null;
-    }
-
-    const bytes = await readFile(layersPath);
-    const raw = JSON.parse(new TextDecoder().decode(bytes));
-    // v0 wrote a bare layer array
-    if (Array.isArray(raw)) {
-      return raw;
-    }
-    const data = migrate<LayerFileV1>(
-      raw,
-      layerMigrations,
-      LAYERS_SCHEMA_VERSION
-    );
-    return data.layers;
+    return await readLayerData(id);
   } catch (error) {
     logger.error(
       { err: error, thumbnailId: id },

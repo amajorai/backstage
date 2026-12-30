@@ -38,6 +38,29 @@ describe("plan restore", () => {
     expect(planRestore(clips, [range], 5000, ids()).clips).toEqual(original);
   });
 
+  test("cut then restore gives a clip with fades back as it was", () => {
+    const original = [{ ...clip("a", 0, 5000), fadeInMs: 500, fadeOutMs: 800 }];
+    const range = { start: 1000, end: 2000 };
+    const { clips } = planCuts(original, [range], ids());
+    expect(planRestore(clips, [range], 5000, ids()).clips).toEqual(original);
+  });
+
+  test("clips of an older cut, with the same fades on both, still join", () => {
+    const fades = { fadeInMs: 500, fadeOutMs: 800 };
+    const clips = CUT.map((item) => ({ ...item, ...fades }));
+    const plan = planRestore(clips, [{ start: 1000, end: 2000 }], 5000, ids());
+    expect(plan.clips).toEqual([{ ...clip("a", 0, 5000), ...fades }]);
+  });
+
+  test("a fade set at the cut itself keeps the clips apart", () => {
+    const clips = [{ ...CUT[0], fadeOutMs: 300 }, CUT[1]];
+    const plan = planRestore(clips, [{ start: 1000, end: 2000 }], 5000, ids());
+    expect(plan.clips).toEqual([
+      { ...clip("a", 0, 2000), fadeOutMs: 300 },
+      clip("b", 2000, 5000),
+    ]);
+  });
+
   test("a range touching one side extends that clip only", () => {
     expect(
       planRestore(CUT, [{ start: 1000, end: 1500 }], 5000, ids()).clips
@@ -95,9 +118,9 @@ describe("plan restore", () => {
     expect(plan.clips).toEqual([{ ...clip("a", 0, 5000), transitionIn: FADE }]);
   });
 
-  test("a new clip never copies a transition", () => {
+  test("a new clip never copies a transition or a fade", () => {
     const clips: Clip[] = [
-      { ...clip("a", 0, 1000), transitionIn: FADE },
+      { ...clip("a", 0, 1000), transitionIn: FADE, fadeInMs: 500 },
       clip("b", 2000, 5000),
     ];
     const plan = planRestore(clips, [{ start: 1200, end: 1500 }], 5000, ids());

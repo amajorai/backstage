@@ -6,7 +6,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { getSpanEnd } from "@/lib/layer-stack";
+import {
+  dropMove,
+  type RowDrop,
+} from "@/components/editor/layers-panel/drop-move";
 import { useEditorStore } from "@/stores/editor-store-context";
 import type { EditorState, Layer } from "@/stores/use-editor-store";
 
@@ -21,6 +24,7 @@ interface DropHit {
   groupId: string | null;
   position: "before" | "after";
   intoGroup: boolean;
+  isOutside: boolean;
 }
 
 /** Where a drop on a row lands: a group takes it in its middle third. */
@@ -32,6 +36,7 @@ function dropOnRow(row: HTMLElement, rect: DOMRect, clientY: number): DropHit {
     realIdx: Number(row.getAttribute("data-real-idx")),
     isGroup,
     groupId,
+    isOutside: false,
   };
   if (!(isGroup && groupId)) {
     return {
@@ -56,6 +61,7 @@ function dropAtEdge(row: HTMLElement, position: DropHit["position"]): DropHit {
     groupId: null,
     position,
     intoGroup: false,
+    isOutside: true,
   };
 }
 
@@ -84,12 +90,9 @@ function hitAtY(
   return null;
 }
 
-interface DragState {
+interface DragState extends RowDrop {
   active: boolean;
   dropIntoGroupId: string | null;
-  dropPosition: "before" | "after";
-  dropRealIdx: number;
-  fromRealIdx: number;
   startY: number;
 }
 
@@ -103,11 +106,11 @@ function groupToEnter(hit: DropHit, dragging: Layer | undefined) {
 
 /** Puts the dragged layer where it was let go. */
 function applyDrop(
-  { dropIntoGroupId, dropPosition, dropRealIdx, fromRealIdx }: DragState,
+  drag: DragState,
   { layers, moveLayerToGroup, reorderLayers }: LayerMoves
 ) {
+  const { dropIntoGroupId, fromRealIdx } = drag;
   const dragging = layers[fromRealIdx];
-  const target = layers[dropRealIdx];
   const isGroup = dragging?.type === "group";
   if (
     dropIntoGroupId &&
@@ -118,26 +121,11 @@ function applyDrop(
     moveLayerToGroup(dragging.id, dropIntoGroupId);
     return;
   }
-  if (dragging && target?.type === "group" && target.id !== dragging.id) {
-    // A group row stands for its whole span: above the row is above the
-    // group, below the row is the top of its children. A group is never
-    // dropped into another group (this panel shows one level) (B9)
-    const end = getSpanEnd(layers, dropRealIdx);
-    const into = dropPosition === "after" && !isGroup;
-    reorderLayers(
-      fromRealIdx,
-      fromRealIdx < end ? end - 1 : end,
-      into ? target.id : (target.groupId ?? null)
-    );
-    return;
-  }
-  if (fromRealIdx !== dropRealIdx) {
-    // reorderLayers sets or clears groupId by where the layer lands, so
-    // a layer dragged out of a group stays at the drop spot (B9, B47)
-    reorderLayers(
-      fromRealIdx,
-      dropPosition === "after" ? dropRealIdx - 1 : dropRealIdx
-    );
+  // The layer joins or leaves groups by the row it is dropped at, so a layer
+  // dragged out of a group stays at the drop spot (B9, B47)
+  const move = dropMove(layers, drag);
+  if (move) {
+    reorderLayers(fromRealIdx, move.toIndex, move.parentId);
   }
 }
 
@@ -165,6 +153,7 @@ export function useLayerDrag(
         dropRealIdx: realIdx,
         dropPosition: "before",
         dropIntoGroupId: null,
+        isOutside: false,
       };
     },
     [isEditing]
@@ -188,11 +177,13 @@ export function useLayerDrag(
       if (
         hit.realIdx !== drag.dropRealIdx ||
         intoGroupId !== drag.dropIntoGroupId ||
-        hit.position !== drag.dropPosition
+        hit.position !== drag.dropPosition ||
+        hit.isOutside !== drag.isOutside
       ) {
         drag.dropRealIdx = hit.realIdx;
         drag.dropPosition = hit.position;
         drag.dropIntoGroupId = intoGroupId;
+        drag.isOutside = hit.isOutside;
         setShown({ ...drag });
       }
     };

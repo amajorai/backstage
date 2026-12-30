@@ -108,6 +108,13 @@ export function ExportDialog({
   );
   const [isExporting, setIsExporting] = useState(false);
   useRunningJob(isExporting, "An export");
+  // Stops the export of this dialog when it closes
+  const [stop] = useState(() => new AbortController());
+  const { signal } = stop;
+  const cancel = () => {
+    stop.abort();
+    onClose();
+  };
   const {
     currentPageIndex,
     fullImageUrl,
@@ -161,6 +168,7 @@ export function ExportDialog({
         format,
         pixelRatio,
         quality: quality / 100,
+        signal,
         thumbnails,
         transparentBackground,
         watermark,
@@ -185,6 +193,7 @@ export function ExportDialog({
       name: primaryThumbnail?.name,
       pageIndices,
       pages,
+      signal,
       sourceSize: {
         width: originalDimensions.width || dims.width,
         height: originalDimensions.height || dims.height,
@@ -217,7 +226,8 @@ export function ExportDialog({
     playDownload();
     setIsExporting(true);
     try {
-      if (await runExport()) {
+      // Once cancelled, the dialog that is open now is another one
+      if ((await runExport()) && !signal.aborted) {
         onClose();
       }
     } finally {
@@ -238,7 +248,7 @@ export function ExportDialog({
       <Button
         onClick={() => {
           playClick();
-          onClose();
+          cancel();
         }}
         variant="ghost"
       >
@@ -263,7 +273,7 @@ export function ExportDialog({
   return (
     <ExportDialogFrame
       footer={footer}
-      onClose={onClose}
+      onClose={cancel}
       title={isBatchMode ? batchTitle : "Export Image"}
     >
       {/* Batch preview grid */}
@@ -284,7 +294,17 @@ export function ExportDialog({
         />
       )}
 
-      {watermark && <ExportWatermarkNote onRemove={onRemoveWatermark} />}
+      {watermark && (
+        <ExportWatermarkNote
+          onRemove={
+            onRemoveWatermark &&
+            (() => {
+              stop.abort();
+              onRemoveWatermark();
+            })
+          }
+        />
+      )}
 
       {!isBatchMode && pages && pages.length > 1 && (
         <ExportPageScope

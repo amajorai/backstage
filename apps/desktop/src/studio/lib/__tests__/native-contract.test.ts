@@ -229,6 +229,7 @@ describe("commands without arguments", () => {
     ["studio_stop_recording", native.stopRecording],
     ["studio_cancel_recording", native.cancelRecording],
     ["studio_recording_status", native.recordingStatus],
+    ["studio_recover_recordings", native.recoverRecordings],
   ];
   for (const [command, call] of cases) {
     test(`${command} exists in Rust and takes nothing from the webview`, async () => {
@@ -388,7 +389,11 @@ describe("commands with arguments", () => {
   });
 
   test("openChunkFile matches ChunkOpenArgs, closeChunkFile sends `handleId`", async () => {
-    await native.openChunkFile({ projectDir: "/rec/p1", fileName: "mic.webm" });
+    await native.openChunkFile({
+      projectDir: "/rec/p1",
+      fileName: "mic.webm",
+      offsetMs: 120,
+    });
     expect(commandShape(lastCall())).toEqual(COMMAND_OK);
     expect(
       structMismatch(
