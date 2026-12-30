@@ -21,14 +21,15 @@ export function loadFFmpeg(): Promise<FFmpeg> {
   loadPromise = (async () => {
     const ffmpeg = new FFmpeg();
 
-    const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd";
+    // FFmpeg runs in a module worker, which can only import the ESM build.
+    const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
 
-    // Digests are from the official npm @ffmpeg/core 0.12.6 tarball's UMD assets.
+    // Digests are from the official npm @ffmpeg/core 0.12.6 tarball's ESM assets.
     const urls: string[] = [];
     try {
       const coreURL = await verifiedAssetURL(
         `${baseURL}/ffmpeg-core.js`,
-        "a34873964b0f62aec516bac75e3aa9086ec3535d4d07f0269aa94ea748b6cb71",
+        "c972f5abeafcd5f3949e54edfbdc74a9badb27025809feb1945d468ffbcfb7f1",
         128 * 1024,
         "text/javascript"
       );

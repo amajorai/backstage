@@ -2,6 +2,7 @@
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
+import { messageOf } from "@/lib/error-message";
 import { animationDuration, frameAt } from "@/lib/export-animation";
 import type { AnimatedFormat } from "@/lib/export-options";
 import type { SourcePage } from "@/lib/export-source";
@@ -128,7 +129,10 @@ export async function exportAnimatedPages(
       return false;
     }
     console.error("Animated export failed:", error);
-    toast.error(`${label} export failed. Check console.`, { id: toastId });
+    toast.error(`${label} export failed`, {
+      description: messageOf(error),
+      id: toastId,
+    });
     return false;
   }
 }
