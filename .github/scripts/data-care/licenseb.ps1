@@ -27,13 +27,13 @@ ServerOff; $told = Told '^Deactivate$' 'License (not )?deactivated' '61-offline'
 Check 'offline: a message says that the license is not deactivated (#234)' ($told -match 'Licensenotdeactivated')
 Check 'offline: the license and its place are still in the file (#234)' ($s.key -eq 'own' -and $s.activation -eq 'dc-activation-1')
 Check 'offline: Settings still shows it as active (#234)' ([bool](Find '^Deactivate$' 'Button'))
-ServerOn; Answers @{ deactivate = 'busy' }; Start-Sleep 5
-# The message of before is still there: the app counts the second one in it, "x2".
+# From a new start: a new message takes the place of the one before, so the same one twice looks like one.
+ServerOn; Start-With 1 300 @{ deactivate = 'busy' }; [void](Billing '61-again')
 $told = Told '^Deactivate$' 'License (not )?deactivated' '61-busy'; $s = Stored
-Check 'server error: the same, the license stays (#234)' ((Actions) -match 'deactivate:busy' -and $told -match 'Licensenotdeactivated.?2' -and $s.key -eq 'own')
+Check 'server error: the same, the license stays (#234)' ((Actions) -match 'deactivate:busy' -and $told -match 'Licensenotdeactivated' -and $s.key -eq 'own')
 Answers; Start-Sleep 5; $told = Told '^Deactivate$' 'License deactivated' '61-online'; $s = Stored; $last = Asked | Select-Object -Last 1
 Check 'online again: the server frees this place (#234)' ($last.action -eq 'deactivate' -and $last.activation -eq 'dc-activation-1')
-Check 'online again: the license is gone here too, with a message (#234)' ($told -match 'Licensedeactivated' -and $s.key -eq 'none' -and [bool](WaitFor '^Activate$' 5 'Button'))
+Check 'online again: the license is gone here too, with a message (#234)' ($told -match 'Licensedeactivated' -and $told -notmatch 'not ?deactivated' -and $s.key -eq 'none' -and [bool](WaitFor '^Activate$' 5 'Button'))
 
 # ---------- A version from after the year (#235) ----------
 # The year ended 10 days ago and this version is 5 days old. Here the server
