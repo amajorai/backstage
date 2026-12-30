@@ -34,8 +34,8 @@ Save 'dc-paste'; $s = Stack 'dc-paste'
 Check 'Ctrl+V after the copy of a layer brings the layer, not the picture (#194)' (Eq $s.layers ('Background', 'DC Box', 'DC Box'))
 Check 'the paste of a layer adds no project (#194)' ((Db).thumbnails.Count -eq $projects)
 Check 'the copied layer took the place of the picture on the Windows clipboard (#194)' (-not $board.image)
-# The same with the menu on the canvas: DC Box is at 250, 190 of the page, which starts at 172, 172.
-CopyPicture; ClickAt 440 380 -Right; Click '^Copy$'; Start-Sleep 1
+# The same with the menu on the canvas: the DC Box just pasted is at 270, 210 of the page, which starts at 172, 172.
+CopyPicture; ClickAt 540 445 -Right; Click '^Copy$'; Start-Sleep 1
 ClickAt 1200 750 -Right; Click '^Paste$'; Start-Sleep 4; Shot '21-pasted-menu'; Save 'dc-paste'; $s = Stack 'dc-paste'
 Check 'Copy and Paste in the canvas menu bring the layer, and no project (#194)' ((Eq $s.layers ('Background', 'DC Box', 'DC Box', 'DC Box')) -and (Db).thumbnails.Count -eq $projects)
 # The other way round: the picture is copied last.
@@ -58,9 +58,10 @@ OpenProject 'DC Pages' 'DC Other'; ClickAt 807 938; Check 'page 2 with its pictu
 Click 'DC Photo$' 'Button'; Click '^Upscale Layer$' 'Button'; Start-Sleep 1; Click '^2. Photo$' 'MenuItem'; $start = Get-Date
 Check 'Upscale runs' ([bool](WaitFor $running 15)); Shot '23-running'
 ClickAt 572 512 -Right; Click '^Remove Background$'; $second = Message 'Another AI edit is still running' '23-second' 6
-$still = [bool](Find $running)
+# This message takes the place of the message of the running edit, so the end of the first edit shows that it still ran.
+$still = -not (Find '^Upscaled|ailed|rror')
 if ($still) { Check 'a second edit from the canvas menu is refused with a message while the first runs (#217)' ($second -ne '') } else { Check 'the first edit runs long enough for a second one' $false }
-ClickAt 691 938; $there = [bool](WaitFor 'DC Other$' 10 'Button'); $still = [bool](Find $running); Shot '23-other-page'; Dump '23-other-page'
+ClickAt 691 938; $there = [bool](WaitFor 'DC Other$' 10 'Button'); $still = -not (Find '^Upscaled|ailed|rror'); Shot '23-other-page'; Dump '23-other-page'
 Check 'page 1 is on the screen while the edit of the picture on page 2 runs' ($there -and $still)
 $end = WaitFor '^Upscaled|ailed|rror' 900; Say "end after $([int]((Get-Date) - $start).TotalSeconds) s: $(if ($end) { $end.Current.Name })"; Start-Sleep 2; Shot '23-done'; Dump '23-done'
 Check 'the edit ended well' ([bool](Find '^Upscaled'))
