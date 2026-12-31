@@ -1,8 +1,7 @@
 // Exports several images of the gallery into one folder.
-import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
 import { messageOf } from "@/lib/error-message";
-import { fileInFolder, uniqueFileStems } from "@/lib/export-file-name";
+import { createStemPicker, pageFileName } from "@/lib/export-file-name";
 import {
   type ExportFormat,
   getOutputSize,
@@ -11,19 +10,16 @@ import {
   type Size,
 } from "@/lib/export-options";
 import { canvasToBytes, renderPageForExport } from "@/lib/export-render";
-import { toPages } from "@/lib/export-source";
-import { loadImage } from "@/lib/load-image";
+import { readSaved, type SourcePage } from "@/lib/export-source";
+import { areFree, writeNewFile } from "@/lib/export-target";
 import { pickFolder } from "@/lib/pick-folder";
 import { watermarkCanvas } from "@/lib/watermark";
-import {
-  type ThumbnailItem,
-  useGalleryStore,
-} from "@/stores/use-gallery-store";
+import type { ThumbnailItem } from "@/stores/use-gallery-store";
 
 export interface ThumbnailsExport {
   /** The chosen resolution, or `null` to keep each image's own size. */
   dims: Size | null;
-  /** The size of an image that has none saved. */
+  /** The size of a design that has no saved size and no picture. */
   fallbackSize: Size;
   format: ExportFormat;
   pixelRatio: PixelRatio;
@@ -36,43 +32,36 @@ export interface ThumbnailsExport {
   watermark: boolean;
 }
 
-async function renderThumbnail(
-  thumbnail: ThumbnailItem,
+async function renderPage(
+  { layers }: SourcePage,
+  sourceSize: Size,
   job: ThumbnailsExport
 ): Promise<Uint8Array> {
-  const { loadFullImageForId, loadLayerDataForId } = useGalleryStore.getState();
-  const sourceSize = {
-    width: thumbnail.canvasWidth || job.fallbackSize.width,
-    height: thumbnail.canvasHeight || job.fallbackSize.height,
-  };
-  const outputSize = getOutputSize(job.dims ?? sourceSize, job.pixelRatio);
-  const [page] = toPages(await loadLayerDataForId(thumbnail.id));
-  // No layers saved: an empty page, then the flat image drawn on it
   const canvas = await renderPageForExport({
-    layers: page?.layers ?? [],
+    layers,
     sourceSize,
-    outputSize,
+    outputSize: getOutputSize(job.dims ?? sourceSize, job.pixelRatio),
     format: job.format,
     transparentBackground: job.transparentBackground,
   });
-  const url = page ? null : await loadFullImageForId(thumbnail.id);
-  if (url) {
-    canvas
-      .getContext("2d")
-      ?.drawImage(
-        await loadImage(url),
-        0,
-        0,
-        outputSize.width,
-        outputSize.height
-      );
-  }
   if (job.watermark) {
     watermarkCanvas(canvas);
   }
   const mime = IMAGE_FORMATS.find((f) => f.value === job.format)?.mime;
   return canvasToBytes(canvas, mime ?? "image/png", job.quality);
 }
+
+/** One plain name, or one name per page: "Name_page_01.png". */
+const fileNamesOf = (
+  stem: string,
+  pageCount: number,
+  format: ExportFormat
+): string[] =>
+  pageCount === 1
+    ? [`${stem}.${format}`]
+    : Array.from({ length: pageCount }, (_, i) =>
+        pageFileName(stem, i, format)
+      );
 
 /** Returns whether the files were written. */
 export async function exportThumbnails(
@@ -87,7 +76,8 @@ export async function exportThumbnails(
   const toastId = toast.loading(`Exporting ${count} thumbnails...`, {
     duration: 0,
   });
-  const stems = uniqueFileStems(thumbnails.map((t) => t.name));
+  const pickStem = createStemPicker(thumbnails.map((t) => t.name));
+  let fileCount = 0;
   try {
     for (const [i, thumbnail] of thumbnails.entries()) {
       toast.loading(`Exporting ${i + 1}/${count}: ${thumbnail.name}...`, {
@@ -95,11 +85,24 @@ export async function exportThumbnails(
         id: toastId,
       });
       signal.throwIfAborted();
-      const bytes = await renderThumbnail(thumbnail, job);
-      signal.throwIfAborted();
-      await writeFile(fileInFolder(folder, `${stems[i]}.${format}`), bytes);
+      const saved = await readSaved(thumbnail);
+      const size =
+        saved.size.width && saved.size.height ? saved.size : job.fallbackSize;
+      // Nothing saved at all: an empty page
+      const pages = saved.pages.length > 0 ? saved.pages : [{ layers: [] }];
+      const stem = await pickStem(thumbnail.name, (candidate) =>
+        areFree(folder, fileNamesOf(candidate, pages.length, format))
+      );
+      const fileNames = fileNamesOf(stem, pages.length, format);
+      for (const [pageIndex, page] of pages.entries()) {
+        signal.throwIfAborted();
+        const bytes = await renderPage(page, size, job);
+        signal.throwIfAborted();
+        await writeNewFile(folder, fileNames[pageIndex], bytes);
+        fileCount++;
+      }
     }
-    toast.success(`Exported ${count} thumbnails`, { id: toastId });
+    toast.success(`Exported ${fileCount} files`, { id: toastId });
     return true;
   } catch (error) {
     if (signal.aborted) {

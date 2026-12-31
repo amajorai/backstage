@@ -24,43 +24,50 @@ export const safeFileStem = (
   );
 };
 
+/** The first free one of "Name", "Name (2)", "Name (3)" and so on. */
+export const freeStem = async (
+  stem: string,
+  isFree: (candidate: string) => boolean | Promise<boolean>
+): Promise<string> => {
+  let candidate = stem;
+  for (let n = 2; !(await isFree(candidate)); n++) {
+    candidate = `${stem} (${n})`;
+  }
+  return candidate;
+};
+
 /**
- * One file name stem per name, in order. A stem that is taken gets " (2)",
- * " (3)" and so on, so no file of an export replaces another one. Windows and
- * macOS see "Cat" and "cat" as the same file.
+ * Picks the file name stem of each image of one export, so no file replaces
+ * another one of the export. `isFree` says whether the folder has room for a
+ * stem. Windows and macOS see "Cat" and "cat" as the same file.
  */
-export const uniqueFileStems = (names: readonly string[]): string[] => {
-  const stems = names.map((name) => safeFileStem(name));
-  const wanted = new Set(stems.map((stem) => stem.toLowerCase()));
+export const createStemPicker = (names: readonly string[]) => {
+  const wanted = new Set(names.map((name) => safeFileStem(name).toLowerCase()));
   const taken = new Set<string>();
-  return stems.map((stem) => {
-    let unique = stem;
-    let key = unique.toLowerCase();
-    for (let n = 2; taken.has(key); n++) {
-      unique = `${stem} (${n})`;
-      key = unique.toLowerCase();
+  return async (
+    name: string,
+    isFree: (candidate: string) => Promise<boolean>
+  ): Promise<string> => {
+    const own = safeFileStem(name);
+    const stem = await freeStem(own, (candidate) => {
+      const key = candidate.toLowerCase();
       // Leave a name that another image already has to that image
-      if (wanted.has(key)) {
-        key = stem.toLowerCase();
-      }
-    }
-    taken.add(key);
-    return unique;
-  });
+      const isOfAnother = candidate !== own && wanted.has(key);
+      return !(taken.has(key) || isOfAnother) && isFree(candidate);
+    });
+    taken.add(stem.toLowerCase());
+    return stem;
+  };
 };
 
 /** `<folder>/<fileName>`, also when the picked folder ends in a separator. */
 export const fileInFolder = (folder: string, fileName: string): string =>
   `${folder.replace(TRAILING_SEPARATORS, "")}/${fileName}`;
 
-/** `<folder>/<name>_page_01.png` for page 0 of a multi-page export. */
-export const pagePath = (
-  folder: string,
-  name: string | undefined,
+/** `<stem>_page_01.png` for page 0 of an export of several pages. */
+export const pageFileName = (
+  stem: string,
   pageIndex: number,
   extension: string
 ): string =>
-  fileInFolder(
-    folder,
-    `${safeFileStem(name)}_page_${String(pageIndex + 1).padStart(2, "0")}.${extension}`
-  );
+  `${stem}_page_${String(pageIndex + 1).padStart(2, "0")}.${extension}`;

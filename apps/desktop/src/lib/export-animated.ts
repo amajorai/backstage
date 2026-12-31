@@ -1,5 +1,4 @@
 // Exports pages with moving pictures as GIF or MP4 files.
-import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
 import { messageOf } from "@/lib/error-message";
@@ -90,13 +89,14 @@ export async function exportAnimatedPages(
     duration: 0,
   });
   try {
-    const pathOf = await askTarget({
+    const write = await askTarget({
       format,
       isSingleFile,
       label,
       name: job.name,
+      pageIndices,
     });
-    if (!pathOf) {
+    if (!write) {
       toast.dismiss(toastId);
       return false;
     }
@@ -114,7 +114,7 @@ export async function exportAnimatedPages(
             );
       const bytes = new Uint8Array(await blob.arrayBuffer());
       signal.throwIfAborted();
-      await writeFile(pathOf(pageIndex), bytes);
+      await write(pageIndex, bytes);
     }
     toast.success(
       isSingleFile

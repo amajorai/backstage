@@ -1,5 +1,4 @@
 // Exports the pages of a design as pictures, SVG files or one PDF.
-import { writeFile } from "@tauri-apps/plugin-fs";
 import { toast } from "@yusufceng1z/ding-react";
 import { messageOf } from "@/lib/error-message";
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
@@ -76,15 +75,16 @@ export async function exportPages(job: StaticExport): Promise<boolean> {
   const isSingleFile = pageIndices.length === 1 || isPdf;
   let toastId: string | undefined;
   try {
-    const pathOf = await askTarget({
+    const write = await askTarget({
       format,
       isSingleFile,
       label: formatInfoOf(format).label,
       name,
+      pageIndices,
       suffix:
         pages.length > 1 && !isPdf ? `_page_${pageIndices[0] + 1}` : undefined,
     });
-    if (!pathOf) {
+    if (!write) {
       return false;
     }
     toastId = toast.loading(
@@ -104,7 +104,7 @@ export async function exportPages(job: StaticExport): Promise<boolean> {
         watermark: job.watermark,
       });
       signal.throwIfAborted();
-      await writeFile(pathOf(0), pdf);
+      await write(0, pdf);
       toast.success("PDF exported", { id: toastId });
       return true;
     }
@@ -119,7 +119,7 @@ export async function exportPages(job: StaticExport): Promise<boolean> {
       }
       const bytes = await renderFile(job, pageIndex, toastId);
       signal.throwIfAborted();
-      await writeFile(pathOf(pageIndex), bytes);
+      await write(pageIndex, bytes);
     }
     toast.success(
       isSingleFile

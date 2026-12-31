@@ -1,6 +1,12 @@
 // Where an export goes: one file the user names, or a folder for several.
 import { save } from "@tauri-apps/plugin-dialog";
-import { pagePath, safeFileStem } from "@/lib/export-file-name";
+import { exists, writeFile } from "@tauri-apps/plugin-fs";
+import {
+  fileInFolder,
+  freeStem,
+  pageFileName,
+  safeFileStem,
+} from "@/lib/export-file-name";
 import type { ExportFormat, Size } from "@/lib/export-options";
 import type { SourcePage } from "@/lib/export-source";
 import { pickFolder } from "@/lib/pick-folder";
@@ -26,27 +32,69 @@ interface TargetOptions {
   isSingleFile: boolean;
   label: string;
   name: string | undefined;
+  /** The pages to export. */
+  pageIndices: number[];
   /** Added to the name of a single file, such as "_page_2". */
   suffix?: string;
 }
 
-/** Asks where to save; `null` when the user closed the dialog. */
+/** Writes the file of one page. */
+type WritePage = (pageIndex: number, bytes: Uint8Array) => Promise<void>;
+
+/** Whether the folder has none of these files yet. */
+export async function areFree(
+  folder: string,
+  fileNames: readonly string[]
+): Promise<boolean> {
+  const found = await Promise.all(
+    fileNames.map((fileName) => exists(fileInFolder(folder, fileName)))
+  );
+  return !found.includes(true);
+}
+
+/**
+ * Writes a file into a picked folder. The folder dialog does not ask about
+ * the files in it, so a file that came there since `areFree` looked is an
+ * error, never replaced.
+ */
+export const writeNewFile = (
+  folder: string,
+  fileName: string,
+  bytes: Uint8Array
+): Promise<void> =>
+  writeFile(fileInFolder(folder, fileName), bytes, { createNew: true });
+
+/**
+ * Asks where to save and returns what writes the files there; `null` when the
+ * user closed the dialog.
+ */
 export async function askTarget({
   format,
   isSingleFile,
   label,
   name,
+  pageIndices,
   suffix = "",
-}: TargetOptions): Promise<((pageIndex: number) => string) | null> {
+}: TargetOptions): Promise<WritePage | null> {
   if (isSingleFile) {
     const file = await save({
       defaultPath: `${safeFileStem(name)}${suffix}.${format}`,
       filters: [{ name: label, extensions: [format] }],
     });
-    return file ? () => file : null;
+    // The dialog has asked before it returns a file that exists
+    return file ? (_, bytes) => writeFile(file, bytes) : null;
   }
   const folder = await pickFolder({ title: "Select Export Directory" });
-  return folder
-    ? (pageIndex) => pagePath(folder, name, pageIndex, format)
-    : null;
+  if (!folder) {
+    return null;
+  }
+  // One name for all pages, so they stay together: "Name (2)_page_01.png"
+  const stem = await freeStem(safeFileStem(name), (candidate) =>
+    areFree(
+      folder,
+      pageIndices.map((i) => pageFileName(candidate, i, format))
+    )
+  );
+  return (pageIndex, bytes) =>
+    writeNewFile(folder, pageFileName(stem, pageIndex, format), bytes);
 }

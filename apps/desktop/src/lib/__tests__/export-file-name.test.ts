@@ -1,21 +1,35 @@
 import { describe, expect, test } from "bun:test";
 import {
+  createStemPicker,
   fileInFolder,
-  pagePath,
+  freeStem,
+  pageFileName,
   safeFileStem,
-  uniqueFileStems,
 } from "@/lib/export-file-name";
+
+/** The stems of one export into a folder that holds `inFolder`. */
+const stemsOf = async (names: string[], inFolder: string[] = []) => {
+  const pick = createStemPicker(names);
+  const stems: string[] = [];
+  for (const name of names) {
+    stems.push(
+      await pick(name, (stem) => Promise.resolve(!inFolder.includes(stem)))
+    );
+  }
+  return stems;
+};
 
 describe("folder export file names", () => {
   test("a slash in the project name stays in the picked folder", () => {
     // Before, `Q3/Q4 deck` made `C:/out/Q3/Q4 deck_page_01.png`: a subfolder
     // that does not exist and that the fs scope does not allow.
-    expect(pagePath("C:\\out", "Q3/Q4 deck", 0, "png")).toBe(
-      "C:\\out/Q3_Q4 deck_page_01.png"
-    );
-    expect(pagePath("/home/a/out", "a\\b", 11, "jpeg")).toBe(
-      "/home/a/out/a_b_page_12.jpeg"
-    );
+    expect(safeFileStem("Q3/Q4 deck")).toBe("Q3_Q4 deck");
+    expect(safeFileStem("a\\b")).toBe("a_b");
+  });
+
+  test("a page has its number behind the name", () => {
+    expect(pageFileName("Deck", 0, "png")).toBe("Deck_page_01.png");
+    expect(pageFileName("Deck (2)", 11, "jpeg")).toBe("Deck (2)_page_12.jpeg");
   });
 
   test("characters Windows refuses in a file name become underscores", () => {
@@ -33,30 +47,34 @@ describe("folder export file names", () => {
     expect(safeFileStem(undefined)).toBe("export");
     expect(safeFileStem("   ")).toBe("export");
     expect(safeFileStem("...")).toBe("export");
-    expect(pagePath("/out", undefined, 0, "gif")).toBe(
-      "/out/export_page_01.gif"
-    );
   });
 
-  test("images with the same name each get their own file", () => {
+  test("images with the same name each get their own file", async () => {
     expect(
-      uniqueFileStems(["AI Generated", "AI Generated", "AI Generated"])
+      await stemsOf(["AI Generated", "AI Generated", "AI Generated"])
     ).toEqual(["AI Generated", "AI Generated (2)", "AI Generated (3)"]);
     // One file on Windows and macOS
-    expect(uniqueFileStems(["Cat", "cat"])).toEqual(["Cat", "cat (2)"]);
+    expect(await stemsOf(["Cat", "cat"])).toEqual(["Cat", "cat (2)"]);
     // Different names that become the same file name
-    expect(uniqueFileStems(["a/b", "a:b", ""])).toEqual([
+    expect(await stemsOf(["a/b", "a:b", ""])).toEqual([
       "a_b",
       "a_b (2)",
       "export",
     ]);
   });
 
-  test("an added number never takes the name of another image", () => {
-    expect(uniqueFileStems(["a", "a", "a (2)"])).toEqual([
-      "a",
+  test("an added number never takes the name of another image", async () => {
+    expect(await stemsOf(["a", "a", "a (2)"])).toEqual(["a", "a (3)", "a (2)"]);
+  });
+
+  test("a name that is in the folder gets the next free number", async () => {
+    const isFree = (stem: string) => !["a", "a (2)"].includes(stem);
+    expect(await freeStem("a", isFree)).toBe("a (3)");
+    expect(await freeStem("b", isFree)).toBe("b");
+    // The same two images a second time
+    expect(await stemsOf(["a", "a"], ["a", "a (2)"])).toEqual([
       "a (3)",
-      "a (2)",
+      "a (4)",
     ]);
   });
 

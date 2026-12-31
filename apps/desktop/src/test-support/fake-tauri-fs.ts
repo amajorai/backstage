@@ -71,12 +71,19 @@ function fsApi(state: FakeTauri) {
       }
       return new TextDecoder().decode(bytes);
     },
-    writeFile: (raw: string, data: Uint8Array) => {
+    writeFile: (
+      raw: string,
+      data: Uint8Array,
+      options?: { createNew?: boolean }
+    ) => {
       fault("writeFile", raw);
       const path = normalize(raw);
       requireParent(path);
       if (state.dirs.has(path)) {
         throw new Error(`Is a directory: ${path}`);
+      }
+      if (options?.createNew && state.files.has(path)) {
+        throw new Error(`File exists: ${path}`);
       }
       state.files.set(path, new Uint8Array(data));
     },
