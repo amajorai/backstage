@@ -12,6 +12,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use super::{capture_settings, tray};
 use crate::private_settings::{self, TRAY_NOTICE_KEY};
+use crate::update_install;
 
 /// Whether this system gets a tray or menu bar icon. Linux desktops do not
 /// agree on one, so there a closed window ends the app.
@@ -162,6 +163,22 @@ pub fn quit(app: &AppHandle) {
 #[tauri::command]
 pub async fn studio_close_quits(app: AppHandle) -> bool {
     !hides_on_close(&app)
+}
+
+/// The page does not close yet: a job still runs and it asks the user first.
+/// The window comes back for that question, and until the answer Backstage
+/// goes on as if nobody had quit.
+#[tauri::command]
+pub async fn studio_quit_hold(app: AppHandle) {
+    QUITTING.store(false, Ordering::SeqCst);
+    update_install::call_off_close();
+    show_main(&app);
+}
+
+/// The answer to that question: quit, also with the job still running.
+#[tauri::command]
+pub async fn studio_quit(app: AppHandle) {
+    quit(&app);
 }
 
 #[cfg(test)]

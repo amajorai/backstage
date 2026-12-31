@@ -180,6 +180,10 @@ describe("commands send the spec's names and arguments", () => {
     });
     await capture.closeQuits();
     expect(last().command).toBe("studio_close_quits");
+    await capture.quitHold();
+    expect(last().command).toBe("studio_quit_hold");
+    await capture.quitNow();
+    expect(last().command).toBe("studio_quit");
   });
 
   test("listeners subscribe to the spec's event names", async () => {

@@ -8,6 +8,7 @@ import { BottomToolbar } from "@/components/BottomToolbar";
 import { CommandPaletteShortcut } from "@/components/command-palette/palette-shortcut";
 import { TabBar } from "@/components/editor/TabBar";
 import { Gallery } from "@/components/Gallery";
+import { QuitQuestionDialog } from "@/components/quit-question-dialog";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { deferredDialog } from "@/components/shared/deferred-dialog";
 import { NewFolderDialog } from "@/components/shared/NewFolderDialog";
@@ -98,7 +99,12 @@ export type Page =
 
 function UpdateChecker() {
   useAppUpdater();
-  return <UpdateUnsavedDialog />;
+  return (
+    <>
+      <UpdateUnsavedDialog />
+      <QuitQuestionDialog />
+    </>
+  );
 }
 
 function LibraryProblemNotice() {

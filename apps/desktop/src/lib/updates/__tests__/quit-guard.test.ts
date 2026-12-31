@@ -45,7 +45,11 @@ mock.module("@tauri-apps/plugin-fs", () => ({
 }));
 
 const { watchQuitInstall } = await import("@/lib/updates/quit-guard");
+const { keepWorking, quitAnyway, useQuitQuestion } = await import(
+  "@/lib/updates/quit-question"
+);
 const { saveOpenWork } = await import("@/lib/updates/quit-recovery");
+const { beginJob } = await import("@/lib/updates/running-jobs");
 const { resetUpdateRunner } = await import("@/lib/updates/update-runner");
 const { useUpdateStore } = await import("@/lib/updates/update-store");
 const {
@@ -377,6 +381,72 @@ describe("quitting with a video open", () => {
     await start([videoTab], "v");
     expect(await closeWindow()).toBe("ended");
     expect(saves).toHaveLength(0);
+  });
+});
+
+describe("quitting while a job runs", () => {
+  let end: () => void = () => undefined;
+  const called = (command: string) =>
+    fake.calls.filter((call) => call.command === command).length;
+  const question = () => useQuitQuestion.getState().job;
+
+  const exporting = async () => {
+    await start([], "home");
+    fake.commands.set("studio_quit_hold", () => null);
+    fake.commands.set("studio_quit", () => null);
+    end = beginJob("A video export");
+  };
+
+  afterEach(() => {
+    end();
+    keepWorking();
+  });
+
+  test("the app stays open and asks, and keeping it changes nothing", async () => {
+    await exporting();
+    expect(await closeWindow()).toBe("kept");
+    expect(question()).toBe("A video export");
+    expect(called("studio_quit_hold")).toBe(1);
+    keepWorking();
+    expect(question()).toBeNull();
+    expect(called("studio_quit")).toBe(0);
+    // The next quit asks again
+    expect(await closeWindow()).toBe("kept");
+  });
+
+  test("Quit anyway ends the app without a second question", async () => {
+    await exporting();
+    await closeWindow();
+    await quitAnyway();
+    expect(called("studio_quit")).toBe(1);
+    expect(await closeWindow()).toBe("ended");
+    expect(question()).toBeNull();
+    expect(called("studio_quit_hold")).toBe(1);
+  });
+
+  test("after the job a quit asks nothing", async () => {
+    await exporting();
+    await settle();
+    end();
+    expect(onClose).toBeNull();
+    expect(await closeWindow()).toBe("ended");
+  });
+
+  test("a close to the tray asks nothing", async () => {
+    await exporting();
+    fake.commands.set("studio_close_quits", () => false);
+    expect(await closeWindow()).toBe("kept");
+    expect(question()).toBeNull();
+    expect(called("studio_quit_hold")).toBe(0);
+  });
+
+  test("a quit that cannot be called off goes on", async () => {
+    await exporting();
+    fake.commands.set("studio_quit_hold", () => {
+      throw new Error("no window");
+    });
+    expect(await closeWindow()).toBe("ended");
+    expect(question()).toBeNull();
   });
 });
 

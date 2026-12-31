@@ -424,6 +424,8 @@ pub fn run() {
             studio::capture_displays::studio_capture_display_set,
             studio::capture_displays::studio_capture_area_remember,
             studio::background::studio_close_quits,
+            studio::background::studio_quit_hold,
+            studio::background::studio_quit,
         ]))
         .on_window_event(|window, event| {
             // Closing the main window leaves Backstage in the tray. A close

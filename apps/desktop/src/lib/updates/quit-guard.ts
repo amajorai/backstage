@@ -3,18 +3,20 @@
 // whose last edit is not on disk yet, then, while a downloaded update waits
 // and this install needs no prompt, give the update flow a moment to install.
 // The listener exists only while one of them can be needed (a video tab may
-// have an edit at any time), so any other quit never passes through here. A
-// close that only leaves Backstage in the tray does none of it and keeps the
-// window. On a real quit the handler never cancels the close: whatever
-// happens (an error, a slow step, the install not starting), the window
-// closes once it returns.
+// have an edit at any time) or a job runs, so any other quit never passes
+// through here. A close that only leaves Backstage in the tray does none of it
+// and keeps the window. A real quit is only called off to ask about a running
+// job (`quit-question`). Otherwise, whatever happens (an error, a slow step,
+// the install not starting), the window closes once the handler returns.
 
 import {
   type CloseRequestedEvent,
   getCurrentWindow,
 } from "@tauri-apps/api/window";
 import { logger } from "@/lib/logger";
+import { askBeforeQuit } from "@/lib/updates/quit-question";
 import { saveOpenWork } from "@/lib/updates/quit-recovery";
+import { onJobsChange, runningJob } from "@/lib/updates/running-jobs";
 import { dirtyProjectTabs } from "@/lib/updates/unsaved-work";
 import { requestQuit } from "@/lib/updates/update-runner";
 import { readyVersion, useUpdateStore } from "@/lib/updates/update-store";
@@ -52,6 +54,10 @@ const onClose = async (event: CloseRequestedEvent): Promise<void> => {
     return;
   }
   try {
+    if (quitting === null && (await askBeforeQuit())) {
+      event.preventDefault();
+      return;
+    }
     // A second close while the first one runs waits for the same work.
     quitting ??= prepareQuit();
     await quitting;
@@ -89,7 +95,12 @@ const disarm = (): void => {
 
 /** Listens for the close exactly while a quit has something left to do. */
 function sync(): void {
-  if (updateWaits() || videoIsOpen() || dirtyProjectTabs().length > 0) {
+  if (
+    updateWaits() ||
+    videoIsOpen() ||
+    dirtyProjectTabs().length > 0 ||
+    runningJob() !== null
+  ) {
     arm();
   } else {
     disarm();
@@ -103,6 +114,7 @@ export const watchQuitInstall = (): (() => void) => {
     useUpdateStore.subscribe(sync),
     useTabsStore.subscribe(sync),
     useLiveHistoryIndexes.subscribe(sync),
+    onJobsChange(sync),
   ];
   return () => {
     for (const stop of stops) {

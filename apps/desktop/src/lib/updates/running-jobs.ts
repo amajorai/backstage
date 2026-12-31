@@ -1,18 +1,36 @@
 // Work in progress that a restart would kill: an export, an AI generation,
 // a backup. Each one registers itself while it runs, so restarting to
-// update can wait for it instead of cutting it off. Not a progress system:
+// update can wait for it instead of cutting it off, and a quit asks first. Not a progress system:
 // only "is anything running, and what".
 
 import { useEffect } from "react";
 
 const jobs = new Map<symbol, string>();
+const listeners = new Set<() => void>();
+
+const changed = (): void => {
+  for (const listener of listeners) {
+    listener();
+  }
+};
+
+/** Calls `listener` when a job starts or ends; returns what stops it. */
+export const onJobsChange = (listener: () => void): (() => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
 /** Registers one running job by its label; returns the function that ends it. */
 export const beginJob = (label: string): (() => void) => {
   const id = Symbol(label);
   jobs.set(id, label);
+  changed();
   return () => {
-    jobs.delete(id);
+    if (jobs.delete(id)) {
+      changed();
+    }
   };
 };
 

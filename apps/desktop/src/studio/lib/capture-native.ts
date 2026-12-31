@@ -283,6 +283,12 @@ export const areaRemember = (displayId: string, rect: Rect): Promise<void> =>
  */
 export const closeQuits = (): Promise<boolean> => invoke("studio_close_quits");
 
+/** Calls a quit off and shows the main window, to ask the user first. */
+export const quitHold = (): Promise<void> => invoke("studio_quit_hold");
+
+/** Ends Backstage, also when closing the window would keep it in the tray. */
+export const quitNow = (): Promise<void> => invoke("studio_quit");
+
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------

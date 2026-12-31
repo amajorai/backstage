@@ -15,7 +15,7 @@ pub use quit_marker::exit_if_user_quit;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tauri::Manager;
@@ -34,6 +34,8 @@ const CLOSE_FALLBACK: Duration = Duration::from_secs(30);
 const INSTALL_CLOSE_FALLBACK: Duration = Duration::from_secs(15 * 60);
 /// Whether an install writes the new app right now (`set_update_installing`).
 static INSTALLING: AtomicBool = AtomicBool::new(false);
+/// How often a held close was called off (`call_off_close`).
+static CALLED_OFF: AtomicUsize = AtomicUsize::new(0);
 
 /// How this copy of Backstage was installed, as far as an update cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,6 +207,29 @@ fn close_is_overdue(held: Duration, installing: bool) -> bool {
     held >= limit
 }
 
+/// What the watch of a held close does next.
+#[derive(Debug, PartialEq, Eq)]
+enum Watch {
+    Wait,
+    EndTheClose,
+    LetGo,
+}
+
+fn watch_close(held: Duration, installing: bool, called_off: bool) -> Watch {
+    if called_off {
+        Watch::LetGo
+    } else if close_is_overdue(held, installing) {
+        Watch::EndTheClose
+    } else {
+        Watch::Wait
+    }
+}
+
+/// The user goes on working: no close held until now may still end the app.
+pub fn call_off_close() {
+    CALLED_OFF.fetch_add(1, Ordering::SeqCst);
+}
+
 /// The page holds a close of the main window while it writes recovery copies
 /// and installs an update on the way out (the JS `onCloseRequested` listener,
 /// there only while one of the two is needed). If the webview hangs, that
@@ -217,10 +242,16 @@ pub fn guard_close<R: tauri::Runtime>(window: &tauri::Window<R>) {
         return;
     }
     let app = window.app_handle().clone();
+    let before = CALLED_OFF.load(Ordering::SeqCst);
     std::thread::spawn(move || {
         let held = Instant::now();
-        while !close_is_overdue(held.elapsed(), INSTALLING.load(Ordering::SeqCst)) {
-            std::thread::sleep(Duration::from_millis(500));
+        loop {
+            let called_off = CALLED_OFF.load(Ordering::SeqCst) != before;
+            match watch_close(held.elapsed(), INSTALLING.load(Ordering::SeqCst), called_off) {
+                Watch::Wait => std::thread::sleep(Duration::from_millis(500)),
+                Watch::LetGo => return,
+                Watch::EndTheClose => break,
+            }
         }
         if let Some(main) = app.get_webview_window("main") {
             eprintln!("[updater] the main window did not close in time; closing it");
@@ -366,6 +397,14 @@ mod tests {
         assert!(!close_is_overdue(Duration::from_secs(47), true));
         assert!(!close_is_overdue(Duration::from_secs(10 * 60), true));
         assert!(close_is_overdue(INSTALL_CLOSE_FALLBACK, true));
+    }
+
+    #[test]
+    fn a_close_that_was_called_off_never_ends_the_app() {
+        assert_eq!(watch_close(Duration::ZERO, false, false), Watch::Wait);
+        assert_eq!(watch_close(CLOSE_FALLBACK, false, false), Watch::EndTheClose);
+        assert_eq!(watch_close(CLOSE_FALLBACK, false, true), Watch::LetGo);
+        assert_eq!(watch_close(INSTALL_CLOSE_FALLBACK, true, true), Watch::LetGo);
     }
 
     #[test]

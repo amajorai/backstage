@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { beginJob, runningJob } from "@/lib/updates/running-jobs";
+import { beginJob, onJobsChange, runningJob } from "@/lib/updates/running-jobs";
 
 describe("running jobs", () => {
   test("none running by default", () => {
@@ -37,5 +37,17 @@ describe("running jobs", () => {
     end();
     end();
     expect(runningJob()).toBeNull();
+  });
+
+  test("a listener hears each start and end once, until it stops", () => {
+    const seen: (string | null)[] = [];
+    const stop = onJobsChange(() => seen.push(runningJob()));
+    const end = beginJob("An export");
+    end();
+    end();
+    expect(seen).toEqual(["An export", null]);
+    stop();
+    beginJob("A backup export")();
+    expect(seen).toHaveLength(2);
   });
 });

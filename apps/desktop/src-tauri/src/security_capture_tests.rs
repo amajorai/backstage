@@ -38,6 +38,8 @@ const MAIN_ONLY: &[&str] = &[
     "studio_capture_display_set",
     "studio_capture_area_remember",
     "studio_close_quits",
+    "studio_quit_hold",
+    "studio_quit",
     "youtube_oauth_initiate",
 ];
 

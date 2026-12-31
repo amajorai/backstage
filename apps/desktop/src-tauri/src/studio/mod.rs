@@ -30,7 +30,8 @@
 //!   `studio_capture_shortcuts_pause`
 //! - `capture_displays::studio_capture_display_previews`, `studio_capture_display_get`,
 //!   `studio_capture_display_set`, `studio_capture_area_remember`
-//! - `background::studio_close_quits` (the app without its window, with `tray.rs`)
+//! - `background::studio_close_quits`, `studio_quit_hold`, `studio_quit` (the app without its
+//!   window, with `tray.rs`)
 //!
 //! Events: `studio-ffmpeg-progress`, `studio-recording-status`, `studio-export-progress`,
 //! `studio-recorder-hotkey` (`global_hotkeys.rs`), `studio-system-audio-lost` (`system_audio.rs`),
