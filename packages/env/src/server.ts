@@ -26,6 +26,12 @@ export const env = createEnv({
     SOCIAL_LINKEDIN_CLIENT_ID: z.string().min(1).optional(),
     SOCIAL_LINKEDIN_CLIENT_SECRET: z.string().min(1).optional(),
     SOCIAL_STORAGE_GB: z.coerce.number().positive().optional(),
+    // Backstage Together (apps/server/src/together/config.ts). Without the
+    // first two, and without POLAR_ACCESS_TOKEN, its routes answer 503.
+    TOGETHER_BENEFIT_IDS: z.string().min(1).optional(),
+    TOGETHER_SIGNING_KEY: z.string().min(1).optional(),
+    TOGETHER_RELAYS: z.string().min(1).optional(),
+    TOGETHER_RELAY_TOKEN: z.string().min(1).optional(),
     CORS_ORIGIN: z.url(),
     NODE_ENV: z
       .enum(["development", "production", "test"])

@@ -1,5 +1,9 @@
 //! Two apps on this computer, each with its own endpoint on 127.0.0.1. No
-//! relay, no lookup service and no other computer takes part.
+//! lookup service and no other computer takes part, and a relay only in
+//! `relay`, which runs one of its own.
+
+mod relay;
+mod seats;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,11 +12,15 @@ use iroh::SecretKey;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-use super::guest::{knock, KnockError};
+use super::ask_seat::SeatAnswer;
+use super::gateway::{Gateway, Refusal};
+use super::guest::{knock, KnockError, RelayUse};
 use super::hub::{EndReason, Event, Output, Sink};
 use super::invites::Access;
 use super::limits::MAX_FRAME_BYTES;
 use super::net::{bind, Reach};
+use super::seat::test_seats::{seat, signer};
+use super::seat::{unix_now, SeatKey};
 use super::ticket::Ticket;
 use super::wire::{read_frame, write_frame, CloseCode, ALPN};
 use super::{message_body, CollabState};
@@ -28,10 +36,19 @@ struct App {
 }
 
 impl App {
+    /// An app with a seat, so what an invite allows is what a guest may do.
     fn new() -> Self {
+        let app = Self::with(Reach::ThisComputer, "http://127.0.0.1:1");
+        app.hold_seat(unix_now() + 3600);
+        app
+    }
+
+    /// An app without a seat that asks the gateway at `gateway`.
+    fn with(reach: Reach, gateway: &str) -> Self {
         let (sender, told) = mpsc::unbounded_channel();
+        let key = SeatKey::of(signer().public());
         Self {
-            state: CollabState::new(Reach::ThisComputer),
+            state: CollabState::new(reach, key, Gateway::at(gateway)),
             sink: Arc::new(move |output| {
                 let _ = sender.send(output);
             }),
@@ -41,8 +58,18 @@ impl App {
 
     async fn host() -> (Self, String) {
         let app = Self::new();
-        let peer_id = app.state.host(PROJECT, app.sink.clone()).await.unwrap();
+        let peer_id = app.open().await;
         (app, peer_id)
+    }
+
+    async fn open(&self) -> String {
+        self.state.host(PROJECT, self.sink.clone()).await.unwrap()
+    }
+
+    /// Gives this app a seat as a guest that ends at `exp`.
+    fn hold_seat(&self, exp: u64) {
+        let peer = self.state.guest_key().public();
+        self.state.guest_seat.set(Some(seat(peer, exp)));
     }
 
     async fn join(&self, link: &str) -> Result<super::Joined, String> {
@@ -70,8 +97,8 @@ impl App {
         }
     }
 
-    fn invite(&self, access: Access) -> super::InviteLink {
-        self.state.invite(access).unwrap()
+    async fn invite(&self, access: Access) -> super::InviteLink {
+        self.state.invite(access).await.unwrap()
     }
 }
 
@@ -80,6 +107,7 @@ fn connected(peer: &str, access: Access, invite: Option<&str>) -> Event {
         peer_id: peer.into(),
         access,
         invite_id: invite.map(Into::into),
+        seat_needed: false,
     }
 }
 
@@ -92,7 +120,7 @@ fn disconnected(peer: &str) -> Event {
 /// A host and a guest that has joined; returns their peer ids too.
 async fn session(access: Access) -> (App, String, App, String, super::InviteLink) {
     let (mut host, host_id) = App::host().await;
-    let invite = host.invite(access);
+    let invite = host.invite(access).await;
     let mut guest = App::new();
     let joined = guest.join(&invite.link).await.unwrap();
     assert_eq!(joined.host_peer_id, host_id);
@@ -136,7 +164,7 @@ async fn messages_go_both_ways_in_order() {
 #[tokio::test(flavor = "multi_thread")]
 async fn only_an_invite_of_this_session_opens_it() {
     let (host, _) = App::host().await;
-    let invite = host.invite(Access::Viewer);
+    let invite = host.invite(Access::Viewer).await;
 
     // Somebody who knows the address but not the secret.
     let mut forged = Ticket::parse(&invite.link).unwrap();
@@ -155,7 +183,10 @@ async fn only_an_invite_of_this_session_opens_it() {
 
     // The first app that uses the invite keeps it.
     let guest = App::new();
-    assert_eq!(guest.join(&invite.link).await.unwrap().access, Access::Viewer);
+    assert_eq!(
+        guest.join(&invite.link).await.unwrap().access,
+        Access::Viewer
+    );
     let error = stranger.join(&invite.link).await.unwrap_err();
     assert!(error.contains("already joined"), "{error}");
 }
@@ -163,8 +194,8 @@ async fn only_an_invite_of_this_session_opens_it() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_host_drops_an_app_that_does_not_greet_properly() {
     let (mut host, _) = App::host().await;
-    let ticket = Ticket::parse(&host.invite(Access::Editor).link).unwrap();
-    let endpoint = bind(SecretKey::generate(), Reach::ThisComputer, false)
+    let ticket = Ticket::parse(&host.invite(Access::Editor).await.link).unwrap();
+    let endpoint = bind(SecretKey::generate(), Reach::ThisComputer, false, &[])
         .await
         .unwrap();
     for hello in [&b"not json"[..], &[b' '; 4096][..]] {
@@ -178,7 +209,7 @@ async fn a_host_drops_an_app_that_does_not_greet_properly() {
     }
     // The page never heard of any of it, and real guests still get in.
     assert!(host.told.try_recv().is_err());
-    assert!(knock(&endpoint, &ticket).await.is_ok());
+    assert!(knock(&endpoint, &ticket, None).await.is_ok());
     assert!(matches!(host.event().await, Event::Connected { .. }));
 }
 
@@ -257,7 +288,7 @@ async fn a_removed_guest_is_out_and_stays_out() {
 #[tokio::test(flavor = "multi_thread")]
 async fn leaving_stops_a_join_that_still_waits() {
     let (host, _) = App::host().await;
-    let mut ticket = Ticket::parse(&host.invite(Access::Editor).link).unwrap();
+    let mut ticket = Ticket::parse(&host.invite(Access::Editor).await.link).unwrap();
     // Nobody has this key, so nobody answers.
     ticket.host = SecretKey::generate().public();
     let link = ticket.link().unwrap();
@@ -288,7 +319,15 @@ fn every_refusal_has_a_sentence() {
         KnockError::Refused(CloseCode::Full),
         KnockError::Refused(CloseCode::HostClosed),
     ] {
-        assert!(error.message().ends_with('.'));
+        for relay in [
+            RelayUse::NotOffered,
+            RelayUse::Ready,
+            RelayUse::PassEnded,
+            RelayUse::Full,
+            RelayUse::NoAnswer,
+        ] {
+            assert!(error.message(relay).ends_with('.'));
+        }
     }
 }
 
@@ -297,7 +336,32 @@ fn the_page_reads_events_and_messages_in_this_form() {
     let event = connected("ab", Access::Viewer, Some("i1"));
     assert_eq!(
         serde_json::to_string(&event).unwrap(),
-        r#"{"type":"connected","peerId":"ab","access":"viewer","inviteId":"i1"}"#
+        r#"{"type":"connected","peerId":"ab","access":"viewer","inviteId":"i1","seatNeeded":false}"#
+    );
+    let access = Event::Access {
+        access: Access::Viewer,
+        seat_needed: true,
+    };
+    assert_eq!(
+        serde_json::to_string(&access).unwrap(),
+        r#"{"type":"access","access":"viewer","seatNeeded":true}"#
+    );
+    let answer = |answer: SeatAnswer| serde_json::to_string(&answer).unwrap();
+    assert_eq!(
+        answer(SeatAnswer::Granted {
+            expires_at: "2027-01-01T00:00:00Z".into()
+        }),
+        r#"{"outcome":"granted","expiresAt":"2027-01-01T00:00:00Z"}"#
+    );
+    assert_eq!(
+        answer(SeatAnswer::Refused {
+            reason: Refusal::NoTeamPlan
+        }),
+        r#"{"outcome":"refused","reason":"noTeamPlan"}"#
+    );
+    assert_eq!(
+        answer(SeatAnswer::Unreachable),
+        r#"{"outcome":"unreachable"}"#
     );
     let ended = Event::Ended {
         reason: EndReason::HostClosed,

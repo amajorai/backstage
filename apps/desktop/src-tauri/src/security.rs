@@ -59,6 +59,11 @@ const CAPTURE_OVERLAY_COMMANDS: &[&str] = &[
     "studio_overlay_hide",
 ];
 
+/// What both capture windows call: the report of an error in their own page.
+/// `telemetry::problem_report` holds it to the Diagnostic Logging switch, a
+/// fixed shape and the same limits as the main window's.
+const CAPTURE_SHARED_COMMANDS: &[&str] = &["problem_report_send"];
+
 /// Whether the window labelled `label` may call `command` at all: the main
 /// window every command, the two capture windows (`studio::capture_windows`)
 /// only the few their page uses, any other window none. Capture settings,
@@ -66,8 +71,13 @@ const CAPTURE_OVERLAY_COMMANDS: &[&str] = &[
 fn window_may_call(label: &str, command: &str) -> bool {
     match label {
         MAIN_WINDOW_LABEL => true,
-        HUD_LABEL => CAPTURE_HUD_COMMANDS.contains(&command),
-        OVERLAY_LABEL => CAPTURE_OVERLAY_COMMANDS.contains(&command),
+        HUD_LABEL => {
+            CAPTURE_HUD_COMMANDS.contains(&command) || CAPTURE_SHARED_COMMANDS.contains(&command)
+        }
+        OVERLAY_LABEL => {
+            CAPTURE_OVERLAY_COMMANDS.contains(&command)
+                || CAPTURE_SHARED_COMMANDS.contains(&command)
+        }
         _ => false,
     }
 }

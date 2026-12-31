@@ -99,6 +99,9 @@ bria = ["dep:image", "ort?/copy-dylibs"]
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
+# The end of a page's process (`telemetry::web_process`). Already in the tree
+# through tauri, in the same version.
+webview2-com = "0.39"
 # Studio: system audio through WASAPI loopback (an input stream on the default
 # output device). Windows only, so Linux needs no ALSA headers.
 cpal = "=0.18.2"
@@ -109,13 +112,17 @@ cpal = "=0.18.2"
 # HWND; only these API features.
 # Also the window icons at the display scale's sizes (`window_icon`), the
 # monitors' own names (`studio::capture_displays`), one running copy of the
-# app (`single_instance`) and the free disk space (`backup::space`).
+# app (`single_instance`), the free disk space (`backup::space`) and the note
+# of a crash (`telemetry::native_crash`).
 windows = { version = "0.62", features = [
   "Win32_Devices_Display",
   "Win32_Graphics_DirectWrite",
   "Win32_Security",
   "Win32_Storage_FileSystem",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Kernel",
   "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
   "Win32_System_Threading",
   "Win32_UI_HiDpi",
   "Win32_UI_WindowsAndMessaging",
@@ -125,6 +132,8 @@ windows = { version = "0.62", features = [
 # in the system font folders. MIT; no network, no build script.
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 fontdb = "0.24"
+# The signals of a crash (`telemetry::native_crash`). Already in the tree.
+libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
@@ -136,6 +145,8 @@ objc2-core-foundation = { version = "0.3", default-features = false, features = 
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+# The end of a page's process, as on Windows.
+webkit2gtk = { version = "3", features = ["v2_40"] }
 
 [dev-dependencies]
 # Used by the embedding acceptance test to synthesize WebP fixtures (the format
@@ -147,6 +158,10 @@ tower = { version = "0.5", features = ["util"] }
 # The secret folder tests match with the options tauri's fs scope uses
 # (MatchOptions). glob is already in the tree through tauri.
 glob = "0.3"
+# The collab tests meet through a relay of their own on this computer. Only
+# the tests have a relay server and a client that takes its certificate.
+iroh = { version = "1.7", default-features = false, features = ["test-utils"] }
+iroh-relay = { version = "1.7", default-features = false, features = ["server"] }
 
 # The installed app: optimised across crates and without symbol tables, for a
 # smaller download and a smaller program to read at start.

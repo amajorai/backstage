@@ -7,6 +7,7 @@ use std::sync::atomic::Ordering;
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use tokio::time::{sleep, Instant};
 
+use super::changes;
 use super::hub::{Hub, Link, Outgoing};
 use super::limits::{ReadBudget, MAX_FRAME_BYTES};
 use super::wire::{
@@ -26,6 +27,7 @@ pub async fn run(
     let Link {
         peer,
         generation,
+        may_change,
         mut outgoing,
         queued,
     } = link;
@@ -57,7 +59,9 @@ pub async fn run(
             match read_frame(&mut recv, MAX_FRAME_BYTES).await? {
                 Frame::Message(bytes) => {
                     let pause = budget.spend(bytes.len(), Instant::now());
-                    hub.deliver(peer, generation, bytes);
+                    if may_change || changes::is_harmless(&bytes) {
+                        hub.deliver(peer, generation, bytes);
+                    }
                     if !pause.is_zero() {
                         sleep(pause).await;
                     }

@@ -1,16 +1,22 @@
 //! Editing one project together: the connection between the apps.
 //!
 //! The app of the person who starts the session is the host; the others
-//! connect to it directly over iroh (QUIC, encrypted end to end, both sides
-//! known by their public key). The host makes an invite link per person, and
-//! only an app with a valid invite gets in (`invites`). This side moves bytes
-//! between the apps and knows who may do what; the document itself, its
-//! limits and its rules are in `src/collab` of the page.
+//! connect to it over iroh (QUIC, encrypted end to end, both sides known by
+//! their public key): directly when there is a way, through our own relay when
+//! there is none (`net`). The host makes an invite link per person, and only
+//! an app with a valid invite gets in (`invites`). Hosting and editing need a
+//! seat of a Team plan (`seat`, `gateway`). This side moves bytes
+//! between the apps, knows who may do what and stops the changes of a guest
+//! who may only watch (`changes`); the document itself, its limits and its
+//! rules are in `src/collab` of the page.
 //!
-//! No socket is open until the page calls `collab_host` or `collab_join`, and
-//! the page offers that only with the collaboration switch on
-//! (`src/collab/feature.ts`).
+//! No socket is open and no server is asked until the page calls `collab_seat`,
+//! `collab_host` or `collab_join`, and the page does that only with the
+//! collaboration switch on (`src/collab/feature.ts`).
 
+mod ask_seat;
+mod changes;
+mod gateway;
 mod guest;
 mod host;
 mod hub;
@@ -18,6 +24,7 @@ mod invites;
 mod limits;
 mod link;
 mod net;
+mod seat;
 #[cfg(test)]
 mod tests;
 mod ticket;
@@ -33,9 +40,13 @@ use tauri::{Manager, State};
 use tokio::sync::watch;
 use tokio::time::timeout;
 
+use ask_seat::{NextHost, SeatAnswer};
+use gateway::{Gateway, Licence};
+use guest::RelayUse;
 use hub::{Hub, Output, Sink};
 use invites::Access;
 use net::Reach;
+use seat::{OwnSeat, SeatKey};
 use ticket::Ticket;
 use wire::CloseCode;
 
@@ -49,15 +60,27 @@ struct Active {
     stop: watch::Sender<bool>,
     /// Host: the project the invites are for.
     hosting: Option<Arc<str>>,
+    /// The seat this app is in the session with.
+    seat: Arc<OwnSeat>,
+    /// Whether there is a relay to fall back on.
+    has_relay: bool,
 }
 
 impl Active {
-    fn new(endpoint: Endpoint, sink: Sink, hosting: Option<Arc<str>>) -> Arc<Self> {
+    fn new(
+        endpoint: Endpoint,
+        sink: Sink,
+        hosting: Option<Arc<str>>,
+        seat: Arc<OwnSeat>,
+        has_relay: bool,
+    ) -> Arc<Self> {
         Arc::new(Self {
             endpoint,
             hub: Arc::new(Hub::new(sink)),
             stop: watch::Sender::new(false),
             hosting,
+            seat,
+            has_relay,
         })
     }
 
@@ -80,6 +103,8 @@ pub struct Joined {
     peer_id: String,
     host_peer_id: String,
     access: Access,
+    /// The invite allows editing, but this app showed no valid seat.
+    seat_needed: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,22 +122,41 @@ pub struct CollabState {
     /// This app's key as a guest, one per run: an invite belongs to the app
     /// that used it, and leaving and joining again must work.
     guest_key: OnceLock<SecretKey>,
+    /// The seat for that key.
+    guest_seat: Arc<OwnSeat>,
+    next_host: Mutex<Option<NextHost>>,
+    seat_key: SeatKey,
+    gateway: Gateway,
 }
 
 impl Default for CollabState {
     fn default() -> Self {
-        Self::new(Reach::Network)
+        Self::new(Reach::Network, SeatKey::built_in(), Gateway::default())
     }
 }
 
 impl CollabState {
-    fn new(reach: Reach) -> Self {
+    fn new(reach: Reach, seat_key: SeatKey, gateway: Gateway) -> Self {
         Self {
             reach,
             active: Mutex::new(None),
             turn: AtomicU64::new(0),
             guest_key: OnceLock::new(),
+            guest_seat: Arc::default(),
+            next_host: Mutex::new(None),
+            seat_key,
+            gateway,
         }
+    }
+
+    fn guest_key(&self) -> SecretKey {
+        self.guest_key.get_or_init(SecretKey::generate).clone()
+    }
+
+    fn next_host(&self) -> MutexGuard<'_, Option<NextHost>> {
+        self.next_host
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Arc<Active>>> {
@@ -154,7 +198,10 @@ impl CollabState {
     async fn discard(&self, failed: &Arc<Active>) {
         {
             let mut active = self.lock();
-            if active.as_ref().is_some_and(|open| Arc::ptr_eq(open, failed)) {
+            if active
+                .as_ref()
+                .is_some_and(|open| Arc::ptr_eq(open, failed))
+            {
                 *active = None;
             }
         }
@@ -167,23 +214,47 @@ impl CollabState {
             return Err("This project cannot be shared.".into());
         }
         let turn = self.leave().await;
-        // A new key every time: once the session ends, no link leads here.
-        let endpoint = net::bind(SecretKey::generate(), self.reach, true).await?;
+        // Without a seat (`src/collab/gateway.ts` says when that is allowed)
+        // there is no relay and no pass.
+        let next = self.next_host().take();
+        let NextHost { key, seat, relays } = next.unwrap_or_else(NextHost::new);
+        let endpoint = net::bind(key, self.reach, true, &relays).await?;
         let project: Arc<str> = project.into();
-        let active = Active::new(endpoint.clone(), sink, Some(project.clone()));
+        let seat = Arc::new(OwnSeat::of(seat));
+        let active = Active::new(
+            endpoint.clone(),
+            sink,
+            Some(project.clone()),
+            seat.clone(),
+            !relays.is_empty(),
+        );
         if let Err(message) = net::addressable(&endpoint).await {
             active.close().await;
             return Err(message);
         }
         self.install(turn, &active).await?;
         let peer_id = endpoint.id().to_string();
-        tokio::spawn(host::accept(endpoint, active.hub.clone(), project));
+        let door = host::Door {
+            hub: active.hub.clone(),
+            project,
+            seat_key: self.seat_key.clone(),
+            seat,
+            has_relay: active.has_relay,
+        };
+        tokio::spawn(host::accept(endpoint, Arc::new(door)));
         Ok(peer_id)
     }
 
-    fn invite(&self, access: Access) -> Result<InviteLink, String> {
+    async fn invite(&self, access: Access) -> Result<InviteLink, String> {
         let active = self.current().ok_or(NO_SESSION)?;
         let project = active.hosting.as_ref().ok_or(NO_SESSION)?;
+        // The relay lets a guest in only with a pass that still runs.
+        let pass = active.seat.token().filter(|token| seat::still_runs(token));
+        let relay = if active.has_relay && pass.is_some() {
+            net::home_relay(&active.endpoint).await
+        } else {
+            None
+        };
         let (id, secret) = active
             .hub
             .create_invite(access)
@@ -193,6 +264,8 @@ impl CollabState {
             addresses: active.endpoint.addr().ip_addrs().copied().collect(),
             secret,
             project: project.to_string(),
+            pass: pass.filter(|_| relay.is_some()),
+            relay,
         };
         Ok(InviteLink {
             id,
@@ -206,7 +279,7 @@ impl CollabState {
     }
 
     async fn join(&self, link: &str, project: &str, sink: Sink) -> Result<Joined, String> {
-        let ticket = Ticket::parse(link)?;
+        let mut ticket = Ticket::parse(link)?;
         if ticket.project != project {
             return Err(
                 "This invite is for a different recording. Open your copy of that recording first."
@@ -214,34 +287,48 @@ impl CollabState {
             );
         }
         let turn = self.leave().await;
-        let key = self.guest_key.get_or_init(SecretKey::generate).clone();
-        let endpoint = net::bind(key, self.reach, false).await?;
-        let active = Active::new(endpoint.clone(), sink, None);
+        let key = self.guest_key();
+        let (relay_use, relays) = guest::open_relay(&self.gateway, &ticket, key.public()).await;
+        if relay_use != RelayUse::Ready {
+            ticket.relay = None;
+        }
+        let endpoint = net::bind(key, self.reach, false, &relays).await?;
+        let seat = self.guest_seat.clone();
+        let active = Active::new(
+            endpoint.clone(),
+            sink,
+            None,
+            seat.clone(),
+            !relays.is_empty(),
+        );
         self.install(turn, &active).await?;
         let mut stop = active.stop.subscribe();
         let answer = tokio::select! {
             () = guest::stopped(&mut stop) => return Err(CANCELLED.into()),
-            answer = guest::knock(&endpoint, &ticket) => answer,
+            answer = guest::knock(&endpoint, &ticket, seat.token()) => answer,
         };
         let reached = match answer {
             Ok(reached) => reached,
             Err(error) => {
                 self.discard(&active).await;
-                return Err(error.message().into());
+                return Err(error.message(relay_use).into());
             }
         };
         let joined = Joined {
             peer_id: endpoint.id().to_string(),
             host_peer_id: ticket.host.to_string(),
-            access: reached.access,
+            access: reached.admission.access,
+            seat_needed: reached.admission.seat_needed,
         };
-        tokio::spawn(guest::stay(
+        seat.set_needed(joined.seat_needed);
+        let visit = guest::Visit {
             endpoint,
-            active.hub.clone(),
+            hub: active.hub.clone(),
             ticket,
-            reached,
-            stop,
-        ));
+            seat,
+            gateway: self.gateway.clone(),
+        };
+        tokio::spawn(guest::stay(visit, reached, stop));
         Ok(joined)
     }
 
@@ -283,6 +370,23 @@ fn sink_of(events: Channel<InvokeResponseBody>) -> Sink {
     })
 }
 
+/// Asks for a seat with the licence of this computer, for the session this app
+/// hosts (or is about to host), or for this app as a guest. The page asks
+/// again before the seat ends.
+#[tauri::command]
+pub async fn collab_seat(
+    state: State<'_, CollabState>,
+    hosting: bool,
+    license_key: String,
+    activation_id: String,
+) -> Result<SeatAnswer, String> {
+    let licence = Licence {
+        license_key,
+        activation_id,
+    };
+    Ok(state.seat(hosting, &licence).await)
+}
+
 /// Starts a session as its host and returns this app's peer id.
 #[tauri::command]
 pub async fn collab_host(
@@ -299,7 +403,7 @@ pub async fn collab_invite(
     state: State<'_, CollabState>,
     access: Access,
 ) -> Result<InviteLink, String> {
-    state.invite(access)
+    state.invite(access).await
 }
 
 /// Host: takes an invite back and disconnects whoever came in with it.
@@ -339,6 +443,8 @@ pub fn collab_send(
 /// Leaves the session; as its host, ends it for everyone.
 #[tauri::command]
 pub async fn collab_leave(state: State<'_, CollabState>) -> Result<(), String> {
+    // The page asks for a seat again when the next session needs one.
+    state.guest_seat.set(None);
     state.leave().await;
     Ok(())
 }

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { env } from "@backstage/env/server";
 import type { Context } from "hono";
+import { POLAR_BASE, polarHeaders } from "./api";
 import { verifyRenewalAuth } from "./renewal-auth";
-import { backstageBenefitIds, POLAR_BASE, polarHeaders } from "./shared";
+import { backstageBenefitIds } from "./shared";
 
 const ORDER_ID = /^[a-zA-Z0-9_-]{1,200}$/;
 const PAGE_LIMIT = 100;

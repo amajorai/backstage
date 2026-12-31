@@ -39,7 +39,7 @@ Open **Settings**, then **Privacy**, and switch off **Product Analytics** and **
 | --- | --- | --- |
 | **Product Analytics** | PostHog | Which pages of the app you open, and the clicks PostHog records by default. Session recording is off. Transcript text is excluded. |
 | **Diagnostic Logging** | Axiom | The app's log messages and error reports. These can include your license customer ID, folder names and file paths. |
-| **Diagnostic Logging** | `backstage.amajor.ai` | A report when the app crashes or runs into an error it did not expect: what failed and where in our code, the app version, your system, the page and the last steps. Passwords, keys, email addresses and file paths are taken out first. A crash is sent the next time Backstage runs. |
+| **Diagnostic Logging** | `backstage.amajor.ai` | A report when the app crashes or runs into an error it did not expect: what failed and where in our code, the app version, your system, the page and the last steps. For a crash of the whole app or of a window: the error code of the system, the program part and the place in it, or which window it was, never a copy of the memory. Passwords, keys, email addresses and file paths are taken out first. A crash is sent the next time Backstage runs. |
 
 Builds made without the PostHog or Axiom service keys send nothing to these services. A few log messages at startup can be sent before your saved choice loads.
 

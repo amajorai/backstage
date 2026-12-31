@@ -1,0 +1,47 @@
+# Runs the relay on a server. The values come from the file .env next to this
+# one (.env.example). README.md says how to start, update and remove it.
+name: backstage-relay
+
+services:
+  relay:
+    image: backstage-relay:${RELAY_TAG:?set RELAY_TAG in .env}
+    restart: unless-stopped
+    environment:
+      RELAY_ACCESS_URL: ${RELAY_ACCESS_URL:?set RELAY_ACCESS_URL in .env}
+      RELAY_CONTACT: ${RELAY_CONTACT:?set RELAY_CONTACT in .env}
+      RELAY_HOSTNAME: ${RELAY_HOSTNAME:?set RELAY_HOSTNAME in .env}
+      TOGETHER_RELAY_TOKEN: ${TOGETHER_RELAY_TOKEN:?set TOGETHER_RELAY_TOKEN in .env}
+    ports:
+      # Tells the app whether a hotel or train network blocks the way.
+      - "80:80"
+      # The relay, and the certificate.
+      - "443:443"
+      # Tells a computer its own public address.
+      - "7842:7842/udp"
+    volumes:
+      - certificate:/var/lib/relay
+    # The relay needs nothing else from the server.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 256
+    ulimits:
+      nofile: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "3"
+
+networks:
+  default:
+    # Without it every IPv6 client would seem to come from this server.
+    enable_ipv6: true
+
+volumes:
+  certificate:

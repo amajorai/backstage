@@ -3,7 +3,7 @@
 
 use super::{
     is_app_call_on, is_app_window, window_may_call, CAPTURE_HUD_COMMANDS, CAPTURE_OVERLAY_COMMANDS,
-    MAIN_WINDOW_LABEL,
+    CAPTURE_SHARED_COMMANDS, MAIN_WINDOW_LABEL,
 };
 use crate::studio::capture_windows::{HUD_LABEL, OVERLAY_LABEL};
 
@@ -75,11 +75,20 @@ fn each_capture_window_may_call_only_its_own_commands() {
 }
 
 #[test]
+fn both_capture_windows_may_only_report_an_error_besides_their_own_commands() {
+    assert_eq!(CAPTURE_SHARED_COMMANDS, ["problem_report_send"]);
+    for label in [HUD_LABEL, OVERLAY_LABEL] {
+        assert!(window_may_call(label, "problem_report_send"), "{label}");
+    }
+}
+
+#[test]
 fn any_other_window_may_call_nothing() {
     for label in ["preview", "Main", "Capture-HUD", "capture-hud ", "capture", ""] {
         assert!(!is_app_window(label), "{label}");
         assert!(!window_may_call(label, "studio_hud_show"), "{label}");
         assert!(!window_may_call(label, "secure_storage_retrieve"), "{label}");
+        assert!(!window_may_call(label, "problem_report_send"), "{label}");
     }
 }
 
@@ -114,7 +123,8 @@ fn every_allowed_capture_command_is_a_registered_command() {
     // A rename in the handler must not leave a stale name here (the window
     // would be refused) or a name that later means something else.
     let handler = include_str!("lib.rs");
-    for command in CAPTURE_HUD_COMMANDS.iter().chain(CAPTURE_OVERLAY_COMMANDS) {
+    let commands = CAPTURE_HUD_COMMANDS.iter().chain(CAPTURE_OVERLAY_COMMANDS);
+    for command in commands.chain(CAPTURE_SHARED_COMMANDS) {
         assert!(handler.contains(&format!("::{command},")), "{command} is not in lib.rs");
     }
 }

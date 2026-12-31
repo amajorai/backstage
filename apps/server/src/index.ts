@@ -16,10 +16,14 @@ import { otelMiddleware } from "./middleware/otel.js";
 import { otelLoggerMiddleware } from "./middleware/otel-logger.js";
 import { polarRouter } from "./routes/polar.js";
 import { socialRouter } from "./routes/social.js";
+import { togetherRouter } from "./routes/together.js";
 import { readSocialConfig } from "./social/config.js";
 import { personOf } from "./social/person.js";
 import { startScheduler } from "./social/scheduler.js";
 import { openSocial, prepareSocial } from "./social/store.js";
+import { readTogetherConfig } from "./together/config.js";
+import { ownerOf } from "./together/owner.js";
+import { openTogether, prepareTogether } from "./together/store.js";
 
 const ALLOWED_ORIGINS = [
   env.CORS_ORIGIN,
@@ -66,6 +70,13 @@ app.route(
 if (social) {
   await prepareSocial(social);
   onShutdown(startScheduler(social).stop);
+}
+
+const togetherConfig = readTogetherConfig(env);
+const together = togetherConfig ? openTogether(client, togetherConfig) : null;
+app.route("/api/together", togetherRouter(together, ownerOf));
+if (together) {
+  await prepareTogether(together);
 }
 
 app.get("/", (c) => {

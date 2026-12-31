@@ -9,6 +9,10 @@ import {
   HostSession,
 } from "@/studio/components/collab-session-live";
 import {
+  HOST_NOTE_TEXT,
+  WATCH_REASON_TEXT,
+} from "@/studio/lib/collab-session-text";
+import {
   type CollabSessionState,
   collabSession,
   type SessionInvite,
@@ -18,6 +22,10 @@ import {
   VideoEditorProvider,
   type VideoEditorStore,
 } from "@/studio/stores/video-editor-store";
+
+/** The button for a new invite, when it cannot be used. */
+const CLOSED_INVITING =
+  /<button[^>]* disabled=""[^>]*>(?:(?!<\/button>).)*Create and copy/;
 
 const VIEW: EditorCollabView = {
   role: "host",
@@ -39,6 +47,7 @@ const invite = (patch: Partial<SessionInvite>): SessionInvite => ({
   access: "editor",
   peerId: null,
   connected: false,
+  seatNeeded: false,
   ...patch,
 });
 
@@ -114,5 +123,64 @@ describe("session dialog of the video editor", () => {
     expect(html).toContain("You can watch");
     expect(html).toContain("Offline");
     expect(html).toContain("Leave session");
+    // An invite to watch needs no seat: nothing to say, nothing to check.
+    expect(html).not.toContain("Check again");
+  });
+
+  test("a guest without a seat reads why they only watch", () => {
+    const store = makeStore();
+    store.getState().setCollabView({ ...VIEW, role: "guest" });
+    const guest = (watching: CollabSessionState["watching"]) =>
+      renderInDialog(
+        store,
+        <GuestSession
+          onClose={noop}
+          session={live({ role: "guest", access: "viewer", watching })}
+        />
+      );
+    const ended = guest("planEnded");
+    expect(ended).toContain(WATCH_REASON_TEXT.planEnded);
+    expect(ended).toContain("Check again");
+    const checking = guest("checking");
+    expect(checking).toContain("Checking your seat");
+    expect(checking).not.toContain("Check again");
+  });
+
+  test("the host sees who watches for want of a seat", () => {
+    const store = makeStore();
+    store.getState().setCollabView(VIEW);
+    const html = renderInDialog(
+      store,
+      <HostSession
+        onClose={noop}
+        session={live({
+          role: "host",
+          invites: [
+            invite({ peerId: "p-grace", connected: true, seatNeeded: true }),
+          ],
+        })}
+      />
+    );
+    expect(html).toContain("Watching, no Team seat");
+  });
+
+  test("a host whose plan ended cannot invite, one without an answer can", () => {
+    const store = makeStore();
+    store.getState().setCollabView(VIEW);
+    const host = (hostNote: CollabSessionState["hostNote"]) =>
+      renderInDialog(
+        store,
+        <HostSession
+          onClose={noop}
+          session={live({ role: "host", hostNote })}
+        />
+      );
+    const ended = host("planEnded");
+    expect(ended).toContain(HOST_NOTE_TEXT.planEnded);
+    expect(ended).toMatch(CLOSED_INVITING);
+    const direct = host("directOnly");
+    expect(direct).toContain(HOST_NOTE_TEXT.directOnly);
+    expect(direct).not.toMatch(CLOSED_INVITING);
+    expect(direct).not.toContain("Check again");
   });
 });

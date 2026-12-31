@@ -9,8 +9,9 @@ use tokio::time::Instant;
 /// number (`MAX_FRAME_BYTES`); keep the two equal.
 pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 
-/// Largest message of the handshake (`wire::Hello`, `wire::Welcome`).
-pub const MAX_HANDSHAKE_BYTES: usize = 1024;
+/// Largest message of the handshake (`wire::Hello`, `wire::Welcome`). A seat
+/// is the largest part of it.
+pub const MAX_HANDSHAKE_BYTES: usize = 3072;
 
 /// An app that connects and does not finish the handshake is dropped then.
 pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -91,10 +92,7 @@ mod tests {
         let mut budget = ReadBudget::new(start);
         assert_eq!(budget.spend(MAX_FRAME_BYTES, start), Duration::ZERO);
         assert_eq!(budget.spend(MAX_FRAME_BYTES, start), Duration::ZERO);
-        assert_eq!(
-            budget.spend(MAX_FRAME_BYTES, start),
-            Duration::from_secs(2)
-        );
+        assert_eq!(budget.spend(MAX_FRAME_BYTES, start), Duration::from_secs(2));
         // After the pause the debt is paid and small messages pass again.
         let later = start + Duration::from_secs(3);
         assert_eq!(budget.spend(100, later), Duration::ZERO);

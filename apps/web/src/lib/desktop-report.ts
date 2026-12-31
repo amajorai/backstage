@@ -7,7 +7,14 @@ import { redactPrivate } from "./redact";
  * here, because anyone can send anything to a public address.
  */
 
-const KINDS = ["error", "rejection", "render", "panic", "problem"] as const;
+const KINDS = [
+  "error",
+  "rejection",
+  "render",
+  "panic",
+  "crash",
+  "problem",
+] as const;
 
 export type DesktopReportKind = (typeof KINDS)[number];
 

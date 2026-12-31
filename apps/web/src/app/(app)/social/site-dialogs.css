@@ -1,0 +1,27 @@
+/* Dialogs sit in the site frame and wear its colours, in light and in dark.
+   The names on the left are the ones the shared parts read. */
+.bh .so-modal {
+  --popover: light-dark(var(--bg), var(--bg-2));
+  --popover-foreground: var(--fg);
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --muted: var(--bg-3);
+  --muted-foreground: var(--fg-2);
+  --secondary: var(--bg-3);
+  --secondary-foreground: var(--fg);
+  --border: var(--line);
+  --ring: var(--fg);
+  --destructive: var(--accent);
+  color: var(--fg);
+}
+@media (max-width: 767px) {
+  .bh
+    .so-modal
+    :is(
+      [data-slot="button"],
+      [data-slot="credenza-action"],
+      [data-slot="credenza-cancel"]
+    ) {
+    height: 44px;
+  }
+}

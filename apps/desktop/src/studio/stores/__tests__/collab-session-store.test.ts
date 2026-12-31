@@ -1,69 +1,21 @@
 import { describe, expect, test } from "bun:test";
-import { COLLAB_ON, makeStore } from "@/collab/__tests__/stores";
-import { createFakeNetwork, FakeIroh } from "@/collab/fake-iroh";
-import { IrohTransport, type SessionEnd } from "@/collab/iroh-transport";
-import { startVideoEditorCollab } from "@/collab/video-editor-collab";
-import { createCollabSessionStore } from "@/studio/stores/collab-session-store";
-import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
-import type { RecordingProject } from "@/studio/types";
-
-/** Lets packets, promises and the session's own work run. */
-const settle = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 5);
-  });
-
-/** Apps on one fake network, each with one open recording. */
-const createApps = (
-  keep: (project: RecordingProject) => Promise<void> = () => Promise.resolve()
-) => {
-  const connect = createFakeNetwork();
-  return () => {
-    const iroh = new FakeIroh(connect());
-    const editor = makeStore();
-    const kept: RecordingProject[] = [];
-    const ended: SessionEnd[] = [];
-    const session = createCollabSessionStore({
-      load: () =>
-        Promise.resolve({
-          calls: iroh,
-          IrohTransport,
-          startVideoEditorCollab,
-        }),
-      keepOwnVersion: async (_dir, project) => {
-        await keep(project);
-        kept.push(project);
-      },
-      onEnded: (reason) => ended.push(reason),
-      env: COLLAB_ON,
-    });
-    return { iroh, editor, session, kept, ended };
-  };
-};
-
-const padding = (editor: VideoEditorStore): number =>
-  editor.getState().edit.frame.padding;
-
-type App = ReturnType<ReturnType<typeof createApps>>;
+import { makeStore } from "@/collab/__tests__/stores";
+import {
+  createApps,
+  invited,
+  isSolo,
+  padding,
+  settle,
+} from "@/studio/stores/__tests__/collab-apps";
 
 const hostWithGuest = async (access: "editor" | "viewer" = "editor") => {
   const app = createApps();
   const host = app();
   const guest = app();
   await host.session.getState().start(host.editor, "Ada");
-  const invite = await host.session.getState().createInvite(access);
-  if (!invite) {
-    throw new Error("No invite");
-  }
-  await guest.session.getState().join(guest.editor, "Grace", invite.link);
-  await settle();
+  const invite = await invited(host, guest, access);
   return { app, host, guest, invite };
 };
-
-const isSolo = ({ session, editor }: App): boolean =>
-  session.getState().phase === "solo" &&
-  session.getState().editor === null &&
-  editor.getState().collab === null;
 
 describe("collaboration session of the app", () => {
   test("two apps edit one recording through an invite", async () => {
@@ -116,7 +68,9 @@ describe("collaboration session of the app", () => {
   });
 
   test("without a kept version nobody joins", async () => {
-    const app = createApps(() => Promise.reject(new Error("The disk is full")));
+    const app = createApps({
+      keep: () => Promise.reject(new Error("The disk is full")),
+    });
     const host = app();
     const guest = app();
     await host.session.getState().start(host.editor, "Ada");
@@ -221,23 +175,15 @@ describe("collaboration session of the app", () => {
     await host.session.getState().leave();
   });
 
-  test("with the switch off nothing starts", async () => {
-    const iroh = new FakeIroh(createFakeNetwork()());
-    const editor = makeStore();
-    const session = createCollabSessionStore({
-      load: () =>
-        Promise.resolve({
-          calls: iroh,
-          IrohTransport,
-          startVideoEditorCollab,
-        }),
-      keepOwnVersion: () => Promise.resolve(),
-      onEnded: () => undefined,
-      env: {},
-    });
+  test("with the switch off nothing starts and nothing is asked", async () => {
+    const { iroh, editor, session } = createApps({ env: {} })();
     await session.getState().start(editor, "Ada");
     expect(session.getState().phase).toBe("solo");
     expect(session.getState().error).toContain("not available");
+    await session.getState().join(editor, "Ada", "backstage://join/a.b");
+    await session.getState().checkSeat();
+    expect(session.getState().error).toContain("not available");
     expect(editor.getState().collab).toBeNull();
+    expect(iroh.commands).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { createDeviceLabel } from "@/lib/device-label";
 import { logger } from "@/lib/logger";
 import { POLAR_CONFIG } from "@/lib/polar-config";
 import { postToPolar } from "@/lib/polar-request";
@@ -33,14 +34,12 @@ function activationRefusal(detail: string): string {
 export async function activateLicenseKey(
   key: string
 ): Promise<ValidatedLicenseData> {
-  const deviceLabel = `Desktop-${Date.now()}`;
-
   const response = await postToPolar(
     "/v1/customer-portal/license-keys/activate",
     {
       key,
       organization_id: POLAR_CONFIG.organizationId,
-      label: deviceLabel,
+      label: createDeviceLabel(),
     },
     ACTIVATION_ANSWER_MS
   );

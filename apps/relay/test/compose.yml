@@ -1,0 +1,50 @@
+# On top of ../compose.yml: a certificate authority of our own (pebble), an
+# account server that is a stub, and a client. run.sh uses it.
+services:
+  relay:
+    environment:
+      IROH_RELAY_ACME_CA: /test/ca.pem
+      IROH_RELAY_ACME_URL: https://pebble.test:14000/dir
+    volumes:
+      - ${WORK}/ca.pem:/test/ca.pem:ro
+      # The relay trusts what the system trusts when it asks the stub.
+      - ${WORK}/ca.pem:/etc/ssl/certs/ca-certificates.crt:ro
+    networks:
+      default:
+        aliases: [relay.test]
+
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    command: ["-config", "/work/pebble.json"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    volumes:
+      - ${WORK}:/work:ro
+    networks:
+      default:
+        aliases: [pebble.test]
+
+  gateway:
+    image: &node node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    command: ["node", "/test/gateway.mjs"]
+    init: true
+    environment:
+      ALLOWED: ann,ben
+      TOKEN: ${TOGETHER_RELAY_TOKEN}
+    volumes:
+      - ${WORK}:/work:ro
+      - ./test:/test:ro
+    networks:
+      default:
+        aliases: [gateway.test]
+
+  client:
+    image: *node
+    entrypoint: ["node", "/test/client.mjs"]
+    environment:
+      NODE_EXTRA_CA_CERTS: /work/trust.pem
+    profiles: [client]
+    volumes:
+      - ${WORK}:/work:ro
+      - ./test:/test:ro

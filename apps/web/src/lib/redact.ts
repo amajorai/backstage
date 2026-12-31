@@ -126,7 +126,23 @@ export function redactPaths(text: string): string {
     .replace(UNIX_PATH, markAfter);
 }
 
-/** Everything private out of `text`: secrets, addresses and paths. */
+/**
+ * A place in the app's own scripts, as its stacks name them on Windows
+ * (`http://tauri.localhost/...`) and elsewhere (`tauri://localhost/...`). It
+ * says nothing about a person, but a script's long name can look like a key.
+ */
+const OWN_PLACE =
+  /((?:tauri:\/\/|https?:\/\/tauri\.)localhost\/[\w./-]{1,200}\.js:\d{1,9}(?::\d{1,9})?)/;
+
+/**
+ * Everything private out of `text`: secrets, addresses and paths. The places
+ * in the app's own scripts stay, for the site to find the source line.
+ */
 export function redactPrivate(text: string): string {
-  return redactPaths(redactSecrets(text));
+  return text
+    .split(OWN_PLACE)
+    .map((part, index) =>
+      index % 2 === 1 ? part : redactPaths(redactSecrets(part))
+    )
+    .join("");
 }

@@ -84,7 +84,7 @@ fn place(file: &str, line: u32, column: u32) -> String {
 }
 
 /// `2026-12-30T08:00:00.000Z`, in UTC.
-fn iso_time(time: SystemTime) -> String {
+pub(super) fn iso_time(time: SystemTime) -> String {
     let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
     let (days, second) = (since.as_secs() / 86_400, since.as_secs() % 86_400);
     // Days to a date in the Gregorian calendar, in years that start in March.
@@ -107,7 +107,7 @@ fn iso_time(time: SystemTime) -> String {
 }
 
 /// Not from the random number generator, which a panic may have broken.
-fn error_id(time: SystemTime) -> String {
+pub(super) fn error_id(time: SystemTime) -> String {
     let nanos = time.duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
     // The low bits are the ones that change.
     format!("{:08x}", (nanos as u32) ^ std::process::id().rotate_left(16))

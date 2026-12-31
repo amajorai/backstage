@@ -1,5 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { noteToolbarView } from "@/capture/capture-errors";
 import { DisplayPicker } from "@/capture/hud/display-picker";
 import { record, screenshot, send } from "@/capture/hud/hud-actions";
 import { HudBar } from "@/capture/hud/hud-bar";
@@ -54,6 +55,7 @@ export const HudApp = () => {
   const [pickingDisplay, setPickingDisplay] = useState(false);
 
   const view = state ? hudViewOf(state.phase) : "idle";
+  useEffect(() => noteToolbarView(view), [view]);
   const now = useNow(
     hud.visible && (view === "live" || view === "finishing"),
     250

@@ -1,4 +1,5 @@
 import { after, type NextRequest } from "next/server";
+import { readableDesktopStack } from "@/lib/desktop-maps";
 import {
   DESKTOP_REPORT_MAX,
   isDesktopReport,
@@ -25,7 +26,8 @@ export const dynamic = "force-dynamic";
 // report. The stack's minified places are turned into source files and lines.
 //
 // The desktop app sends its reports here too (lib/desktop-report.ts), with
-// the app log when the person attached it.
+// the app log when the person attached it. Its stack becomes readable with the
+// maps on that version's release (lib/desktop-maps.ts).
 //
 // Errors are kept 30 days (lib/problem-log.ts).
 
@@ -69,12 +71,14 @@ async function takeDesktopReport(
     return new Response(null, { status: 400 });
   }
   const { log, ...fields } = report;
+  const stack = report.stack && (await readableDesktopStack(report));
   const record = logLine(
     report.kind === "problem" ? "info" : "error",
     report.kind === "problem" ? "desktop_problem" : "desktop_error",
     {
       requestId,
       ...fields,
+      stack,
       attachedLog: log ? `${log.length} characters` : undefined,
       country: request.headers.get("x-vercel-ip-country") ?? undefined,
     }

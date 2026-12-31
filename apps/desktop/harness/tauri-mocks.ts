@@ -3,7 +3,11 @@
 // harness public folder; writes stay in memory and are listed on
 // `window.__harness.writes` for checks.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { collabCommand } from "./collab-mocks";
+import {
+  type CollabHarness,
+  collabCommand,
+  installCollabMocks,
+} from "./collab-mocks";
 import { hfCommand, installHfMocks } from "./hf-mocks";
 
 interface InvokeOptions {
@@ -20,8 +24,8 @@ interface HarnessState {
   runExport?: (settings: Record<string, unknown>) => Promise<unknown>;
   /** Local AI steps on the open project (`main.tsx`), for real-model checks. */
   localAi?: Record<string, (...args: never[]) => Promise<unknown>>;
-  /** Breaks and mends the connection of a guest (`collab-mocks.ts`). */
-  collab?: { cut: () => void; reconnect: () => void };
+  /** Plays the network, the seat and the license of a session. */
+  collab?: CollabHarness;
 }
 
 declare global {
@@ -251,4 +255,5 @@ export const installTauriMocks = (extra?: ExtraHandler): void => {
       exe_extension: "exe",
     };
   window.__harness = state;
+  state.collab = installCollabMocks();
 };

@@ -240,9 +240,12 @@ export default function PrivacyPage() {
                   <strong>Error reports</strong>, to this site: when the app
                   crashes or runs into an error it did not expect, it sends what
                   failed and where in our code, the app version, your system,
-                  the page of the app and the last steps before it. A crash is
-                  sent the next time the app runs. They follow the Diagnostic
-                  logging switch: when it is off, none are sent.
+                  the page of the app and the last steps before it. For a crash
+                  of the whole app or of a window, that is the error code of the
+                  system, the program part it happened in and the place in that
+                  part, or which window it was, never a copy of the memory. A
+                  crash is sent the next time the app runs. They follow the
+                  Diagnostic logging switch: when it is off, none are sent.
                 </li>
                 <li>
                   <strong>Report a problem</strong>, to this site, only when you
@@ -314,9 +317,10 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Your license key.</strong> When you activate a key,
-                  the app sends the key and a device label (the word Desktop and
-                  the time) to Polar. It checks the key with Polar when the app
-                  starts. Deactivating frees the device.
+                  the app sends the key and a device label (the kind of system,
+                  such as Windows PC, and a random code) to Polar. It checks the
+                  key with Polar when the app starts. Deactivating frees the
+                  device.
                 </li>
                 <li>
                   <strong>An account on this site.</strong> Your name, email

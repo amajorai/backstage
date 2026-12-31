@@ -128,6 +128,42 @@ describe("redactPaths", () => {
   });
 });
 
+describe("places in the app's own scripts", () => {
+  // Read as a key when it stands alone: long, mixed letters and digits.
+  const script =
+    "assets/background-removal-worker-with-a-long-name-Dh1Xab2C.js:12:34567";
+
+  test("stay whole in every form a stack has", () => {
+    for (const line of [
+      `    at run (http://tauri.localhost/${script})`,
+      `    at async https://tauri.localhost/${script}`,
+      `    at tauri://localhost/${script}`,
+      `run@tauri://localhost/${script}`,
+      `@tauri://localhost/${script}`,
+      `async*run@http://tauri.localhost/${script}`,
+      `module code@tauri://localhost/${script}`,
+      "s@tauri://localhost/assets/sk-ant-picker-Dh1Xab2CDh1Xab2C.js:1:2",
+    ]) {
+      expect(redactPrivate(`Error: a\n${line}\nb`)).toBe(
+        `Error: a\n${line}\nb`
+      );
+    }
+  });
+
+  test("do not keep what stands around them", () => {
+    const place = `tauri://localhost/${script}`;
+    const out = redactPrivate(
+      `/Users/jia/a.mp4 ${fill(48)} ${place} token=hunter2 for me@example.com`
+    );
+    expect(out).toBe(
+      `[path].mp4 [redacted] ${place} token=[redacted] for [email]`
+    );
+    expect(redactPrivate(`tauri://localhost/${fill(48)}`)).not.toContain(
+      fill(48)
+    );
+  });
+});
+
 test("stays quick on large and awkward text", () => {
   const started = performance.now();
   for (const piece of ["a", "a-", "C:\\a ", "token", "/home/", "a@", "x="]) {

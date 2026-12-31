@@ -116,7 +116,8 @@ pub fn run() {
         webview_args::add_env_browser_args(context.config_mut());
         context
     };
-    tauri::Builder::default()
+    // Tells when the process of a window's page dies.
+    telemetry::web_process::watch(tauri::Builder::default())
         .plugin(tauri_plugin_decorum::init())
         // File and save dialogs only: folders are picked through
         // `folder_picks::pick_folder`, which refuses one too broad.
@@ -283,6 +284,7 @@ pub fn run() {
             telemetry::log_ingest,
             telemetry::telemetry_set_enabled,
             telemetry::problem_report::problem_report_send,
+            collab::collab_seat,
             collab::collab_host,
             collab::collab_invite,
             collab::collab_revoke,

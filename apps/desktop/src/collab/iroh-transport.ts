@@ -2,8 +2,8 @@
 // Rust side (`src-tauri/src/collab`). The host's app is the middle: every
 // guest is connected to it and to nobody else.
 //
-// Rust checks the invites, says who may do what and connects a guest again
-// after a break. This side turns its channel into the `Transport` of the
+// Rust checks the invites and the seats, says who may do what and connects a
+// guest again after a break. This side turns its channel into the `Transport` of the
 // session. Events come as JSON, messages as raw bytes on the same channel, so
 // their order is kept.
 
@@ -31,20 +31,37 @@ export type SessionEnd =
   | "inviteUsed"
   | "wrongVersion";
 
+/** Guest: what this app may do in the session. */
+export interface OwnAccess {
+  access: InviteAccess;
+  /** The invite allows editing, but the host saw no valid seat. */
+  seatNeeded: boolean;
+}
+
+/** Host: the guest of an invite came in or lost the connection. */
+export interface GuestNews {
+  inviteId: string;
+  peerId: string;
+  connected: boolean;
+  /** The guest only watches, for want of a seat. */
+  seatNeeded: boolean;
+}
+
 type NetworkEvent =
   | {
       type: "connected";
       peerId: string;
       access: InviteAccess;
       inviteId: string | null;
+      seatNeeded: boolean;
     }
+  | ({ type: "access" } & OwnAccess)
   | { type: "disconnected"; peerId: string }
   | { type: "ended"; reason: SessionEnd };
 
-interface Joined {
+interface Joined extends OwnAccess {
   peerId: string;
   hostPeerId: string;
-  access: InviteAccess;
 }
 
 export interface InviteLink {
@@ -56,8 +73,12 @@ export interface IrohTransportOptions {
   calls: CollabCalls;
   /** The session is over and does not come back by itself. */
   onEnded: (reason: SessionEnd) => void;
-  /** Host: the guest of an invite came in or lost the connection. */
-  onGuest: (inviteId: string, peerId: string, connected: boolean) => void;
+  onGuest: (news: GuestNews) => void;
+  /**
+   * Guest: the host lets this app do more or less than before. Comes between
+   * a break and the new connection, so the session can start again with it.
+   */
+  onAccess: (own: OwnAccess) => void;
 }
 
 interface ConnectedPeer {
@@ -89,6 +110,8 @@ const parseMessage = (body: ArrayBuffer): ReceivedMessage | null => {
 export class IrohTransport implements Transport {
   /** Guest: the host of the session. */
   hostPeerId: string | null = null;
+  /** Guest: only watching for want of a seat. */
+  seatNeeded = false;
 
   private readonly options: IrohTransportOptions;
   private readonly connected = new Map<string, ConnectedPeer>();
@@ -127,6 +150,7 @@ export class IrohTransport implements Transport {
     this.ownPeerId = joined.peerId;
     this.hostPeerId = joined.hostPeerId;
     this.ownAccess = joined.access;
+    this.seatNeeded = joined.seatNeeded;
   }
 
   /** Host: an invite link for one person. */
@@ -238,16 +262,25 @@ export class IrohTransport implements Transport {
 
   private handleEvent(event: NetworkEvent): void {
     if (event.type === "connected") {
-      const { peerId, access, inviteId } = event;
+      const { peerId, access, inviteId, seatNeeded } = event;
       this.connected.set(peerId, { access, inviteId });
       this.tellPeer({ type: "connected", peerId });
-      this.tellGuest(inviteId, peerId, true);
+      this.tellGuest(inviteId, { peerId, connected: true, seatNeeded });
+    } else if (event.type === "access") {
+      const { access, seatNeeded } = event;
+      this.ownAccess = access;
+      this.seatNeeded = seatNeeded;
+      this.options.onAccess({ access, seatNeeded });
     } else if (event.type === "disconnected") {
       const { peerId } = event;
       const peer = this.connected.get(peerId);
       this.connected.delete(peerId);
       this.tellPeer({ type: "disconnected", peerId });
-      this.tellGuest(peer?.inviteId ?? null, peerId, false);
+      this.tellGuest(peer?.inviteId ?? null, {
+        peerId,
+        connected: false,
+        seatNeeded: false,
+      });
     } else {
       this.options.onEnded(event.reason);
     }
@@ -261,11 +294,10 @@ export class IrohTransport implements Transport {
 
   private tellGuest(
     inviteId: string | null,
-    peerId: string,
-    connected: boolean
+    news: Omit<GuestNews, "inviteId">
   ): void {
     if (inviteId) {
-      this.options.onGuest(inviteId, peerId, connected);
+      this.options.onGuest({ inviteId, ...news });
     }
   }
 }

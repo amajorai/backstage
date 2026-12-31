@@ -418,9 +418,11 @@ a.ac-switch {
 }
 .ac-settings li > div {
   flex: 1;
+  min-width: 0;
 }
 .ac-settings strong {
   font-weight: 650;
+  overflow-wrap: anywhere;
 }
 .ac-settings p {
   margin: 2px 0 0;
@@ -475,5 +477,9 @@ a.ac-switch {
 @media (max-width: 860px) {
   .ac-room {
     grid-template-columns: 1fr;
+  }
+  /* Big enough for a thumb. */
+  .ac-settings li .bh-btn {
+    min-height: 44px;
   }
 }

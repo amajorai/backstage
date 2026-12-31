@@ -22,6 +22,27 @@ describe("parseDesktopReport", () => {
     ).toEqual({ ...report, log: undefined } as never);
   });
 
+  test("keeps a crash of the app or of a window as it is", () => {
+    for (const crash of [
+      {
+        message: "The app crashed: access violation (0xc0000005)",
+        page: undefined,
+        stack: "at ntdll.dll+0x1234\nthread main",
+      },
+      {
+        message: "The page of the window main ended: crashed (0xc0000005)",
+        page: "main",
+        stack: undefined,
+      },
+    ]) {
+      const sent = { ...report, ...crash, kind: "crash", steps: undefined };
+      expect(parseDesktopReport(sent)).toEqual({
+        ...sent,
+        log: undefined,
+      } as never);
+    }
+  });
+
   test("redacts every text again", () => {
     const secret = "sk-ant-api03-abcdefgh12345678";
     const parsed = parseDesktopReport({

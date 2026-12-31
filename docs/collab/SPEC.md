@@ -1,12 +1,15 @@
 # Backstage Together: peer-to-peer multiplayer editing
 
-Status: 2026-12-30. P0 is done; the first part of P1 and P2 is in the app behind `VITE_BACKSTAGE_COLLAB=1`, off in every release (see "State").
+Status: 2026-12-31. P0 is done; the first part of P1 and P2 is in the app behind `VITE_BACKSTAGE_COLLAB=1`, off in every release (see "State").
 
 ## State
 - **There:** start a session, invite links (one person each, edit or watch), join, live edits with each person's own undo, playheads and names, reconnecting, leaving, the host's end, removing a guest. The guest's own version of the recording is kept and can come back.
-- **Network:** iroh 1.7.0 with no relay, no lookup service and nothing of n0. It works on the same network or VPN, or when the host's computer can be reached directly (the router is asked to open a port). When nobody can reach the host directly, joining fails with a message.
-- **Invite link:** our own short format (host key, addresses, secret) in place of iroh's `EndpointTicket`. When the host's addresses change or a guest's app restarts, a new invite is needed.
-- **Not there:** relays, media from the host (P3: everyone needs a copy of the recording folder), opening the link with a click, comments, the license check (P4), P5 to P7.
+- **Network:** iroh 1.7.0 with no lookup service and nothing of n0. The direct way is always tried and preferred: the same network or VPN, or a host that can be reached from outside (the router is asked to open a port). Only when that fails, traffic goes through our own relay, still encrypted from app to app. The app uses the relay in an invite only when the gateway names it too, and only over https.
+- **Seats:** hosting and editing need a seat in a Team plan, watching is free. The gateway (`apps/server`, `/api/together`) gives an app a signed seat for 24 hours; the app renews it before it ends. The host's Rust side checks the seat of a guest with a public key that is built in (`BACKSTAGE_TOGETHER_PUBLIC_KEY`), for exactly the key that guest connects with. Without a valid seat an invite to edit lets the guest watch, and the host's Rust side drops their changes.
+- **A seat that ends during a session:** the host closes that guest's connection and the guest comes back at once, as an editor with a renewed seat or else to watch, with the reason. Changes that did not reach the host are kept as the guest's own version. When the host's own seat is refused, the running session goes on, but no new invites can be made, and the relay closes when its pass is over.
+- **When the gateway does not answer:** a license that had a Team seat in the last 30 days may still host, without the relay. A guest without a running seat watches until the gateway is back.
+- **Invite link:** our own short format (host key, addresses, secret, and with a seat also the relay and the pass for it) in place of iroh's `EndpointTicket`. When the host's addresses change or a guest's app restarts, a new invite is needed.
+- **Not there:** media from the host (P3: everyone needs a copy of the recording folder), opening the link with a click, comments, a Team plan to buy (P4), P5 to P7. The gateway and the relay have to run, and the release needs the public key, before the switch can go on.
 
 ## Decisions (owner, 2026-11-29)
 - Multiplayer goes ahead.
@@ -59,8 +62,8 @@ When two peers can't connect directly, traffic goes through a relay. n0 says abo
 - Same app for every plan. The plan only changes which relay and always-on peer the app uses, and which features the license unlocks.
 - **Licenses**: Polar license keys with an activation limit equal to the seat count. Hosting a session and editing in one need an active Team, Business or Enterprise seat. Enterprise keys also unlock the server container.
 - **Free guests**: anyone can join with view and comment rights, no license. This spreads the app.
-- Checks reuse the current license flow (`use-license-store.ts`): online validation, 30-day offline cache. Enterprise servers can validate offline against a signed license file for air-gapped offices.
-- Enforcement runs in the client, so it can be bypassed by someone determined. Same trade-off as the current solo license.
+- The app shows the gateway the license and the activation of the current license flow (`use-license-store.ts`); 30 days of hosting without an answer (see "State"). Enterprise servers can validate offline against a signed license file for air-gapped offices.
+- Whether a guest may edit is enforced by the host's app, and the relay takes only apps the gateway knows. A changed app can still host directly without a seat. Same trade-off as the current solo license.
 - Pricing to be set by the owner. Reference points: Cap $12/seat/month, Penpot $7 (Enterprise $25, $950/month minimum), Figma $16 / $55 / $90, Descript and Kapwing Business $50+.
 
 ## Phases

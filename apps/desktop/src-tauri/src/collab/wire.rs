@@ -74,13 +74,25 @@ pub struct Hello {
     pub v: u32,
     pub project: String,
     pub secret: String,
+    /// The guest's seat (`seat`), when it has one. Only editors need it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat: Option<String>,
 }
 
 /// The host's answer to a valid invite. Any other answer is a close code.
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Welcome {
     pub v: u32,
     pub access: Access,
+    /// The invite allows editing, but the guest showed no valid seat and may
+    /// only watch.
+    #[serde(default)]
+    pub seat_needed: bool,
+    /// The host's pass for the relay as it is now. The one in the invite ends
+    /// after a day, and a session may run longer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pass: Option<String>,
 }
 
 pub enum Frame {
@@ -152,6 +164,24 @@ pub fn remote_close_code(connection: &Connection) -> Option<CloseCode> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_handshake_without_the_newer_fields_is_understood() {
+        let hello: Hello = serde_json::from_str(r#"{"v":1,"project":"p","secret":"s"}"#).unwrap();
+        assert!(hello.seat.is_none());
+        let welcome: Welcome = serde_json::from_str(r#"{"v":1,"access":"editor"}"#).unwrap();
+        assert!(!welcome.seat_needed && welcome.pass.is_none());
+        let welcome = Welcome {
+            v: 1,
+            access: Access::Viewer,
+            seat_needed: true,
+            pass: None,
+        };
+        assert_eq!(
+            serde_json::to_string(&welcome).unwrap(),
+            r#"{"v":1,"access":"viewer","seatNeeded":true}"#
+        );
+    }
 
     #[test]
     fn close_codes_come_back_from_their_number() {

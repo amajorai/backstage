@@ -2,8 +2,8 @@
 
 Peer-to-peer multiplayer for the video editor (spec: `docs/collab/SPEC.md`).
 Behind the switch `VITE_BACKSTAGE_COLLAB=1` (`feature.ts`): without it nothing
-in the app starts a session or shows a way to one, and the solo editor never
-loads Loro. Tests: `bun test src/collab` in `apps/desktop`, and `cargo test
+in the app starts a session, shows a way to one or asks our server anything,
+and the solo editor never loads Loro. Tests: `bun test src/collab` in `apps/desktop`, and `cargo test
 collab` in `src-tauri` for the network side.
 
 | File | What |
@@ -22,6 +22,7 @@ collab` in `src-tauri` for the network side.
 | `transport.ts` | `Transport` interface |
 | `iroh-transport.ts`, `tauri-calls.ts` | The network between computers: the `collab_` commands of `src-tauri/src/collab` |
 | `fake-iroh.ts` | Those commands without a network, for tests and the browser harness |
+| `gateway.ts` | `SeatKeeper`: asks for the seat in a Team plan and renews it, through the command `collab_seat` |
 | `memory-transport.ts`, `clock.ts` | In-memory network and manual clock for tests |
 
 ## Model
@@ -50,9 +51,27 @@ is `studio/components/collab-session-button.tsx`.
   `COLLAB_DOC_SCHEMA_VERSION`; otherwise both sides get a `CollabVersionError`
   with a message for the user.
 
-Not there yet: a relay for people who cannot reach the host directly, media
-sent by the host (everyone needs a copy of the recording folder), joining by
-a click on the link, comments, and the license check.
+## Seats and the relay
+Hosting and editing need a seat in a Team plan, watching is free (spec, part
+"State"; the gateway is `/api/together` in `apps/server`).
+
+- All requests to the gateway are made in Rust (`gateway.rs` in
+  `src-tauri/src/collab`), so the page needs no right to reach it. The page
+  says when to ask and keeps nothing but the date of the last seat.
+- The host asks for its seat before the session starts. A guest joins to
+  watch, and asks only when the host answers that editing needs a seat.
+- The host's Rust side decides: it checks the seat (`seat.rs`), gives a guest
+  without one the access of a viewer, and drops changes of viewers
+  (`changes.rs`). When that changes, the guest's page gets the event `access`
+  and starts its shared edit again (`studio/stores/collab-guest-seat.ts`).
+- The relay is only a way around: iroh uses it while there is no direct path.
+  With the host's seat comes the address of the relay; the invite carries it
+  with a pass, and the guest shows that pass to the gateway.
+- `BACKSTAGE_TOGETHER_PUBLIC_KEY` is read when the Rust side is built. A build
+  without it accepts no seat: every guest watches.
+
+Not there yet: media sent by the host (everyone needs a copy of the recording
+folder), joining by a click on the link, and comments.
 
 `loro-crdt` ships WebAssembly. Vite uses the package's `browser` build
 (`vite.config.ts`), which loads its `.wasm` file next to its own script.
@@ -60,4 +79,6 @@ a click on the link, comments, and the license check.
 ## In the browser
 `VITE_BACKSTAGE_COLLAB=1 bun x vite --config harness/vite.config.ts`, then the
 video editor in two tabs: `harness/collab-mocks.ts` joins them. In a guest's
-tab `__harness.collab.cut()` and `.reconnect()` play a break.
+tab `__harness.collab.cut()` and `.reconnect()` play a break, `.endSeat()` the
+end of the seat. In every tab `.gateway("planEnded")` (or another answer, see
+the file) and `.license(false)` play what the gateway and the license say.

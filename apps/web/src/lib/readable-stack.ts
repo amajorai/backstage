@@ -47,19 +47,22 @@ const loadMap: LoadMap = (script) => {
 
 const SOURCE_PREFIX = /^(?:turbopack|webpack|file):\/\/\/?(?:\[project\]\/)?/;
 
-/** `stack` with every known place replaced by "file:line:column". */
+/**
+ * `stack` with every known place replaced by "file:line:column". `place`
+ * finds one in a line: the script, the row and the column.
+ */
 export async function readableStack(
   stack: string,
-  load: LoadMap = loadMap
+  load: LoadMap = loadMap,
+  place = SCRIPT
 ): Promise<string> {
   const lines = await Promise.all(
     stack
       .split("\n")
       .slice(0, MAX_LINES)
       .map(async (line) => {
-        const found = SCRIPT.exec(line);
-        const [place, script, row, column] = found ?? [];
-        if (!(place && script)) {
+        const [found, script, row, column] = place.exec(line) ?? [];
+        if (!(found && script)) {
           return line;
         }
         const map = await load(script);
@@ -69,7 +72,7 @@ export async function readableStack(
         }
         const source = entry.originalSource.replace(SOURCE_PREFIX, "");
         const at = `${source}:${entry.originalLine + 1}:${entry.originalColumn + 1}`;
-        return line.replace(place, at);
+        return line.replace(found, at);
       })
   );
   return lines.join("\n");

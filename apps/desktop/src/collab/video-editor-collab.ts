@@ -15,7 +15,7 @@ import { CollabDocument, type CollabDocumentOptions } from "@/collab/document";
 import {
   type CollabEnv,
   CollabUnavailableError,
-  canStartCollab,
+  isCollabFeatureEnabled,
 } from "@/collab/feature";
 import type {
   PeerIdentity,
@@ -89,13 +89,13 @@ const guestDocument = (
 
 /**
  * Starts a session for `store`. Throws `CollabUnavailableError` when the
- * feature switch is off or the license does not allow it.
+ * feature switch is off.
  */
 export const startVideoEditorCollab = (
   store: VideoEditorStore,
   options: VideoEditorCollabOptions
 ): VideoEditorCollab => {
-  if (!canStartCollab(options.env)) {
+  if (!isCollabFeatureEnabled(options.env)) {
     throw new CollabUnavailableError();
   }
   const documentOptions: CollabDocumentOptions =

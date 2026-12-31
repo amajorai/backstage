@@ -13,15 +13,17 @@
 //! until it has, the switch saved in `settings.json` decides. Each kind also
 //! has a per-minute limit, besides the cap on requests in flight.
 //!
-//! Errors and panics go to our own site instead (`problem_report.rs`).
+//! Errors, panics and crashes go to our own site instead (`problem_report.rs`).
 
 mod axiom;
 mod gate;
+mod native_crash;
 mod os_name;
 mod panic_note;
 mod posthog;
 pub mod problem_report;
 mod report_files;
+pub mod web_process;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;

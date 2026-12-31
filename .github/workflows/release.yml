@@ -221,6 +221,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Checks who may edit in a shared session. Public. Without it every
+          # guest only watches (`apps/desktop/src/collab/README.md`).
+          BACKSTAGE_TOGETHER_PUBLIC_KEY: ${{ vars.BACKSTAGE_TOGETHER_PUBLIC_KEY }}
           VITE_POLAR_ORGANIZATION_ID: ${{ secrets.VITE_POLAR_ORGANIZATION_ID }}
           VITE_POLAR_ORG_SLUG: ${{ secrets.VITE_POLAR_ORG_SLUG }}
           VITE_POLAR_PURCHASE_URL: ${{ secrets.VITE_POLAR_PURCHASE_URL }}
@@ -301,6 +304,31 @@ jobs:
             echo "Uploading $(basename "$file").sha256"
             gh release upload "$RELEASE_TAG" "$file.sha256" --clobber
           done
+
+      # The source maps of the app's scripts, for the site to read the stacks
+      # of problem reports with (apps/web/src/lib/desktop-maps.ts). A second
+      # build of the pages makes them, so the app has none, and nothing here
+      # can hold back a release. It gets the same VITE_ values as the first:
+      # only maps of scripts that are the same as the app's are packed.
+      - name: Upload the source maps
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          MAPS: backstage-desktop-maps-${{ matrix.id }}.json
+          NODE_OPTIONS: --max-old-space-size=6144
+          VITE_POLAR_ORGANIZATION_ID: ${{ secrets.VITE_POLAR_ORGANIZATION_ID }}
+          VITE_POLAR_ORG_SLUG: ${{ secrets.VITE_POLAR_ORG_SLUG }}
+          VITE_POLAR_PURCHASE_URL: ${{ secrets.VITE_POLAR_PURCHASE_URL }}
+          VITE_POLAR_CUSTOMER_PORTAL_URL: ${{ secrets.VITE_POLAR_CUSTOMER_PORTAL_URL }}
+        run: |
+          set -euo pipefail
+          cd apps/desktop
+          bun run build:maps
+          mv dist-maps/maps.json "dist-maps/$MAPS"
+          gh release upload "$RELEASE_TAG" "dist-maps/$MAPS" --clobber
 
       # Last, so a red check never holds back the notes or the checksums.
       # Fails when the released DMG has no window layout; the screenshots

@@ -1,0 +1,65 @@
+# Builds and tests the image of the relay of Backstage Together (apps/relay).
+# Run it by hand with the commit to ship. The test needs nothing from outside:
+# an account server that is a stub says true or false, one computer gets in and
+# another does not (apps/relay/test/run.sh). The image is kept as the artifact
+# backstage-relay-<sha10> for 14 days. No secrets are used, nothing is deployed
+# from here: apps/relay/README.md says how to start it on a server.
+name: Relay image
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit sha on master to build (empty = the branch head)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-image-${{ inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Relay image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          TAG=$(git rev-parse HEAD | cut -c1-10)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build --progress=plain \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            -t "backstage-relay:$TAG" apps/relay
+
+      - name: Test
+        run: |
+          set -euo pipefail
+          bash apps/relay/test/run.sh "backstage-relay:$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          docker save "backstage-relay:$TAG" | zstd -T0 -3 -q > "$RUNNER_TEMP/out/backstage-relay.tar.zst"
+          ls -lh "$RUNNER_TEMP/out"
+
+      - name: Keep the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: backstage-relay-${{ env.TAG }}
+          path: ${{ runner.temp }}/out/backstage-relay.tar.zst
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error

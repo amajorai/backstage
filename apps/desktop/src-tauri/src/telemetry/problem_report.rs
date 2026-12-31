@@ -2,7 +2,7 @@
 //! (`apps/web/src/app/api/client-errors`), which keeps them for 30 days.
 //!
 //! Two sorts leave here. A report the app makes by itself (an error the page
-//! did not catch, a panic in Rust) goes only while the user's Diagnostic
+//! did not catch, a panic in Rust, a crash) goes only while the user's Diagnostic
 //! Logging switch is on. A problem the user describes goes because they
 //! pressed Send, and is the only one that can carry the app log.
 //!
@@ -18,12 +18,12 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::gate::RateLimit;
+use super::gate::{self, RateLimit};
 use super::os_name::os_name;
 use super::report_files::{ReportFiles, WaitingReport};
 use super::{
-    client, is_switched_on, is_timestamp, panic_note, Slot, TelemetryKind, ERR_INVALID,
-    ERR_NETWORK, ERR_RATE,
+    client, is_switched_on, is_timestamp, native_crash, panic_note, web_process, Slot,
+    TelemetryKind, ERR_INVALID, ERR_NETWORK, ERR_RATE,
 };
 
 const ENDPOINT: &str = "https://backstage.amajor.ai/api/client-errors";
@@ -56,6 +56,8 @@ pub enum ReportKind {
     Render,
     /// A panic in Rust.
     Panic,
+    /// The app's own process or the one of a window's page ended by itself.
+    Crash,
     /// A problem the user described.
     Problem,
 }
@@ -96,6 +98,11 @@ fn is_page(text: &str) -> bool {
 }
 
 impl ProblemReport {
+    /// Panics and crashes are Rust's to tell.
+    fn is_from_page(&self) -> bool {
+        !matches!(self.kind, ReportKind::Panic | ReportKind::Crash)
+    }
+
     pub(super) fn is_valid(&self) -> bool {
         is_error_id(&self.error_id)
             && !self.message.is_empty()
@@ -135,12 +142,12 @@ struct Body<'a> {
 
 impl KeptReport {
     pub(super) fn new(report: ProblemReport) -> Self {
-        Self {
-            schema_version: SCHEMA_VERSION,
-            app_version: env!("CARGO_PKG_VERSION").to_string(),
-            os: os_name().to_string(),
-            report,
-        }
+        Self::of_run(env!("CARGO_PKG_VERSION").into(), os_name().into(), report)
+    }
+
+    /// A report of an earlier run, with the version and system of then.
+    pub(super) fn of_run(app_version: String, os: String, report: ProblemReport) -> Self {
+        Self { schema_version: SCHEMA_VERSION, app_version, os, report }
     }
 
     /// Whether a report read from disk is one this version can send.
@@ -225,7 +232,7 @@ const NOT_SENT: Receipt = Receipt { sent: false, kept: false };
 /// to the page; one the user sends says when it did not arrive.
 #[tauri::command]
 pub async fn problem_report_send(app: AppHandle, report: ProblemReport) -> Result<Receipt, String> {
-    if report.kind == ReportKind::Panic || !report.is_valid() {
+    if !report.is_from_page() || !report.is_valid() {
         return Err(ERR_INVALID.to_string());
     }
     let asked = report.kind == ReportKind::Problem;
@@ -256,7 +263,7 @@ pub async fn problem_report_send(app: AppHandle, report: ProblemReport) -> Resul
     })
 }
 
-/// Starts to keep panics, and sends what an earlier run left behind.
+/// Starts to keep panics and crashes, and sends what an earlier run left behind.
 pub fn start(app: &AppHandle) {
     if cfg!(debug_assertions) {
         return;
@@ -265,6 +272,11 @@ pub fn start(app: &AppHandle) {
         return;
     };
     let files = ReportFiles::new(&folder);
+    for crash in native_crash::take(&folder) {
+        let _ = files.keep(&crash);
+    }
+    native_crash::install(&folder, || gate::switch(TelemetryKind::Logging).is_known_off());
+    web_process::keep_in(files.clone());
     // Read before the page runs, so a report of this run is not sent twice.
     let waiting = files.waiting();
     panic_note::install(files);
@@ -362,6 +374,7 @@ mod tests {
             (ReportKind::Rejection, false),
             (ReportKind::Render, false),
             (ReportKind::Panic, false),
+            (ReportKind::Crash, false),
         ] {
             let mut report = example(kind);
             report.log = Some("line".into());
@@ -370,6 +383,16 @@ mod tests {
         let mut report = example(ReportKind::Problem);
         report.log = Some("l".repeat(MAX_LOG + 1));
         assert!(!report.is_valid());
+    }
+
+    #[test]
+    fn the_page_cannot_tell_of_a_panic_or_a_crash() {
+        for kind in [ReportKind::Panic, ReportKind::Crash] {
+            assert!(!example(kind).is_from_page());
+        }
+        for kind in [ReportKind::Error, ReportKind::Rejection, ReportKind::Problem] {
+            assert!(example(kind).is_from_page());
+        }
     }
 
     #[test]

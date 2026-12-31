@@ -1,4 +1,5 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test";
+import { gzipSync } from "node:zlib";
 import { REQUEST_ID_HEADER } from "@/lib/tracing";
 
 process.env.NEXT_PUBLIC_SERVER_URL ??= "http://localhost:3001";
@@ -142,4 +143,36 @@ test("a report is still taken when the account server does not answer", async ()
   const response = await send(REPORT, { ...newVisitor(), cookie });
   expect(response.status).toBe(204);
   expect(lines[0]).not.toHaveProperty("userId");
+});
+
+test("a desktop report's stack is kept with the lines of the source", async () => {
+  const map = {
+    mappings: "AAAA,UAEI",
+    names: [],
+    sources: ["apps/desktop/src/a.ts"],
+    version: 3,
+  };
+  session = Response.json({
+    format: 1,
+    scripts: {
+      "assets/a.js": gzipSync(JSON.stringify(map)).toString("base64"),
+    },
+    version: "2.7.0",
+  });
+  const response = await send({
+    appVersion: "2.7.0",
+    errorId: "ab12cd35",
+    kind: "error",
+    message: "It broke",
+    os: "macOS 15.1 (aarch64)",
+    page: "capture-toolbar",
+    source: "desktop",
+    stack: "t@tauri://localhost/assets/a.js:1:14",
+  });
+  expect(response.status).toBe(200);
+  expect(lines[0]).toMatchObject({
+    event: "desktop_error",
+    page: "capture-toolbar",
+    stack: "t@apps/desktop/src/a.ts:3:5",
+  });
 });

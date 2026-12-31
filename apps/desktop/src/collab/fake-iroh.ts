@@ -1,16 +1,19 @@
 // The collab commands of the Rust side (`src-tauri/src/collab`) played
 // between pages or stores, for tests and the browser harness: same commands,
-// same events, same rules for invites, no network. Never part of the app.
+// same events, same rules for invites and seats, no network and no gateway.
+// Never part of the app.
 
+import type { SeatAnswer } from "@/collab/gateway";
 import type {
   CollabCalls,
   InviteAccess,
+  OwnAccess,
   SessionEnd,
 } from "@/collab/iroh-transport";
 
 type FakeBody =
-  | { kind: "knock"; secret: string; project: string }
-  | { kind: "welcome"; access: InviteAccess }
+  | { kind: "knock"; secret: string; project: string; seat: boolean }
+  | ({ kind: "welcome" } & OwnAccess)
   | { kind: "refused"; reason: string }
   | { kind: "message"; bytes: Uint8Array }
   | { kind: "ended"; reason: SessionEnd }
@@ -39,11 +42,20 @@ interface FakeSession {
   invites: FakeInvite[];
   /** Guest. */
   link: { host: string; secret: string } | null;
+  /** Guest: what the host lets this app do; null until it is let in. */
+  own: OwnAccess | null;
   answer: { resolve: (value: unknown) => void; reject: (e: unknown) => void };
   connected: Set<string>;
 }
 
 const PREFIX = "backstage://join/";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The gateway's answer to an app with a seat. */
+export const grantedSeat = (): SeatAnswer => ({
+  outcome: "granted",
+  expiresAt: new Date(Date.now() + DAY_MS).toISOString(),
+});
 
 const newId = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
@@ -84,6 +96,11 @@ export class FakeIroh implements CollabCalls {
   private readonly wire: FakeWire;
   private readonly guestId = newId();
   private session: FakeSession | null = null;
+  private hasGuestSeat = false;
+  /** What the gateway says when this app asks for a seat. */
+  gateway: () => SeatAnswer | Promise<SeatAnswer> = grantedSeat;
+  /** The commands called so far. */
+  readonly commands: string[] = [];
 
   constructor(wire: FakeWire) {
     this.wire = wire;
@@ -126,8 +143,18 @@ export class FakeIroh implements CollabCalls {
     }
   }
 
+  /** The seat of a guest ends: the host drops it and it comes back. */
+  endSeat(): void {
+    this.hasGuestSeat = false;
+    this.cut();
+    this.reconnect();
+  }
+
   private run(command: string, args: Record<string, unknown>): unknown {
+    this.commands.push(command);
     switch (command) {
+      case "collab_seat":
+        return this.seat(args.hosting === true);
       case "collab_host":
         this.leave();
         this.session = this.open(newId(), args, null);
@@ -139,11 +166,24 @@ export class FakeIroh implements CollabCalls {
       case "collab_join":
         return this.join(args);
       case "collab_leave":
+        this.hasGuestSeat = false;
         this.leave();
         return null;
       default:
         throw new Error(`Unknown command ${command}`);
     }
+  }
+
+  private async seat(hosting: boolean): Promise<SeatAnswer> {
+    const answer = await this.gateway();
+    if (answer.outcome === "granted" && !hosting) {
+      this.hasGuestSeat = true;
+      if (this.session?.own?.seatNeeded) {
+        this.cut();
+        this.reconnect();
+      }
+    }
+    return answer;
   }
 
   private open(
@@ -158,6 +198,7 @@ export class FakeIroh implements CollabCalls {
       project: String(args.projectId),
       invites: [],
       link,
+      own: null,
       answer: { resolve: () => undefined, reject: () => undefined },
       connected: new Set(),
     };
@@ -212,6 +253,7 @@ export class FakeIroh implements CollabCalls {
       kind: "knock",
       secret,
       project: session.project,
+      seat: this.hasGuestSeat,
     });
   }
 
@@ -245,14 +287,10 @@ export class FakeIroh implements CollabCalls {
   private receive(session: FakeSession, packet: FakePacket): void {
     const { from } = packet;
     if (packet.kind === "knock") {
-      this.admit(session, from, packet.secret, packet.project);
+      this.admit(session, packet);
     } else if (packet.kind === "welcome") {
-      this.connect(session, from, "editor", null);
-      session.answer.resolve({
-        peerId: session.peerId,
-        hostPeerId: from,
-        access: packet.access,
-      });
+      const { access, seatNeeded } = packet;
+      this.welcomed(session, from, { access, seatNeeded });
     } else if (packet.kind === "refused") {
       this.session = null;
       session.answer.reject(packet.reason);
@@ -267,11 +305,28 @@ export class FakeIroh implements CollabCalls {
     }
   }
 
+  private welcomed(session: FakeSession, host: string, own: OwnAccess): void {
+    const before = session.own;
+    session.own = own;
+    if (before && before.seatNeeded !== own.seatNeeded) {
+      session.tell({ type: "access", ...own });
+    }
+    this.connect(session, host, null, { access: "editor", seatNeeded: false });
+    session.answer.resolve({
+      peerId: session.peerId,
+      hostPeerId: host,
+      ...own,
+    });
+  }
+
   private admit(
     session: FakeSession,
-    guest: string,
-    secret: string,
-    project: string
+    {
+      from: guest,
+      secret,
+      project,
+      seat,
+    }: Extract<FakePacket, { kind: "knock" }>
   ): void {
     const invite = session.invites.find((other) => other.secret === secret);
     if (!invite || project !== session.project) {
@@ -289,18 +344,24 @@ export class FakeIroh implements CollabCalls {
       return;
     }
     invite.peerId = guest;
-    this.post(session, guest, { kind: "welcome", access: invite.access });
-    this.connect(session, guest, invite.access, invite.id);
+    // As the host's Rust side does it: an editor needs a seat.
+    const seatNeeded = invite.access === "editor" && !seat;
+    const own: OwnAccess = {
+      access: seatNeeded ? "viewer" : invite.access,
+      seatNeeded,
+    };
+    this.post(session, guest, { kind: "welcome", ...own });
+    this.connect(session, guest, invite.id, own);
   }
 
   private connect(
     session: FakeSession,
     peerId: string,
-    access: InviteAccess,
-    inviteId: string | null
+    inviteId: string | null,
+    own: OwnAccess
   ): void {
     session.connected.add(peerId);
-    session.tell({ type: "connected", peerId, access, inviteId });
+    session.tell({ type: "connected", peerId, inviteId, ...own });
   }
 
   private disconnect(session: FakeSession, peerId: string): void {

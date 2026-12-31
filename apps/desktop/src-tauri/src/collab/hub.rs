@@ -59,6 +59,14 @@ pub enum Event {
         peer_id: String,
         access: Access,
         invite_id: Option<String>,
+        /// Host: the invite allows editing, the guest has no seat for it.
+        seat_needed: bool,
+    },
+    /// Guest: what this app may do has changed since it joined. Comes before
+    /// the `Connected` of the host that said so.
+    Access {
+        access: Access,
+        seat_needed: bool,
     },
     Disconnected {
         peer_id: String,
@@ -82,6 +90,13 @@ pub enum Outgoing {
     Goodbye(CloseCode),
 }
 
+/// What a guest may do, as the host lets it in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Admission {
+    pub access: Access,
+    pub seat_needed: bool,
+}
+
 struct Peer {
     generation: u64,
     connection: Connection,
@@ -94,6 +109,8 @@ struct Peer {
 pub struct Link {
     pub peer: EndpointId,
     pub generation: u64,
+    /// Whether changes of the project from this peer count.
+    pub may_change: bool,
     pub outgoing: mpsc::UnboundedReceiver<Outgoing>,
     pub queued: Arc<AtomicUsize>,
 }
@@ -139,7 +156,10 @@ impl Hub {
         inner: &mut Inner,
         peer: EndpointId,
         connection: &Connection,
-        access: Access,
+        Admission {
+            access,
+            seat_needed,
+        }: Admission,
         invite: Option<String>,
     ) -> Link {
         if let Some(old) = inner.peers.remove(&peer) {
@@ -172,40 +192,49 @@ impl Hub {
                 peer_id: peer.to_string(),
                 access,
                 invite_id: invite,
+                seat_needed,
             },
         );
         Link {
             peer,
             generation,
+            may_change: access == Access::Editor,
             outgoing,
             queued,
         }
     }
 
-    /// Host: lets an app in when its secret is an invite of this session.
+    /// Host: lets an app in when its secret is an invite of this session. It
+    /// edits only with an invite for it and a seat; without the seat it
+    /// watches, and `link` stops its changes before the page sees them.
     pub fn admit_guest(
         &self,
         peer: EndpointId,
         secret: &Secret,
+        has_seat: bool,
         connection: &Connection,
-    ) -> Result<(Link, Access), CloseCode> {
+    ) -> Result<(Link, Admission), CloseCode> {
         let mut inner = self.lock();
         if let Some(code) = inner.closing {
             return Err(code);
         }
-        let (invite, access) =
-            inner
-                .invites
-                .redeem(secret, peer)
-                .map_err(|error| match error {
-                    InviteError::Unknown => CloseCode::NotInvited,
-                    InviteError::UsedByOther => CloseCode::InviteUsed,
-                })?;
+        let (invite, access) = inner
+            .invites
+            .redeem(secret, peer)
+            .map_err(|error| match error {
+                InviteError::Unknown => CloseCode::NotInvited,
+                InviteError::UsedByOther => CloseCode::InviteUsed,
+            })?;
         if !inner.peers.contains_key(&peer) && inner.peers.len() >= MAX_GUESTS {
             return Err(CloseCode::Full);
         }
-        let link = self.insert(&mut inner, peer, connection, access, Some(invite));
-        Ok((link, access))
+        let seat_needed = access == Access::Editor && !has_seat;
+        let admission = Admission {
+            access: if seat_needed { Access::Viewer } else { access },
+            seat_needed,
+        };
+        let link = self.insert(&mut inner, peer, connection, admission, Some(invite));
+        Ok((link, admission))
     }
 
     /// Guest: the host answered. `None` when this app has left meanwhile.
@@ -215,7 +244,11 @@ impl Hub {
             code.close(connection);
             return None;
         }
-        Some(self.insert(&mut inner, host, connection, Access::Editor, None))
+        let host_may = Admission {
+            access: Access::Editor,
+            seat_needed: false,
+        };
+        Some(self.insert(&mut inner, host, connection, host_may, None))
     }
 
     /// A link ended. Tells the page unless a newer connection took its place.
@@ -236,6 +269,18 @@ impl Hub {
         }
         self.running
             .send_modify(|count| *count = count.saturating_sub(1));
+    }
+
+    /// Guest: the host now says something else about what this app may do.
+    pub fn access_changed(&self, now: Admission) {
+        let inner = self.lock();
+        self.tell(
+            &inner,
+            Event::Access {
+                access: now.access,
+                seat_needed: now.seat_needed,
+            },
+        );
     }
 
     /// Guest: the session is over and will not come back.
@@ -296,8 +341,9 @@ impl Hub {
         }
     }
 
-    /// Cuts every connection the way a lost network would, for the tests.
-    #[cfg(test)]
+    /// Cuts every connection the way a lost network would. The guests come
+    /// back at once and shake hands again, which is how a renewed seat or
+    /// pass gets to the other side.
     pub fn cut_connections(&self) {
         for entry in self.lock().peers.values() {
             CloseCode::Dropped.close(&entry.connection);
@@ -308,5 +354,15 @@ impl Hub {
     pub async fn drained(&self) {
         let mut running = self.running.subscribe();
         let _ = timeout(DRAIN_TIMEOUT, running.wait_for(|count| *count == 0)).await;
+    }
+
+    /// Whether the packets of every connection go directly, for the tests.
+    #[cfg(test)]
+    pub fn is_direct(&self) -> bool {
+        self.lock().peers.values().all(|entry| {
+            let paths = entry.connection.paths();
+            let direct = paths.iter().any(|path| path.is_selected() && path.is_ip());
+            direct
+        })
     }
 }

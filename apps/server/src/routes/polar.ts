@@ -1,13 +1,10 @@
 import { auth } from "@backstage/auth";
 import { env } from "@backstage/env/server";
 import { Hono } from "hono";
+import { POLAR_BASE, polarHeaders } from "./polar/api";
+import { portalSession } from "./polar/portal";
 import { renewUpdates } from "./polar/renew-updates";
-import {
-  backstageBenefitIds,
-  POLAR_BASE,
-  polarHeaders,
-  verifiedCustomerEmail,
-} from "./polar/shared";
+import { backstageBenefitIds, verifiedCustomerEmail } from "./polar/shared";
 
 export const polarRouter = new Hono();
 
@@ -75,60 +72,6 @@ polarRouter.get("/ownership", async (c) => {
 });
 
 /**
- * A Polar customer portal session for the customer with this verified email,
- * or the status and message to answer with when there is none.
- */
-async function portalSession(
-  email: string
-): Promise<
-  | { ok: true; token: string; customerPortalUrl: string }
-  | { ok: false; status: 404 | 502; error: string }
-> {
-  const customersRes = await fetch(
-    `${POLAR_BASE}/v1/customers/?email=${encodeURIComponent(email)}&limit=2`,
-    { headers: polarHeaders(env.POLAR_ACCESS_TOKEN) }
-  );
-  if (!customersRes.ok) {
-    return { ok: false, status: 502, error: "Failed to reach Polar" };
-  }
-  const customers = (await customersRes.json()) as {
-    items?: Array<{ id: string; email?: string | null }>;
-  };
-  // The portal shows every purchase in the organization, so the customer
-  // Polar returns must carry exactly this email, as /ownership also checks.
-  const customer = (customers.items ?? []).find(
-    (item) => item.email?.trim().toLowerCase() === email
-  );
-  if (!customer) {
-    return {
-      ok: false,
-      status: 404,
-      error: "No account found for this email address",
-    };
-  }
-  const sessionRes = await fetch(`${POLAR_BASE}/v1/customer-sessions/`, {
-    method: "POST",
-    headers: {
-      ...polarHeaders(env.POLAR_ACCESS_TOKEN),
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ customer_id: customer.id }),
-  });
-  if (!sessionRes.ok) {
-    return { ok: false, status: 502, error: "Failed to create session" };
-  }
-  const session = (await sessionRes.json()) as {
-    token: string;
-    customer_portal_url: string;
-  };
-  return {
-    ok: true,
-    token: session.token,
-    customerPortalUrl: session.customer_portal_url,
-  };
-}
-
-/**
  * POST /api/polar/customer-session
  * Creates a portal session for the authenticated, email-verified account.
  * Returns the session token the client can use to call Polar portal endpoints directly.
@@ -144,7 +87,7 @@ polarRouter.post("/customer-session", async (c) => {
     return c.json({ error: "Invalid JSON" }, 400);
   }
 
-  const session = await portalSession(email);
+  const session = await portalSession(email, env.POLAR_ACCESS_TOKEN);
   if (!session.ok) {
     return c.json({ error: session.error }, session.status);
   }
@@ -190,7 +133,7 @@ polarRouter.post("/transfer", async (c) => {
     return c.json({ error: "Billing is unavailable" }, 503);
   }
   // The authenticated verified email is the only customer lookup identity.
-  const session = await portalSession(email);
+  const session = await portalSession(email, env.POLAR_ACCESS_TOKEN);
   if (!session.ok) {
     return c.json({ error: session.error }, session.status);
   }

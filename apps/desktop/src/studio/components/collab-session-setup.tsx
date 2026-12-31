@@ -8,11 +8,11 @@ import {
 } from "@repo/ui/credenza";
 import { Input } from "@repo/ui/input";
 import { toast } from "@yusufceng1z/ding-react";
-import { TriangleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { MAX_PEER_NAME_LENGTH } from "@/collab/peer-display";
 import { logger } from "@/lib/logger";
 import { click } from "@/lib/sounds";
+import { CollabNotice } from "@/studio/components/collab-session-notice";
 import { SegmentedField } from "@/studio/components/SegmentedField";
 import { deepEqual } from "@/studio/lib/history";
 import { latestOwnVersion, type OwnVersion } from "@/studio/lib/own-version";
@@ -33,7 +33,7 @@ const WAYS = [
 
 const NOTES: Record<Way, string> = {
   start:
-    "Everyone needs a copy of this recording on their own computer, and has to reach yours directly, for example on the same network. The session runs while this recording is open here.",
+    "Everyone needs a copy of this recording on their own computer. The session runs while this recording is open here. Hosting and editing need a seat in a Team plan, watching is free.",
   join: "Open your copy of the host's recording first. During the session you see and save the host's version. Your own version is kept, and you can bring it back here afterwards.",
 };
 
@@ -152,8 +152,9 @@ export const CollabSessionSetup = ({
       <CredenzaHeader>
         <CredenzaTitle>Edit together</CredenzaTitle>
         <CredenzaDescription>
-          Edit this recording with others at the same time, directly between
-          your computers.
+          Edit this recording with others at the same time. It goes directly
+          from computer to computer, or encrypted through our relay when there
+          is no direct way.
         </CredenzaDescription>
       </CredenzaHeader>
       <CredenzaBody>
@@ -198,18 +199,7 @@ export const CollabSessionSetup = ({
             </div>
           )}
           <p className="text-muted-foreground text-xs">{NOTES[way]}</p>
-          {session.error && (
-            <div
-              className="flex items-start gap-3 rounded-2xl bg-destructive/10 px-4 py-3 text-sm"
-              role="alert"
-            >
-              <TriangleAlert
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-destructive"
-              />
-              <p className="min-w-0">{session.error}</p>
-            </div>
-          )}
+          {session.error && <CollabNotice text={session.error} />}
           {!connecting && <OwnVersionRow onBack={onClose} />}
         </form>
       </CredenzaBody>

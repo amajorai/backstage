@@ -7,14 +7,34 @@ use iroh::Endpoint;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
 
-use super::hub::{Hub, Link};
+use super::hub::{Admission, Hub, Link};
+use super::invites::Access;
 use super::limits::{HANDSHAKE_TIMEOUT, MAX_HANDSHAKE_BYTES, MAX_PENDING};
 use super::link;
+use super::seat::{wait_until, OwnSeat, SeatKey};
 use super::ticket::decode_secret;
 use super::wire::{read_frame, CloseCode, Frame, Hello, Welcome, WIRE_VERSION};
 
+/// What a guest is let in by.
+pub struct Door {
+    pub hub: Arc<Hub>,
+    pub project: Arc<str>,
+    pub seat_key: SeatKey,
+    /// The host's own seat: the guests' pass for the relay.
+    pub seat: Arc<OwnSeat>,
+    pub has_relay: bool,
+}
+
+/// A guest that was let in.
+struct Admitted {
+    link: Link,
+    welcome: Vec<u8>,
+    /// When the seat it edits with ends (unix seconds).
+    seat_ends: Option<u64>,
+}
+
 /// Runs until the endpoint is closed.
-pub async fn accept(endpoint: Endpoint, hub: Arc<Hub>, project: Arc<str>) {
+pub async fn accept(endpoint: Endpoint, door: Arc<Door>) {
     let pending = Arc::new(Semaphore::new(MAX_PENDING));
     while let Some(incoming) = endpoint.accept().await {
         let Ok(permit) = pending.clone().try_acquire_owned() else {
@@ -27,27 +47,38 @@ pub async fn accept(endpoint: Endpoint, hub: Arc<Hub>, project: Arc<str>) {
             let _ = incoming.retry();
             continue;
         }
-        tokio::spawn(serve(incoming, hub.clone(), project.clone(), permit));
+        tokio::spawn(serve(incoming, door.clone(), permit));
     }
 }
 
-async fn serve(
-    incoming: Incoming,
-    hub: Arc<Hub>,
-    project: Arc<str>,
-    permit: OwnedSemaphorePermit,
-) {
+async fn serve(incoming: Incoming, door: Arc<Door>, permit: OwnedSemaphorePermit) {
     let greeting = timeout(HANDSHAKE_TIMEOUT, greet(incoming)).await;
     let Ok(Some((connection, send, recv, hello))) = greeting else {
         return;
     };
-    let admitted = admit(&hub, &project, &hello, &connection);
+    let admitted = admit(&door, &hello, &connection);
     drop(permit);
-    match admitted {
-        Ok((link, welcome)) => {
-            link::run(&hub, link, &connection, send, recv, Some(welcome)).await;
+    let Admitted {
+        link,
+        welcome,
+        seat_ends,
+    } = match admitted {
+        Ok(admitted) => admitted,
+        Err(code) => return code.close(&connection),
+    };
+    // A seat that ends takes the right to edit with it, however long the
+    // connection lasts. The guest comes back at once: with its renewed seat
+    // as an editor, without one to watch.
+    let seat_ended = async {
+        if let Some(end) = seat_ends {
+            wait_until(end).await;
+            CloseCode::Dropped.close(&connection);
         }
-        Err(code) => code.close(&connection),
+        std::future::pending::<()>().await;
+    };
+    tokio::select! {
+        _ = link::run(&door.hub, link, &connection, send, recv, Some(welcome)) => {}
+        () = seat_ended => {}
     }
 }
 
@@ -61,24 +92,37 @@ async fn greet(incoming: Incoming) -> Option<(Connection, SendStream, RecvStream
     }
 }
 
-fn admit(
-    hub: &Hub,
-    project: &str,
-    hello: &[u8],
-    connection: &Connection,
-) -> Result<(Link, Vec<u8>), CloseCode> {
+fn admit(door: &Door, hello: &[u8], connection: &Connection) -> Result<Admitted, CloseCode> {
     let hello: Hello = serde_json::from_slice(hello).map_err(|_| CloseCode::WrongVersion)?;
     if hello.v != WIRE_VERSION {
         return Err(CloseCode::WrongVersion);
     }
     let secret = decode_secret(&hello.secret).ok_or(CloseCode::NotInvited)?;
-    if hello.project != project {
+    if hello.project != *door.project {
         return Err(CloseCode::NotInvited);
     }
-    let (link, access) = hub.admit_guest(connection.remote_id(), &secret, connection)?;
+    let peer = connection.remote_id();
+    let seat_ends = hello
+        .seat
+        .as_deref()
+        .and_then(|seat| door.seat_key.check(seat, peer));
+    let (link, admission) = door
+        .hub
+        .admit_guest(peer, &secret, seat_ends.is_some(), connection)?;
+    let Admission {
+        access,
+        seat_needed,
+    } = admission;
     let welcome = serde_json::json!(Welcome {
         v: WIRE_VERSION,
         access,
+        seat_needed,
+        pass: door.seat.token().filter(|_| door.has_relay),
     });
-    Ok((link, welcome.to_string().into_bytes()))
+    Ok(Admitted {
+        link,
+        welcome: welcome.to_string().into_bytes(),
+        // Who only watches does not need the seat to stay.
+        seat_ends: seat_ends.filter(|_| access == Access::Editor),
+    })
 }

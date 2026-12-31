@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   type CollabCalls,
+  type GuestNews,
   IrohTransport,
+  type OwnAccess,
   type SessionEnd,
 } from "@/collab/iroh-transport";
 import type { PeerConnectionEvent } from "@/collab/transport";
@@ -19,7 +21,8 @@ interface Call {
 const createTransport = (answers: Record<string, unknown> = {}) => {
   const calls: Call[] = [];
   const ended: SessionEnd[] = [];
-  const guests: [string, string, boolean][] = [];
+  const guests: GuestNews[] = [];
+  const access: OwnAccess[] = [];
   let tell: (message: unknown) => void = () => undefined;
   const fake: CollabCalls = {
     invoke: <T>(
@@ -38,13 +41,15 @@ const createTransport = (answers: Record<string, unknown> = {}) => {
   const transport = new IrohTransport({
     calls: fake,
     onEnded: (reason) => ended.push(reason),
-    onGuest: (...guest) => guests.push(guest),
+    onGuest: (news) => guests.push(news),
+    onAccess: (own) => access.push(own),
   });
   return {
     transport,
     calls,
     ended,
     guests,
+    access,
     tell: (message: unknown) => tell(message),
   };
 };
@@ -55,12 +60,14 @@ const body = (from: string, ...bytes: number[]): ArrayBuffer =>
 
 const connected = (
   access = "editor",
-  inviteId: string | null = "invite-1"
+  inviteId: string | null = "invite-1",
+  seatNeeded = false
 ) => ({
   type: "connected",
   peerId: GUEST,
   access,
   inviteId,
+  seatNeeded,
 });
 
 describe("iroh transport", () => {
@@ -91,16 +98,48 @@ describe("iroh transport", () => {
       "disconnected",
       "connected",
     ]);
+    const guest = { inviteId: "invite-1", peerId: GUEST, seatNeeded: false };
     expect(guests).toEqual([
-      ["invite-1", GUEST, true],
-      ["invite-1", GUEST, false],
-      ["invite-1", GUEST, true],
+      { ...guest, connected: true },
+      { ...guest, connected: false },
+      { ...guest, connected: true },
     ]);
+  });
+
+  test("a host hears that a guest watches for want of a seat", async () => {
+    const { transport, guests, tell } = createTransport({ collab_host: HOST });
+    await transport.host("p1");
+    tell(connected("viewer", "invite-1", true));
+    expect(transport.accessOf(GUEST)).toBe("viewer");
+    expect(guests).toMatchObject([{ connected: true, seatNeeded: true }]);
+  });
+
+  test("a guest's access changes with the word of the host", async () => {
+    const { transport, access, ended, tell } = createTransport({
+      collab_join: {
+        peerId: GUEST,
+        hostPeerId: HOST,
+        access: "viewer",
+        seatNeeded: true,
+      },
+    });
+    await transport.join("backstage://join/x", "p1");
+    expect(transport.seatNeeded).toBe(true);
+    tell({ type: "access", access: "editor", seatNeeded: false });
+    expect(transport.accessOf(GUEST)).toBe("editor");
+    expect(transport.seatNeeded).toBe(false);
+    expect(access).toEqual([{ access: "editor", seatNeeded: false }]);
+    expect(ended).toEqual([]);
   });
 
   test("a guest knows the host and its own access before the session starts", async () => {
     const { transport } = createTransport({
-      collab_join: { peerId: GUEST, hostPeerId: HOST, access: "viewer" },
+      collab_join: {
+        peerId: GUEST,
+        hostPeerId: HOST,
+        access: "viewer",
+        seatNeeded: false,
+      },
     });
     await transport.join("backstage://join/x", "p1");
     expect(transport.hostPeerId).toBe(HOST);
@@ -177,7 +216,12 @@ describe("iroh transport", () => {
 
   test("says when the session is over for good", async () => {
     const { transport, ended, tell } = createTransport({
-      collab_join: { peerId: GUEST, hostPeerId: HOST, access: "editor" },
+      collab_join: {
+        peerId: GUEST,
+        hostPeerId: HOST,
+        access: "editor",
+        seatNeeded: false,
+      },
     });
     await transport.join("backstage://join/x", "p1");
     tell({ type: "ended", reason: "removed" });

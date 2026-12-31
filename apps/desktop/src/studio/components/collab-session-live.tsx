@@ -14,10 +14,16 @@ import { peerName } from "@/collab/peer-display";
 import { messageOf } from "@/lib/error-message";
 import { click } from "@/lib/sounds";
 import { collabStatusText } from "@/studio/components/CollabPeers";
+import { CollabNotice } from "@/studio/components/collab-session-notice";
 import { SegmentedField } from "@/studio/components/SegmentedField";
-import type {
-  CollabSessionState,
-  SessionInvite,
+import {
+  HOST_NOTE_TEXT,
+  WATCH_REASON_TEXT,
+} from "@/studio/lib/collab-session-text";
+import {
+  type CollabSessionState,
+  mayInvite,
+  type SessionInvite,
 } from "@/studio/stores/collab-session-store";
 import { useVideoEditor } from "@/studio/stores/video-editor-store";
 
@@ -67,7 +73,9 @@ const InviteRow = ({
     <li className="flex items-center gap-2 rounded-2xl bg-muted/50 py-2 pr-2 pl-4 text-sm">
       <span className="min-w-0 flex-1 truncate">{who}</span>
       <span className="shrink-0 text-muted-foreground text-xs">
-        {ACCESS_LABELS[invite.access]}
+        {invite.connected && invite.seatNeeded
+          ? "Watching, no Team seat"
+          : ACCESS_LABELS[invite.access]}
       </span>
       {invite.peerId === null && (
         <Button
@@ -104,6 +112,8 @@ export const HostSession = ({ session, onClose }: LiveSessionProps) => {
   const peers = useVideoEditor((state) => state.collab?.peers);
   const [access, setAccess] = useState<InviteAccess>("editor");
   const [creating, setCreating] = useState(false);
+  const { hostNote } = session;
+  const closed = creating || !mayInvite(hostNote);
 
   const invite = async () => {
     setCreating(true);
@@ -136,15 +146,23 @@ export const HostSession = ({ session, onClose }: LiveSessionProps) => {
         </CredenzaDescription>
       </CredenzaHeader>
       <CredenzaBody className="flex flex-col gap-4">
+        {hostNote && (
+          <CollabNotice
+            onCheck={
+              hostNote === "directOnly" ? undefined : () => session.checkSeat()
+            }
+            text={HOST_NOTE_TEXT[hostNote]}
+          />
+        )}
         <SegmentedField
-          disabled={creating}
+          disabled={closed}
           label="The next person"
           onChange={setAccess}
           options={ACCESS_OPTIONS}
           value={access}
         />
         <Button
-          disabled={creating}
+          disabled={closed}
           onClick={() => {
             click();
             invite().catch(() => undefined);
@@ -174,7 +192,8 @@ export const HostSession = ({ session, onClose }: LiveSessionProps) => {
         )}
         <p className="text-muted-foreground text-xs">
           Each invite lets in one person and holds the network address of this
-          computer. Send it only to the person it is for.
+          computer. Send it only to the person it is for. Editing needs a seat
+          in a Team plan; without one they can watch.
         </p>
       </CredenzaBody>
       <CredenzaFooter>
@@ -198,6 +217,7 @@ export const GuestSession = ({ session, onClose }: LiveSessionProps) => {
   const status = useVideoEditor((state) =>
     state.collab ? collabStatusText(state.collab) : null
   );
+  const { watching } = session;
   return (
     <>
       <CredenzaHeader>
@@ -208,13 +228,22 @@ export const GuestSession = ({ session, onClose }: LiveSessionProps) => {
             : "You can watch. Only the host and people who may edit can change the recording."}
         </CredenzaDescription>
       </CredenzaHeader>
-      <CredenzaBody>
+      <CredenzaBody className="flex flex-col gap-4">
         <output
           aria-live="polite"
           className="block rounded-2xl bg-muted/50 px-4 py-3 text-sm"
         >
-          {status ?? "Connected to the host"}
+          {status ??
+            (watching === "checking"
+              ? "Connected to the host. Checking your seat in the Team plan"
+              : "Connected to the host")}
         </output>
+        {watching && watching !== "checking" && (
+          <CollabNotice
+            onCheck={() => session.checkSeat()}
+            text={WATCH_REASON_TEXT[watching]}
+          />
+        )}
       </CredenzaBody>
       <CredenzaFooter>
         <Button

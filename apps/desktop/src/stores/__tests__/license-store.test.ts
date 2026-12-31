@@ -22,6 +22,7 @@ type ValidatedLicenseData = NonNullable<
 const NOW = Date.UTC(2026, 5, 1, 12, 0, 0);
 const DAY = 24 * 60 * 60 * 1000;
 const LICENSE_FILE = "license.json";
+const DEVICE_LABEL = /^(Windows PC|Mac|Linux PC|Computer) [2-9B-Z]{4}$/;
 const ENDPOINT = `${POLAR_CONFIG.apiUrl}/v1/customer-portal/license-keys`;
 
 // --- a fake Polar API: no network, every request is recorded ---------------
@@ -140,7 +141,8 @@ describe("validateLicense (activation)", () => {
         body: {
           key: "KEY-123",
           organization_id: POLAR_CONFIG.organizationId,
-          label: `Desktop-${NOW}`,
+          // The kind of system and a random code, nothing private.
+          label: expect.stringMatching(DEVICE_LABEL),
         },
         version: "2026-10",
       },

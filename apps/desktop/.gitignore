@@ -11,6 +11,8 @@ node_modules/
 # Build outputs
 dist/
 dist-ssr/
+# The source maps of a release (scripts/pack-source-maps.ts)
+dist-maps/
 *.local
 
 # Tauri

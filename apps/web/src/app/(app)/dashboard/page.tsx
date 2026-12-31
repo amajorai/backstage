@@ -4,9 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { lookUpSocial } from "@/lib/social/server";
+import { lookUpTeams } from "@/lib/together/server";
 import Dashboard, { type Ownership } from "./dashboard";
 import { SettingsTab } from "./settings-tab";
 import { SocialCard } from "./social-card";
+import { TeamCard } from "./team-card";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -59,9 +61,13 @@ export default async function DashboardPage({
   }
 
   const cookie = (await headers()).get("cookie");
-  const [ownership, social] = session.user.emailVerified
-    ? await Promise.all([lookUpOwnership(cookie), lookUpSocial()])
-    : (["unverified", "unverified"] as const);
+  const [ownership, social, teams] = session.user.emailVerified
+    ? await Promise.all([
+        lookUpOwnership(cookie),
+        lookUpSocial(),
+        lookUpTeams(cookie),
+      ])
+    : (["unverified", "unverified", []] as const);
 
   const firstName = session.user.name.split(" ")[0] || session.user.name;
 
@@ -86,6 +92,9 @@ export default async function DashboardPage({
         {typeof social === "string" ? null : (
           <SocialCard linked={social.accounts.length} />
         )}
+        {teams.map((team) => (
+          <TeamCard key={team.id} team={team} />
+        ))}
       </div>
     </>
   );

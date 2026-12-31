@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { listenForErrors, tabPage } from "@/lib/error-capture";
+import { tabPage } from "@/lib/error-capture";
+import { listenForErrors } from "@/lib/listen-for-errors";
 import type { TabEntry } from "@/stores/use-tabs-store";
 
 test("reports errors and promises nobody caught, until it is stopped", () => {
