@@ -3,7 +3,7 @@
   feed.py <work folder>
 
 latest.json is the published one of an old release with only the version number
-raised to 2.0.25, so its signatures are the published ones. The app takes them
+raised to 99.0.0, so its signatures are the published ones. The app takes them
 because releases up to v2.0.19 were signed without a version. The installer is
 held back until the file "go" is in the work folder. asked.txt tells what the
 app asked for, and when.
@@ -15,7 +15,7 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-ANNOUNCED = "2.0.25"
+ANNOUNCED = "99.0.0"
 work = pathlib.Path(sys.argv[1])
 
 

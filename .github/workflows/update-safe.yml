@@ -4,7 +4,7 @@ name: Update safety test
 # #240), on throwaway test machines. The build to test and the last release run
 # the same steps side by side, so a fault of the release shows that the test
 # catches it. The update comes from a feed on the test machine itself: an old
-# release as published, announced as 2.0.25 (update-safe/feed.sh). Pictures and
+# release as published, announced as 99.0.0 (update-safe/feed.sh). Pictures and
 # logs are uploaded as "update-safe-<test>-<build>".
 
 on:
