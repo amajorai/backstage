@@ -2,7 +2,7 @@
 import { toPages } from "@/lib/export-source";
 import { loadImage } from "@/lib/load-image";
 import type { StoredPages } from "@/lib/revision-storage";
-import { readLayerData } from "@/lib/thumbnail-storage";
+import { readLayerFile } from "@/lib/thumbnail-storage";
 import { holdsProject, setHoldsProject } from "@/stores/editor-store-registry";
 import type { EditorStore, Layer, Page } from "@/stores/use-editor-store";
 import {
@@ -32,6 +32,8 @@ function openPlainImage(store: EditorStore, img: HTMLImageElement): void {
     };
   });
   store.getState().addImageLayer(src, width, height);
+  // Opening it is no edit: undo would take the picture off the canvas
+  store.setState({ historyIndex: -1, historyPast: [] });
 }
 
 async function fillStore(
@@ -44,9 +46,8 @@ async function fillStore(
     canvasHeight: thumbnail.canvasHeight || 720,
   });
 
-  const saved = toPages(
-    (await readLayerData(thumbnail.id)) as Layer[] | Page[] | null
-  );
+  const file = await readLayerFile(thumbnail.id);
+  const saved = toPages((file?.layers ?? null) as Layer[] | Page[] | null);
   if (saved.length > 0) {
     // Files from before pages have no page id
     const pages = saved.map((page) => ({ id: crypto.randomUUID(), ...page }));
@@ -56,6 +57,7 @@ async function fillStore(
       activePageIndex: 0,
       layers,
       activeLayerIds: layers.slice(0, 1).map((l) => l.id),
+      ...(file?.userGuides ? { userGuides: file.userGuides } : {}),
     });
     return;
   }

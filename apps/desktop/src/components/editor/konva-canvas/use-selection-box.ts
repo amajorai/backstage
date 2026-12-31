@@ -10,6 +10,7 @@ import type {
   StageView,
 } from "@/components/editor/konva-canvas/stage-view";
 import type { Box } from "@/lib/canvas-snap";
+import { withGroupLocks } from "@/lib/group-locks";
 import type { Point } from "@/lib/paint-stroke";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 
@@ -43,7 +44,7 @@ export function useSelectionBox(view: StageView, refs: StageRefs) {
           return false;
         }
         const { activeLayerIds, layers, setActiveLayers } = store.getState();
-        const free = layers
+        const free = withGroupLocks(layers)
           .filter((l) => l.visible && !l.locked)
           .map((l) => l.id);
         const touched = layerNodes(refs, free)

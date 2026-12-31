@@ -2,6 +2,7 @@
 // with the middle mouse button or with Space held.
 import { useEffect, useRef, useState } from "react";
 import type { EditorViewMode } from "@/components/editor/editor-view-menu";
+import { isBusyElsewhere } from "@/components/editor/image-editor/use-editor-shortcuts";
 import type { Size } from "@/lib/export-options";
 import { isEditorTabFocused } from "@/stores/use-tabs-store";
 
@@ -72,13 +73,22 @@ export function useCanvasView(tabId: string, canvasSize: Size) {
 
   // Hold Space to move the image
   useEffect(() => {
+    // Space presses a button reached with Tab. A button that was clicked keeps
+    // the focus too, but there Space goes on moving the image.
+    let isTabbing = false;
+    const onPointerDown = () => {
+      isTabbing = false;
+    };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        isTabbing = true;
+      }
       // Editor hidden behind another tab: leave Space to that page (B11)
       if (e.code !== "Space" || !isEditorTabFocused(tabId)) {
         return;
       }
-      const tag = document.activeElement?.tagName;
-      if (tag !== "INPUT" && tag !== "TEXTAREA") {
+      const isOnControl = isTabbing && document.activeElement !== document.body;
+      if (!(isOnControl || isBusyElsewhere())) {
         e.preventDefault();
         setIsPanMode(true);
       }
@@ -88,9 +98,13 @@ export function useCanvasView(tabId: string, canvasSize: Size) {
         setIsPanMode(false);
       }
     };
+    window.addEventListener("pointerdown", onPointerDown, { capture: true });
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     return () => {
+      window.removeEventListener("pointerdown", onPointerDown, {
+        capture: true,
+      });
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };

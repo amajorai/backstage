@@ -66,7 +66,10 @@ export function createUpdateActions(
         "[Gallery] Saving project"
       );
       const { previewUrl } = await saveThumbnail(projectId, previewDataUrl);
-      await saveLayerData(projectId, options?.pages || layers, now);
+      await saveLayerData(projectId, options?.pages || layers, {
+        savedAt: now,
+        userGuides: options?.userGuides,
+      });
 
       const fields = { name, canvasWidth, canvasHeight, updatedAt: now };
       let saved: boolean;

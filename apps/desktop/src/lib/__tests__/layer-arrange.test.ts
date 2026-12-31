@@ -151,4 +151,14 @@ describe("selection plans", () => {
     expect(moves.has("l")).toBe(false);
     expect(planTranslate(layers, ["a"], 0, 0).size).toBe(0);
   });
+
+  test("a layer picked inside a locked group stays where it is", () => {
+    const layers: Layer[] = [
+      group("g", { locked: true }),
+      rect("a", 5, 5, 10, 10, { groupId: "g" }),
+      rect("b", 5, 5, 10, 10),
+    ];
+    expect([...planTranslate(layers, ["a", "b"], 10, 0).keys()]).toEqual(["b"]);
+    expect(planAlign(layers, ["a"], ["left"], canvas).size).toBe(0);
+  });
 });

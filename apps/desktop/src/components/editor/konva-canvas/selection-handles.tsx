@@ -12,6 +12,7 @@ import {
 import { useLayerTransform } from "@/components/editor/konva-canvas/use-layer-transform";
 import type { SnapGuides } from "@/lib/canvas-snap";
 import { movableIds } from "@/lib/drag-commit";
+import { withGroupLocks } from "@/lib/group-locks";
 import { getLocalBox, getRenderScale } from "@/lib/layer-geometry";
 import { measureTextLayer } from "@/lib/text-measure";
 import { useEditorStore } from "@/stores/editor-store-context";
@@ -73,7 +74,8 @@ export function SelectionHandles({
   showGuides: (guides: SnapGuides) => void;
   view: StageView;
 }) {
-  const layers = useEditorStore((s) => s.layers);
+  const ownLayers = useEditorStore((s) => s.layers);
+  const layers = withGroupLocks(ownLayers);
   const activeLayerIds = useEditorStore((s) => s.activeLayerIds);
   const isShown =
     useEditorStore((s) => s.activeTool === "select") && !isEditingText;

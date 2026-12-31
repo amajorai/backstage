@@ -27,6 +27,7 @@ import {
   movableIds,
   type NodePosition,
 } from "@/lib/drag-commit";
+import { withGroupLocks } from "@/lib/group-locks";
 import type { Point } from "@/lib/paint-stroke";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 
@@ -133,7 +134,7 @@ export function useLayerDrag(
   /** What is selected and may be moved. */
   const selectedIds = (): string[] => {
     const { activeLayerIds, layers } = store.getState();
-    return movableIds(layers, activeLayerIds);
+    return movableIds(withGroupLocks(layers), activeLayerIds);
   };
 
   /** Whether a selected layer is at the point, maybe below another one. */

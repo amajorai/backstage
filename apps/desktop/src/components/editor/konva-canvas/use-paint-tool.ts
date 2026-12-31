@@ -9,6 +9,7 @@ import type {
   StageRefs,
   StageView,
 } from "@/components/editor/konva-canvas/stage-view";
+import { withGroupLocks } from "@/lib/group-locks";
 import {
   drawStroke,
   layerSurface,
@@ -26,7 +27,9 @@ import type {
 } from "@/stores/use-editor-store";
 
 function paintableLayer(state: EditorState): DrawLayer | ImageLayer | null {
-  const layer = state.layers.find((l) => l.id === state.activeLayerIds[0]);
+  const layer = withGroupLocks(state.layers).find(
+    (l) => l.id === state.activeLayerIds[0]
+  );
   if (!layer || layer.locked) {
     return null;
   }

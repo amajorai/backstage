@@ -92,6 +92,18 @@ describe("no-op actions add no undo step (B2)", () => {
     expect(ids()).toEqual(["bg", "a", "b"]);
   });
 
+  test("deleting a layer of a locked group", () => {
+    load([
+      {
+        id: "p",
+        layers: [{ ...group("g"), locked: true }, rect("in", { groupId: "g" })],
+      } as Page,
+    ]);
+    state().removeLayers(["in"]);
+    expect(ids()).toEqual(["g", "in"]);
+    expect(state().canUndo()).toBe(false);
+  });
+
   test("removing the only page", () => {
     state().removePage(0);
     expect(state().historyPast).toHaveLength(0);

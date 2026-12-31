@@ -15,6 +15,7 @@ import {
   withoutOverlay,
 } from "@/components/editor/konva-canvas/stage-view";
 import { updateNewLayer } from "@/components/editor/new-layer-placement";
+import { withGroupLocks } from "@/lib/group-locks";
 import type { Point } from "@/lib/paint-stroke";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 
@@ -148,7 +149,7 @@ export function useStagePointer(
     }
     const state = store.getState();
     state.setBrushColor(color);
-    const active = state.layers.find((l) =>
+    const active = withGroupLocks(state.layers).find((l) =>
       state.activeLayerIds.includes(l.id)
     );
     const isFilled = active?.type === "text" || active?.type === "shape";

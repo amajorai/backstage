@@ -10,6 +10,7 @@ import {
 } from "@/components/editor/layer-renderers/image-layer";
 import type { LayerRenderProps } from "@/components/editor/layer-renderers/shared";
 import { renderTextLayer } from "@/components/editor/layer-renderers/text-layer";
+import { withGroupLocks } from "@/lib/group-locks";
 import {
   useEditorStore,
   useEditorStoreApi,
@@ -74,7 +75,7 @@ export function CanvasLayers({
   const activeLayerIds = useEditorStore((s) => s.activeLayerIds);
   const activeTool = useEditorStore((s) => s.activeTool);
 
-  return visibleLayers(layers).map((layer) =>
+  return visibleLayers(withGroupLocks(layers)).map((layer) =>
     layer.id === paintedId
       ? null
       : renderLayer({

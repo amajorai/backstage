@@ -56,7 +56,10 @@ export function useEditorDocument({
   const updateThumbnailName = useGalleryStore((s) => s.updateThumbnailName);
   const createRevision = useRevisionStore((s) => s.createRevision);
   const [projectId, setProjectId] = useState(thumbnail.id);
-  const [name, setName] = useState(thumbnail.name);
+  // Always the library's: a name can also be given there, or by AI
+  const name = useGalleryStore(
+    (s) => s.thumbnails.find((t) => t.id === projectId)?.name ?? thumbnail.name
+  );
   const [savedHistoryIndex, setSavedHistoryIndex] = useState(-1);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -70,6 +73,10 @@ export function useEditorDocument({
     },
     [tabId]
   );
+
+  useEffect(() => {
+    useTabsStore.getState().updateTabName(tabId, name);
+  }, [name, tabId]);
 
   // Once: every image tab has an editor of its own
   const isOpened = useRef(false);
@@ -116,7 +123,7 @@ export function useEditorDocument({
   /** Writes the project to disk and returns its id. */
   const write = useCallback(
     (id: string | null, projectName: string, preview: string) => {
-      const { canvasHeight, canvasWidth, layers, pages } =
+      const { canvasHeight, canvasWidth, layers, pages, userGuides } =
         editorStore.getState();
       return saveProject(
         id,
@@ -125,7 +132,7 @@ export function useEditorDocument({
         layers as unknown as GalleryLayer[],
         canvasWidth,
         canvasHeight,
-        { pages }
+        { pages, userGuides }
       );
     },
     [editorStore, saveProject]
@@ -203,7 +210,6 @@ export function useEditorDocument({
       useTabsStore.getState().moveTabToProject(tabId, copyId, copyName);
       setHoldsProject(editorStore, true);
       setProjectId(copyId);
-      setName(copyName);
       markSaved(writtenIndex);
       toast.success("Saved as new project");
     } catch (error) {
@@ -242,11 +248,9 @@ export function useEditorDocument({
 
   const rename = useCallback(
     (newName: string) => {
-      setName(newName);
-      useTabsStore.getState().updateTabName(tabId, newName);
       updateThumbnailName(projectId, newName);
     },
-    [projectId, tabId, updateThumbnailName]
+    [projectId, updateThumbnailName]
   );
 
   return {

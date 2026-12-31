@@ -1,5 +1,9 @@
 import type { StoreApi } from "zustand";
-import type { Layer as EditorLayer, Page } from "@/stores/editor-store/types";
+import type {
+  Layer as EditorLayer,
+  Guides,
+  Page,
+} from "@/stores/editor-store/types";
 import type { PreviewCache } from "@/stores/preview-cache";
 import type { ProjectMeta } from "@/stores/project-meta";
 
@@ -68,7 +72,7 @@ export interface GalleryState {
     layers: Layer[],
     canvasWidth: number,
     canvasHeight: number,
-    options?: { pages?: unknown[] }
+    options?: { pages?: unknown[]; userGuides?: Guides }
   ) => Promise<string>;
   updateThumbnailName: (id: string, name: string) => Promise<void>;
   updateThumbnail: (id: string, dataUrl: string) => Promise<void>;

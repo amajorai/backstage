@@ -244,7 +244,7 @@ const saveActiveProject = async (): Promise<string> => {
     );
   }
   // An edit made while the file is written is not in the file
-  const { layers, canvasWidth, canvasHeight, historyIndex, pages } =
+  const { layers, canvasWidth, canvasHeight, historyIndex, pages, userGuides } =
     editor.getState();
   const canvas = document.createElement("canvas");
   canvas.width = canvasWidth;
@@ -260,7 +260,7 @@ const saveActiveProject = async (): Promise<string> => {
       [],
       canvasWidth,
       canvasHeight,
-      { pages }
+      { pages, userGuides }
     );
   useTabsStore.getState().markTabSaved(tab.id, historyIndex);
   return savedId;

@@ -9,6 +9,7 @@ import type {
   StageRefs,
 } from "@/components/editor/konva-canvas/stage-view";
 import { useCanvasKeys } from "@/components/editor/konva-canvas/use-canvas-keys";
+import { withGroupLocks } from "@/lib/group-locks";
 import {
   layerPixelSize,
   layerPixels,
@@ -72,7 +73,7 @@ const isOnLayer = (layer: ImageLayer, point: Point): boolean => {
 };
 
 function imageUnder(layers: readonly Layer[], point: Point): ImageLayer | null {
-  for (const layer of [...layers].reverse()) {
+  for (const layer of [...withGroupLocks(layers)].reverse()) {
     const canSelect = layer.type === "image" && layer.visible && !layer.locked;
     if (canSelect && isOnLayer(layer, point)) {
       return layer;

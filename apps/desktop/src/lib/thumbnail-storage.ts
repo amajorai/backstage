@@ -9,6 +9,7 @@ import {
 } from "@/lib/fs-utils";
 import { logger } from "@/lib/logger";
 import { migrate } from "@/lib/schema-migration";
+import type { Guides } from "@/stores/editor-store/types";
 
 const THUMBNAIL_ID = /^[a-zA-Z0-9_-]{1,200}$/;
 function assertThumbnailId(id: string): void {
@@ -176,11 +177,15 @@ interface LayerFileV1 {
   savedAt?: number;
   schemaVersion: 1;
   layers: unknown[];
+  /** Missing in files from before guides were saved. */
+  userGuides?: Guides;
 }
 
 const layerMigrations = {
   0: (d: Record<string, unknown>) => ({ ...d, schemaVersion: 1 }),
 } as const;
+
+type LayerFileExtras = Pick<LayerFileV1, "savedAt" | "userGuides">;
 
 /**
  * Save layer data to file. `savedAt` is when the layers were taken from the
@@ -189,7 +194,7 @@ const layerMigrations = {
 export async function saveLayerData(
   id: string,
   layers: unknown[],
-  savedAt = Date.now()
+  { savedAt = Date.now(), userGuides }: LayerFileExtras = {}
 ): Promise<void> {
   const thumbDir = await getThumbDir(id);
   await ensureDir(thumbDir);
@@ -199,6 +204,7 @@ export async function saveLayerData(
     schemaVersion: LAYERS_SCHEMA_VERSION,
     savedAt,
     layers,
+    userGuides,
   };
   await writeFileWhole(
     layersPath,
@@ -207,11 +213,13 @@ export async function saveLayerData(
 }
 
 /**
- * Read the layer data of a project: null when it has none (an image that was
+ * Read the layer file of a project: null when it has none (an image that was
  * never edited). Throws when the file is there but cannot be read, so the
  * editor never takes a damaged project for a plain image and saves over it.
  */
-export async function readLayerData(id: string): Promise<unknown[] | null> {
+export async function readLayerFile(
+  id: string
+): Promise<Pick<LayerFileV1, "layers" | "userGuides"> | null> {
   const thumbDir = await getThumbDir(id);
   const layersPath = await join(thumbDir, "layers.json");
 
@@ -223,9 +231,9 @@ export async function readLayerData(id: string): Promise<unknown[] | null> {
   const raw = JSON.parse(new TextDecoder().decode(bytes));
   // v0 wrote a bare layer array
   if (Array.isArray(raw)) {
-    return raw;
+    return { layers: raw };
   }
-  const { layers } = migrate<LayerFileV1>(
+  const { layers, userGuides } = migrate<LayerFileV1>(
     raw,
     layerMigrations,
     LAYERS_SCHEMA_VERSION
@@ -233,7 +241,13 @@ export async function readLayerData(id: string): Promise<unknown[] | null> {
   if (!Array.isArray(layers)) {
     throw new Error("The layer file holds no layers");
   }
-  return layers;
+  return { layers, userGuides };
+}
+
+/** The layers in the layer file. Null and throws as `readLayerFile`. */
+export async function readLayerData(id: string): Promise<unknown[] | null> {
+  const file = await readLayerFile(id);
+  return file ? file.layers : null;
 }
 
 /** The time in the layer file; null in a file without one or a damaged file. */

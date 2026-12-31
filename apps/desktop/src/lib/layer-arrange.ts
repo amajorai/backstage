@@ -5,6 +5,7 @@
  * Pure functions only (no store, no Konva): the store actions and the Position
  * panel both call these, so a button and a nudge key agree to the pixel.
  */
+import { withGroupLocks } from "@/lib/group-locks";
 import {
   getGroupDescendants,
   getStackLayerBounds,
@@ -169,12 +170,14 @@ export const getArrangeUnits = (
   layers: readonly Layer[],
   selectedIds: readonly string[],
   measure?: TextMeasure
-): ArrangeUnit[] =>
-  selectedTopLevel(layers, selectedIds).map((layer) => ({
+): ArrangeUnit[] => {
+  const stack = withGroupLocks(layers);
+  return selectedTopLevel(stack, selectedIds).map((layer) => ({
     id: layer.id,
-    bounds: getStackLayerBounds(layers, layer, measure),
-    moveIds: unitMoveIds(layers, layer),
+    bounds: getStackLayerBounds(stack, layer, measure),
+    moveIds: unitMoveIds(stack, layer),
   }));
+};
 
 /** New x/y per layer id. Only layers that really move are listed. */
 export type LayerMoves = Map<string, Point>;
@@ -281,13 +284,14 @@ export const planTranslate = (
   dy: number
 ): LayerMoves => {
   const moves: LayerMoves = new Map();
-  const byId = new Map(layers.map((l) => [l.id, l]));
+  const stack = withGroupLocks(layers);
+  const byId = new Map(stack.map((l) => [l.id, l]));
   // Bounds are not needed to translate, so nothing is measured
-  for (const layer of selectedTopLevel(layers, selectedIds)) {
+  for (const layer of selectedTopLevel(stack, selectedIds)) {
     const unit = {
       id: layer.id,
       bounds: null,
-      moveIds: unitMoveIds(layers, layer),
+      moveIds: unitMoveIds(stack, layer),
     };
     addUnitMove(moves, byId, unit, { x: dx, y: dy });
   }

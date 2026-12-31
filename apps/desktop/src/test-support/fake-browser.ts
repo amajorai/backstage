@@ -47,7 +47,18 @@ class FakeImage {
   onerror: (() => void) | null = null;
   onload: (() => void) | null = null;
   width = 0;
+  #src = "";
+  get naturalHeight() {
+    return this.height;
+  }
+  get naturalWidth() {
+    return this.width;
+  }
+  get src() {
+    return this.#src;
+  }
   set src(url: string) {
+    this.#src = url;
     const match =
       SIZE_IN_URL.exec(url) ?? SIZE_TEXT.exec(atob(url.split(",")[1] ?? ""));
     queueMicrotask(() => {

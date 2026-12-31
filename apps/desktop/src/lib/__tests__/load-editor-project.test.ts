@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { installFakeBrowser } from "@/test-support/fake-browser";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 
 const fake = await installFakeTauri();
+installFakeBrowser();
 const { loadEditorProject, replacePages } = await import(
   "@/lib/load-editor-project"
 );
@@ -55,6 +57,32 @@ describe("opening a project", () => {
     await loadEditorProject(store, project);
     expect(holdsProject(store)).toBe(true);
     expect(store.getState().layers.map((l) => l.id)).toEqual(["t1"]);
+  });
+
+  test("the guides come back with it, and older files have none", async () => {
+    const userGuides = { h: [120], v: [40, 300] };
+    fake.writeText(
+      LAYERS,
+      JSON.stringify({ schemaVersion: 1, layers: [text], userGuides })
+    );
+    const store = openTab();
+    await loadEditorProject(store, project);
+    expect(store.getState().userGuides).toEqual(userGuides);
+    fake.writeText(LAYERS, JSON.stringify([text]));
+    await loadEditorProject(store, project);
+    expect(store.getState().userGuides).toEqual({ h: [], v: [] });
+  });
+
+  // Regression: undo took the picture away and left an empty canvas
+  test("a plain picture opens with nothing to undo", async () => {
+    fake.writeText(`${APP_DATA_DIR}/thumbnails/p1/full.webp`, "800x600");
+    const store = openTab();
+    await loadEditorProject(store, project);
+    const { canUndo, canvasWidth, historyIndex, layers } = store.getState();
+    expect(canvasWidth).toBe(800);
+    expect(layers.some((l) => l.type === "image")).toBe(true);
+    expect(canUndo()).toBe(false);
+    expect(historyIndex).toBe(-1);
   });
 
   test("a damaged file is refused, not opened as a flat picture", async () => {

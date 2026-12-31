@@ -1,4 +1,5 @@
 // Changing, copying and deleting the layers of the page.
+import { withGroupLocks } from "@/lib/group-locks";
 import { planSetAsBackground } from "@/lib/layer-background";
 import {
   buildParentMap,
@@ -63,8 +64,10 @@ export function createLayerActions(
 
     removeLayers: (ids) => {
       const layers = pageLayers(get);
-      // Don't remove locked layers
-      const chosen = layers.filter((l) => ids.includes(l.id) && !l.locked);
+      // Don't remove locked layers, nor layers of a locked group
+      const chosen = withGroupLocks(layers).filter(
+        (l) => ids.includes(l.id) && !l.locked
+      );
       if (chosen.length === 0) {
         return;
       }

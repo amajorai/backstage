@@ -19,6 +19,9 @@ interface EditorCommands {
   smartCrop: () => void;
 }
 
+/** For a key that the canvas handles: nothing else may come of it. */
+const leaveToCanvas = () => undefined;
+
 type KeyTable = Partial<Record<string, () => void>>;
 
 // Arrow-key nudge (P1): 1 px, 10 px with Shift; a burst is one undo step
@@ -31,7 +34,7 @@ const NUDGE_DIRECTIONS: Partial<Record<string, [number, number]>> = {
 const NUDGE_LARGE_STEP = 10;
 
 /** Typing in a field, or focus inside an open dialog or menu (B12). */
-function isBusyElsewhere(): boolean {
+export function isBusyElsewhere(): boolean {
   const focused = document.activeElement;
   return (
     focused instanceof HTMLInputElement ||
@@ -53,8 +56,12 @@ function ctrlKeys(
 ): KeyTable {
   const state = store.getState();
   const always: KeyTable = {
-    // One undo step for the whole selection, groups copied whole (B5)
-    d: () => state.duplicateLayers(state.activeLayerIds),
+    // One undo step for the whole selection, groups copied whole (B5). With
+    // Magic Select, KonvaCanvas clears the selection instead.
+    d:
+      state.activeTool === "magic-select"
+        ? leaveToCanvas
+        : () => state.duplicateLayers(state.activeLayerIds),
     e: commands.export,
   };
   return isShift

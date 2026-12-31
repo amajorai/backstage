@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import {
   deleteThumbnailFiles,
   loadFullImage,
-  readLayerData,
+  readLayerFile,
   saveLayerData,
   saveThumbnail,
 } from "@/lib/thumbnail-storage";
@@ -34,10 +34,10 @@ async function copyProjectFiles(
   }
   const id = crypto.randomUUID();
   try {
-    const layers = await readLayerData(original.id);
+    const file = await readLayerFile(original.id);
     const { previewUrl } = await saveThumbnail(id, fullImage);
-    if (layers) {
-      await saveLayerData(id, layers);
+    if (file) {
+      await saveLayerData(id, file.layers, { userGuides: file.userGuides });
     }
     return {
       id,

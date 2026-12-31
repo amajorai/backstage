@@ -48,6 +48,7 @@ import { usePaintTool } from "@/components/editor/konva-canvas/use-paint-tool";
 import { useSelectionBox } from "@/components/editor/konva-canvas/use-selection-box";
 import { useSnapGuides } from "@/components/editor/konva-canvas/use-snap-guides";
 import { useStagePointer } from "@/components/editor/konva-canvas/use-stage-pointer";
+import { withGroupLocks } from "@/lib/group-locks";
 import type { Point } from "@/lib/paint-stroke";
 import {
   useEditorStore,
@@ -146,8 +147,11 @@ export function KonvaCanvas(props: KonvaCanvasProps) {
   });
 
   const editText = (layerId: string) => {
-    store.getState().setActiveLayers([layerId]);
-    setEditingId(layerId);
+    const { layers, setActiveLayers } = store.getState();
+    setActiveLayers([layerId]);
+    if (!withGroupLocks(layers).find((l) => l.id === layerId)?.locked) {
+      setEditingId(layerId);
+    }
   };
 
   const openMenu = (e: Konva.KonvaEventObject<PointerEvent>) => {
