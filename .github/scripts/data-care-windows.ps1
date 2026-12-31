@@ -33,6 +33,8 @@ $mark = 'data-care-throwaway'
 function Lock($path) { Say "in use: $path"; [IO.File]::Open("$data\$path", 'Open', 'Read', 'None') }
 function Hash($n) { python $helper hash $data "$Out\$n.json" }
 function Same($a, $b) { $text = python $helper compare "$Out\$a.json" "$Out\$b.json" @args; $ok = $LASTEXITCODE -eq 0; Say "$a and ${b}: $text"; $ok }
+# What a project's layer file holds. Its save time is left out: a copy has its own.
+function Content($id) { Get-Content "$data\thumbnails\$id\layers.json" -Raw -Encoding utf8 | ConvertFrom-Json | Select-Object schemaVersion, layers, userGuides | ConvertTo-Json -Depth 60 -Compress }
 function Marked($file) { [bool](Select-String -Path "$data\$file" -SimpleMatch $mark -Quiet -EA SilentlyContinue) }
 function Storage { Click '^Settings$' 'Button'; Start-Sleep 2; Click '^Storage$' 'TabItem'; Start-Sleep 2 }
 function Trash { Click '^Trash$' 'Button'; Start-Sleep 2 }
@@ -75,7 +77,8 @@ Check 'a damaged project says there is no copy' ((Message 'could not be read' '0
 Check 'a damaged project got no copy' ((Db).thumbnails.Count -eq 3 -and (Get-ChildItem "$data\thumbnails").Count -eq 3)
 Menu 'DC Beta' 'Duplicate'; Start-Sleep 3; Shot '03-copy'
 $copy = (Db).thumbnails | Where-Object { $_ -notlike 'dc-*' } | Select-Object -First 1
-Check 'a whole project got a copy with its layers' ($copy -and (Get-FileHash "$data\thumbnails\$copy\layers.json").Hash -eq (Get-FileHash "$data\thumbnails\dc-beta\layers.json").Hash)
+$whole = Content 'dc-beta'; if ($copy) { $copied = Content $copy; Say "copy $copy, layers file: $($copied.Length) characters, original: $($whole.Length)" }
+Check 'a whole project got a copy with its layers' ($copy -and $whole -match '"layers":\[\{' -and $copied -ceq $whole)
 
 # ---------- 4. Trash (#214, #215) ----------
 $busy = Lock 'thumbnails\dc-alpha\layers.json'
