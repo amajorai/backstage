@@ -97,7 +97,7 @@ async function makeTargets(
       ...REST,
       accountId,
       dueAt: input.dueAt,
-      key: makeRecordKey(social.now(), Math.floor(Math.random() * 1024)),
+      key: makeRecordKey(social.now(), Math.random()),
       name: account.name,
       network: account.network,
       text,

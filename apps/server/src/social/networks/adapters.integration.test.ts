@@ -137,10 +137,20 @@ test("a name that nobody has stays plain text", async () => {
 });
 
 test("record keys have the form Bluesky asks for and sort by time", () => {
-  const first = makeRecordKey(new Date(1_800_000_000_000), 5);
-  const second = makeRecordKey(new Date(1_800_000_000_001), 0);
+  const now = new Date(1_800_000_000_000);
+  const first = makeRecordKey(now, 0);
+  const last = makeRecordKey(now, 0.999_999_9);
+  const next = makeRecordKey(new Date(1_800_000_000_001), 0);
   expect(first).toMatch(RECORD_KEY);
-  expect([second, first].sort()).toEqual([first, second]);
+  expect([next, last, first].sort()).toEqual([first, last, next]);
+});
+
+test("posts written in the same millisecond get keys of their own", () => {
+  const now = new Date(1_800_000_000_000);
+  const keys = Array.from({ length: 5000 }, (_, index) =>
+    makeRecordKey(now, index / 5000)
+  );
+  expect(new Set(keys).size).toBe(5000);
 });
 
 test("LinkedIn markup in a caption stays text", () => {

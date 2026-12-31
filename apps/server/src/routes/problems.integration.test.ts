@@ -1,10 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { MongoClient } from "mongodb";
-import {
-  openProblems,
-  prepareProblems,
-  problemFilter,
-} from "../problems/log";
+import { openProblems, prepareProblems, problemFilter } from "../problems/log";
 import { problemsRouter } from "./problems";
 
 const uri = process.env.QUOTA_TEST_MONGO_URL;
@@ -32,10 +28,15 @@ afterAll(async () => {
   }
 });
 
-const send = async (body: unknown) => {
+/** Like a real client, it tells the size; `sized: false` is one that does not. */
+const send = async (body: unknown, sized = true) => {
+  const text = JSON.stringify(body);
   const response = await router.request("/", {
-    body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" },
+    body: text,
+    headers: {
+      "Content-Type": "application/json",
+      ...(sized && { "Content-Length": String(text.length) }),
+    },
     method: "POST",
   });
   return { body: await response.json(), status: response.status };
@@ -80,8 +81,10 @@ test.skipIf(!uri)("what is no line is refused and not kept", async () => {
   ]) {
     expect((await send({ record })).status).toBe(400);
   }
-  const large = { log: "x".repeat(600_000), record: RECORD };
+  // Without the padding this is a good line, so only the size can refuse it.
+  const large = { padding: "x".repeat(600_000), record: RECORD };
   expect((await send(large)).status).toBe(413);
+  expect((await send(large, false)).status).toBeGreaterThanOrEqual(400);
   expect(await lines.countDocuments()).toBe(kept);
 });
 

@@ -19,6 +19,8 @@ const MENTION = /(^|[\s(])(@(?:[a-z0-9-]+\.)+[a-z0-9-]*[a-z0-9])/gi;
 const LEADING_AT = /^@/;
 const TAG_LENGTH = 64;
 const TID_LETTERS = "234567abcdefghijklmnopqrstuvwxyz";
+/** 1000 microseconds, each with 1024 numbers: what a key can tell apart. */
+const KEYS_PER_MS = 1_024_000;
 const HALF_HOUR = 30 * 60_000;
 const TWO_WEEKS = 14 * 24 * 3_600_000;
 
@@ -36,10 +38,14 @@ interface Facet {
 
 /**
  * A record name in the form Bluesky uses (a timestamp in sortable base32).
- * A target keeps it over every try, so a repeat lands on the same post.
+ * A target keeps it over every try, so a repeat lands on the same post. Two
+ * posts must not share one: the later would replace the first. So the clock's
+ * missing microseconds are random too. `random` is from 0 up to 1.
  */
 export function makeRecordKey(now: Date, random: number): string {
-  let rest = BigInt(now.getTime()) * 1000n * 1024n + BigInt(random % 1024);
+  let rest =
+    BigInt(now.getTime()) * BigInt(KEYS_PER_MS) +
+    BigInt(Math.floor(random * KEYS_PER_MS));
   let key = "";
   for (let index = 0; index < 13; index += 1) {
     key = TID_LETTERS[Number(rest % 32n)] + key;

@@ -31,10 +31,15 @@ const router = sendDownloadRouter(
   }
 );
 
-const ask = async (body: unknown) => {
+/** Like a real client, it tells the size; `sized: false` is one that does not. */
+const ask = async (body: unknown, sized = true) => {
+  const text = JSON.stringify(body);
   const response = await router.request("/", {
-    body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" },
+    body: text,
+    headers: {
+      "Content-Type": "application/json",
+      ...(sized && { "Content-Length": String(text.length) }),
+    },
     method: "POST",
   });
   const { error } = (await response.json()) as { error?: string };
@@ -45,7 +50,9 @@ const VISITOR = { email: "user@example.com", name: " User " };
 test("a wrong, too large or refused request sends nothing", async () => {
   expect((await ask({ email: "invalid", name: "User" })).status).toBe(400);
   expect((await ask(null)).status).toBe(400);
-  expect((await ask({ ...VISITOR, name: "x".repeat(5000) })).status).toBe(413);
+  const large = { ...VISITOR, name: "x", padding: "x".repeat(5000) };
+  expect((await ask(large)).status).toBe(413);
+  expect((await ask(large, false)).status).toBeGreaterThanOrEqual(400);
   admitted = false;
   expect((await ask(VISITOR)).status).toBe(429);
   admitted = new Error("no database");
