@@ -215,11 +215,15 @@ describe("deleting for good", () => {
   });
 
   test("the saved versions and the recovery copy go too, and only of that project", async () => {
-    const pages = [{ id: "page" }] as never;
+    const work = {
+      canvasHeight: 720,
+      canvasWidth: 1280,
+      pages: [{ id: "page", layers: [] }],
+    };
     for (const id of ["a", "b"]) {
       onDiskProject(id);
-      await useRevisionStore.getState().createRevision(id, pages, "First");
-      await saveRecovery(id, pages);
+      await useRevisionStore.getState().createRevision(id, work, "First");
+      await saveRecovery(id, work);
     }
     await trash().moveToTrash(project("a"));
     expect(revisionOwners()).toEqual(["a", "b"]);
@@ -235,7 +239,13 @@ describe("deleting for good", () => {
 
   test("a project that is back in the gallery keeps its versions", async () => {
     onDiskProject("a");
-    await useRevisionStore.getState().createRevision("a", [] as never, "First");
+    await useRevisionStore
+      .getState()
+      .createRevision(
+        "a",
+        { canvasHeight: 720, canvasWidth: 1280, pages: [] },
+        "First"
+      );
     await trash().moveToTrash(project("a"));
     failOn("DELETE FROM trash");
     await trash().restoreFromTrash("a");

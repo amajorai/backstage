@@ -188,6 +188,13 @@
       ]
     },
     {
+      "identifier": "fs:allow-stat",
+      "allow": [
+        { "path": "$APPDATA/thumbnails" },
+        { "path": "$APPDATA/thumbnails/**" }
+      ]
+    },
+    {
       "identifier": "fs:allow-size",
       "allow": [
         { "path": "$APPDATA/thumbnails" },

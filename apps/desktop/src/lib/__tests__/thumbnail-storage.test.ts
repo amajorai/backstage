@@ -186,9 +186,10 @@ describe("loading images", () => {
 describe("layer data", () => {
   test("round-trips through a versioned file", async () => {
     const layers = [{ id: "l1", type: "text" }, { id: "l2" }];
-    await storage.saveLayerData("t", layers);
+    await storage.saveLayerData("t", layers, 1234);
     expect(JSON.parse(fileText(`${THUMBS}/t/layers.json`))).toEqual({
       schemaVersion: 1,
+      savedAt: 1234,
       layers,
     });
     expect(await storage.loadLayerData("t")).toEqual(layers);

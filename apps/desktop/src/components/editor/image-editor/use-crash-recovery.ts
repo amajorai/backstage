@@ -1,9 +1,10 @@
 // Keeps a copy of unsaved work on disk and offers it after a crash.
 import { useEffect, useRef, useState } from "react";
+import { findUnsavedWork } from "@/lib/find-unsaved-work";
 import { replacePages } from "@/lib/load-editor-project";
 import {
   deleteRecovery,
-  loadRecovery,
+  type StoredPages,
   saveRecovery,
 } from "@/lib/revision-storage";
 import {
@@ -11,7 +12,6 @@ import {
   useEditorStoreApi,
 } from "@/stores/editor-store-context";
 import { holdsProject } from "@/stores/editor-store-registry";
-import type { Page } from "@/stores/use-editor-store";
 import type { ThumbnailItem } from "@/stores/use-gallery-store";
 
 const SAVE_EVERY_MS = 60_000;
@@ -23,7 +23,7 @@ export function useCrashRecovery(projectId: string, savedHistoryIndex: number) {
   savedHistoryIndexRef.current = savedHistoryIndex;
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Work of an earlier session that was never saved. */
-  const [found, setFound] = useState<Page[] | null>(null);
+  const [found, setFound] = useState<StoredPages | null>(null);
 
   // At most every 60s while there are unsaved changes. A throttle, not a
   // debounce: a pending timer is NOT restarted by further edits, so
@@ -41,7 +41,7 @@ export function useCrashRecovery(projectId: string, savedHistoryIndex: number) {
         holdsProject(editorStore) &&
         state.historyIndex !== savedHistoryIndexRef.current
       ) {
-        await saveRecovery(projectId, state.pages);
+        await saveRecovery(projectId, state);
       }
     }, SAVE_EVERY_MS);
   }, [historyIndex, savedHistoryIndex, projectId, editorStore]);
@@ -61,12 +61,8 @@ export function useCrashRecovery(projectId: string, savedHistoryIndex: number) {
 
   return {
     /** Looks for work that is newer than the saved project. */
-    check: async ({ id, updatedAt }: ThumbnailItem) => {
-      const recovery = await loadRecovery(id);
-      if (recovery && recovery.savedAt > (updatedAt ?? 0)) {
-        setFound(recovery.pages);
-      }
-    },
+    check: async (thumbnail: ThumbnailItem) =>
+      setFound(await findUnsavedWork(thumbnail)),
     discard: () => {
       deleteRecovery(projectId);
       setFound(null);

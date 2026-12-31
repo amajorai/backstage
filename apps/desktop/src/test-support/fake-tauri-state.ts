@@ -59,6 +59,8 @@ export interface FakeTauri {
    */
   serveSecureStorage(): void;
   files: Map<string, Uint8Array>;
+  /** When each file was last written, in ms; a rename keeps it. */
+  fileTimes: Map<string, number>;
   /** Called before every file system operation; throw to make it fail. */
   fsFault: ((operation: FsOperation, path: string) => void) | null;
   readText(path: string): string;
@@ -125,6 +127,7 @@ export function createState(): { live: LiveStores; state: FakeTauri } {
       });
     },
     files: new Map(),
+    fileTimes: new Map(),
     fsFault: null,
     sqlFault: null,
     storeFault: null,
@@ -144,6 +147,7 @@ export function createState(): { live: LiveStores; state: FakeTauri } {
         dir = parentOf(dir);
       }
       state.files.set(target, new TextEncoder().encode(text));
+      state.fileTimes.set(target, Date.now());
     },
     reset: () => {
       state.calls.length = 0;
@@ -152,6 +156,7 @@ export function createState(): { live: LiveStores; state: FakeTauri } {
       state.opened.length = 0;
       state.secureStorage.clear();
       state.files.clear();
+      state.fileTimes.clear();
       state.dirs.clear();
       state.dirs.add("/");
       state.dirs.add(APP_DATA_DIR);

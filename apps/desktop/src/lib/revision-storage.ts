@@ -15,16 +15,39 @@ const REVISIONS_DIR = "revisions";
 const RECOVERY_SCHEMA_VERSION = 1;
 const REVISION_SCHEMA_VERSION = 1;
 
-interface RecoveryFileV1 {
-  schemaVersion: 1;
-  savedAt: number;
+/** The pages of a project and the canvas size they were made on. */
+export interface SizedPages {
+  canvasHeight: number;
+  canvasWidth: number;
   pages: Page[];
 }
 
-interface RevisionFileV1 {
+/** What a file holds: one from 2.0.25 or older has no canvas size. */
+export type StoredPages = Pick<SizedPages, "pages"> & Partial<SizedPages>;
+
+// The canvas size came after 2.0.25, without a new schema version: an older
+// app reads the pages and passes over the size.
+interface RecoveryFileV1 extends StoredPages {
+  savedAt: number;
   schemaVersion: 1;
-  pages: Page[];
 }
+
+interface RevisionFileV1 extends StoredPages {
+  schemaVersion: 1;
+}
+
+const isLength = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
+
+/** The pages, and their canvas size when the file has a usable one. */
+const storedPages = ({
+  canvasHeight,
+  canvasWidth,
+  pages,
+}: StoredPages): StoredPages =>
+  isLength(canvasWidth) && isLength(canvasHeight)
+    ? { canvasHeight, canvasWidth, pages }
+    : { pages };
 
 const recoveryMigrations = {
   // v0 had no schemaVersion field — same shape, just add the version stamp
@@ -43,15 +66,19 @@ async function getRevisionsBaseDir(): Promise<string> {
 
 export async function saveRecovery(
   projectId: string,
-  pages: Page[]
+  { canvasHeight, canvasWidth, pages }: SizedPages
 ): Promise<void> {
+  // Now, not after the waits below: the copy is never newer than its pages
+  const savedAt = Date.now();
   try {
     const dir = await getRecoveryDir();
     await ensureDir(dir);
     const filePath = await join(dir, `${projectId}.json`);
     const data: RecoveryFileV1 = {
       schemaVersion: RECOVERY_SCHEMA_VERSION,
-      savedAt: Date.now(),
+      savedAt,
+      canvasWidth,
+      canvasHeight,
       pages,
     };
     await writeFileWhole(
@@ -65,7 +92,7 @@ export async function saveRecovery(
 
 export async function loadRecovery(
   projectId: string
-): Promise<{ savedAt: number; pages: Page[] } | null> {
+): Promise<(StoredPages & { savedAt: number }) | null> {
   try {
     const dir = await getRecoveryDir();
     const filePath = await join(dir, `${projectId}.json`);
@@ -79,7 +106,7 @@ export async function loadRecovery(
       recoveryMigrations,
       RECOVERY_SCHEMA_VERSION
     );
-    return { savedAt: data.savedAt, pages: data.pages };
+    return { savedAt: data.savedAt, ...storedPages(data) };
   } catch (error) {
     logger.error({ err: error }, "[Recovery] Failed to load");
     return null;
@@ -101,7 +128,7 @@ export async function deleteRecovery(projectId: string): Promise<void> {
 export async function saveRevisionData(
   projectId: string,
   revId: string,
-  pages: Page[]
+  { canvasHeight, canvasWidth, pages }: SizedPages
 ): Promise<void> {
   const base = await getRevisionsBaseDir();
   const projectDir = await join(base, projectId);
@@ -109,6 +136,8 @@ export async function saveRevisionData(
   const filePath = await join(projectDir, `${revId}.json`);
   const data: RevisionFileV1 = {
     schemaVersion: REVISION_SCHEMA_VERSION,
+    canvasWidth,
+    canvasHeight,
     pages,
   };
   await writeFileWhole(
@@ -120,7 +149,7 @@ export async function saveRevisionData(
 export async function loadRevisionData(
   projectId: string,
   revId: string
-): Promise<Page[] | null> {
+): Promise<StoredPages | null> {
   try {
     const base = await getRevisionsBaseDir();
     const filePath = await join(base, projectId, `${revId}.json`);
@@ -131,10 +160,10 @@ export async function loadRevisionData(
     const raw = JSON.parse(new TextDecoder().decode(bytes));
     // v0 wrote a bare Page[] array — handle gracefully
     if (Array.isArray(raw)) {
-      return raw as Page[];
+      return { pages: raw as Page[] };
     }
     const data = migrate<RevisionFileV1>(raw, {}, REVISION_SCHEMA_VERSION);
-    return data.pages;
+    return storedPages(data);
   } catch (error) {
     logger.error({ err: error }, "[Revisions] Failed to load revision data");
     return null;

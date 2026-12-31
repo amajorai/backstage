@@ -178,6 +178,7 @@ describe("adding and saving", () => {
     );
     expect(JSON.parse(fake.readText(`${THUMBS}/${id}/layers.json`))).toEqual({
       schemaVersion: 1,
+      savedAt: T0,
       layers: [{ id: "page-1" }],
     });
 

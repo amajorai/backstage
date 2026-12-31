@@ -13,11 +13,13 @@ type HistoryActions = Pick<
   EditorState,
   | "canRedo"
   | "canUndo"
+  | "endTyping"
   | "jumpToHistory"
   | "pushHistory"
   | "pushHistoryFrom"
   | "redo"
   | "resetHistoryIndex"
+  | "typeText"
   | "undo"
 >;
 
@@ -47,14 +49,18 @@ const entryOf = (
 /**
  * The number of a new state: one above every number in use, also those of the
  * undone states. Counting on from the current one gave the first edit after
- * "save, undo" the number of the saved state, so it showed as saved.
+ * "save, undo" the number of the saved state, so it showed as saved. `taken`
+ * is the highest number of a state that is no longer in the history.
  */
-const nextIndex = ({ historyFuture, historyIndex }: EditorState): number =>
+const nextIndex = (
+  { historyFuture, historyIndex }: EditorState,
+  taken: number
+): number =>
   1 +
   historyFuture.reduce(
     (max, entry, i) =>
       Math.max(max, entry.historyIndex ?? historyIndex + i + 1),
-    historyIndex
+    Math.max(historyIndex, taken)
   );
 
 /** What changes when the image goes `steps` back (below 0) or forward. */
@@ -77,10 +83,27 @@ function stateAt(
   };
 }
 
+/** The undo step of the text that is being typed. */
+interface TypingStep {
+  /** The history from before the first letter. */
+  before: Pick<EditorState, "historyFuture" | "historyIndex" | "historyPast">;
+  entry: HistoryEntry | undefined;
+  layerId: string;
+  text: string;
+}
+
+const textOf = ({ layers }: EditorState, layerId: string) => {
+  const layer = layers.find(({ id }) => id === layerId);
+  return layer?.type === "text" ? layer.text : undefined;
+};
+
 export function createHistoryActions(
   set: EditorSet,
   get: EditorGet
 ): HistoryActions {
+  let typing: TypingStep | null = null;
+  let takenIndex = Number.NEGATIVE_INFINITY;
+
   return {
     resetHistoryIndex: (index) => set({ historyIndex: index }),
 
@@ -93,8 +116,49 @@ export function createHistoryActions(
           -MAX_UNDO_STEPS
         ),
         historyFuture: [],
-        historyIndex: nextIndex(state),
+        historyIndex: nextIndex(state, takenIndex),
       });
+    },
+
+    typeText: (layerId, text) => {
+      const before = get();
+      const old = textOf(before, layerId);
+      if (old === undefined || old === text) {
+        return;
+      }
+      const { historyFuture, historyIndex, historyPast } = before;
+      const isOpen =
+        typing?.layerId === layerId && typing.entry === historyPast.at(-1);
+      if (isOpen) {
+        // A number of its own for each letter: a save halfway holds only the
+        // letters up to then
+        set({ historyIndex: nextIndex(before, takenIndex) });
+      } else {
+        before.pushHistory("Edit Text");
+        typing = {
+          before: { historyFuture, historyIndex, historyPast },
+          entry: get().historyPast.at(-1),
+          layerId,
+          text: old,
+        };
+      }
+      before.updateLayer(layerId, { text });
+    },
+
+    endTyping: () => {
+      const step = typing;
+      typing = null;
+      const state = get();
+      if (
+        step &&
+        step.entry === state.historyPast.at(-1) &&
+        step.text === textOf(state, step.layerId)
+      ) {
+        // The old text again: as if nothing was typed. A save may have kept
+        // the number of a state in between, so no other state may get it.
+        takenIndex = state.historyIndex;
+        set(step.before);
+      }
     },
 
     undo: () => {

@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { installFakeBrowser } from "@/test-support/fake-browser";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 import { until } from "@/test-support/until";
 
+// The gallery store loads the settings, which read the colour scheme. Without
+// this the file only passes after one that has the browser fakes.
+installFakeBrowser();
 const fake = await installFakeTauri();
 const { closeDb, getDb } = await import("@/lib/db");
 const { useFolderStore } = await import("@/stores/use-folder-store");

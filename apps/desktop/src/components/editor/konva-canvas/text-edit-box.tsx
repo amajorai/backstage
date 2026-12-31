@@ -49,7 +49,6 @@ export function TextEditBox({
 }) {
   const store = useEditorStoreApi();
   const boxRef = useRef<HTMLTextAreaElement>(null);
-  const textBefore = useRef(layer.text);
   const isDone = useRef(false);
 
   useEffect(() => {
@@ -59,7 +58,9 @@ export function TextEditBox({
       box.focus();
       box.select();
     }
-  }, []);
+    // Also when the box goes away without closing, as with its tab
+    return () => store.getState().endTyping();
+  }, [store]);
 
   const finish = () => {
     // Closing the box takes the focus away from it, which ends here again
@@ -67,14 +68,7 @@ export function TextEditBox({
       return;
     }
     isDone.current = true;
-    const { text } = layer;
-    if (text !== textBefore.current) {
-      // One undo step that goes back to the text from before
-      const { pushHistory, updateLayer } = store.getState();
-      updateLayer(layer.id, { text: textBefore.current });
-      pushHistory("Edit Text");
-      updateLayer(layer.id, { text });
-    }
+    store.getState().endTyping();
     onDone();
   };
 
@@ -94,7 +88,7 @@ export function TextEditBox({
       className="absolute m-0 resize-none border-none bg-transparent p-0 outline-1 focus:outline-blue-500"
       onBlur={finish}
       onChange={(e) => {
-        store.getState().updateLayer(layer.id, { text: e.target.value });
+        store.getState().typeText(layer.id, e.target.value);
         fitHeight(e.target);
       }}
       onKeyDown={onKeyDown}

@@ -1,5 +1,5 @@
 import { appDataDir, join } from "@tauri-apps/api/path";
-import { exists, readFile, remove, rename } from "@tauri-apps/plugin-fs";
+import { exists, readFile, remove, rename, stat } from "@tauri-apps/plugin-fs";
 import { encodeImage } from "@/lib/encode-image";
 import {
   bytesToDataUrl,
@@ -169,6 +169,11 @@ export async function loadFullImage(id: string): Promise<string | null> {
 }
 
 interface LayerFileV1 {
+  /**
+   * When the project was saved. Not in files from 2.0.25 and older, which
+   * read a file with it as before.
+   */
+  savedAt?: number;
   schemaVersion: 1;
   layers: unknown[];
 }
@@ -178,17 +183,23 @@ const layerMigrations = {
 } as const;
 
 /**
- * Save layer data to file
+ * Save layer data to file. `savedAt` is when the layers were taken from the
+ * editor, so an edit made while they are written counts as newer.
  */
 export async function saveLayerData(
   id: string,
-  layers: unknown[]
+  layers: unknown[],
+  savedAt = Date.now()
 ): Promise<void> {
   const thumbDir = await getThumbDir(id);
   await ensureDir(thumbDir);
 
   const layersPath = await join(thumbDir, "layers.json");
-  const data: LayerFileV1 = { schemaVersion: LAYERS_SCHEMA_VERSION, layers };
+  const data: LayerFileV1 = {
+    schemaVersion: LAYERS_SCHEMA_VERSION,
+    savedAt,
+    layers,
+  };
   await writeFileWhole(
     layersPath,
     new TextEncoder().encode(JSON.stringify(data))
@@ -223,6 +234,48 @@ export async function readLayerData(id: string): Promise<unknown[] | null> {
     throw new Error("The layer file holds no layers");
   }
   return layers;
+}
+
+/** The time in the layer file; null in a file without one or a damaged file. */
+async function writtenSaveTime(layersPath: string): Promise<number | null> {
+  try {
+    const bytes = await readFile(layersPath);
+    const savedAt = JSON.parse(new TextDecoder().decode(bytes))?.savedAt;
+    return Number.isFinite(savedAt) ? savedAt : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * When the project itself was last saved. `updatedAt` of its gallery row also
+ * changes with its name and its folder, so it can only be too late.
+ *
+ * A project last saved by 2.0.25 or older has no time in its layer file, and
+ * a plain image has no layer file. There it is the time of the file, unless
+ * the row is older: a restored backup gives every file the time of the
+ * restore.
+ */
+export async function loadSaveTime(id: string, updatedAt = 0): Promise<number> {
+  try {
+    const thumbDir = await getThumbDir(id);
+    const layersPath = await join(thumbDir, "layers.json");
+    const hasLayers = await exists(layersPath);
+    const savedAt = hasLayers ? await writtenSaveTime(layersPath) : null;
+    if (savedAt !== null) {
+      return savedAt;
+    }
+    const { mtime } = await stat(
+      hasLayers ? layersPath : await join(thumbDir, "full.webp")
+    );
+    return mtime ? Math.min(mtime.getTime(), updatedAt) : updatedAt;
+  } catch (error) {
+    logger.warn(
+      { err: error, thumbnailId: id },
+      "[ThumbnailStorage] No save time, using the gallery's"
+    );
+    return updatedAt;
+  }
 }
 
 /**

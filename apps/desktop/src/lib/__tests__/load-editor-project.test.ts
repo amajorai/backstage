@@ -21,7 +21,7 @@ const LAYERS = `${APP_DATA_DIR}/thumbnails/p1/layers.json`;
 const project = { id: "p1", name: "Poster", createdAt: 1, updatedAt: 2 };
 const TAB = "load-tab";
 const text = { id: "t1", type: "text", name: "Title" };
-const onePage = (id: string) => [{ id, layers: [] }];
+const onePage = (id: string) => ({ pages: [{ id, layers: [] }] });
 
 const openTab = () => {
   useTabsStore.setState({
@@ -91,6 +91,43 @@ describe("replacing the pages", () => {
     expect(store.getState().pages[0].id).toBe("earlier");
     store.getState().undo();
     expect(store.getState().pages[0].id).toBe("saved");
+  });
+
+  test("brings the canvas size of the pages, and undo the one from before", async () => {
+    fake.writeText(LAYERS, JSON.stringify([{ id: "saved", layers: [] }]));
+    const store = openTab();
+    await loadEditorProject(store, {
+      ...project,
+      canvasWidth: 1920,
+      canvasHeight: 1080,
+    });
+    const now = () => {
+      const { canvasHeight, canvasWidth, pages } = store.getState();
+      return [pages[0].id, canvasWidth, canvasHeight];
+    };
+    replacePages(
+      store,
+      { ...onePage("earlier"), canvasWidth: 1080, canvasHeight: 1350 },
+      "Restore revision"
+    );
+    expect(now()).toEqual(["earlier", 1080, 1350]);
+    store.getState().undo();
+    expect(now()).toEqual(["saved", 1920, 1080]);
+    store.getState().redo();
+    expect(now()).toEqual(["earlier", 1080, 1350]);
+  });
+
+  test("pages without a canvas size, from 2.0.24, come on the canvas as it is", async () => {
+    fake.writeText(LAYERS, JSON.stringify([{ id: "saved", layers: [] }]));
+    const store = openTab();
+    await loadEditorProject(store, {
+      ...project,
+      canvasWidth: 1920,
+      canvasHeight: 1080,
+    });
+    replacePages(store, onePage("earlier"), "Restore revision");
+    expect(store.getState().canvasWidth).toBe(1920);
+    expect(store.getState().canvasHeight).toBe(1080);
   });
 
   test("brings back a project that could not be read, with no way back to the empty canvas", async () => {

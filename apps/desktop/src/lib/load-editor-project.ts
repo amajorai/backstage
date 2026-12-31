@@ -1,6 +1,7 @@
 // Fills an image tab's store with the project it opens.
 import { toPages } from "@/lib/export-source";
 import { loadImage } from "@/lib/load-image";
+import type { StoredPages } from "@/lib/revision-storage";
 import { readLayerData } from "@/lib/thumbnail-storage";
 import { holdsProject, setHoldsProject } from "@/stores/editor-store-registry";
 import type { EditorStore, Layer, Page } from "@/stores/use-editor-store";
@@ -81,22 +82,25 @@ export async function loadEditorProject(
 
 /**
  * Puts other pages of the project (a revision, recovered work) in the editor,
- * as one undoable step that also marks the project unsaved. When the project
- * itself could not be read there is nothing to go back to: undo would bring
- * the empty canvas.
+ * on the canvas size they were made on, as one undoable step that also marks
+ * the project unsaved. Files from 2.0.25 and older have no canvas size: their
+ * pages come on the canvas as it is. When the project itself could not be read
+ * there is nothing to go back to: undo would bring the empty canvas.
  */
 export function replacePages(
   store: EditorStore,
-  pages: Page[],
+  { canvasHeight, canvasWidth, pages }: StoredPages,
   label: string
 ): void {
-  // Push first, so the history entry holds the state being replaced
+  // Push first, so the history entry holds the state being replaced, with its
+  // canvas size
   store.getState().pushHistory(label);
   store.setState({
     pages,
     layers: pages[0]?.layers ?? [],
     activePageIndex: 0,
     activeLayerIds: [],
+    ...(canvasWidth && canvasHeight ? { canvasHeight, canvasWidth } : {}),
     ...(holdsProject(store) ? {} : { historyPast: [] }),
   });
   setHoldsProject(store, true);

@@ -236,6 +236,48 @@ describe("quitting with unsaved image edits", () => {
     expect(recovered("p1")).toEqual(["new-b"]);
   });
 
+  test("the copy holds the canvas size, also of a tab that was never shown", async () => {
+    const source = openEditor("source");
+    source.getState().setCanvasSize(1080, 1350);
+    edit(source, "new-b");
+    const snapshot = captureEditorSnapshot(source.getState(), -1);
+    disposeEditorStore("source");
+    await start(
+      [
+        makeProjectTab("a", "p1", "Poster"),
+        { ...makeProjectTab("b", "p2", "Card"), snapshot },
+      ],
+      "a"
+    );
+    const store = openEditor("a");
+    store.getState().setCanvasSize(1920, 1080);
+    await closeWindow();
+    const sizeOf = (projectId: string) => {
+      const file = JSON.parse(fake.readText(`${RECOVERY}/${projectId}.json`));
+      return [file.canvasWidth, file.canvasHeight];
+    };
+    expect(sizeOf("p1")).toEqual([1920, 1080]);
+    expect(sizeOf("p2")).toEqual([1080, 1350]);
+  });
+
+  test("the first letter typed in an open text box is already in the copy", async () => {
+    await start([makeProjectTab("a", "p1", "Poster")], "a");
+    const store = openEditor("a");
+    store.getState().addTextLayer("Title");
+    const [text] = store.getState().layers.filter((l) => l.type === "text");
+    useTabsStore.getState().markTabSaved("a", store.getState().historyIndex);
+    await settle();
+    expect(onClose).toBeNull();
+    store.getState().typeText(text.id, "N");
+    await settle();
+    expect(onClose).not.toBeNull();
+    expect(await closeWindow()).toBe("ended");
+    const { pages } = JSON.parse(fake.readText(`${RECOVERY}/p1.json`));
+    expect(
+      pages[0].layers.find(({ id }: { id: string }) => id === text.id).text
+    ).toBe("N");
+  });
+
   test("a close to the tray writes nothing and keeps the window", async () => {
     await start([makeProjectTab("a", "p1", "Poster")], "a");
     edit(openEditor("a"), "new-a");

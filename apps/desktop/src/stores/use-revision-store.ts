@@ -6,9 +6,10 @@ import {
   deleteAllRevisionData,
   deleteRevisionData,
   loadRevisionData,
+  type SizedPages,
+  type StoredPages,
   saveRevisionData,
 } from "@/lib/revision-storage";
-import type { Page } from "@/stores/use-editor-store";
 
 export interface RevisionMeta {
   id: string;
@@ -25,13 +26,13 @@ interface RevisionState {
   loadRevisions: (projectId: string) => Promise<void>;
   createRevision: (
     projectId: string,
-    pages: Page[],
+    work: SizedPages,
     name?: string
   ) => Promise<void>;
   restoreRevision: (
     revisionId: string,
     projectId: string
-  ) => Promise<Page[] | null>;
+  ) => Promise<StoredPages | null>;
   deleteRevision: (id: string, projectId: string) => Promise<void>;
   purgeProjectRevisions: (projectId: string) => Promise<void>;
   purgeAllRevisions: () => Promise<void>;
@@ -64,12 +65,12 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
     }
   },
 
-  createRevision: async (projectId, pages, name) => {
+  createRevision: async (projectId, work, name) => {
     const id = crypto.randomUUID();
     const now = Date.now();
     const revName = name ?? new Date(now).toLocaleString();
     try {
-      await saveRevisionData(projectId, id, pages);
+      await saveRevisionData(projectId, id, work);
       const db = await getDb();
       await db.execute(
         "INSERT INTO project_revisions (id, projectId, createdAt, name) VALUES ($1, $2, $3, $4)",

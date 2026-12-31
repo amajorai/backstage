@@ -4,14 +4,13 @@
 // by itself a moment after each edit; a quit does not wait for that moment.
 
 import { logger } from "@/lib/logger";
-import { saveRecovery } from "@/lib/revision-storage";
+import { type SizedPages, saveRecovery } from "@/lib/revision-storage";
 import { dirtyProjectTabs } from "@/lib/updates/unsaved-work";
 import {
   holdsProject,
   isEditorStoreLoaded,
   peekEditorStore,
 } from "@/stores/editor-store-registry";
-import type { Page } from "@/stores/use-editor-store";
 import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
 import { allOpenEditors } from "@/studio/lib/open-editors";
 
@@ -24,24 +23,24 @@ export const QUIT_RECOVERY_MS = 5000;
  * the project's recovery file. A tab whose editor was never shown (just
  * duplicated or reopened) still rests in its snapshot.
  */
-const pagesOf = (tab: ProjectTabEntry): Page[] | undefined => {
+const workOf = (tab: ProjectTabEntry): SizedPages | null => {
   const store = peekEditorStore(tab.id);
   if (store && isEditorStoreLoaded(tab.id)) {
-    return holdsProject(store) ? store.getState().pages : undefined;
+    return holdsProject(store) ? store.getState() : null;
   }
-  return tab.snapshot?.pages;
+  return tab.snapshot;
 };
 
-/** The unsaved pages of each project, by project id. */
-const unsavedProjects = (): Map<string, Page[]> => {
+/** The unsaved work of each project, by project id. */
+const unsavedProjects = (): Map<string, SizedPages> => {
   const { activeTabId } = useTabsStore.getState();
-  const projects = new Map<string, Page[]>();
+  const projects = new Map<string, SizedPages>();
   for (const tab of dirtyProjectTabs()) {
-    const pages = pagesOf(tab);
+    const work = workOf(tab);
     // A project has one recovery file. Open in two tabs with different
     // changes, the tab the user is on wins.
-    if (pages && (tab.id === activeTabId || !projects.has(tab.thumbnailId))) {
-      projects.set(tab.thumbnailId, pages);
+    if (work && (tab.id === activeTabId || !projects.has(tab.thumbnailId))) {
+      projects.set(tab.thumbnailId, work);
     }
   }
   return projects;
@@ -78,8 +77,8 @@ export const saveOpenWork = async (
   try {
     const writes: Promise<unknown>[] = [
       ...saveVideos(),
-      ...[...unsavedProjects()].map(([projectId, pages]) =>
-        saveRecovery(projectId, pages)
+      ...[...unsavedProjects()].map(([projectId, work]) =>
+        saveRecovery(projectId, work)
       ),
     ];
     if (writes.length > 0) {

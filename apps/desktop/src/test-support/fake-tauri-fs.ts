@@ -25,6 +25,19 @@ function fsApi(state: FakeTauri) {
       throw new Error(`No such file or directory: ${parentOf(path)}`);
     }
   };
+  const write = (path: string, bytes: Uint8Array) => {
+    state.files.set(path, bytes);
+    state.fileTimes.set(path, Date.now());
+  };
+  const move = (from: string, to: string) => {
+    const time = state.fileTimes.get(from);
+    state.files.set(to, state.files.get(from) as Uint8Array);
+    state.files.delete(from);
+    state.fileTimes.delete(from);
+    if (time !== undefined) {
+      state.fileTimes.set(to, time);
+    }
+  };
   const descendants = (dir: string) => ({
     dirs: [...state.dirs].filter((d) => isInside(d, dir)),
     files: [...state.files.keys()].filter((f) => isInside(f, dir)),
@@ -85,13 +98,13 @@ function fsApi(state: FakeTauri) {
       if (options?.createNew && state.files.has(path)) {
         throw new Error(`File exists: ${path}`);
       }
-      state.files.set(path, new Uint8Array(data));
+      write(path, new Uint8Array(data));
     },
     writeTextFile: (raw: string, text: string) => {
       fault("writeFile", raw);
       const path = normalize(raw);
       requireParent(path);
-      state.files.set(path, new TextEncoder().encode(text));
+      write(path, new TextEncoder().encode(text));
     },
     remove: (raw: string, options?: { recursive?: boolean }) => {
       fault("remove", raw);
@@ -121,10 +134,8 @@ function fsApi(state: FakeTauri) {
       const from = normalize(rawFrom);
       const to = normalize(rawTo);
       requireParent(to);
-      const file = state.files.get(from);
-      if (file) {
-        state.files.delete(from);
-        state.files.set(to, file);
+      if (state.files.has(from)) {
+        move(from, to);
         return;
       }
       if (!state.dirs.has(from)) {
@@ -132,9 +143,7 @@ function fsApi(state: FakeTauri) {
       }
       const inside = descendants(from);
       for (const path of inside.files) {
-        const bytes = state.files.get(path) as Uint8Array;
-        state.files.delete(path);
-        state.files.set(to + path.slice(from.length), bytes);
+        move(path, to + path.slice(from.length));
       }
       for (const dir of inside.dirs) {
         state.dirs.delete(dir);
@@ -148,7 +157,7 @@ function fsApi(state: FakeTauri) {
         throw new Error(`No such file: ${rawFrom}`);
       }
       requireParent(normalize(rawTo));
-      state.files.set(normalize(rawTo), new Uint8Array(bytes));
+      write(normalize(rawTo), new Uint8Array(bytes));
     },
     readDir: (raw: string): FakeFsEntry[] => {
       fault("readDir", raw);
@@ -195,6 +204,7 @@ function fsApi(state: FakeTauri) {
       fault("stat", raw);
       const path = normalize(raw);
       const file = state.files.get(path);
+      const time = state.fileTimes.get(path);
       if (!(file || state.dirs.has(path))) {
         throw new Error(`No such file or directory: ${path}`);
       }
@@ -203,7 +213,7 @@ function fsApi(state: FakeTauri) {
         isFile: Boolean(file),
         isSymlink: false,
         size: file?.byteLength ?? 0,
-        mtime: null,
+        mtime: time === undefined ? null : new Date(time),
         atime: null,
         birthtime: null,
       };

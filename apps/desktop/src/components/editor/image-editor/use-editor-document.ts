@@ -151,14 +151,14 @@ export function useEditorDocument({
       setIsSaving(true);
       try {
         // An edit made while the file is written is not in the file
-        const { historyIndex: writtenIndex, pages } = editorStore.getState();
+        const written = editorStore.getState();
         const savedId = await write(projectId, name, exportRef.current());
         if (announce) {
           toast.success("Project saved");
         }
-        markSaved(writtenIndex);
-        await createRevision(savedId, pages);
-        if (editorStore.getState().historyIndex === writtenIndex) {
+        markSaved(written.historyIndex);
+        await createRevision(savedId, written);
+        if (editorStore.getState().historyIndex === written.historyIndex) {
           await deleteRecovery(savedId);
         }
         return true;

@@ -41,13 +41,13 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
   const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
 
   const handleRestore = async (revId: string) => {
-    const pages = await restoreRevision(revId, projectId);
-    if (!pages) {
+    const revision = await restoreRevision(revId, projectId);
+    if (!revision) {
       toast.error("Failed to load revision");
       return;
     }
     // Undo goes back to the work from before the restore
-    replacePages(editorStore, pages, "Restore revision");
+    replacePages(editorStore, revision, "Restore revision");
     toast.success("Revision restored");
     onRestored();
   };

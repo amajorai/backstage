@@ -12,15 +12,22 @@ const REVISIONS = `${APP_DATA_DIR}/revisions`;
 const page = (id: string): Page =>
   ({ id, name: `Page ${id}`, layers: [] }) as unknown as Page;
 
+/** Pages as the editor hands them over: with their canvas size. */
+const work = (...pages: Page[]) => ({
+  canvasHeight: 1350,
+  canvasWidth: 1080,
+  pages,
+});
+
 afterEach(() => {
   fake.reset();
   setSystemTime();
 });
 
 describe("recovery snapshots", () => {
-  test("save then load returns the pages and the save time, in a versioned file", async () => {
+  test("save then load returns the pages, their canvas size and the save time, in a versioned file", async () => {
     setSystemTime(new Date(Date.UTC(2026, 0, 2, 3, 4, 5)));
-    await storage.saveRecovery("p1", [page("a"), page("b")]);
+    await storage.saveRecovery("p1", work(page("a"), page("b")));
 
     const onDisk = JSON.parse(fake.readText(`${RECOVERY}/p1.json`));
     expect(onDisk.schemaVersion).toBe(1);
@@ -28,8 +35,39 @@ describe("recovery snapshots", () => {
 
     expect(await storage.loadRecovery("p1")).toEqual({
       savedAt: Date.UTC(2026, 0, 2, 3, 4, 5),
-      pages: [page("a"), page("b")],
+      ...work(page("a"), page("b")),
     });
+  });
+
+  test("the save time is when the pages were handed over, not when they are written", async () => {
+    setSystemTime(new Date(1000));
+    fake.fsFault = (operation) => {
+      if (operation === "exists") {
+        setSystemTime(new Date(9000));
+      }
+    };
+    await storage.saveRecovery("p1", work(page("a")));
+    fake.fsFault = null;
+    expect((await storage.loadRecovery("p1"))?.savedAt).toBe(1000);
+  });
+
+  test("a file from 2.0.24 loads without a canvas size, and so does a size nobody can use", async () => {
+    const file = { schemaVersion: 1, savedAt: 77, pages: [page("x")] };
+    for (const size of [
+      {},
+      { canvasWidth: 1080 },
+      { canvasWidth: 0, canvasHeight: 720 },
+      { canvasWidth: "1080", canvasHeight: "1350" },
+    ]) {
+      fake.writeText(
+        `${RECOVERY}/old.json`,
+        JSON.stringify({ ...file, ...size })
+      );
+      expect(await storage.loadRecovery("old")).toEqual({
+        savedAt: 77,
+        pages: [page("x")],
+      });
+    }
   });
 
   test("a file from before schemaVersion existed still loads", async () => {
@@ -50,13 +88,13 @@ describe("recovery snapshots", () => {
   });
 
   test("a save that breaks off keeps the copy from before", async () => {
-    await storage.saveRecovery("p1", [page("a")]);
+    await storage.saveRecovery("p1", work(page("a")));
     fake.fsFault = (operation) => {
       if (operation === "rename") {
         throw new Error("the computer went off");
       }
     };
-    await storage.saveRecovery("p1", [page("b")]);
+    await storage.saveRecovery("p1", work(page("b")));
     fake.fsFault = null;
     expect((await storage.loadRecovery("p1"))?.pages).toEqual([page("a")]);
     expect([...fake.files.keys()]).toEqual([`${RECOVERY}/p1.json`]);
@@ -68,15 +106,15 @@ describe("recovery snapshots", () => {
         throw new Error("disk full");
       }
     };
-    await expect(storage.saveRecovery("p1", [page("a")])).resolves.toBe(
+    await expect(storage.saveRecovery("p1", work(page("a")))).resolves.toBe(
       undefined
     );
     expect(fake.files.size).toBe(0);
   });
 
   test("delete removes only that project's snapshot and tolerates a missing one", async () => {
-    await storage.saveRecovery("p1", [page("a")]);
-    await storage.saveRecovery("p2", [page("b")]);
+    await storage.saveRecovery("p1", work(page("a")));
+    await storage.saveRecovery("p2", work(page("b")));
     await storage.deleteRecovery("p1");
     await storage.deleteRecovery("never-saved");
     expect(await storage.loadRecovery("p1")).toBeNull();
@@ -86,10 +124,11 @@ describe("recovery snapshots", () => {
 
 describe("revision data", () => {
   test("save then load round-trips the pages through a versioned file", async () => {
-    await storage.saveRevisionData("p1", "r1", [page("a")]);
+    await storage.saveRevisionData("p1", "r1", work(page("a")));
     const onDisk = JSON.parse(fake.readText(`${REVISIONS}/p1/r1.json`));
-    expect(onDisk).toEqual({ schemaVersion: 1, pages: [page("a")] });
-    expect(await storage.loadRevisionData("p1", "r1")).toEqual([page("a")]);
+    // Version 1 with the pages where 2.0.24 looks for them, so it still opens
+    expect(onDisk).toEqual({ schemaVersion: 1, ...work(page("a")) });
+    expect(await storage.loadRevisionData("p1", "r1")).toEqual(work(page("a")));
   });
 
   test("a version 0 file holding a bare page array still loads", async () => {
@@ -97,9 +136,19 @@ describe("revision data", () => {
       `${REVISIONS}/p1/legacy.json`,
       JSON.stringify([page("old")])
     );
-    expect(await storage.loadRevisionData("p1", "legacy")).toEqual([
-      page("old"),
-    ]);
+    expect(await storage.loadRevisionData("p1", "legacy")).toEqual({
+      pages: [page("old")],
+    });
+  });
+
+  test("a file from 2.0.24 loads without a canvas size", async () => {
+    fake.writeText(
+      `${REVISIONS}/p1/old.json`,
+      JSON.stringify({ schemaVersion: 1, pages: [page("old")] })
+    );
+    expect(await storage.loadRevisionData("p1", "old")).toEqual({
+      pages: [page("old")],
+    });
   });
 
   test("missing and unreadable revisions load as null", async () => {
@@ -115,22 +164,22 @@ describe("revision data", () => {
       }
     };
     await expect(
-      storage.saveRevisionData("p1", "r1", [page("a")])
+      storage.saveRevisionData("p1", "r1", work(page("a")))
     ).rejects.toThrow("disk full");
   });
 
   test("deleting one revision, one project and everything removes exactly that", async () => {
-    await storage.saveRevisionData("p1", "r1", [page("a")]);
-    await storage.saveRevisionData("p1", "r2", [page("b")]);
-    await storage.saveRevisionData("p2", "r1", [page("c")]);
+    await storage.saveRevisionData("p1", "r1", work(page("a")));
+    await storage.saveRevisionData("p1", "r2", work(page("b")));
+    await storage.saveRevisionData("p2", "r1", work(page("c")));
 
     await storage.deleteRevisionData("p1", "r1");
     expect(await storage.loadRevisionData("p1", "r1")).toBeNull();
-    expect(await storage.loadRevisionData("p1", "r2")).toEqual([page("b")]);
+    expect(await storage.loadRevisionData("p1", "r2")).toEqual(work(page("b")));
 
     await storage.deleteAllProjectRevisionData("p1");
     expect(fake.dirs.has(`${REVISIONS}/p1`)).toBe(false);
-    expect(await storage.loadRevisionData("p2", "r1")).toEqual([page("c")]);
+    expect(await storage.loadRevisionData("p2", "r1")).toEqual(work(page("c")));
 
     await storage.deleteAllRevisionData();
     expect(fake.dirs.has(REVISIONS)).toBe(false);

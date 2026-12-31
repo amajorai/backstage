@@ -11,6 +11,11 @@ const REVISIONS = `${APP_DATA_DIR}/revisions`;
 const initial = useRevisionStore.getState();
 const store = () => useRevisionStore.getState();
 const page = (id: string) => ({ id }) as unknown as Page;
+const work = (...pages: Page[]) => ({
+  canvasHeight: 1350,
+  canvasWidth: 1080,
+  pages,
+});
 
 let clock = 1_000_000;
 const tick = () => {
@@ -38,32 +43,32 @@ const revisionFiles = (projectId: string) =>
     .sort();
 
 describe("useRevisionStore", () => {
-  test("createRevision writes the pages and lists the revision newest first", async () => {
+  test("createRevision writes the pages with their canvas size and lists the revision newest first", async () => {
     tick();
-    await store().createRevision("p1", [page("a")], "First");
+    await store().createRevision("p1", work(page("a")), "First");
     tick();
-    await store().createRevision("p1", [page("b")], "Second");
+    await store().createRevision("p1", work(page("b")), "Second");
 
     expect(store().revisions.map((r) => r.name)).toEqual(["Second", "First"]);
     const [newest] = store().revisions;
-    expect(await store().restoreRevision(newest?.id ?? "", "p1")).toEqual([
-      page("b"),
-    ]);
+    expect(await store().restoreRevision(newest?.id ?? "", "p1")).toEqual(
+      work(page("b"))
+    );
   });
 
   test("a revision without a name gets one", async () => {
     tick();
-    await store().createRevision("p1", [page("a")]);
+    await store().createRevision("p1", work(page("a")));
     expect(store().revisions[0]?.name.length).toBeGreaterThan(0);
   });
 
   test("keeps the ten newest revisions per project and deletes the files of older ones", async () => {
     for (let i = 0; i < 12; i++) {
       tick();
-      await store().createRevision("p1", [page(`v${i}`)], `v${i}`);
+      await store().createRevision("p1", work(page(`v${i}`)), `v${i}`);
     }
     tick();
-    await store().createRevision("p2", [page("other")], "other");
+    await store().createRevision("p2", work(page("other")), "other");
 
     await store().loadRevisions("p1");
     expect(namesOf("p1")).toEqual([
@@ -99,16 +104,16 @@ describe("useRevisionStore", () => {
       }
     };
     tick();
-    await store().createRevision("p1", [page("a")], "Lost");
+    await store().createRevision("p1", work(page("a")), "Lost");
     await store().loadRevisions("p1");
     expect(store().revisions).toEqual([]);
   });
 
   test("deleteRevision removes the file, the row and the list entry", async () => {
     tick();
-    await store().createRevision("p1", [page("a")], "A");
+    await store().createRevision("p1", work(page("a")), "A");
     tick();
-    await store().createRevision("p1", [page("b")], "B");
+    await store().createRevision("p1", work(page("b")), "B");
     const target = store().revisions.find((r) => r.name === "A");
 
     await store().deleteRevision(target?.id ?? "", "p1");
@@ -122,11 +127,11 @@ describe("useRevisionStore", () => {
 
   test("reloading one project replaces only that project's part of the list", async () => {
     tick();
-    await store().createRevision("p1", [page("a")], "A");
+    await store().createRevision("p1", work(page("a")), "A");
     tick();
-    await store().createRevision("p2", [page("b")], "B");
+    await store().createRevision("p2", work(page("b")), "B");
     tick();
-    await store().createRevision("p1", [page("c")], "C");
+    await store().createRevision("p1", work(page("c")), "C");
 
     await store().loadRevisions("p1");
     await store().loadRevisions("p1");
@@ -137,9 +142,9 @@ describe("useRevisionStore", () => {
 
   test("purging one project leaves other projects' revisions", async () => {
     tick();
-    await store().createRevision("p1", [page("a")], "A");
+    await store().createRevision("p1", work(page("a")), "A");
     tick();
-    await store().createRevision("p2", [page("b")], "B");
+    await store().createRevision("p2", work(page("b")), "B");
 
     await store().purgeProjectRevisions("p1");
     expect(namesOf("p1")).toEqual([]);
@@ -157,7 +162,7 @@ describe("useRevisionStore", () => {
 
   test("a failed load ends the loading state and keeps the current list", async () => {
     tick();
-    await store().createRevision("p1", [page("a")], "A");
+    await store().createRevision("p1", work(page("a")), "A");
     fake.sqlFault = (query) => {
       if (query.startsWith("SELECT")) {
         throw new Error("database is locked");

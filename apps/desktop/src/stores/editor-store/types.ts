@@ -309,6 +309,13 @@ export interface EditorState {
    * canvas transform that is only known to be a change when it ends.
    */
   pushHistoryFrom: (pages: Page[], label?: string) => void;
+  /**
+   * Text being typed in a layer: unsaved from the first letter, and one undo
+   * step for all of it, until `endTyping` or another step.
+   */
+  typeText: (layerId: string, text: string) => void;
+  /** Ends the step of `typeText`; without a change there is no step. */
+  endTyping: () => void;
   undo: () => void;
   redo: () => void;
   canUndo: () => boolean;
