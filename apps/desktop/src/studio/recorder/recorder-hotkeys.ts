@@ -10,6 +10,7 @@
 // in-app keys because Ctrl+Shift+P and Ctrl+Shift+R belong to common apps
 // (VS Code, browsers) that a system-wide grab would break while recording.
 
+import { shortcutKey } from "@/lib/shortcut-key";
 import type { GlobalHotkeys, RecorderHotkeyEvent } from "@/studio/lib/native";
 import type { RecorderPhase } from "@/studio/recorder/recorder-phase";
 
@@ -24,6 +25,7 @@ export type RecorderHotkeyAction =
 export interface HotkeyEventLike {
   key: string;
   code?: string;
+  keyCode?: number;
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
@@ -36,14 +38,6 @@ export interface RecorderHotkeyLabels {
   pause: string;
   stop: string;
 }
-
-const letterOf = (event: HotkeyEventLike): string => {
-  // `code` stays "KeyR" on every keyboard layout; `key` is the fallback.
-  if (event.code?.startsWith("Key")) {
-    return event.code.slice(3).toLowerCase();
-  }
-  return event.key.toLowerCase();
-};
 
 /**
  * Ctrl+Shift (Cmd+Shift on macOS) plus a letter, nothing else held.
@@ -67,7 +61,7 @@ export const isRecorderShortcut = (
   if (!isChord(event, isMac)) {
     return false;
   }
-  const letter = letterOf(event);
+  const letter = shortcutKey(event);
   return letter === "r" || letter === "p";
 };
 
@@ -86,7 +80,7 @@ export const recorderHotkeyAction = (
   if (event.repeat || !isRecorderShortcut(event, isMac)) {
     return null;
   }
-  const letter = letterOf(event);
+  const letter = shortcutKey(event);
   if (letter === "r") {
     if (phase === "recording" || phase === "paused") {
       return "stop";

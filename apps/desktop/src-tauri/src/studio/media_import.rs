@@ -80,6 +80,7 @@ pub async fn studio_import_video(
         width: probed.width.unwrap_or(1920),
         height: probed.height.unwrap_or(1080),
         fps: rate_value.round().max(1.0) as u32,
+        pieces: &[],
     };
     let outcome = transcode_video(&state.encoders, &binary, &job, IMPORT_TIMEOUT).await;
     place_imported_track(
@@ -171,6 +172,8 @@ async fn place_imported_track(
         },
         system_audio: None,
         system_audio_warning: None,
+        screen_segments: Vec::new(),
+        webview_tracks: Vec::new(),
     })
 }
 
@@ -290,6 +293,7 @@ pub async fn studio_import_stills(
         width: probed.width.unwrap_or(1920),
         height: probed.height.unwrap_or(1080),
         fps: STILLS_FPS,
+        pieces: &[],
     };
     let outcome = transcode_video(&state.encoders, &binary, &job, IMPORT_TIMEOUT).await;
     let _ = std::fs::remove_file(&list);

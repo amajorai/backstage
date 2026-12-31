@@ -204,6 +204,13 @@ export interface RecordingStatus {
   droppedFrames: number;
 }
 
+/** One stretch of the screen recording between two pauses. */
+export interface ScreenSegment {
+  /** Epoch milliseconds of its first frame. */
+  startedAtEpochMs: number;
+  durationMs: number;
+}
+
 export interface RecordingResult {
   projectId: string;
   projectDir: string;
@@ -218,6 +225,9 @@ export interface RecordingResult {
   systemAudio?: AudioTrackSource;
   /** Why system audio is missing or ended early, as a sentence. */
   systemAudioWarning?: string;
+  screenSegments?: ScreenSegment[];
+  /** The device files on disk, for a page that reloaded during the take. */
+  webviewTracks?: RecoveredRecording["tracks"];
 }
 
 /** Emitted about twice a second while a session exists, and on every phase change. */
@@ -317,6 +327,8 @@ export const finalizeWebviewTrack = (args: {
   /** File name inside the project folder. */
   inputName: string;
   offsetMs: number;
+  /** The parts to keep of a paused take (`track-sync.ts`); absent keeps all. */
+  pieces?: { mediaStartMs: number; mediaEndMs: number; atMs: number }[];
 }): Promise<VideoTrackSource | AudioTrackSource> =>
   invoke("studio_finalize_webview_track", { args });
 

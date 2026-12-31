@@ -70,6 +70,7 @@ pub mod screenshot;
 pub mod screenshot_files;
 pub(crate) mod screenshot_pipeline;
 pub(crate) mod settings_migration;
+mod shortcut_layout;
 pub mod system_audio;
 pub(crate) mod tray;
 

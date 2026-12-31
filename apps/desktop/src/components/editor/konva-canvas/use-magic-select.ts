@@ -24,6 +24,7 @@ import {
   subtractFromMask,
 } from "@/lib/magic-select";
 import { layerPoint, type Point } from "@/lib/paint-stroke";
+import { shortcutKey } from "@/lib/shortcut-key";
 import {
   useEditorStore,
   useEditorStoreApi,
@@ -180,7 +181,7 @@ export function useMagicSelect(refs: StageRefs) {
     if (!selection) {
       return;
     }
-    const isDeselect = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d";
+    const isDeselect = (e.ctrlKey || e.metaKey) && shortcutKey(e) === "d";
     if (e.key === "Escape" || isDeselect) {
       e.preventDefault();
       setSelection(null);

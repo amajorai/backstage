@@ -37,6 +37,10 @@ interface RecorderRuntime {
   /** Bumped on every new session and on cancel; stale async steps check it. */
   sessionToken: number;
   tracks: WebviewTracks | null;
+  /** True while the webview recorders are paused. */
+  tracksPaused: boolean;
+  /** True when the take began before a reload of the page. */
+  restored: boolean;
   /** A cancel or discard still cleaning up; a new start waits for it. */
   settling: Promise<void>;
   /** `startRecording` call that has not answered yet. */
@@ -57,6 +61,8 @@ export interface RecorderContext {
   move: (event: RecorderEvent) => boolean;
   /** Starts a new session token (stale async steps of the old one stop). */
   nextSession: () => number;
+  /** Pauses or resumes the webview recorders, when they are not already. */
+  pauseTracks: (paused: boolean) => void;
   /** Pauses or resumes the webview recorders and the phase with them. */
   follow: (event: "pause" | "resume") => void;
 }
@@ -69,6 +75,8 @@ export const createRecorderContext = (
   const runtime: RecorderRuntime = {
     sessionToken: 0,
     tracks: null,
+    tracksPaused: false,
+    restored: false,
     settling: Promise.resolve(),
     pendingSession: null,
     deviceTokens: { camera: 0, microphone: 0 },
@@ -87,11 +95,18 @@ export const createRecorderContext = (
   };
   const nextSession = (): number => {
     runtime.sessionToken += 1;
+    runtime.restored = false;
     return runtime.sessionToken;
   };
+  const pauseTracks = (paused: boolean): void => {
+    if (paused !== runtime.tracksPaused) {
+      runtime.tracksPaused = paused;
+      runtime.tracks?.[paused ? "pause" : "resume"]();
+    }
+  };
   const follow = (event: "pause" | "resume"): void => {
-    runtime.tracks?.[event]();
+    pauseTracks(event === "pause");
     move(event);
   };
-  return { set, get, deps, runtime, move, nextSession, follow };
+  return { set, get, deps, runtime, move, nextSession, pauseTracks, follow };
 };

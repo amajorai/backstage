@@ -34,7 +34,7 @@ use super::capture_settings::{
 };
 use super::global_hotkeys::{self, HotkeyKey, PressLatch};
 use super::screenshot::{self, OverlayMode, OverlayPurpose};
-use super::{capture_displays, capture_windows, lock, StudioError, StudioResult, StudioState};
+use super::{capture_displays, capture_windows, lock, shortcut_layout, StudioError, StudioResult, StudioState};
 
 pub const CAPTURE_SHORTCUT_EVENT: &str = "studio-capture-shortcut";
 
@@ -216,6 +216,8 @@ fn register(
     // wants; they come back below.
     let_go(app, state);
     state.paused.store(false, Ordering::Relaxed);
+    // The user may have changed the keyboard layout since the last time.
+    shortcut_layout::refresh(app);
     let checks = plan(settings);
     let plugin = app.try_state::<GlobalShortcut<Wry>>();
 

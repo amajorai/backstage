@@ -279,6 +279,7 @@ fn a_converted_track_has_square_pixels_and_even_sides() {
         width: 1920,
         height: 1080,
         fps: 25,
+        pieces: &[],
     };
     let cmd = video_transcode_command(Path::new("ffmpeg"), &job, &[], "yuv420p");
     let args: Vec<String> = cmd

@@ -1,8 +1,9 @@
 import { Button } from "@repo/ui/button";
 import { X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shortcutFromKeyEvent, shortcutLabel } from "@/capture/shortcuts";
 import { pauseCaptureShortcuts } from "@/components/settings/pause-capture-shortcuts";
+import { recordKeys, watchForLeaving } from "@/lib/shortcut-recording";
 import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { isMacPlatform } from "@/studio/recorder/recorder-hotkeys";
@@ -18,7 +19,7 @@ interface ShortcutFieldProps {
 
 /**
  * Records a system-wide shortcut: click, then press the keys. Escape stops
- * without a change; Backspace or the X clears it.
+ * without a change, and so does a click elsewhere; Backspace or the X clears it.
  */
 export const ShortcutField = ({
   value,
@@ -31,6 +32,7 @@ export const ShortcutField = ({
   const [recording, setRecording] = useState(false);
   const [preview, setPreview] = useState("");
   const [hint, setHint] = useState<string | null>(null);
+  const fieldRef = useRef<HTMLButtonElement>(null);
 
   // A registered shortcut never reaches the page: its action would run here.
   useEffect(
@@ -43,8 +45,6 @@ export const ShortcutField = ({
       return;
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      event.preventDefault();
-      event.stopPropagation();
       if (event.repeat) {
         return;
       }
@@ -75,14 +75,21 @@ export const ShortcutField = ({
         setPreview("");
       }
     };
-    // Capture phase: no other shortcut of the app runs while recording.
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("keyup", onKeyUp, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("keyup", onKeyUp, true);
-    };
+    return recordKeys({ onKeyDown, onKeyUp });
   }, [recording, isMac, onChange]);
+
+  useEffect(
+    () =>
+      recording
+        ? watchForLeaving(
+            (pressed) =>
+              pressed instanceof Node &&
+              fieldRef.current?.contains(pressed) === true,
+            () => setRecording(false)
+          )
+        : undefined,
+    [recording]
+  );
 
   useEffect(() => {
     if (!recording) {
@@ -116,6 +123,7 @@ export const ShortcutField = ({
             playClick();
             setRecording((on) => !on);
           }}
+          ref={fieldRef}
           type="button"
         >
           {text}

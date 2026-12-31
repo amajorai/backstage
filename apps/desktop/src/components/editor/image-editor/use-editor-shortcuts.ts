@@ -6,6 +6,7 @@ import { selectedImage } from "@/components/editor/image-editor/use-ai-edits";
 import type { EditorDialog } from "@/components/editor/image-editor/use-editor-dialog";
 import { updateNewLayer } from "@/components/editor/new-layer-placement";
 import { RELEASE_FEATURES } from "@/lib/release-features";
+import { shortcutKey } from "@/lib/shortcut-key";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 import type { EditorState, EditorStore } from "@/stores/use-editor-store";
 import { isEditorTabFocused } from "@/stores/use-tabs-store";
@@ -156,8 +157,7 @@ function actionFor(
   commands: EditorCommands,
   e: KeyboardEvent
 ): (() => void) | undefined {
-  // With Shift or Caps Lock the letter comes as a capital
-  const key = e.key.toLowerCase();
+  const key = shortcutKey(e);
   if (e.ctrlKey || e.metaKey) {
     return ctrlKeys(store, commands, e.shiftKey)[key];
   }

@@ -132,6 +132,38 @@ describe("webview tracks", () => {
     expect(closed.sort()).toEqual(["camera-raw.webm", "microphone-raw.webm"]);
   });
 
+  test("a paused track reports when it recorded", async () => {
+    const clock = { now: 10_120 };
+    const { deps } = makeDeps(clock);
+    const tracks = startWebviewTracks(
+      {
+        projectDir: "C:/rec/p1",
+        startedAtEpochMs: 10_000,
+        camera: STREAM,
+        microphone: null,
+      },
+      deps
+    );
+    await tick();
+    clock.now = 15_000;
+    tracks.pause();
+    clock.now = 18_000;
+    tracks.resume();
+    clock.now = 20_000;
+    expect(await tracks.stop()).toEqual([
+      {
+        kind: "camera",
+        ok: true,
+        inputName: "camera-raw.webm",
+        offsetMs: 120,
+        spans: [
+          { startEpochMs: 10_120, endEpochMs: 15_000 },
+          { startEpochMs: 18_000, endEpochMs: 20_000 },
+        ],
+      },
+    ]);
+  });
+
   test("no streams means no recorders", async () => {
     const { deps, recorders } = makeDeps({ now: 0 });
     const tracks = startWebviewTracks(

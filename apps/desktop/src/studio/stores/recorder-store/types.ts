@@ -8,6 +8,7 @@ import type {
   pauseRecording,
   RecordingSession,
   RecordingStatus,
+  recordingStatus,
   resumeRecording,
   startRecording,
   stopRecording,
@@ -74,7 +75,8 @@ export interface RecorderState {
   actionError: string | null;
   /**
    * Why system audio is not (or no longer) recorded in the running session,
-   * as a sentence. The recording goes on without it.
+   * or what a reload of the page ended, as a sentence. The recording goes on
+   * without it.
    */
   systemAudioNotice: string | null;
 
@@ -117,7 +119,10 @@ export interface RecorderState {
   applySystemAudioLost: (message: string) => void;
   /** Calls `listener` with every finished recording. Returns the unsubscribe. */
   onRecorded: (listener: (output: FinishRecordingOutput) => void) => () => void;
-  /** Subscribes to the native status once. Safe to call many times. */
+  /**
+   * Subscribes to the native status once and brings a take back that still
+   * runs after a reload of the page. Safe to call many times.
+   */
   connect: () => Promise<void>;
   /** Unsubscribes from the native status and releases the devices. */
   teardown: () => void;
@@ -129,6 +134,7 @@ export interface RecorderDeps {
   resumeRecording: typeof resumeRecording;
   stopRecording: typeof stopRecording;
   cancelRecording: typeof cancelRecording;
+  recordingStatus: typeof recordingStatus;
   onRecordingStatus: typeof onRecordingStatus;
   onSystemAudioLost: typeof onSystemAudioLost;
   getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>;

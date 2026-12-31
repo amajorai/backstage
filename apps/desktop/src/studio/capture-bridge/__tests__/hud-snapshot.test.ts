@@ -2,10 +2,15 @@ import { describe, expect, test } from "bun:test";
 import {
   buildHudState,
   captureShortcutLabel,
+  type ShortcutReport,
   type SnapshotInput,
   type SnapshotRecorder,
 } from "@/studio/capture-bridge/hud-snapshot";
-import type { CaptureSettings } from "@/studio/lib/capture-native";
+import {
+  CAPTURE_SHORTCUT_KEYS,
+  type CaptureSettings,
+  type CaptureShortcutKey,
+} from "@/studio/lib/capture-native";
 import type { RecordingSession } from "@/studio/lib/native";
 import { INITIAL_DROPPED_FRAMES } from "@/studio/recorder/recording-math";
 
@@ -32,6 +37,24 @@ const settings: CaptureSettings = {
   saveFolder: null,
   keepInTray: true,
 };
+
+/** What Rust reports: every shortcut works but the ones in `taken`. */
+const reportOf = (
+  saved: CaptureSettings,
+  taken: CaptureShortcutKey[] = []
+): ShortcutReport => ({
+  settings: saved,
+  availability: Object.fromEntries(
+    CAPTURE_SHORTCUT_KEYS.map((name) => [
+      name,
+      {
+        label: saved.shortcuts[name],
+        available: !taken.includes(name),
+        error: null,
+      },
+    ])
+  ) as ShortcutReport["availability"],
+});
 
 const idle: SnapshotRecorder = {
   phase: "setup",
@@ -62,7 +85,7 @@ const input = (patch: Partial<SnapshotInput> = {}): SnapshotInput => ({
   toolbarRequest: 0,
   cameras: [{ deviceId: "cam", label: "FaceTime HD" }],
   microphones: [],
-  settings,
+  report: reportOf(settings),
   nowMs: 10_000,
   isMac: false,
   ...patch,
@@ -136,7 +159,7 @@ describe("buildHudState", () => {
   test("without capture shortcuts the recording keys are the session's", () => {
     const state = buildHudState(
       input({
-        settings: { ...settings, shortcutsEnabled: false },
+        report: reportOf({ ...settings, shortcutsEnabled: false }),
         isMac: true,
         recorder: {
           ...idle,
@@ -176,6 +199,16 @@ describe("buildHudState", () => {
     expect(state.hotkeys.stop).toBe("Alt+Shift+Q");
     expect(state.hotkeys.cancel).toBe("");
     expect(state.notice).toBeNull();
+  });
+
+  test("a shortcut that another app holds is not shown", () => {
+    const taken: CaptureShortcutKey[] = ["record", "screenshotArea"];
+    const state = buildHudState(input({ report: reportOf(settings, taken) }));
+    expect(state.hotkeys.record).toBe("");
+    expect(state.hotkeys.screenshotArea).toBe("");
+    // The key of the app itself stops a take instead.
+    expect(state.hotkeys.stop).toBe("Ctrl+Shift+R");
+    expect(state.hotkeys.toggleToolbar).toBe("Alt+Shift+T");
   });
 
   test("the display choice and the delete question reach the toolbar", () => {
@@ -229,16 +262,20 @@ describe("buildHudState", () => {
   });
 });
 
-test("captureShortcutLabel is empty when shortcuts are off or unbound", () => {
-  expect(captureShortcutLabel(settings, "screenshotArea", true)).toBe(
+test("captureShortcutLabel is empty when the shortcut does nothing", () => {
+  expect(captureShortcutLabel(reportOf(settings), "screenshotArea", true)).toBe(
     "Option+Shift+S"
   );
   expect(captureShortcutLabel(null, "record", false)).toBe("");
+  const unbound = { ...settings.shortcuts, record: "" };
   expect(
     captureShortcutLabel(
-      { ...settings, shortcuts: { ...settings.shortcuts, record: "" } },
+      reportOf({ ...settings, shortcuts: unbound }),
       "record",
       false
     )
+  ).toBe("");
+  expect(
+    captureShortcutLabel(reportOf(settings, ["record"]), "record", false)
   ).toBe("");
 });

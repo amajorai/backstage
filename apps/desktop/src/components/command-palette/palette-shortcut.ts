@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { shortcutKey } from "@/lib/shortcut-key";
 
 interface CommandPaletteShortcutProps {
   onOpenChange: (open: boolean) => void;
@@ -15,7 +16,7 @@ export function CommandPaletteShortcut({
 }: CommandPaletteShortcutProps) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === "k") {
         e.preventDefault();
         onOpenChange(!open);
       }

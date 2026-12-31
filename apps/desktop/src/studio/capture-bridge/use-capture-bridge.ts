@@ -185,7 +185,7 @@ const publishNow = (): void => {
     toolbarRequest: bridge.toolbarRequest,
     cameras: latestDevices.cameras,
     microphones: latestDevices.microphones,
-    settings: useCaptureSettingsStore.getState().report?.settings ?? null,
+    report: useCaptureSettingsStore.getState().report,
     nowMs: Date.now(),
     isMac: isMacPlatform(),
   });

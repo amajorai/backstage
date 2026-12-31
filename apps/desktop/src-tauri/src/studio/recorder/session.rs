@@ -63,6 +63,8 @@ pub(super) struct StatusView {
 
 pub(super) struct FinishedSegment {
     pub(super) file_name: String,
+    /// The moment of its frame 0, see `FirstFrame`.
+    pub(super) started_at_epoch_ms: f64,
     pub(super) frames: u64,
     pub(super) dropped: u64,
     /// True when ffmpeg ended by itself after `q` with exit code 0.
@@ -92,6 +94,9 @@ pub(super) struct Session {
     pub(super) project_dir: PathBuf,
     pub(super) binary: ReadyBinary,
     pub(super) plan: InputPlan,
+    /// What is recorded, as the displays were when the take started.
+    pub(super) target: ResolvedTarget,
+    pub(super) bake_cursor: bool,
     pub(super) encoder: Encoder,
     pub(super) width: u32,
     pub(super) height: u32,
@@ -210,6 +215,8 @@ pub(super) fn publish_capture_lost(shared: &RecorderShared, session: Option<&Ses
     lock(&shared.view).capture_lost = Some(reason);
 }
 
+pub(super) const LOST_TO_DISPLAY_CHANGE: &str = "The screen capture stopped after the display changed its size or position. What was recorded so far is kept. Stop to save it.";
+
 /// What the user reads when the screen capture ended on its own. `displays`
 /// are the ones connected now, or None when the system could not list them.
 /// Only a cause that can be seen is stated as one.
@@ -229,7 +236,7 @@ pub(super) fn capture_lost_reason(captured: &CaptureInfo, displays: Option<&[cap
     if inside {
         own.to_string()
     } else {
-        "The screen capture stopped after the display changed its size or position. What was recorded so far is kept. Stop to save it.".to_string()
+        LOST_TO_DISPLAY_CHANGE.to_string()
     }
 }
 
@@ -300,7 +307,11 @@ pub(super) fn spawn_ticker(app: AppHandle, shared: SharedRecorder, generation: u
                         if let Some(segment) = session.current.take() {
                             let finished = end_segment(segment, Duration::from_secs(2)).await;
                             session.record_finished(finished);
-                            let reason = capture_lost_reason(&session.info.capture, displays.as_deref());
+                            let reason = lost_reason(
+                                &session.target.display,
+                                &session.info.capture,
+                                displays.as_deref(),
+                            );
                             publish_capture_lost(&shared, Some(&*session), reason);
                         }
                     }

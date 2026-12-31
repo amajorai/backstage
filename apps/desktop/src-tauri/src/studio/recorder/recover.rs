@@ -183,7 +183,7 @@ pub(super) fn lost_takes(root: &Path) -> Vec<(PathBuf, RecordingNote)> {
 
 /// The camera and microphone files. One that was already converted when the
 /// take was lost is converted again: its raw file is gone.
-fn webview_tracks(dir: &Path) -> Vec<RecoveredTrack> {
+pub(super) fn webview_tracks(dir: &Path) -> Vec<RecoveredTrack> {
     let names = file_names(dir);
     let mut tracks = Vec::new();
     for (kind, raw_start, converted) in WEBVIEW_TRACKS {

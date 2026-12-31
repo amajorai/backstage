@@ -15,7 +15,8 @@
 // native call goes through `RecorderDeps`, so the tests drive the whole flow
 // with fakes (`__tests__/recorder-store-fixtures.ts`). The parts live in
 // `recorder-store/`: the dialog and its devices (setup.ts), the running take
-// (session.ts) and the native events (native-status.ts).
+// (session.ts), the native events (native-status.ts) and a take that outlived
+// a reload of the page (restore.ts).
 
 import { createStore, type StoreApi, useStore } from "zustand";
 import {
@@ -23,6 +24,7 @@ import {
   onRecordingStatus,
   onSystemAudioLost,
   pauseRecording,
+  recordingStatus,
   resumeRecording,
   startRecording,
   stopRecording,
@@ -41,14 +43,6 @@ import type {
   RecorderState,
 } from "@/studio/stores/recorder-store/types";
 
-// Kept at this path for the branches in flight that import these names here.
-export { SYSTEM_DEFAULT_DEVICE } from "@/studio/stores/recorder-store/setup";
-export type {
-  CountdownSeconds,
-  RecorderDeps,
-  RecorderFps,
-} from "@/studio/stores/recorder-store/types";
-
 /** The real native calls. Tests pass fakes instead. */
 const defaultRecorderDeps: RecorderDeps = {
   startRecording,
@@ -56,6 +50,7 @@ const defaultRecorderDeps: RecorderDeps = {
   resumeRecording,
   stopRecording,
   cancelRecording,
+  recordingStatus,
   onRecordingStatus,
   onSystemAudioLost,
   getUserMedia: (constraints) =>

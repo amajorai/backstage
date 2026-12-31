@@ -17,7 +17,7 @@ use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 pub use super::capture_keys::{
     CaptureAvailability, CaptureShortcutKey, CaptureShortcuts, ShortcutAvailability, ALL_CAPTURE_KEYS, KEY_COUNT,
 };
-use super::{capture_shortcuts, capture_windows, screenshot_files, StudioError, StudioResult};
+use super::{capture_shortcuts, capture_windows, screenshot_files, shortcut_layout, StudioError, StudioResult};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
@@ -138,6 +138,7 @@ pub fn plan(settings: &CaptureSettings) -> [Result<Option<Shortcut>, String>; KE
         }
         let shortcut: Shortcut = text
             .parse()
+            .map(shortcut_layout::on_this_keyboard)
             .map_err(|_| format!("\"{text}\" is not a shortcut. Use a form like Alt+Shift+S."))?;
         let strong = Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER;
         if !shortcut.mods.intersects(strong) && !is_function_key(shortcut.key) {

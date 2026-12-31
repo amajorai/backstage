@@ -168,6 +168,55 @@ describe("finishRecording", () => {
     });
   });
 
+  test("a paused track is placed stretch by stretch", async () => {
+    const calls: unknown[] = [];
+    const deps = fakeDeps({
+      finalizeWebviewTrack: (args) => {
+        calls.push(args);
+        return Promise.resolve({ ...CAMERA, offsetMs: args.offsetMs });
+      },
+    });
+    await finishRecording(
+      {
+        result: {
+          ...RESULT,
+          screenSegments: [
+            { startedAtEpochMs: 10_000, durationMs: 5000 },
+            { startedAtEpochMs: 30_000, durationMs: 15_000 },
+          ],
+        },
+        projectName: "Demo",
+        headMs: 0,
+        tracks: [
+          {
+            kind: "camera",
+            ok: true,
+            inputName: "camera-raw.webm",
+            offsetMs: 100,
+            spans: [
+              // Paused 2 s after the screen, resumed 1 s before it.
+              { startEpochMs: 10_100, endEpochMs: 17_000 },
+              { startEpochMs: 29_000, endEpochMs: 45_000 },
+            ],
+          },
+        ],
+      },
+      deps
+    );
+    expect(calls).toEqual([
+      {
+        projectDir: "C:/rec/p1",
+        kind: "camera",
+        inputName: "camera-raw.webm",
+        offsetMs: 100,
+        pieces: [
+          { mediaStartMs: 0, mediaEndMs: 4900, atMs: 0 },
+          { mediaStartMs: 7900, mediaEndMs: 22_900, atMs: 4900 },
+        ],
+      },
+    ]);
+  });
+
   test("a failing camera, microphone and cursor still leave a project that opens", async () => {
     const deps = fakeDeps({
       finalizeWebviewTrack: (args) => {

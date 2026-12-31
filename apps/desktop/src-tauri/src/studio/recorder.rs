@@ -35,20 +35,22 @@ use super::capture::{self, CaptureInfo, CaptureTarget, Encoder, EncoderCache, In
 use super::cursor_tracker::CursorTracker;
 use super::ffmpeg::{self, ffmpeg_command, ProgressParser, ReadyBinary, StderrTail, StdinMode};
 use super::global_hotkeys::{self, GlobalHotkeys};
-use super::media::{self, RecordingResult, VideoTrackSource};
+use super::media::{self, RecordingResult, ScreenSegment, VideoTrackSource};
 use super::system_audio::{self, SystemAudioCapture};
 use super::{lock, now_epoch_ms, uuid_v4, StudioError, StudioResult, StudioState};
 
 mod finalize;
 mod recover;
+mod resume;
 mod segment;
 mod session;
 mod start;
 
 pub(crate) use recover::write_track_offset;
-pub use recover::RecoveredRecording;
+pub use recover::{RecoveredRecording, RecoveredTrack};
 pub use session::*;
 use finalize::*;
+use resume::*;
 use segment::*;
 use start::*;
 
@@ -237,6 +239,8 @@ pub async fn studio_resume_recording(
     state: State<'_, StudioState>,
 ) -> StudioResult<RecordingStatus> {
     let shared = state.recorder.shared();
+    // Asked before the session is held: the answer comes from the main thread.
+    let displays = capture::list_displays(&app).ok();
     let mut control = shared.control.lock().await;
     let Some(session) = control.as_mut() else {
         return Err(StudioError::new("No recording is running."));
@@ -245,6 +249,8 @@ pub async fn studio_resume_recording(
         return Ok(snapshot(&shared));
     }
     capture::ensure_capture_allowed(&app)?;
+    // A refusal leaves the take paused, so Stop still saves it.
+    session.plan = plan_for_resume(session, displays.as_deref())?;
 
     set_phase(&shared, Phase::Starting);
     emit_status(&app, &shared);
@@ -287,9 +293,7 @@ pub async fn studio_resume_recording(
                 StartFailure::Failed(message) => message,
                 StartFailure::Aborted => String::new(),
             };
-            Err(StudioError::new(format!(
-                "The recording could not resume. What was recorded so far is kept; you can stop to save it.\n{detail}"
-            )))
+            Err(StudioError::new(format!("{RESUME_FAILED}\n{detail}")))
         }
     }
 }

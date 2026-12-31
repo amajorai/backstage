@@ -1,5 +1,6 @@
 import { toast } from "@yusufceng1z/ding-react";
 import { useCanvasKeys } from "@/components/editor/konva-canvas/use-canvas-keys";
+import { shortcutKey } from "@/lib/shortcut-key";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 import type { EditorState } from "@/stores/use-editor-store";
 
@@ -34,6 +35,8 @@ const BRUSH_KEYS = new Map<string, Action>([
   ["}", (state) => fadeBrush(state, 0.1)],
 ]);
 
+const SHIFTED_BRACKETS: Record<string, string> = { "[": "{", "]": "}" };
+
 const VIEW_KEYS = new Map<string, Action>([
   ["g", (state) => state.toggleGrid()],
   ["r", (state) => state.toggleRulers()],
@@ -43,17 +46,20 @@ function actionFor(e: KeyboardEvent, tool: string): Action | undefined {
   if (e.ctrlKey || e.metaKey) {
     return;
   }
+  const key = shortcutKey(e);
+  // Where a letter is on the bracket keys, Shift types no other bracket
+  const brushKey = e.shiftKey ? (SHIFTED_BRACKETS[key] ?? key) : key;
   const isPainting = tool === "brush" || tool === "eraser";
   return (
-    (e.shiftKey ? VIEW_KEYS.get(e.key.toLowerCase()) : undefined) ??
-    (isPainting ? BRUSH_KEYS.get(e.key) : undefined)
+    (e.shiftKey ? VIEW_KEYS.get(key) : undefined) ??
+    (isPainting ? BRUSH_KEYS.get(brushKey) : undefined)
   );
 }
 
 export function useCanvasShortcuts(onPaste: () => void): void {
   const store = useEditorStoreApi();
   useCanvasKeys((e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+    if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === "v") {
       e.preventDefault();
       onPaste();
       return;

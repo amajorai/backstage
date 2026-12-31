@@ -19,6 +19,7 @@ use tokio::io::AsyncReadExt;
 
 use super::capture::{self, CaptureInfo, EncoderCache};
 use super::ffmpeg::{self, ffmpeg_command, ffprobe_command, ReadyBinary, StderrTail, StdinMode};
+use super::recorder::RecoveredTrack;
 use super::{
     last_lines, project_dir_from_webview, require_readable_file, validate_file_name, StudioError,
     StudioResult, StudioState,
@@ -26,9 +27,12 @@ use super::{
 
 mod peaks;
 mod probe;
+mod track_pieces;
 
 pub use peaks::*;
 pub(crate) use probe::*;
+pub use track_pieces::TrackPiece;
+use track_pieces::{audio_filter, check_pieces, video_filter};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 const TRACK_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -92,6 +96,23 @@ pub struct RecordingResult {
     /// Why system audio is missing or ended early, as a sentence.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_audio_warning: Option<String>,
+    /// The stretches between two pauses, in order. The webview places the
+    /// camera and the microphone on the screen with them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub screen_segments: Vec<ScreenSegment>,
+    /// The camera and microphone files in the project folder, for a page that
+    /// was reloaded during the take and knows nothing of them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub webview_tracks: Vec<RecoveredTrack>,
+}
+
+/// One stretch of the screen recording between two pauses.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenSegment {
+    /// The moment of its first frame.
+    pub started_at_epoch_ms: f64,
+    pub duration_ms: f64,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -122,6 +143,10 @@ pub struct FinalizeTrackArgs {
     pub kind: TrackKind,
     pub input_name: String,
     pub offset_ms: f64,
+    /// The parts of the file to keep and where they go, for a take that was
+    /// paused. Without them the whole file is used as it is.
+    #[serde(default)]
+    pub pieces: Option<Vec<TrackPiece>>,
 }
 
 /// `VideoTrackSource | AudioTrackSource`, serialized as the bare object.
@@ -166,6 +191,8 @@ pub(crate) struct VideoTranscode<'a> {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) fps: u32,
+    /// See `FinalizeTrackArgs::pieces`; empty keeps everything.
+    pub(crate) pieces: &'a [TrackPiece],
 }
 
 fn software_video_args() -> Vec<String> {
@@ -197,25 +224,17 @@ fn video_transcode_command(
     // The track gets square pixels, at the size `display_size` gives. `sar` is
     // 1 when the shape is unknown. 4:2:0 video needs even sizes.
     cmd.arg(format!(
-        "scale=w='trunc(round(iw*max(sar,1))/2)*2':h='trunc(round(ih*max(1/sar,1))/2)*2',\
-         setsar=1,format={pixel_format}"
+        "{}scale=w='trunc(round(iw*max(sar,1))/2)*2':h='trunc(round(ih*max(1/sar,1))/2)*2',\
+         setsar=1,format={pixel_format}",
+        video_filter(job.pieces)
     ));
     cmd.args(video_args);
     cmd.args(["-fps_mode", "cfr", "-r"]);
     cmd.arg(job.rate);
     if job.has_audio {
-        // `async=1` fills gaps in the audio timestamps with silence, so the
-        // sound stays in step with the picture.
-        cmd.args([
-            "-map",
-            "0:a:0",
-            "-af",
-            "aresample=async=1:first_pts=0",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-        ]);
+        cmd.args(["-map", "0:a:0", "-af"]);
+        cmd.arg(audio_filter(job.pieces));
+        cmd.args(["-c:a", "aac", "-b:a", "192k"]);
     } else {
         cmd.arg("-an");
     }
@@ -278,6 +297,8 @@ pub async fn studio_finalize_webview_track(
     if !args.offset_ms.is_finite() {
         return Err(StudioError::new("The track offset is not a number."));
     }
+    let pieces = args.pieces.unwrap_or_default();
+    check_pieces(&pieces)?;
     let input = dir.join(name);
     // A chunk handle that is still open on this file is closed first.
     state.chunks.close_path(&input);
@@ -313,6 +334,7 @@ pub async fn studio_finalize_webview_track(
             width: source.width.unwrap_or(1280),
             height: source.height.unwrap_or(720),
             fps: CAMERA_FPS,
+            pieces: &pieces,
         };
         transcode_video(&state.encoders, &binary, &job, TRACK_TIMEOUT).await
     } else {
@@ -322,24 +344,9 @@ pub async fn studio_finalize_webview_track(
         let mut cmd = ffmpeg_command(&binary.path, StdinMode::Closed);
         cmd.args(["-loglevel", "error", "-i"]);
         cmd.arg(&input);
-        cmd.args([
-            "-vn",
-            "-sn",
-            "-dn",
-            "-map",
-            "0:a:0",
-            "-af",
-            "aresample=async=1:first_pts=0",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-movflags",
-            "+faststart",
-            "-f",
-            "mp4",
-            "-y",
-        ]);
+        cmd.args(["-vn", "-sn", "-dn", "-map", "0:a:0", "-af"]);
+        cmd.arg(audio_filter(&pieces));
+        cmd.args(["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-f", "mp4", "-y"]);
         cmd.arg(&part);
         match ffmpeg::run_to_end(cmd, TRACK_TIMEOUT).await {
             Ok(done) if done.success => Ok(()),

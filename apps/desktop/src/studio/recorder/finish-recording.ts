@@ -15,6 +15,7 @@ import {
 } from "@/studio/lib/native";
 import { projectPath, saveProject } from "@/studio/lib/project-storage";
 import { generateAutoZooms, normalizeZooms } from "@/studio/lib/zoom";
+import { placeTrack, type RecordedSpan } from "@/studio/recorder/track-sync";
 import {
   type AudioTrackSource,
   type CursorTrackFile,
@@ -33,6 +34,8 @@ export type WebviewTrackOutcome =
       /** Raw file name inside the project folder. */
       inputName: string;
       offsetMs: number;
+      /** When it recorded, for a take that was paused. */
+      spans?: readonly RecordedSpan[];
       /** Why it stopped before the end of the take, when it did. */
       endedEarly?: string;
     }
@@ -175,7 +178,7 @@ export const buildRecordedProject = (
 
 const finalizeTrack = async (
   outcome: WebviewTrackOutcome | undefined,
-  { display, projectDir }: RecordingResult,
+  { display, projectDir, screenSegments }: RecordingResult,
   deps: FinishRecordingDeps,
   warnings: string[]
 ): Promise<VideoTrackSource | AudioTrackSource | undefined> => {
@@ -187,11 +190,13 @@ const finalizeTrack = async (
     return undefined;
   }
   try {
+    const placement = placeTrack(outcome.spans ?? [], screenSegments ?? []);
     const track = await deps.finalizeWebviewTrack({
       projectDir,
       kind: outcome.kind,
       inputName: outcome.inputName,
       offsetMs: outcome.offsetMs,
+      ...placement,
     });
     // A device can also go quiet without any event, so the length counts too.
     const endMs = track.offsetMs + track.durationMs;

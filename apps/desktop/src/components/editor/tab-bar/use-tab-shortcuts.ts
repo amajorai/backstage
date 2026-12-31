@@ -1,6 +1,7 @@
 // Ctrl+Tab, Ctrl+1 to 9, Ctrl+\, Ctrl+Shift+T and Ctrl+W.
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { shortcutKey } from "@/lib/shortcut-key";
 import { requestCloseTab } from "@/stores/tab-close";
 import { useTabsStore } from "@/stores/use-tabs-store";
 
@@ -61,10 +62,11 @@ export function useTabShortcuts(): string | null {
       if (e.key === "Tab") {
         return () => pointAtNextTab(e.shiftKey);
       }
-      if (e.shiftKey && e.key === "T") {
+      const key = shortcutKey(e);
+      if (e.shiftKey && key === "t") {
         return reopenClosedTab;
       }
-      if (e.key === "w") {
+      if (!e.shiftKey && key === "w") {
         return closeActiveTab;
       }
       if (e.shiftKey || e.altKey) {

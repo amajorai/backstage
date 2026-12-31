@@ -60,11 +60,18 @@ describe("recorderHotkeyAction on Windows and Linux", () => {
     expect(recorderHotkeyAction(key("t"), "idle", false)).toBeNull();
   });
 
-  test("the physical key counts on other layouts", () => {
-    // AZERTY or Cyrillic: `key` is another letter, `code` is still KeyR.
+  test("the letter on the key counts on other layouts", () => {
+    // Cyrillic: the key types К, but R is printed on it too.
     expect(recorderHotkeyAction(key("r", { key: "К" }), "idle", false)).toBe(
       "open"
     );
+    // Dvorak: R is where a US keyboard has O, and L is where it has P.
+    expect(
+      recorderHotkeyAction(key("r", { code: "KeyO" }), "idle", false)
+    ).toBe("open");
+    expect(
+      recorderHotkeyAction(key("l", { code: "KeyP" }), "recording", false)
+    ).toBeNull();
     // No code (synthetic event): the key is used.
     expect(
       recorderHotkeyAction(key("r", { code: undefined }), "idle", false)

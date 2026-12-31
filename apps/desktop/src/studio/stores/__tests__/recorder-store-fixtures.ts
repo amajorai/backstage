@@ -114,26 +114,28 @@ export const setup = (overrides: Partial<RecorderDeps> = {}) => {
       log.push("startRecording");
       return session.promise;
     },
-    pauseRecording: async () => {
+    pauseRecording: () => {
       log.push("pauseRecording");
-      return status("paused");
+      return Promise.resolve(status("paused"));
     },
-    resumeRecording: async () => {
+    resumeRecording: () => {
       log.push("resumeRecording");
-      return status("recording");
+      return Promise.resolve(status("recording"));
     },
-    stopRecording: async () => {
+    stopRecording: () => {
       log.push("stopRecording");
-      return RESULT;
+      return Promise.resolve(RESULT);
     },
-    cancelRecording: async () => {
+    cancelRecording: () => {
       log.push("cancelRecording");
+      return Promise.resolve();
     },
-    onRecordingStatus: async (handler) => {
+    recordingStatus: () => Promise.resolve(status("idle")),
+    onRecordingStatus: (handler) => {
       statusHandler = handler;
-      return () => {
+      return Promise.resolve(() => {
         statusHandler = null;
-      };
+      });
     },
     onSystemAudioLost: (handler) => {
       systemAudioLostHandler = handler;
@@ -141,11 +143,11 @@ export const setup = (overrides: Partial<RecorderDeps> = {}) => {
         systemAudioLostHandler = null;
       });
     },
-    getUserMedia: async (constraints) => {
+    getUserMedia: (constraints) => {
       const opened_ = fakeStream();
       opened.push(opened_);
       log.push(constraints.video ? "gum:camera" : "gum:microphone");
-      return opened_.stream;
+      return Promise.resolve(opened_.stream);
     },
     startWebviewTracks: (options) => {
       log.push(
@@ -155,32 +157,33 @@ export const setup = (overrides: Partial<RecorderDeps> = {}) => {
         kinds: [],
         pause: () => trackEvents.push("pause"),
         resume: () => trackEvents.push("resume"),
-        stop: async () => {
+        stop: () => {
           trackEvents.push("stop");
-          return [
+          return Promise.resolve([
             {
               kind: "camera",
               ok: true,
               inputName: "camera-raw.webm",
               offsetMs: 40,
             },
-          ];
+          ]);
         },
       };
       return tracks;
     },
-    finishRecording: async (input): Promise<FinishRecordingOutput> => {
+    finishRecording: (input): Promise<FinishRecordingOutput> => {
       finishInputs.push(input);
-      return {
+      return Promise.resolve({
         projectId: input.result.projectId,
         projectDir: input.result.projectDir,
         project: {} as FinishRecordingOutput["project"],
         warnings: [],
-      };
+      });
     },
     now: () => clock,
-    sleep: async (ms) => {
+    sleep: (ms) => {
       clock += ms;
+      return Promise.resolve();
     },
     ...overrides,
   };

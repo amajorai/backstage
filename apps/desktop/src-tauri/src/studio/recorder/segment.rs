@@ -240,7 +240,7 @@ pub(super) async fn end_segment(segment: RunningSegment, grace: Duration) -> Fin
         mut stop_by,
         file_name,
         live,
-        first: _,
+        first,
         reader,
     } = segment;
     match &mut stop_by {
@@ -272,6 +272,7 @@ pub(super) async fn end_segment(segment: RunningSegment, grace: Duration) -> Fin
     };
     FinishedSegment {
         file_name,
+        started_at_epoch_ms: first.epoch_ms,
         frames,
         dropped,
         clean,

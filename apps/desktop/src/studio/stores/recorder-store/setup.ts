@@ -66,6 +66,21 @@ export const missingDeviceNotice = (state: RecorderState): string | null => {
     : null;
 };
 
+/**
+ * The notice when a device that was open at `before` is gone now, or null.
+ * One that never opened does not count: that was known at the start.
+ */
+export const lostDeviceNotice = (
+  before: RecorderState,
+  now: RecorderState
+): string | null =>
+  DEVICE_KINDS.some((kind) => {
+    const { stream } = DEVICE_FIELDS[kind];
+    return before[stream] && !now[stream];
+  })
+    ? missingDeviceNotice(now)
+    : null;
+
 const deviceConstraints = (
   kind: WebviewTrackKind,
   deviceId: string
@@ -181,7 +196,9 @@ export const createRecorderSetup = ({
     }
     for (const track of stream.getTracks()) {
       track.addEventListener("ended", () => {
-        if (deviceOf(kind).stream === stream && get().phase === "setup") {
+        // Also during the countdown, which then stops, and during a take:
+        // Restart opens the device again.
+        if (deviceOf(kind).stream === stream) {
           releaseDevice(kind);
           setDevice(kind, { error: `The ${kind} was disconnected.` });
         }

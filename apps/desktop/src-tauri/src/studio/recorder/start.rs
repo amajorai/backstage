@@ -179,6 +179,8 @@ pub(super) async fn start_session(
         project_dir,
         binary,
         plan,
+        target,
+        bake_cursor,
         encoder,
         width,
         height,

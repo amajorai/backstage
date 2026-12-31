@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { shortcutKey } from "@/lib/shortcut-key";
 import { timelineDuration } from "@/studio/lib/editing/frame";
 import { frameMs } from "@/studio/lib/format";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
@@ -181,7 +182,7 @@ export const useEditorShortcuts = (
         return;
       }
       const state = store.getState();
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const key = shortcutKey(event);
 
       if (event.ctrlKey || event.metaKey) {
         handleHistoryKey(event, key, state);

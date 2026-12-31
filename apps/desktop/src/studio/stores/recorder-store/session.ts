@@ -2,7 +2,7 @@
 // discard, restart and leaving the error phase.
 
 import { messageOf } from "@/lib/error-message";
-import type { RecordingSession, RecordingStatus } from "@/studio/lib/native";
+import type { RecordingSession } from "@/studio/lib/native";
 import type { FinishRecordingOutput } from "@/studio/recorder/finish-recording";
 import { transition } from "@/studio/recorder/recorder-phase";
 import {
@@ -13,7 +13,15 @@ import {
   type RecorderContext,
   SESSION_RESET,
 } from "@/studio/stores/recorder-store/context";
-import type { RecorderSetup } from "@/studio/stores/recorder-store/setup";
+import {
+  NO_RESTART_AFTER_RELOAD,
+  tracksBeforeReload,
+} from "@/studio/stores/recorder-store/restore";
+import {
+  lostDeviceNotice,
+  missingDeviceNotice,
+  type RecorderSetup,
+} from "@/studio/stores/recorder-store/setup";
 import type { RecorderState } from "@/studio/stores/recorder-store/types";
 
 const COUNTDOWN_TICK_MS = 1000;
@@ -37,7 +45,16 @@ export interface RecorderSession {
 }
 
 export const createRecorderSession = (
-  { set, get, deps, runtime, move, nextSession, follow }: RecorderContext,
+  {
+    set,
+    get,
+    deps,
+    runtime,
+    move,
+    nextSession,
+    pauseTracks,
+    follow,
+  }: RecorderContext,
   { releaseDevices, reopenLostDevices }: RecorderSetup
 ): RecorderSession => {
   /** Stops the webview recorders and returns their outcomes. */
@@ -83,9 +100,21 @@ export const createRecorderSession = (
     }
   };
 
-  const runCountdown = async (seconds: number, token: number) => {
-    for (let left = seconds; left > 0; left--) {
-      if (token !== runtime.sessionToken) {
+  /** Cancels a take that has just started, with `notice` as the reason. */
+  const failStart = async (notice: string, token: number): Promise<void> => {
+    const cancelError = await settle(cancelTake());
+    if (token !== runtime.sessionToken) {
+      return;
+    }
+    await (cancelError === null
+      ? fail(notice)
+      : failWith(`${notice} Its files could not be removed.`, cancelError));
+  };
+
+  /** Counts down, and stops early when a device of `chosen` goes away. */
+  const runCountdown = async (chosen: RecorderState, token: number) => {
+    for (let left = chosen.countdownSeconds; left > 0; left--) {
+      if (token !== runtime.sessionToken || lostDeviceNotice(chosen, get())) {
         return;
       }
       set({ countdownRemaining: left });
@@ -96,28 +125,75 @@ export const createRecorderSession = (
     }
   };
 
-  /** Pause or resume in Rust, then the recorders and the phase follow. */
-  const pauseOrResume = async (
-    event: "pause" | "resume",
-    from: RecorderState["phase"],
-    call: () => Promise<RecordingStatus>
-  ): Promise<void> => {
-    if (get().phase !== from) {
+  /**
+   * Pause or resume in Rust, and the recorders with it. The recorders run a
+   * little longer than the screen on both sides, never shorter: they pause
+   * after it and resume before it. `track-sync.ts` cuts off what is too much;
+   * what was never recorded could not be brought back.
+   */
+  const pauseOrResume = async (event: "pause" | "resume"): Promise<void> => {
+    if (get().phase !== (event === "pause" ? "recording" : "paused")) {
       return;
     }
+    const token = runtime.sessionToken;
     try {
-      const status = await call();
+      if (event === "resume") {
+        pauseTracks(false);
+      }
+      const status = await (event === "pause"
+        ? deps.pauseRecording()
+        : deps.resumeRecording());
+      if (token !== runtime.sessionToken) {
+        return;
+      }
       follow(event);
       get().applyStatus(status);
       set({ actionError: null });
     } catch (error) {
+      if (token !== runtime.sessionToken) {
+        return;
+      }
+      // The screen did not change, so the recorders stay as it is.
+      pauseTracks(get().phase === "paused");
       set({ actionError: `Could not ${event}. ${messageOf(error)}` });
     }
   };
 
+  /** The session once ffmpeg runs, or null when it failed or was cancelled. */
+  const startedSession = async (
+    starting: Promise<RecordingSession>,
+    token: number
+  ): Promise<RecordingSession | null> => {
+    try {
+      const session = await starting;
+      // Cancelled while ffmpeg was starting: `cancelCountdown` stops it.
+      return token === runtime.sessionToken ? session : null;
+    } catch (error) {
+      if (token === runtime.sessionToken) {
+        await failWith("The recording could not start.", error);
+      }
+      return null;
+    } finally {
+      runtime.pendingSession = null;
+    }
+  };
+
+  /** Starts the recorders of the open devices. */
+  const startTracks = (session: RecordingSession): void => {
+    const { cameraStream, microphoneStream } = get();
+    runtime.tracksPaused = false;
+    runtime.tracks = deps.startWebviewTracks({
+      projectDir: session.projectDir,
+      startedAtEpochMs: session.startedAtEpochMs,
+      camera: cameraStream,
+      microphone: microphoneStream,
+    });
+  };
+
   const actions: SessionActions = {
     start: async () => {
-      const { target, fps, countdownSeconds, systemAudio } = get();
+      const chosen = get();
+      const { target, fps, countdownSeconds, systemAudio } = chosen;
       if (!target || transition(get().phase, "start") === null) {
         return;
       }
@@ -147,21 +223,10 @@ export const createRecorderSession = (
         ...(systemAudio ? { systemAudio: true } : {}),
       });
       runtime.pendingSession = sessionPromise;
-      const countdown = runCountdown(countdownSeconds, token);
+      const countdown = runCountdown(chosen, token);
 
-      let session: RecordingSession;
-      try {
-        session = await sessionPromise;
-      } catch (error) {
-        if (token === runtime.sessionToken) {
-          await failWith("The recording could not start.", error);
-        }
-        return;
-      } finally {
-        runtime.pendingSession = null;
-      }
-      if (token !== runtime.sessionToken) {
-        // Cancelled while ffmpeg was starting; `cancelCountdown` stops it.
+      const session = await startedSession(sessionPromise, token);
+      if (!session) {
         return;
       }
       set({
@@ -170,15 +235,15 @@ export const createRecorderSession = (
         // Why the take records no system audio, when it was asked for.
         systemAudioNotice: session.systemAudioError ?? null,
       });
-      runtime.tracks = deps.startWebviewTracks({
-        projectDir: session.projectDir,
-        startedAtEpochMs: session.startedAtEpochMs,
-        camera: get().cameraStream,
-        microphone: get().microphoneStream,
-      });
+      startTracks(session);
 
       await countdown;
       if (token !== runtime.sessionToken) {
+        return;
+      }
+      const lost = lostDeviceNotice(chosen, get());
+      if (lost) {
+        await failStart(lost, token);
         return;
       }
       set({
@@ -216,8 +281,8 @@ export const createRecorderSession = (
       );
     },
 
-    pause: () => pauseOrResume("pause", "recording", deps.pauseRecording),
-    resume: () => pauseOrResume("resume", "paused", deps.resumeRecording),
+    pause: () => pauseOrResume("pause"),
+    resume: () => pauseOrResume("resume"),
 
     stop: async () => {
       const { session, projectName, countdownEndEpochMs } = get();
@@ -253,7 +318,7 @@ export const createRecorderSession = (
             session.startedAtEpochMs,
             result.display.durationMs
           ),
-          tracks: outcomes,
+          tracks: runtime.restored ? tracksBeforeReload(result) : outcomes,
         });
       } catch (error) {
         await fail(messageOf(error));
@@ -290,7 +355,15 @@ export const createRecorderSession = (
     },
 
     restart: async () => {
-      if (!(get().target && move("restart"))) {
+      if (transition(get().phase, "restart") === null) {
+        return;
+      }
+      if (!get().target) {
+        // Only a take from before a reload runs without a target.
+        set({ actionError: NO_RESTART_AFTER_RELOAD });
+        return;
+      }
+      if (!move("restart")) {
         return;
       }
       const token = nextSession();
@@ -304,7 +377,13 @@ export const createRecorderSession = (
         return;
       }
       await reopenLostDevices();
-      if (token !== runtime.sessionToken) {
+      if (token !== runtime.sessionToken || get().phase !== "setup") {
+        return;
+      }
+      // Never a take without a device the user chose.
+      const missing = missingDeviceNotice(get());
+      if (missing) {
+        await fail(missing);
         return;
       }
       await get().start();

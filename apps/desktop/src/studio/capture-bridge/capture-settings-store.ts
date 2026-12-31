@@ -53,16 +53,16 @@ export const useCaptureSettingsStore = create<CaptureSettingsState>()(
   })
 );
 
-/** The label of a capture shortcut for menus, "" when off or unbound. */
+/** The label of a capture shortcut for menus, "" when it does not work. */
 export const useCaptureShortcutLabel = (key: CaptureShortcutKey): string =>
   useCaptureSettingsStore((state) =>
-    captureShortcutLabel(state.report?.settings ?? null, key, isMacPlatform())
+    captureShortcutLabel(state.report, key, isMacPlatform())
   );
 
 /** The same label outside React (command palette rows). */
 export const captureShortcutLabelNow = (key: CaptureShortcutKey): string =>
   captureShortcutLabel(
-    useCaptureSettingsStore.getState().report?.settings ?? null,
+    useCaptureSettingsStore.getState().report,
     key,
     isMacPlatform()
   );

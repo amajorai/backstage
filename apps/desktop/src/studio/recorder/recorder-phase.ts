@@ -33,6 +33,8 @@ export type RecorderEvent =
   | "discard"
   /** The take was thrown away to record again with the same setup. */
   | "restart"
+  /** The page was reloaded and found a take still running. */
+  | "restore"
   | "fail";
 
 const TRANSITIONS: Record<
@@ -50,6 +52,7 @@ const TRANSITIONS: Record<
   finished: { from: ["finishing"], to: "idle" },
   discard: { from: ["recording", "paused"], to: "idle" },
   restart: { from: ["recording", "paused"], to: "setup" },
+  restore: { from: ["idle", "setup"], to: "recording" },
   fail: {
     from: ["setup", "countdown", "recording", "paused", "finishing"],
     to: "error",

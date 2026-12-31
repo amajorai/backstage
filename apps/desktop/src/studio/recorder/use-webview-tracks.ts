@@ -7,7 +7,9 @@
 // remuxes the files with `finalizeWebviewTrack`.
 //
 // `offsetMs` of a track is the wall clock time of its recorder's `start`
-// event minus `session.startedAtEpochMs` (the first screen frame).
+// event minus `session.startedAtEpochMs` (the first screen frame). A track
+// that was paused also reports when it recorded, so that each stretch gets its
+// own place (`track-sync.ts`).
 //
 // This is not a React hook: the recording outlives the dialog that opened the
 // devices, so the recorder store owns the returned `WebviewTracks`. The file
@@ -27,6 +29,7 @@ import {
   trackOffsetMs,
   webviewTrackFileName,
 } from "@/studio/recorder/recording-math";
+import type { RecordedSpan } from "@/studio/recorder/track-sync";
 
 export type WebviewTrackKind = "camera" | "microphone";
 
@@ -120,6 +123,18 @@ const startTrack = (
   const format = pickRecorderFormat(kind, deps.isTypeSupported);
   const fileName = webviewTrackFileName(kind, format);
   let startedAtEpochMs: number | null = null;
+  const spans: RecordedSpan[] = [];
+  let spanStart: number | null = null;
+  const beginSpan = (): void => {
+    spanStart ??= deps.now();
+  };
+  const endSpan = (): void => {
+    const endEpochMs = deps.now();
+    if (spanStart !== null && endEpochMs > spanStart) {
+      spans.push({ startEpochMs: spanStart, endEpochMs });
+    }
+    spanStart = null;
+  };
   const queue = createChunkQueue({
     // Opened with the first chunk, so the recorder has started by then.
     open: () =>
@@ -156,6 +171,7 @@ const startTrack = (
         if (!stopping) {
           failure ??= `The ${kind} was disconnected.`;
         }
+        endSpan();
         resolve();
       },
       { once: true }
@@ -163,6 +179,9 @@ const startTrack = (
   });
   recorder.addEventListener("start", () => {
     startedAtEpochMs = deps.now();
+    if (recorder.state === "recording") {
+      beginSpan();
+    }
   });
   recorder.addEventListener("dataavailable", (event: BlobEvent) => {
     queue.push(event.data);
@@ -177,6 +196,7 @@ const startTrack = (
     if (!stopping) {
       stopping = (async () => {
         if (recorder.state !== "inactive") {
+          endSpan();
           recorder.stop();
         }
         await waitFor(stopped, STOP_TIMEOUT_MS);
@@ -195,6 +215,8 @@ const startTrack = (
           ok: true,
           inputName: fileName,
           offsetMs: trackOffsetMs(startedAtEpochMs, options.startedAtEpochMs),
+          // One stretch needs only the offset.
+          ...(spans.length > 1 ? { spans } : {}),
           ...(error ? { endedEarly: error } : {}),
         };
       })();
@@ -207,11 +229,15 @@ const startTrack = (
     pause: () => {
       if (recorder.state === "recording") {
         recorder.pause();
+        endSpan();
       }
     },
     resume: () => {
       if (recorder.state === "paused") {
         recorder.resume();
+        if (startedAtEpochMs !== null) {
+          beginSpan();
+        }
       }
     },
     stop,

@@ -18,6 +18,7 @@ import {
   scaleOf,
   useReadyOnce,
 } from "@/capture/overlay/overlay-ui";
+import { shortcutKey } from "@/lib/shortcut-key";
 import {
   type OverlaySession,
   type Rect,
@@ -95,7 +96,7 @@ export const ScreenshotSelect = ({ session }: { session: OverlaySession }) => {
     if (isHeldKey(event) || event.ctrlKey || event.altKey || event.metaKey) {
       return;
     }
-    if (event.key === " " || event.key.toLowerCase() === "f") {
+    if (event.key === " " || shortcutKey(event) === "f") {
       event.preventDefault();
       commit(viewport);
     } else if (event.key === "Enter") {

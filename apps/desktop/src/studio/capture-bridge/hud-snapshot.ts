@@ -4,7 +4,7 @@
 import type { CaptureHudState, HudHotkeyLabels } from "@/capture/protocol";
 import { shortcutLabel } from "@/capture/shortcuts";
 import type {
-  CaptureSettings,
+  CaptureSettingsReport,
   CaptureShortcutKey,
   DisplayChoice,
   OverlayMode,
@@ -38,6 +38,12 @@ export type SnapshotRecorder = Pick<
   | "error"
 >;
 
+/** The capture settings and which of the shortcuts work. */
+export type ShortcutReport = Pick<
+  CaptureSettingsReport,
+  "settings" | "availability"
+>;
+
 export interface SnapshotInput {
   recorder: SnapshotRecorder;
   mode: OverlayMode;
@@ -53,26 +59,29 @@ export interface SnapshotInput {
   cameras: DeviceOption[];
   microphones: DeviceOption[];
   /** null until Rust answered (or outside Tauri). */
-  settings: CaptureSettings | null;
+  report: ShortcutReport | null;
   nowMs: number;
   isMac: boolean;
 }
 
-/** The label of a capture shortcut, "" when shortcuts are off or it is unbound. */
+/**
+ * The label of a capture shortcut, "" when pressing it does nothing: the
+ * shortcuts are off, it is unbound, or another app holds it.
+ */
 export const captureShortcutLabel = (
-  settings: CaptureSettings | null,
+  report: ShortcutReport | null,
   key: CaptureShortcutKey,
   isMac: boolean
 ): string =>
-  settings?.shortcutsEnabled
-    ? shortcutLabel(settings.shortcuts[key] ?? "", isMac)
+  report?.settings.shortcutsEnabled && report.availability[key].available
+    ? shortcutLabel(report.settings.shortcuts[key] ?? "", isMac)
     : "";
 
 const hotkeyLabels = (input: SnapshotInput): HudHotkeyLabels => {
-  const { settings, isMac } = input;
+  const { report, isMac } = input;
   const held = input.recorder.session?.hotkeys;
   const bar = recordingBarHotkeyLabels(recorderHotkeyLabels(isMac), held);
-  const record = captureShortcutLabel(settings, "record", isMac);
+  const record = captureShortcutLabel(report, "record", isMac);
   return {
     pause: bar.pause,
     // The running take's own stop key; without one the permanent record key
@@ -80,14 +89,10 @@ const hotkeyLabels = (input: SnapshotInput): HudHotkeyLabels => {
     stop: held?.stop.available ? held.stop.label : record || bar.stop,
     cancel: held?.cancel.available ? held.cancel.label : "",
     record,
-    toggleToolbar: captureShortcutLabel(settings, "toggleToolbar", isMac),
-    screenshotArea: captureShortcutLabel(settings, "screenshotArea", isMac),
-    screenshotDisplay: captureShortcutLabel(
-      settings,
-      "screenshotDisplay",
-      isMac
-    ),
-    screenshotWindow: captureShortcutLabel(settings, "screenshotWindow", isMac),
+    toggleToolbar: captureShortcutLabel(report, "toggleToolbar", isMac),
+    screenshotArea: captureShortcutLabel(report, "screenshotArea", isMac),
+    screenshotDisplay: captureShortcutLabel(report, "screenshotDisplay", isMac),
+    screenshotWindow: captureShortcutLabel(report, "screenshotWindow", isMac),
   };
 };
 
@@ -142,7 +147,7 @@ export const buildHudState = (input: SnapshotInput): CaptureHudState => {
     displays: input.displays,
     displayChoice: input.displayChoice,
     askDiscard: input.askDiscard,
-    showPreview: input.settings?.showPreview ?? true,
+    showPreview: input.report?.settings.showPreview ?? true,
     toolbarRequest: input.toolbarRequest,
   };
 };

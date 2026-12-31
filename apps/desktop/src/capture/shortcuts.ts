@@ -3,6 +3,7 @@
 // text for the shortcut recorder in Settings. Pure: covered by
 // `__tests__/shortcuts.test.ts`.
 
+import { isFunctionKey, shortcutKeyName } from "@/capture/shortcut-key-name";
 import type { HotkeyEventLike } from "@/studio/recorder/recorder-hotkeys";
 
 /** The order modifiers are written in, in plugin syntax. */
@@ -115,43 +116,6 @@ export const shortcutLabel = (shortcut: string, isMac: boolean): string => {
     .join("+");
 };
 
-/** `KeyboardEvent.code` values the plugin spells differently. */
-const CODE_TO_KEY: Record<string, string> = {
-  Space: "Space",
-  Enter: "Enter",
-  Tab: "Tab",
-  Delete: "Delete",
-  Insert: "Insert",
-  Home: "Home",
-  End: "End",
-  PageUp: "PageUp",
-  PageDown: "PageDown",
-  ArrowUp: "Up",
-  ArrowDown: "Down",
-  ArrowLeft: "Left",
-  ArrowRight: "Right",
-  PrintScreen: "PrintScreen",
-  Pause: "Pause",
-  ScrollLock: "ScrollLock",
-  Backquote: "`",
-  Backslash: "\\",
-  BracketLeft: "[",
-  BracketRight: "]",
-  Comma: ",",
-  Equal: "=",
-  Minus: "-",
-  Period: ".",
-  Quote: "'",
-  Semicolon: ";",
-  Slash: "/",
-  NumpadAdd: "NumAdd",
-  NumpadSubtract: "NumSubtract",
-  NumpadMultiply: "NumMultiply",
-  NumpadDivide: "NumDivide",
-  NumpadDecimal: "NumDecimal",
-  NumpadEnter: "NumEnter",
-};
-
 const MODIFIER_CODES = new Set([
   "ShiftLeft",
   "ShiftRight",
@@ -166,31 +130,6 @@ const MODIFIER_CODES = new Set([
   "CapsLock",
   "Fn",
 ]);
-
-const LETTER_CODE = /^Key([A-Z])$/;
-const DIGIT_CODE = /^Digit(\d)$/;
-const NUMPAD_CODE = /^Numpad(\d)$/;
-const FUNCTION_CODE = /^F([1-9]|1\d|2[0-4])$/;
-
-/** The plugin's name of the key behind `code`, or null for keys it lacks. */
-const keyFromCode = (code: string): string | null => {
-  const letter = LETTER_CODE.exec(code)?.[1];
-  if (letter) {
-    return letter;
-  }
-  const digit = DIGIT_CODE.exec(code)?.[1];
-  if (digit) {
-    return digit;
-  }
-  const numpad = NUMPAD_CODE.exec(code)?.[1];
-  if (numpad) {
-    return `Num${numpad}`;
-  }
-  if (FUNCTION_CODE.test(code)) {
-    return code;
-  }
-  return CODE_TO_KEY[code] ?? null;
-};
 
 /** Keys that may be bound without Ctrl, Alt or the system key. */
 const STANDALONE_KEYS = new Set(["PrintScreen", "Pause", "ScrollLock"]);
@@ -250,14 +189,15 @@ export const shortcutFromKeyEvent = (
       preview: shortcutLabel(modifiers.join("+"), isMac),
     };
   }
-  const key = keyFromCode(code);
+  const key = shortcutKeyName(event, isMac);
   if (!key) {
     return {
       kind: "invalid",
-      reason: "This key cannot be used for a shortcut. Try a letter.",
+      reason:
+        "This key cannot be used for a shortcut. Try a letter or a digit.",
     };
   }
-  const standalone = FUNCTION_CODE.test(code) || STANDALONE_KEYS.has(key);
+  const standalone = isFunctionKey(code) || STANDALONE_KEYS.has(key);
   const strong = modifiers.some((modifier) => modifier !== "Shift");
   if (!(strong || standalone)) {
     return {

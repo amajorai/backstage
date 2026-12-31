@@ -36,6 +36,14 @@ describe("recorder phases", () => {
     expect(transition("error", "close")).toBe("idle");
   });
 
+  test("a take that outlived the page comes back only where none runs", () => {
+    expect(transition("idle", "restore")).toBe("recording");
+    expect(transition("setup", "restore")).toBe("recording");
+    expect(transition("countdown", "restore")).toBeNull();
+    expect(transition("recording", "restore")).toBeNull();
+    expect(transition("finishing", "restore")).toBeNull();
+  });
+
   test("session and bar visibility", () => {
     expect(hasSession("countdown")).toBe(true);
     expect(hasSession("setup")).toBe(false);

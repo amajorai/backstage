@@ -9,10 +9,12 @@ const key = (
     shift: boolean;
     meta: boolean;
   }> = {},
-  keyName = ""
+  keyName = "",
+  keyCode?: number
 ) => ({
   key: keyName,
   code,
+  keyCode,
   ctrlKey: held.ctrl ?? false,
   altKey: held.alt ?? false,
   shiftKey: held.shift ?? false,
@@ -64,10 +66,7 @@ describe("shortcutFromKeyEvent", () => {
     ).toEqual({ kind: "set", shortcut: "Shift+Super+R" });
   });
 
-  test("the key comes from the code, so layouts do not matter", () => {
-    expect(
-      shortcutFromKeyEvent(key("KeyZ", { alt: true }, "y"), false)
-    ).toEqual({ kind: "set", shortcut: "Alt+Z" });
+  test("keys that are the same on every layout come from the code", () => {
     expect(
       shortcutFromKeyEvent(key("ArrowLeft", { ctrl: true }), false)
     ).toEqual({ kind: "set", shortcut: "Ctrl+Left" });
@@ -75,6 +74,59 @@ describe("shortcutFromKeyEvent", () => {
       kind: "set",
       shortcut: "Alt+Num7",
     });
+  });
+
+  // Name, code, typed sign, keyCode, and the key that has to be saved.
+  test.each([
+    ["French A", "KeyQ", "a", 65, "A"],
+    ["French M", "Semicolon", "m", 77, "M"],
+    ["French comma", "KeyM", ",", 188, ","],
+    ["French 1", "Digit1", "&", 49, "1"],
+    ["German Z", "KeyY", "z", 90, "Z"],
+    ["German Y without a keyCode", "KeyZ", "y", undefined, "Y"],
+    ["German minus", "Slash", "-", 189, "-"],
+    ["German E as AltGr+E", "KeyE", "€", 69, "E"],
+    ["Dvorak quote", "KeyQ", "'", 222, "'"],
+    ["Russian", "KeyS", "ы", 83, "S"],
+    ["Russian on Linux", "KeyS", "ы", 0, "S"],
+    ["US semicolon with Shift", "Semicolon", ":", 186, ";"],
+  ])("the key that was pressed is saved: %s", (_name, code, typed, keyCode, saved) => {
+    expect(
+      shortcutFromKeyEvent(
+        key(code, { ctrl: true, alt: true }, typed, keyCode),
+        false
+      )
+    ).toEqual({ kind: "set", shortcut: `Ctrl+Alt+${saved}` });
+  });
+
+  test("on a Mac Option types another sign, the key still counts", () => {
+    const option = { alt: true, shift: true };
+    const saved = (code: string, typed: string, keyCode: number) =>
+      shortcutFromKeyEvent(key(code, option, typed, keyCode), true);
+    expect(saved("KeyS", "Í", 83)).toEqual({
+      kind: "set",
+      shortcut: "Alt+Shift+S",
+    });
+    // French: the A key is where a US keyboard has Q.
+    expect(saved("KeyQ", "Æ", 65)).toEqual({
+      kind: "set",
+      shortcut: "Alt+Shift+A",
+    });
+    expect(saved("Comma", "¯", 188)).toEqual({
+      kind: "set",
+      shortcut: "Alt+Shift+,",
+    });
+  });
+
+  test("a key without a name is refused, not saved as another one", () => {
+    const kind = (code: string, typed: string, keyCode?: number) =>
+      shortcutFromKeyEvent(key(code, { ctrl: true }, typed, keyCode), false)
+        .kind;
+    // German Ü on Windows and on Linux, the German ^, Danish Æ.
+    expect(kind("BracketLeft", "ü", 186)).toBe("invalid");
+    expect(kind("BracketLeft", "ü", 0)).toBe("invalid");
+    expect(kind("Backquote", "Dead", 220)).toBe("invalid");
+    expect(kind("Semicolon", "æ", 186)).toBe("invalid");
   });
 
   test("only modifiers so far keeps listening and shows them", () => {

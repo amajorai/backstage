@@ -1,6 +1,11 @@
+import { type PressedKey, shortcutKey } from "@/lib/shortcut-key";
+
 /** One keyboard shortcut. Unset modifier fields are not checked. */
 export interface Shortcut {
-  /** `KeyboardEvent.key` values that trigger it (case-sensitive). */
+  /**
+   * Keys that trigger it, as `KeyboardEvent.key` names them. A capital letter
+   * means with Shift, a small one without it, unless `shift` says so.
+   */
   keys: string[];
   /** true: Ctrl or Cmd must be held. */
   mod?: boolean;
@@ -13,14 +18,28 @@ export interface Shortcut {
   run: () => void;
 }
 
-type KeyState = Pick<
-  KeyboardEvent,
-  "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"
->;
+type KeyState = PressedKey & Pick<KeyboardEvent, "shiftKey">;
+
+const CAPITAL = /^[A-Z]$/;
+const SMALL = /^[a-z]$/;
+
+/** Shift decides about capitals, not Caps Lock. */
+function isKeyOf(e: KeyState, shortcut: Shortcut): boolean {
+  const pressed = shortcutKey(e);
+  return shortcut.keys.some((key) => {
+    if (key !== pressed && key.toLowerCase() !== pressed) {
+      return false;
+    }
+    if (shortcut.shift !== undefined) {
+      return true;
+    }
+    return e.shiftKey ? !SMALL.test(key) : !CAPITAL.test(key);
+  });
+}
 
 /** Whether a key event triggers the shortcut. */
 export function matchesShortcut(e: KeyState, shortcut: Shortcut): boolean {
-  if (shortcut.when === false || !shortcut.keys.includes(e.key)) {
+  if (shortcut.when === false || !isKeyOf(e, shortcut)) {
     return false;
   }
   const mod = e.ctrlKey || e.metaKey;

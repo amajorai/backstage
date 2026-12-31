@@ -7,8 +7,11 @@ import { AppErrorBoundary } from "./components/app-error-boundary";
 import "./index.css";
 import { startErrorCapture } from "./lib/error-capture";
 import { startGlassCheck } from "./lib/glass";
+import { watchKeysFirst } from "./lib/shortcut-recording";
 
 startErrorCapture();
+// Before the app renders: its own key listeners have to come after this one.
+watchKeysFirst();
 
 // Disable right-click context menu for native desktop feel
 document.addEventListener("contextmenu", (e) => e.preventDefault());

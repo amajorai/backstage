@@ -27,6 +27,7 @@ pub(super) async fn finalize(session: &mut Session) -> StudioResult<RecordingRes
     // (file name, duration in seconds when it is known exactly)
     let mut usable: Vec<(String, Option<f64>)> = Vec::new();
     let mut total_frames: u64 = 0;
+    let mut screen_segments: Vec<ScreenSegment> = Vec::new();
     for segment in &session.segments {
         let has_data = std::fs::metadata(dir.join(&segment.file_name))
             .map(|meta| meta.is_file() && meta.len() > 0)
@@ -35,6 +36,10 @@ pub(super) async fn finalize(session: &mut Session) -> StudioResult<RecordingRes
             continue;
         }
         total_frames += segment.frames;
+        screen_segments.push(ScreenSegment {
+            started_at_epoch_ms: segment.started_at_epoch_ms,
+            duration_ms: segment.frames as f64 * 1000.0 / fps,
+        });
         let exact = if segment.clean {
             Some(segment.frames as f64 / fps)
         } else {
@@ -89,6 +94,8 @@ pub(super) async fn finalize(session: &mut Session) -> StudioResult<RecordingRes
         capture: session.info.capture.clone(),
         system_audio: audio.track,
         system_audio_warning: audio.warning,
+        screen_segments,
+        webview_tracks: recover::webview_tracks(&dir),
     })
 }
 
