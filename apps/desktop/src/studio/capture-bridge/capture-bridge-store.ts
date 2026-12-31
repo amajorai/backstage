@@ -6,6 +6,7 @@ import { create } from "zustand";
 import type { HudPresentation } from "@/capture/protocol";
 import type { DisplayChoice, OverlayMode } from "@/studio/lib/capture-native";
 import type { CaptureDisplay } from "@/studio/lib/native";
+import type { RecorderState } from "@/studio/stores/recorder-store/types";
 
 export interface CaptureBridgeState {
   /** The HUD window is on screen (from `capture-hud-visibility`). */
@@ -50,6 +51,19 @@ export const useCaptureBridgeStore = create<CaptureBridgeState>()(() => ({
 /** True while the visible HUD shows the toolbar (not only a preview). */
 export const toolbarOnScreen = (state: CaptureBridgeState): boolean =>
   state.hudVisible && state.presentation === "toolbar";
+
+/**
+ * True when a take that just paused has lost its screen capture and nothing
+ * on the screen says so: the toolbar is away and the app is not in front.
+ */
+export const lossNeedsToolbar = (
+  recorder: Pick<RecorderState, "phase" | "status">,
+  bridge: CaptureBridgeState,
+  appInFront: boolean
+): boolean =>
+  recorder.phase === "paused" &&
+  Boolean(recorder.status?.captureLost) &&
+  !(appInFront || toolbarOnScreen(bridge));
 
 /**
  * True when the capture toolbar shows the countdown that is starting, so

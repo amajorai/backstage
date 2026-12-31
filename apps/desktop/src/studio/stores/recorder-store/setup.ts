@@ -46,6 +46,26 @@ const stopStream = (stream: MediaStream | null): void => {
   }
 };
 
+/**
+ * Names every chosen device that is not open and why, or null when none is
+ * missing. Without a chosen device there is nothing to miss.
+ */
+export const missingDeviceNotice = (state: RecorderState): string | null => {
+  const sentences: string[] = [];
+  for (const kind of DEVICE_KINDS) {
+    const fields = DEVICE_FIELDS[kind];
+    if (state[fields.id] !== null && !state[fields.stream]) {
+      const reason =
+        state[fields.error] ??
+        `The ${kind} is not ready yet. Try again in a moment.`;
+      sentences.push(`${reason} Choose "No ${kind}" to record without it.`);
+    }
+  }
+  return sentences.length > 0
+    ? `The recording did not start. ${sentences.join(" ")}`
+    : null;
+};
+
 const deviceConstraints = (
   kind: WebviewTrackKind,
   deviceId: string
@@ -78,6 +98,7 @@ export type SetupActions = Pick<
   | "setCameraDeviceId"
   | "setMicrophoneDeviceId"
   | "setSystemAudio"
+  | "retryDevices"
 >;
 
 export interface RecorderSetup {
@@ -209,6 +230,14 @@ export const createRecorderSetup = ({
     setCameraDeviceId: (id) => chooseDevice("camera", id),
     setMicrophoneDeviceId: (id) => chooseDevice("microphone", id),
     setSystemAudio: (systemAudio) => set({ systemAudio }),
+    retryDevices: () => {
+      for (const kind of DEVICE_KINDS) {
+        const { id, stream, pending } = deviceOf(kind);
+        if (id !== null && !stream && !pending) {
+          acquireInBackground(kind);
+        }
+      }
+    },
   };
 
   return { actions, releaseDevices, reopenLostDevices };

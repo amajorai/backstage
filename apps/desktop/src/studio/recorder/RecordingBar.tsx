@@ -3,6 +3,7 @@ import { toast } from "@yusufceng1z/ding-react";
 import { useEffect, useRef, useState } from "react";
 import { error as errorSound } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
+import { CaptureLostNotice } from "@/studio/recorder/capture-lost-notice";
 import { RecordingBarView } from "@/studio/recorder/RecordingBarView";
 import {
   discardRecordingWithFeedback,
@@ -115,35 +116,38 @@ export const RecordingBar = ({
   ].filter((text): text is string => Boolean(text));
 
   return (
-    <RecordingBarView
-      actionError={actionError}
-      className={cn(
-        floating &&
-          "fade-in slide-in-from-bottom-4 fixed bottom-6 left-1/2 z-50 -translate-x-1/2 animate-in duration-300",
-        className
-      )}
-      droppedFrames={dropped.count}
-      droppingFrames={isDroppingFrames(dropped, now)}
-      elapsedMs={elapsedMs}
-      hotkeys={recordingBarHotkeyLabels(inAppHotkeys, session?.hotkeys)}
-      microphoneStream={microphoneStream}
-      notice={notices.length > 0 ? notices.join(" ") : null}
-      onDiscard={() => {
-        discardRecordingWithFeedback().catch(logFailure("discard"));
-      }}
-      onPause={() => {
-        recorderStore.getState().pause().catch(logFailure("pause"));
-      }}
-      onRestart={() => {
-        restartRecordingWithFeedback().catch(logFailure("restart"));
-      }}
-      onResume={() => {
-        recorderStore.getState().resume().catch(logFailure("resume"));
-      }}
-      onStop={() => {
-        stopRecordingWithFeedback().catch(logFailure("stop"));
-      }}
-      phase={phase}
-    />
+    <>
+      <CaptureLostNotice floating={floating} phase={phase} status={status} />
+      <RecordingBarView
+        actionError={actionError}
+        className={cn(
+          floating &&
+            "fade-in slide-in-from-bottom-4 fixed bottom-6 left-1/2 z-50 -translate-x-1/2 animate-in duration-300",
+          className
+        )}
+        droppedFrames={dropped.count}
+        droppingFrames={isDroppingFrames(dropped, now)}
+        elapsedMs={elapsedMs}
+        hotkeys={recordingBarHotkeyLabels(inAppHotkeys, session?.hotkeys)}
+        microphoneStream={microphoneStream}
+        notice={notices.length > 0 ? notices.join(" ") : null}
+        onDiscard={() => {
+          discardRecordingWithFeedback().catch(logFailure("discard"));
+        }}
+        onPause={() => {
+          recorderStore.getState().pause().catch(logFailure("pause"));
+        }}
+        onRestart={() => {
+          restartRecordingWithFeedback().catch(logFailure("restart"));
+        }}
+        onResume={() => {
+          recorderStore.getState().resume().catch(logFailure("resume"));
+        }}
+        onStop={() => {
+          stopRecordingWithFeedback().catch(logFailure("stop"));
+        }}
+        phase={phase}
+      />
+    </>
   );
 };

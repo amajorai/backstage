@@ -202,6 +202,20 @@ describe("buildHudState", () => {
     );
   });
 
+  test("a lost screen capture says why", () => {
+    const captureLost = "The screen capture stopped on its own.";
+    const paused = { phase: "paused", elapsedMs: 9000, droppedFrames: 0 };
+    const recorder = { ...idle, phase: "paused", session: session() } as const;
+    const lost = { ...paused, captureLost } as SnapshotRecorder["status"];
+    expect(
+      buildHudState(input({ recorder: { ...recorder, status: lost } })).notice
+    ).toBe(captureLost);
+    const byUser = paused as SnapshotRecorder["status"];
+    expect(
+      buildHudState(input({ recorder: { ...recorder, status: byUser } })).notice
+    ).toBeNull();
+  });
+
   test("dropped frames warn while the counter grew recently", () => {
     const state = buildHudState(
       input({

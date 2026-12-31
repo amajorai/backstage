@@ -5,7 +5,10 @@
 
 import { chosenDisplayId, modeOfTarget } from "@/capture/hud/hud-model";
 import type { CaptureHudCommand } from "@/capture/protocol";
-import type { CaptureBridgeState } from "@/studio/capture-bridge/capture-bridge-store";
+import {
+  type CaptureBridgeState,
+  toolbarOnScreen,
+} from "@/studio/capture-bridge/capture-bridge-store";
 import type { DisplayChoice, OverlayMode } from "@/studio/lib/capture-native";
 import type { CaptureDisplay, CaptureTarget } from "@/studio/lib/native";
 import type { RecorderState } from "@/studio/stores/recorder-store/types";
@@ -18,8 +21,11 @@ export interface CaptureCommandDeps {
   publish: () => void;
   /** null when a take can start, else why not as a sentence. */
   checkReadiness: () => Promise<string | null>;
-  /** Waits until the camera and microphone chosen are open (or failed). */
-  waitForDevices: () => Promise<void>;
+  /**
+   * Waits until the camera and microphone chosen are open (or failed). null
+   * when the take can have them, else which one is missing as a sentence.
+   */
+  waitForDevices: () => Promise<string | null>;
   openRecorderDialog: () => void;
   focusMain: () => Promise<void>;
   showToolbar: (focus: boolean) => Promise<void>;
@@ -83,6 +89,20 @@ export interface CaptureCommands {
 export const createCaptureCommands = (
   deps: CaptureCommandDeps
 ): CaptureCommands => {
+  /** Says on the toolbar why no take began; its devices can be changed there. */
+  const refuseTake = async (
+    reason: string,
+    outline: boolean
+  ): Promise<void> => {
+    deps.setBridge({ readinessNotice: reason, takeFromCapture: false });
+    if (outline) {
+      await deps.overlayHide().catch(deps.logFailure("overlay hide"));
+    }
+    if (!toolbarOnScreen(deps.bridge())) {
+      await deps.showToolbar(false).catch(deps.logFailure("toolbar show"));
+    }
+  };
+
   /**
    * Starts a take of `target` with the toolbar's devices. A region picked
    * on the overlay keeps its dashed outline there, click-through.
@@ -115,7 +135,11 @@ export const createCaptureCommands = (
     if (recorder.phase !== "setup") {
       recorder.openSetup();
     }
-    await deps.waitForDevices();
+    const missing = await deps.waitForDevices();
+    if (missing && canBegin(deps.recorder().phase)) {
+      await refuseTake(missing, outline);
+      return;
+    }
     if (outline && target.kind === "region") {
       deps.setBridge({ regionOutline: true });
       await deps
@@ -183,9 +207,11 @@ export const createCaptureCommands = (
         await setDisplay(command.displayId);
         return;
       case "setCamera":
+        deps.setBridge({ readinessNotice: null });
         recorder.setCameraDeviceId(command.deviceId);
         return;
       case "setMicrophone":
+        deps.setBridge({ readinessNotice: null });
         recorder.setMicrophoneDeviceId(command.deviceId);
         return;
       case "setSystemAudio":

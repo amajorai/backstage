@@ -56,6 +56,9 @@ pub(super) struct StatusView {
     pub(super) finished_ms: f64,
     pub(super) finished_dropped: u64,
     pub(super) live: Option<Arc<SegmentLive>>,
+    /// See `RecordingStatus::capture_lost`. It stays through a resume that
+    /// fails and goes when the take records again or ends.
+    pub(super) capture_lost: Option<String>,
 }
 
 pub(super) struct FinishedSegment {
@@ -150,6 +153,7 @@ impl RecorderState {
                     finished_ms: 0.0,
                     finished_dropped: 0,
                     live: None,
+                    capture_lost: None,
                 }),
                 abort_start: AtomicBool::new(false),
                 generation: AtomicU64::new(0),
@@ -172,6 +176,9 @@ impl Default for RecorderState {
 pub(super) fn publish(shared: &RecorderShared, phase: Phase, session: Option<&Session>) {
     let mut view = lock(&shared.view);
     view.phase = phase;
+    if phase != Phase::Paused {
+        view.capture_lost = None;
+    }
     match session {
         Some(session) => {
             view.session = Some(session.info.clone());
@@ -185,6 +192,35 @@ pub(super) fn publish(shared: &RecorderShared, phase: Phase, session: Option<&Se
             view.finished_dropped = 0;
             view.live = None;
         }
+    }
+}
+
+/// Publishes the pause that follows a screen capture that ended on its own.
+pub(super) fn publish_capture_lost(shared: &RecorderShared, session: Option<&Session>, reason: String) {
+    publish(shared, Phase::Paused, session);
+    lock(&shared.view).capture_lost = Some(reason);
+}
+
+/// What the user reads when the screen capture ended on its own. `displays`
+/// are the ones connected now, or None when the system could not list them.
+/// Only a cause that can be seen is stated as one.
+pub(super) fn capture_lost_reason(captured: &CaptureInfo, displays: Option<&[capture::CaptureDisplay]>) -> String {
+    let own = "The screen capture stopped on its own, for example because the graphics driver restarted or the disk is full. What was recorded so far is kept. Resume to go on, or stop to save it.";
+    let (Some(name), Some(displays)) = (captured.monitor_name.as_ref(), displays) else {
+        return own.to_string();
+    };
+    let Some(display) = displays.iter().find(|display| &display.name == name) else {
+        return "The screen capture stopped because the display is no longer connected. What was recorded so far is kept. Stop to save it.".to_string();
+    };
+    let rect = &captured.rect;
+    let inside = rect.x >= display.x
+        && rect.y >= display.y
+        && rect.x as i64 + rect.width as i64 <= display.x as i64 + display.width as i64
+        && rect.y as i64 + rect.height as i64 <= display.y as i64 + display.height as i64;
+    if inside {
+        own.to_string()
+    } else {
+        "The screen capture stopped after the display changed its size or position. What was recorded so far is kept. Stop to save it.".to_string()
     }
 }
 
@@ -208,6 +244,7 @@ pub(super) fn snapshot(shared: &RecorderShared) -> RecordingStatus {
         session,
         elapsed_ms: elapsed_ms.round(),
         dropped_frames,
+        capture_lost: view.capture_lost.clone(),
     }
 }
 
@@ -233,7 +270,8 @@ pub(super) fn recording_has_ended(shared: &RecorderShared) -> bool {
 /// Emits the status about twice a second for as long as the session of
 /// `generation` exists. It also notices an ffmpeg that ended on its own
 /// (the display was disconnected, the GPU driver was reset) and turns that
-/// into a pause, so the status never claims "recording" while nothing records.
+/// into a pause that says why, so the status never claims "recording" while
+/// nothing records.
 pub(super) fn spawn_ticker(app: AppHandle, shared: SharedRecorder, generation: u64) {
     tauri::async_runtime::spawn(async move {
         loop {
@@ -242,6 +280,8 @@ pub(super) fn spawn_ticker(app: AppHandle, shared: SharedRecorder, generation: u
                 break;
             }
             if recording_has_ended(&shared) {
+                // Asked before the session is held: the answer comes from the main thread.
+                let displays = capture::list_displays(&app).ok();
                 // Skipped while a command holds the session; the next tick tries again.
                 if let Ok(mut control) = shared.control.try_lock() {
                     if shared.generation.load(Ordering::SeqCst) != generation {
@@ -251,7 +291,8 @@ pub(super) fn spawn_ticker(app: AppHandle, shared: SharedRecorder, generation: u
                         if let Some(segment) = session.current.take() {
                             let finished = end_segment(segment, Duration::from_secs(2)).await;
                             session.record_finished(finished);
-                            publish(&shared, Phase::Paused, Some(&*session));
+                            let reason = capture_lost_reason(&session.info.capture, displays.as_deref());
+                            publish_capture_lost(&shared, Some(&*session), reason);
                         }
                     }
                 }

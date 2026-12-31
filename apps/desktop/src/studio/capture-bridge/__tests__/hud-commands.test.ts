@@ -32,7 +32,8 @@ const harness = (
   phase: RecorderState["phase"] = "idle",
   bridgePatch: Partial<CaptureBridgeState> = {},
   notReady: string | null = null,
-  currentDisplay: string | null = null
+  currentDisplay: string | null = null,
+  missingDevice: string | null = null
 ) => {
   const log: string[] = [];
   const recorder = {
@@ -92,7 +93,10 @@ const harness = (
     },
     publish: () => log.push("publish"),
     checkReadiness: () => Promise.resolve(notReady),
-    waitForDevices: step("waitForDevices"),
+    waitForDevices: () => {
+      log.push("waitForDevices");
+      return Promise.resolve(missingDevice);
+    },
     openRecorderDialog: () => log.push("openRecorderDialog"),
     focusMain: step("focusMain"),
     showToolbar: (focus) => {
@@ -213,6 +217,56 @@ describe("startWithTarget", () => {
       target: { kind: "window", windowId: "w" },
     });
     expect(log).toEqual([]);
+  });
+});
+
+describe("a chosen device that is not ready", () => {
+  const MISSING = "The microphone is busy.";
+
+  test("stops an area take, names the device and takes the overlay away", async () => {
+    const { log, bridge, commands } = harness("idle", {}, null, null, MISSING);
+    await commands.run({ type: "startWithTarget", target: REGION });
+    expect(log).toEqual([
+      "rememberArea main",
+      "setTarget region",
+      "openSetup",
+      "waitForDevices",
+      "overlayHide",
+    ]);
+    expect(bridge()).toMatchObject({
+      readinessNotice: MISSING,
+      takeFromCapture: false,
+      regionOutline: false,
+    });
+  });
+
+  test("a shortcut brings the toolbar up to say it", async () => {
+    const away = { hudVisible: false, presentation: null };
+    const { log, bridge, commands } = harness(
+      "idle",
+      away,
+      null,
+      null,
+      MISSING
+    );
+    await commands.recordShortcut();
+    expect(log).toEqual([
+      "setTarget display",
+      "openSetup",
+      "waitForDevices",
+      "showToolbar false",
+    ]);
+    expect(bridge().readinessNotice).toBe(MISSING);
+  });
+
+  test("another choice of device takes the sentence away", async () => {
+    for (const type of ["setCamera", "setMicrophone"] as const) {
+      const { bridge, commands } = harness("setup", {
+        readinessNotice: MISSING,
+      });
+      await commands.run({ type, deviceId: null });
+      expect(bridge().readinessNotice).toBeNull();
+    }
   });
 });
 

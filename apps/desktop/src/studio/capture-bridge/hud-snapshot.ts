@@ -95,6 +95,7 @@ const noticeOf = (input: SnapshotInput): string | null => {
   const { recorder } = input;
   const sentences = [
     recorder.phase === "error" ? recorder.error : null,
+    recorder.status?.captureLost,
     input.readinessNotice,
     recorder.systemAudioNotice,
     unavailableHotkeyNotice(

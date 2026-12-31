@@ -23,6 +23,12 @@ import type { startWebviewTracks } from "@/studio/recorder/use-webview-tracks";
 export type RecorderFps = 30 | 60;
 export type CountdownSeconds = 0 | 3 | 5;
 
+/** The native status, with why the screen capture ended on its own. */
+export type RecorderStatus = RecordingStatus & {
+  /** A sentence for the user while the take waits paused for that reason. */
+  captureLost?: string;
+};
+
 export interface RecorderState {
   phase: RecorderPhase;
   target: CaptureTarget | null;
@@ -58,7 +64,7 @@ export interface RecorderState {
   /** Epoch ms the countdown ended; the head before it is trimmed. */
   countdownEndEpochMs: number | null;
   /** Last native status and the local time it arrived. */
-  status: RecordingStatus | null;
+  status: RecorderStatus | null;
   statusReceivedAtMs: number;
   dropped: DroppedFramesState;
 
@@ -83,6 +89,8 @@ export interface RecorderState {
   setCameraDeviceId: (deviceId: string | null) => void;
   setMicrophoneDeviceId: (deviceId: string | null) => void;
   setSystemAudio: (on: boolean) => void;
+  /** Opens the chosen devices again that failed or went away in the setup. */
+  retryDevices: () => void;
 
   // Session
   /** Starts ffmpeg and the countdown. Resolves when recording or failed. */
@@ -104,7 +112,7 @@ export interface RecorderState {
   dismissError: () => void;
 
   /** Native status from `onRecordingStatus` (exposed for tests). */
-  applyStatus: (status: RecordingStatus) => void;
+  applyStatus: (status: RecorderStatus) => void;
   /** System audio stopped mid-recording (`onSystemAudioLost`; exposed for tests). */
   applySystemAudioLost: (message: string) => void;
   /** Calls `listener` with every finished recording. Returns the unsubscribe. */

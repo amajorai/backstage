@@ -110,6 +110,9 @@ pub struct RecordingStatus {
     pub session: Option<RecordingSession>,
     pub elapsed_ms: f64,
     pub dropped_frames: u64,
+    /// Why the screen capture ended on its own, while the take waits paused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capture_lost: Option<String>,
 }
 
 /// Deletes a project folder that this module created: a real directory (not

@@ -136,6 +136,74 @@ fn the_status_serializes_in_camel_case_without_an_empty_session() {
 }
 
 #[test]
+fn a_lost_capture_tells_why_until_the_take_records_again() {
+    let state = RecorderState::new();
+    let shared = state.shared();
+    publish_capture_lost(&shared, None, "The display is gone.".to_string());
+    let json = serde_json::to_value(snapshot(&shared)).unwrap();
+    assert_eq!(json["phase"], "paused");
+    assert_eq!(json["captureLost"], "The display is gone.");
+
+    // A resume that fails goes back to the pause with the same reason.
+    set_phase(&shared, Phase::Starting);
+    publish(&shared, Phase::Paused, None);
+    assert_eq!(snapshot(&shared).capture_lost.as_deref(), Some("The display is gone."));
+
+    for phase in [Phase::Recording, Phase::Stopping, Phase::Idle] {
+        publish_capture_lost(&shared, None, "Lost.".to_string());
+        publish(&shared, phase, None);
+        assert_eq!(snapshot(&shared).capture_lost, None, "{phase:?}");
+    }
+}
+
+#[test]
+fn a_pause_of_the_user_is_no_lost_capture() {
+    let state = RecorderState::new();
+    let shared = state.shared();
+    publish(&shared, Phase::Recording, None);
+    publish(&shared, Phase::Paused, None);
+    assert_eq!(snapshot(&shared).capture_lost, None);
+}
+
+#[test]
+fn the_reason_of_a_lost_capture_names_only_what_can_be_seen() {
+    let display = |name: &str, x: i32, width: u32| capture::CaptureDisplay {
+        id: format!("{name}@{x},0"),
+        name: name.to_string(),
+        x,
+        y: 0,
+        width,
+        height: 1080,
+        scale_factor: 1.0,
+        is_primary: x == 0,
+    };
+    let captured = CaptureInfo {
+        mode: "screen",
+        rect: capture::RectPx { x: 1920, y: 0, width: 1920, height: 1080 },
+        scale_factor: 1.0,
+        monitor_name: Some("B".to_string()),
+        window_title: None,
+    };
+    let own = "stopped on its own";
+    let gone = "no longer connected";
+    let changed = "changed its size or position";
+    let cases = [
+        (Some(vec![display("A", 0, 1920), display("B", 1920, 1920)]), own),
+        (Some(vec![display("A", 0, 1920)]), gone),
+        (Some(vec![display("A", 0, 1920), display("B", 1920, 1280)]), changed),
+        (Some(vec![display("B", 0, 1920)]), changed),
+        (None, own),
+    ];
+    for (displays, expected) in cases {
+        let reason = capture_lost_reason(&captured, displays.as_deref());
+        assert!(reason.contains(expected), "{reason}");
+        assert!(reason.contains("What was recorded so far is kept."), "{reason}");
+        // A resume would go to a display that is not the recorded one.
+        assert_eq!(reason.contains("Resume"), expected == own, "{reason}");
+    }
+}
+
+#[test]
 fn the_first_frame_wait_answers_at_once_when_the_answer_is_known() {
     let first = FirstFrame {
         instant: Instant::now(),

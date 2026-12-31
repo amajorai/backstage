@@ -18,10 +18,12 @@ import {
   showCaptureToolbar,
 } from "@/studio/capture-bridge/capture-actions";
 import {
+  lossNeedsToolbar,
   toolbarOnScreen,
   useCaptureBridgeStore,
 } from "@/studio/capture-bridge/capture-bridge-store";
 import { useCaptureSettingsStore } from "@/studio/capture-bridge/capture-settings-store";
+import { waitForDevices } from "@/studio/capture-bridge/device-wait";
 import { createCaptureCommands } from "@/studio/capture-bridge/hud-commands";
 import { buildHudState } from "@/studio/capture-bridge/hud-snapshot";
 import {
@@ -56,31 +58,6 @@ import {
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
 import type { RecorderState } from "@/studio/stores/recorder-store/types";
 import { useStudioUiStore } from "@/studio/stores/studio-ui-store";
-
-/** Longest wait for the camera and microphone before a take starts anyway. */
-const DEVICE_WAIT_MS = 4000;
-
-const devicesSettled = (state: RecorderState): boolean =>
-  !(state.cameraPending || state.microphonePending);
-
-const waitForDevices = (): Promise<void> =>
-  new Promise((resolve) => {
-    if (devicesSettled(recorderStore.getState())) {
-      resolve();
-      return;
-    }
-    const done = (): void => {
-      clearTimeout(timer);
-      unsubscribe();
-      resolve();
-    };
-    const timer = setTimeout(done, DEVICE_WAIT_MS);
-    const unsubscribe = recorderStore.subscribe((state) => {
-      if (devicesSettled(state)) {
-        done();
-      }
-    });
-  });
 
 const checkReadiness = async (): Promise<string | null> => {
   try {
@@ -181,6 +158,9 @@ const followRecorderPhase = (
   ) {
     showCaptureToolbar(false).catch(logCaptureFailure("toolbar show"));
   }
+  if (lossNeedsToolbar(state, bridge, document.hasFocus())) {
+    showCaptureToolbar(false).catch(logCaptureFailure("toolbar show"));
+  }
 };
 
 let latestDevices: MediaDeviceLists = {
@@ -246,7 +226,7 @@ const commands = createCaptureCommands({
   setBridge: (patch) => useCaptureBridgeStore.setState(patch),
   publish: publishNow,
   checkReadiness,
-  waitForDevices,
+  waitForDevices: () => waitForDevices(recorderStore),
   openRecorderDialog: () => useStudioUiStore.getState().openRecorder(),
   focusMain: focusMainWindow,
   showToolbar: showCaptureToolbar,
