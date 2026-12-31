@@ -10,6 +10,7 @@ import { APP_DATA_DIR } from "@/test-support/fake-tauri-state";
 installFakeBrowser();
 const fake = await installFakeTauri();
 const { useRecordingsStore } = await import("@/stores/use-recordings-store");
+const { keepTabsOpen, useCloseQuestion } = await import("@/stores/tab-close");
 const { useTabsStore } = await import("@/stores/use-tabs-store");
 const { makePageTab, makeProjectTab, makeVideoTab } = await import(
   "@/stores/tab-descriptors"
@@ -146,6 +147,9 @@ beforeEach(() => {
 afterEach(() => {
   unregister();
   fake.fsFault = null;
+  // A question left open would be found by the next test file.
+  keepTabsOpen();
+  useCloseQuestion.setState({ question: null });
   useTabsStore.setState(initialTabs, true);
   useRecordingsStore.setState(initialRecordings, true);
 });
@@ -209,5 +213,6 @@ describe("a video goes to image mode", () => {
     expect(await runModeSwitch("image", openImage, true)).toBe(true);
     await turn();
     expect(openIds()).toContain("video");
+    expect(useCloseQuestion.getState().open).toBe(true);
   });
 });
