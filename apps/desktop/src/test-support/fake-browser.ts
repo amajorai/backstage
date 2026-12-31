@@ -11,6 +11,7 @@
  *
  * `installFakeBrowser()` sets the globals at once, because some modules read
  * them while they load, and puts the earlier globals back after the file.
+ * Between those files `window` is the bare one of `setup.ts`.
  */
 import { afterAll } from "bun:test";
 
@@ -72,7 +73,7 @@ const GLOBAL_NAMES = ["Image", "document", "localStorage", "window"] as const;
  */
 let activeBrowser: FakeBrowser | null = null;
 const schemeListeners: (() => void)[] = [];
-const scheme = {
+export const systemColorScheme = {
   get matches() {
     return activeBrowser?.systemDark ?? false;
   },
@@ -118,7 +119,7 @@ export function installFakeBrowser(): FakeBrowser {
   };
   const fakes: Record<(typeof GLOBAL_NAMES)[number], unknown> = {
     Image: FakeImage,
-    window: { matchMedia: () => scheme },
+    window: { matchMedia: () => systemColorScheme },
     document: {
       createElement: createCanvas,
       createTextNode: (data: string) => ({ data }),
