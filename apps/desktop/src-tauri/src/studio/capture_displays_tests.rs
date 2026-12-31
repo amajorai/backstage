@@ -23,20 +23,38 @@ fn displays() -> Vec<CaptureDisplay> {
 #[test]
 fn a_remembered_display_is_found_by_id_or_after_it_moved() {
     let displays = displays();
-    let saved = SavedDisplay::from(&displays[1]);
-    assert_eq!(find_saved(&saved, &displays).unwrap().id, "two@1920,0");
+    let saved = SavedDisplay::new(&displays[1], &HashMap::new());
+    assert_eq!(find_saved(&saved, &displays, &HashMap::new()).unwrap().id, "two@1920,0");
     let moved = SavedDisplay { id: "two@-2560,0".to_string(), ..saved.clone() };
-    assert_eq!(find_saved(&moved, &displays).unwrap().id, "two@1920,0");
+    assert_eq!(find_saved(&moved, &displays, &HashMap::new()).unwrap().id, "two@1920,0");
+}
+
+/// Windows can give a monitor another device name when it is plugged in again.
+#[test]
+fn a_remembered_monitor_is_found_under_another_device_name() {
+    let monitors = |two: &str| {
+        HashMap::from([("one".to_string(), "path-main".to_string()), (two.to_string(), "path-second".to_string())])
+    };
+    let saved = SavedDisplay::new(&displays()[1], &monitors("two"));
+    assert_eq!(saved.monitor, "path-second");
+    let back = [display("one@0,0", "one", 1920, 1080), display("three@1920,0", "three", 2560, 1440)];
+    assert_eq!(find_saved(&saved, &back, &monitors("three")).unwrap().id, "three@1920,0");
+    // Another monitor of the same size on the new name is not the one.
+    let other = HashMap::from([("three".to_string(), "path-third".to_string())]);
+    assert!(find_saved(&saved, &back, &other).is_none());
+    // What an older version saved has no monitor and matches none by it.
+    let old = SavedDisplay { monitor: String::new(), ..saved };
+    assert!(find_saved(&old, &back, &HashMap::from([("three".to_string(), String::new())])).is_none());
 }
 
 #[test]
 fn an_unplugged_display_is_not_replaced_by_another_one() {
     let displays = displays();
-    let gone = SavedDisplay { id: "three@0,0".into(), name: "three".into(), width: 1920, height: 1080 };
-    assert!(find_saved(&gone, &displays).is_none());
+    let gone = SavedDisplay { id: "three@0,0".into(), name: "three".into(), width: 1920, height: 1080, monitor: String::new() };
+    assert!(find_saved(&gone, &displays, &HashMap::new()).is_none());
     // The same name with another size is another monitor on that port.
-    let other = SavedDisplay { id: "two@0,0".into(), name: "two".into(), width: 1280, height: 720 };
-    assert!(find_saved(&other, &displays).is_none());
+    let other = SavedDisplay { id: "two@0,0".into(), name: "two".into(), width: 1280, height: 720, monitor: String::new() };
+    assert!(find_saved(&other, &displays, &HashMap::new()).is_none());
 }
 
 #[test]

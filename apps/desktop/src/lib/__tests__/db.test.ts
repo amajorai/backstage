@@ -182,14 +182,45 @@ describe("getDb on an existing install", () => {
   });
 
   test("an install already at the latest version runs no migration statement", async () => {
-    sqlite().run(`PRAGMA user_version = ${LATEST}`);
+    await getDb();
+    await closeDb();
     const statements: string[] = [];
     fake.sqlFault = (query) => {
       statements.push(query.trim());
     };
     await getDb();
-    expect(statements.some((q) => q.includes("CREATE TABLE"))).toBe(false);
+    expect(statements.some((q) => q.includes("CREATE"))).toBe(false);
   });
+
+  // Regression: up to 2.0.24 the setup could store its version while tables
+  // were rolled back, and the library then stayed without them for good.
+  test.each([9, LATEST])(
+    "version %i with missing tables and columns is made complete, with its rows",
+    async (version) => {
+      await getDb();
+      const schema = () =>
+        sqlite().query("SELECT name FROM sqlite_master ORDER BY name").all();
+      const complete = schema();
+      await closeDb();
+      sqlite().run("DROP TABLE folders");
+      sqlite().run("DROP TABLE trash");
+      sqlite().run("ALTER TABLE thumbnails DROP COLUMN archiveFolderId");
+      sqlite().run(
+        "INSERT INTO thumbnails (id, name, createdAt) VALUES ('t1', 'Kept', 5)"
+      );
+      sqlite().run(`PRAGMA user_version = ${version}`);
+
+      await getDb();
+
+      expect(userVersion()).toBe(LATEST);
+      expect(schema()).toEqual(complete);
+      expect(columns("folders")).toContain("color");
+      expect(columns("thumbnails")).toContain("archiveFolderId");
+      expect(sqlite().query("SELECT id, name FROM thumbnails").all()).toEqual([
+        { id: "t1", name: "Kept" },
+      ]);
+    }
+  );
 
   test("a database from a newer app version is opened as is, never downgraded", async () => {
     sqlite().run("PRAGMA user_version = 42");
@@ -256,11 +287,12 @@ describe("getDb when a migration fails", () => {
   });
 
   test("an ALTER TABLE error other than a duplicate column is not swallowed", async () => {
-    // Version 1 claims the base tables exist, but they do not, so the
-    // version 2 ALTER TABLE fails with "no such table".
-    sqlite().run("PRAGMA user_version = 1");
+    fake.sqlFault = (query) => {
+      if (query.includes("ADD COLUMN folderId")) {
+        throw new Error("no such table: thumbnails");
+      }
+    };
     await expect(getDb()).rejects.toThrow("no such table");
     expect(userVersion()).toBe(1);
-    expect(tables()).toEqual([]);
   });
 });

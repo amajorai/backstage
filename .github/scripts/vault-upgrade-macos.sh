@@ -105,6 +105,11 @@ check "old release saved the YouTube key" test -s "$VAULT/youtube_api_key.enc"
 check "old release keeps its vault key in .mk or in the keychain" old_keeps_key
 enc_sums >"$WORK/before.sums" || true
 
+# Up to 2.0.24 the setup of the library could store its version without some of
+# its tables, and the app then never made them. That happens on some starts
+# only, so one table is taken away here.
+sqlite3 "$DATA/gallery.db" "DROP TABLE IF EXISTS folders; PRAGMA user_version = 9;" && log "the old library is without its table of folders"
+
 # ---------- 2. New build over it ----------
 if [ -n "${NEW_TAG:-}" ]; then
   log "new build from release $NEW_TAG"
@@ -166,6 +171,9 @@ for round in 1 2; do
     gemini_connected "$ai_text"
   check "round $round: YouTube key reads back (Settings Discovery shows Remove, not the key field)" \
     grep -q "Remove" "$OUT/1${round}-new-settings-discovery-$round.ocr.txt"
+  sqlite3 "$DATA/gallery.db" "SELECT name FROM sqlite_master WHERE type = 'table'" >"$OUT/1${round}-new-tables-$round.txt" 2>&1 || true
+  check "round $round: the library has all its tables again" test "$(grep -cxE 'thumbnails|trash|folders|archive_folders|project_revisions|recordings' "$OUT/1${round}-new-tables-$round.txt")" = 6
+  if grep -qi "could not be read" "$OUT/1${round}"-new-*.ocr.txt; then log "FAIL round $round: no message about the library"; FAILS=$((FAILS + 1)); else log "PASS round $round: no message about the library"; fi
   check "round $round: no .mk file, the vault key is not on disk" test ! -e "$VAULT/.mk"
   check "round $round: vault key in the login keychain (service Backstage, $ACCOUNT)" \
     security find-generic-password -s Backstage -a "$ACCOUNT"

@@ -203,13 +203,47 @@ const migrations: Record<number, MigrationFn> = {
   },
 };
 
+/** Every table, with the columns that a later migration added to it. */
+const TABLES: Record<string, string[]> = {
+  thumbnails: ["folderId", "archivedAt", "archiveFolderId"],
+  trash: [],
+  project_revisions: [],
+  folders: ["sortOrder", "isCharacterSet", "color"],
+  archive_folders: [],
+  ai_projects: [],
+  yt_favourites: [],
+  yt_collections: [],
+  yt_collection_items: [],
+  yt_thumbnail_history: [],
+  recordings: [],
+};
+
+/**
+ * Up to 2.0.24 the setup could store the version while some of its tables
+ * were rolled back. Such a library says that it is up to date, but pictures
+ * or folders cannot be saved in it.
+ */
+async function isComplete(database: Database): Promise<boolean> {
+  const rows = await database.select<{ name: string; sql: string | null }[]>(
+    "SELECT name, sql FROM sqlite_master WHERE type = 'table'"
+  );
+  const found = new Map(rows.map((row) => [row.name, row.sql ?? ""]));
+  return Object.entries(TABLES).every(([table, columns]) => {
+    const sql = found.get(table);
+    return sql !== undefined && columns.every((column) => sql.includes(column));
+  });
+}
+
 async function runMigrations(database: Database): Promise<void> {
   const rows = await database.select<[{ user_version: number }]>(
     "PRAGMA user_version"
   );
   const current = rows[0]?.user_version ?? 0;
 
-  if (current >= TARGET_SCHEMA_VERSION) {
+  if (current > TARGET_SCHEMA_VERSION) {
+    return;
+  }
+  if (current === TARGET_SCHEMA_VERSION && (await isComplete(database))) {
     return;
   }
 
@@ -223,8 +257,9 @@ async function runMigrations(database: Database): Promise<void> {
   // Every migration can run again (CREATE IF NOT EXISTS, safeAddColumn) and
   // the version is stored after each one, so a setup that stops goes on from
   // there at the next try. The same holds for an install from before version
-  // tracking, which already has some of the tables and columns.
-  for (let v = current + 1; v <= TARGET_SCHEMA_VERSION; v++) {
+  // tracking, which already has some of the tables and columns. All steps run,
+  // also those the stored version says are done: see isComplete.
+  for (let v = 1; v <= TARGET_SCHEMA_VERSION; v++) {
     const fn = migrations[v];
     try {
       if (fn) {

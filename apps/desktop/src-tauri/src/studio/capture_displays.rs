@@ -34,6 +34,10 @@ pub struct SavedDisplay {
     pub name: String,
     pub width: u32,
     pub height: u32,
+    /// The monitor itself on its connector (Windows). Its name there,
+    /// `\\.\DISPLAY2`, can be another one after it was unplugged. Empty where
+    /// the system gives none, and in what older versions saved.
+    pub monitor: String,
 }
 
 /// Physical pixels from the display's top-left corner.
@@ -89,21 +93,28 @@ pub struct DisplayPreview {
 // Pure helpers (tested in `capture_displays_tests.rs`)
 // ---------------------------------------------------------------------------
 
-impl From<&CaptureDisplay> for SavedDisplay {
-    fn from(display: &CaptureDisplay) -> Self {
+impl SavedDisplay {
+    /// `monitors` are the connected ones by device name, see `monitor_paths`.
+    pub fn new(display: &CaptureDisplay, monitors: &HashMap<String, String>) -> Self {
         Self {
             id: display.id.clone(),
             name: display.name.clone(),
             width: display.width,
             height: display.height,
+            monitor: monitors.get(&display.name).cloned().unwrap_or_default(),
         }
     }
 }
 
-/// The remembered display among the connected ones: the same id, or the same
-/// name and size when it only moved in the layout.
-pub fn find_saved<'a>(saved: &SavedDisplay, displays: &'a [CaptureDisplay]) -> Option<&'a CaptureDisplay> {
-    displays.iter().find(|d| d.id == saved.id).or_else(|| {
+/// The remembered display among the connected ones: the same monitor, the
+/// same id, or the same name and size when it only moved in the layout.
+pub fn find_saved<'a>(
+    saved: &SavedDisplay,
+    displays: &'a [CaptureDisplay],
+    monitors: &HashMap<String, String>,
+) -> Option<&'a CaptureDisplay> {
+    let same_monitor = |d: &&CaptureDisplay| !saved.monitor.is_empty() && monitors.get(&d.name) == Some(&saved.monitor);
+    displays.iter().find(same_monitor).or_else(|| displays.iter().find(|d| d.id == saved.id)).or_else(|| {
         displays
             .iter()
             .find(|d| d.name == saved.name && d.width == saved.width && d.height == saved.height)
@@ -216,7 +227,7 @@ pub(crate) fn display_under_cursor(app: &AppHandle) -> StudioResult<CaptureDispl
 pub(crate) fn recording_display(app: &AppHandle) -> StudioResult<CaptureDisplay> {
     if let Some(saved) = load(app).display {
         let displays = list_displays(app)?;
-        if let Some(display) = find_saved(&saved, &displays) {
+        if let Some(display) = find_saved(&saved, &displays, &monitor_paths()) {
             return Ok(display.clone());
         }
     }
@@ -226,7 +237,7 @@ pub(crate) fn recording_display(app: &AppHandle) -> StudioResult<CaptureDisplay>
 pub(crate) fn choice(app: &AppHandle) -> StudioResult<DisplayChoice> {
     let saved = load(app).display;
     let displays = list_displays(app)?;
-    let found = saved.as_ref().and_then(|saved| find_saved(saved, &displays));
+    let found = saved.as_ref().and_then(|saved| find_saved(saved, &displays, &monitor_paths()));
     Ok(DisplayChoice {
         chosen: found.map(|display| display.id.clone()),
         unplugged: saved.is_some() && found.is_none(),
@@ -249,7 +260,7 @@ pub(crate) fn choose(app: &AppHandle, display_id: Option<&str>) -> StudioResult<
                 .iter()
                 .find(|display| display.id == id)
                 .ok_or_else(|| StudioError::new("That display is not connected any more. Pick another one."))?;
-            Some(display.into())
+            Some(SavedDisplay::new(display, &monitor_paths()))
         }
     };
     save(app, &saved)?;
@@ -266,7 +277,7 @@ pub(crate) fn remember_area(app: &AppHandle, display: &CaptureDisplay, rect: Sav
         return;
     }
     let mut saved = load(app);
-    let area = Some(SavedArea { display: display.into(), rect });
+    let area = Some(SavedArea { display: SavedDisplay::new(display, &monitor_paths()), rect });
     if saved.area == area {
         return;
     }
@@ -282,7 +293,7 @@ pub(crate) fn last_area(app: &AppHandle) -> StudioResult<Option<(CaptureDisplay,
         return Ok(None);
     };
     let displays = list_displays(app)?;
-    Ok(find_saved(&area.display, &displays)
+    Ok(find_saved(&area.display, &displays, &monitor_paths())
         .and_then(|display| area_on(area.rect, display).map(|rect| (display.clone(), rect))))
 }
 
@@ -290,10 +301,28 @@ pub(crate) fn last_area(app: &AppHandle) -> StudioResult<Option<(CaptureDisplay,
 // Monitor names
 // ---------------------------------------------------------------------------
 
-/// The monitors' own names by device name (`\\.\DISPLAY1`). Empty where the
-/// system gives none; the picker then says "Main display", "Display 2".
-#[cfg(target_os = "windows")]
+/// A connected monitor: its device name (`\\.\DISPLAY1`), its own name, and
+/// the path that stays the same while it is on the same connector.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+struct Monitor {
+    device: String,
+    name: String,
+    path: String,
+}
+
+/// The monitors' own names by device name. Empty where the system gives none;
+/// the picker then says "Main display", "Display 2".
 pub(crate) fn monitor_names() -> HashMap<String, String> {
+    monitors().into_iter().filter(|m| !m.name.is_empty()).map(|m| (m.device, m.name)).collect()
+}
+
+/// The monitors' paths by device name, to find a remembered monitor again.
+fn monitor_paths() -> HashMap<String, String> {
+    monitors().into_iter().filter(|m| !m.path.is_empty()).map(|m| (m.device, m.path)).collect()
+}
+
+#[cfg(target_os = "windows")]
+fn monitors() -> Vec<Monitor> {
     use windows::Win32::Devices::Display::{
         DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
         DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO,
@@ -305,11 +334,11 @@ pub(crate) fn monitor_names() -> HashMap<String, String> {
         String::from_utf16_lossy(&units[..end]).trim().to_string()
     }
 
-    let mut names = HashMap::new();
+    let mut found = Vec::new();
     let (mut path_count, mut mode_count) = (0u32, 0u32);
     // SAFETY: both counts are valid for writes.
     if unsafe { GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count) }.0 != 0 {
-        return names;
+        return found;
     }
     let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); path_count as usize];
     let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); mode_count as usize];
@@ -325,7 +354,7 @@ pub(crate) fn monitor_names() -> HashMap<String, String> {
         )
     };
     if status.0 != 0 {
-        return names;
+        return found;
     }
     for path in paths.iter().take(path_count as usize) {
         let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
@@ -344,17 +373,20 @@ pub(crate) fn monitor_names() -> HashMap<String, String> {
             DisplayConfigGetDeviceInfo(std::ptr::from_mut(&mut source).cast()) == 0
                 && DisplayConfigGetDeviceInfo(std::ptr::from_mut(&mut target).cast()) == 0
         };
-        let name = text(&target.monitorFriendlyDeviceName);
-        if known && !name.is_empty() {
-            names.insert(text(&source.viewGdiDeviceName), name);
+        if known {
+            found.push(Monitor {
+                device: text(&source.viewGdiDeviceName),
+                name: text(&target.monitorFriendlyDeviceName),
+                path: text(&target.monitorDevicePath),
+            });
         }
     }
-    names
+    found
 }
 
 #[cfg(not(target_os = "windows"))]
-pub(crate) fn monitor_names() -> HashMap<String, String> {
-    HashMap::new()
+fn monitors() -> Vec<Monitor> {
+    Vec::new()
 }
 
 // ---------------------------------------------------------------------------
