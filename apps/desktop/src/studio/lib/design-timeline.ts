@@ -28,8 +28,8 @@ import { useGalleryStore } from "@/stores/use-gallery-store";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
 import {
-  clipsForNewPages,
   designTrackFileName,
+  editForNewPages,
   PAGE_DURATION_MS,
   pageFileName,
   parseTimelineLink,
@@ -37,6 +37,7 @@ import {
   type TimelineLink,
   timelineSize,
 } from "@/studio/lib/design-timeline-plan";
+import { deepEqual } from "@/studio/lib/history";
 import {
   buildImportedProject,
   ensureVideoTools,
@@ -83,7 +84,8 @@ export interface DesignForTimeline {
   /** Gallery id of the design. */
   designId: string;
   name: string;
-  pages: { layers: Layer[] }[];
+  /** The id tells which page is which when the design changes. */
+  pages: { id?: string; layers: Layer[] }[];
   /** Canvas size of the design. */
   width: number;
   height: number;
@@ -163,6 +165,14 @@ const designKeyOf = async (design: DesignForTimeline): Promise<string> => {
   ).join("");
 };
 
+/** The ids of the pages in order, or undefined when a page has none. */
+const pageIdsOf = (design: DesignForTimeline): string[] | undefined => {
+  const ids = design.pages
+    .map((page) => page.id)
+    .filter((id) => id !== undefined);
+  return ids.length === design.pages.length ? ids : undefined;
+};
+
 /** Draws every page and makes the pictures into a video track in a new project folder. */
 const makeTrack = async (
   design: DesignForTimeline
@@ -215,6 +225,7 @@ const createTimeline = async (
     projectDir: result.projectDir,
     origin: "design",
     designKey: key,
+    pageIds: pageIdsOf(design),
   });
   await takeFinishedProject(result.projectDir, project);
 };
@@ -242,6 +253,7 @@ const refreshTimeline = async (
   }
   useTabsStore.getState().closeVideoTabs(link.projectId);
 
+  const pageIds = pageIdsOf(design);
   const result = await makeTrack(design);
   try {
     const project = await loadProject(link.projectDir);
@@ -260,14 +272,12 @@ const refreshTimeline = async (
         ...project.sources,
         display: { ...result.display, path: fileName },
       },
-      edit: {
-        ...project.edit,
-        clips: clipsForNewPages(
-          project.edit.clips,
-          old.durationMs,
-          result.display.durationMs
-        ),
-      },
+      edit: editForNewPages(project.edit, {
+        oldDurationMs: old.durationMs,
+        newDurationMs: result.display.durationMs,
+        oldPageIds: link.pageIds,
+        newPageIds: pageIds,
+      }),
     };
     const saved = await saveProject(link.projectDir, next);
     if (old.path !== fileName) {
@@ -275,7 +285,11 @@ const refreshTimeline = async (
         () => undefined
       );
     }
-    await writeLink(design.designId, { ...link, designKey: key });
+    await writeLink(design.designId, {
+      ...link,
+      designKey: key,
+      pageIds,
+    });
     await takeFinishedProject(link.projectDir, saved);
   } finally {
     await remove(result.projectDir, { recursive: true }).catch(() => undefined);
@@ -306,6 +320,17 @@ export const openDesignOnTimeline = async (
   }
   const key = await designKeyOf(design);
   if (key === link.designKey) {
+    // The pages look the same, so these are their ids now. A link of an older
+    // version has none yet.
+    const pageIds = pageIdsOf(design);
+    if (pageIds && !deepEqual(pageIds, link.pageIds)) {
+      await writeLink(design.designId, { ...link, pageIds }).catch((error) => {
+        logger.warn(
+          { err: error, designId: design.designId },
+          "[DesignTimeline] Could not write the page ids"
+        );
+      });
+    }
     openRecordingTab({
       id: project.id,
       projectDir: link.projectDir,

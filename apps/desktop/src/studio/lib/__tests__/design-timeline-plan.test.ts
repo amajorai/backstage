@@ -2,13 +2,22 @@ import { describe, expect, test } from "bun:test";
 import {
   clipsForNewPages,
   designTrackFileName,
+  editForNewPages,
   pageFileName,
   parseTimelineLink,
   TIMELINE_LINK_SCHEMA_VERSION,
   type TimelineLink,
   timelineSize,
 } from "@/studio/lib/design-timeline-plan";
-import type { Clip } from "@/studio/types";
+import {
+  type Clip,
+  createDefaultEdit,
+  DEFAULT_TEXT_STYLE,
+  type TextItem,
+  type Track,
+  type TrackItem,
+  type VideoEdit,
+} from "@/studio/types";
 
 const clip = (
   id: string,
@@ -111,6 +120,178 @@ describe("clipsForNewPages", () => {
   });
 });
 
+describe("editForNewPages", () => {
+  const PAGE = 5000;
+  const title = (id: string, start: number, durationMs = 2000): TextItem => ({
+    id,
+    type: "text",
+    start,
+    durationMs,
+    text: DEFAULT_TEXT_STYLE,
+  });
+  const music = (start: number, length: number): TrackItem => ({
+    id: "music",
+    type: "media",
+    mediaId: "song",
+    start,
+    sourceStart: 0,
+    sourceEnd: length,
+    speed: 1,
+  });
+  const track = (items: TrackItem[], extra: Partial<Track> = {}): Track => ({
+    id: "t1",
+    kind: "overlay",
+    items,
+    ...extra,
+  });
+  const editWith = (
+    pages: number,
+    tracks: Track[],
+    clips = [clip("a", 0, pages * PAGE)]
+  ): VideoEdit => ({ ...createDefaultEdit(pages * PAGE), clips, tracks });
+  /** Changes the pages from one list of ids to another. */
+  const change = (edit: VideoEdit, from: string, to: string): VideoEdit =>
+    editForNewPages(
+      edit,
+      {
+        oldDurationMs: from.length * PAGE,
+        newDurationMs: to.length * PAGE,
+        oldPageIds: [...from],
+        newPageIds: [...to],
+      },
+      nextId
+    );
+  const places = (edit: VideoEdit) =>
+    (edit.tracks ?? []).flatMap((each) =>
+      each.items.map((item) => [item.id, item.start])
+    );
+  /** One title 1 second into each of pages A, B and C. */
+  const threeTitles = () =>
+    editWith(3, [
+      track([title("a1", 1000), title("b1", 6000), title("c1", 11_000)]),
+    ]);
+
+  test("titles stay when the pages only look different", () => {
+    const edit = threeTitles();
+    expect(change(edit, "ABC", "ABC").tracks).toEqual(edit.tracks);
+  });
+
+  test("a removed page takes its titles along, the others move with theirs", () => {
+    expect(places(change(threeTitles(), "ABC", "BC"))).toEqual([
+      ["b1", 1000],
+      ["c1", 6000],
+    ]);
+    expect(places(change(threeTitles(), "ABC", "AC"))).toEqual([
+      ["a1", 1000],
+      ["c1", 6000],
+    ]);
+    expect(places(change(threeTitles(), "ABC", "AB"))).toEqual([
+      ["a1", 1000],
+      ["b1", 6000],
+    ]);
+  });
+
+  test("titles move with pages that were added before them or reordered", () => {
+    expect(places(change(threeTitles(), "ABC", "XABC"))).toEqual([
+      ["a1", 6000],
+      ["b1", 11_000],
+      ["c1", 16_000],
+    ]);
+    expect(places(change(threeTitles(), "ABC", "CAB"))).toEqual([
+      ["c1", 1000],
+      ["a1", 6000],
+      ["b1", 11_000],
+    ]);
+  });
+
+  test("a track with nothing left goes away", () => {
+    const edit = editWith(2, [track([title("b1", 6000)])]);
+    expect(change(edit, "AB", "A").tracks).toEqual([]);
+  });
+
+  test("a title over two pages loses the time on the removed one", () => {
+    const edit = editWith(2, [track([title("t", 4000, 3000)])]);
+    expect(change(edit, "AB", "B").tracks?.[0].items).toEqual([
+      title("t", 0, 2000),
+    ]);
+    expect(change(edit, "AB", "A").tracks?.[0].items).toEqual([
+      title("t", 4000, 1000),
+    ]);
+  });
+
+  test("music over all pages plays on from the start", () => {
+    const edit = editWith(3, [track([music(100, 14_000)], { kind: "audio" })]);
+    expect(places(change(edit, "ABC", "BC"))).toEqual([["music", 0]]);
+    expect(places(change(edit, "ABC", "BCA"))).toEqual([["music", 0]]);
+    expect(places(change(edit, "ABC", "AC"))).toEqual([["music", 100]]);
+    expect(change(edit, "ABC", "AC").tracks?.[0].items[0]).toEqual(
+      music(100, 14_000)
+    );
+  });
+
+  test("a title goes with its page when a little of it is on the next one", () => {
+    const edit = editWith(2, [track([title("t", 4000, 1200)])]);
+    expect(places(change(edit, "AB", "BA"))).toEqual([["t", 9000]]);
+  });
+
+  test("an end card keeps its distance to the end", () => {
+    const edit = editWith(2, [track([title("end", 10_500)])]);
+    expect(places(change(edit, "AB", "ABC"))).toEqual([["end", 15_500]]);
+    expect(places(change(edit, "AB", "B"))).toEqual([["end", 5500]]);
+  });
+
+  test("speeds count, and a title on other media stays on it", () => {
+    const photo: Clip = { ...clip("p", 0, 3000), mediaId: "asset-1" };
+    const clips = [clip("a", 0, 10_000, 2), photo, clip("b", 10_000, 15_000)];
+    const edit = editWith(
+      3,
+      [track([title("b1", 3000, 500), title("p1", 6000), title("c1", 9000)])],
+      clips
+    );
+    // B is now first, C second. The photo stays in its place.
+    const next = change(edit, "ABC", "BC");
+    expect(next.clips).toEqual([clip("a", 0, 10_000, 2), photo]);
+    expect(places(next)).toEqual([
+      ["b1", 500],
+      ["c1", 3000],
+      ["p1", 6000],
+    ]);
+  });
+
+  test("a locked track stays as it is", () => {
+    const locked = track([title("b1", 6000)], { locked: true });
+    const edit = editWith(2, [locked]);
+    expect(change(edit, "AB", "A").tracks).toEqual([locked]);
+  });
+
+  test("without page ids the last pages count as the removed ones", () => {
+    const next = editForNewPages(threeTitles(), {
+      oldDurationMs: 3 * PAGE,
+      newDurationMs: 2 * PAGE,
+      newPageIds: ["B", "C"],
+    });
+    expect(places(next)).toEqual([
+      ["a1", 1000],
+      ["b1", 6000],
+    ]);
+  });
+
+  test("a transition fits the clip that got shorter", () => {
+    const second: Clip = {
+      ...clip("b", 4000, 10_000),
+      transitionIn: { type: "crossfade", durationMs: 2000 },
+    };
+    const edit = editWith(2, [], [clip("a", 0, 4000), second]);
+    expect(change(edit, "AB", "A").clips).toEqual([
+      clip("a", 0, 4000),
+      {
+        ...clip("b", 4000, 5000),
+        transitionIn: { type: "crossfade", durationMs: 1000 },
+      },
+    ]);
+  });
+});
+
 describe("parseTimelineLink", () => {
   const link: TimelineLink = {
     schemaVersion: TIMELINE_LINK_SCHEMA_VERSION,
@@ -136,6 +317,14 @@ describe("parseTimelineLink", () => {
       projectDir: "C:/data/recordings/p1",
       origin: "video",
     });
+  });
+
+  test("reads the page ids, and leaves out ones that are not texts", () => {
+    expect(
+      parseTimelineLink({ ...link, pageIds: ["x", "y"] })?.pageIds
+    ).toEqual(["x", "y"]);
+    expect(parseTimelineLink({ ...link, pageIds: ["x", 2] })).toEqual(link);
+    expect(parseTimelineLink({ ...link, pageIds: "x" })).toEqual(link);
   });
 
   test("an unknown origin counts as a design link", () => {

@@ -21,6 +21,21 @@ pub(super) fn parse_rational(text: &str) -> Option<f64> {
     Some(num / den)
 }
 
+/// The shape of one pixel, width over height: `"4:3"` gives 1.333. An unknown
+/// shape (`"0:1"`, `"N/A"`) gives None.
+pub(super) fn parse_pixel_shape(text: &str) -> Option<f64> {
+    parse_rational(&text.replacen(':', "/", 1))
+}
+
+/// The size a stored picture is shown at. Pixels that are not square make it
+/// wider or taller, never smaller, as video players do. The filter in
+/// `video_transcode_command` follows the same rule.
+pub(super) fn display_size(width: u32, height: u32, pixel_shape: Option<f64>) -> (u32, u32) {
+    let shape = pixel_shape.unwrap_or(1.0);
+    let grown = |side: u32, by: f64| (f64::from(side) * by.max(1.0)).round() as u32;
+    (grown(width, shape), grown(height, 1.0 / shape))
+}
+
 /// A JSON value that ffprobe writes as a string (`"12.345"`) or as a number.
 pub(super) fn json_number(value: &serde_json::Value) -> Option<f64> {
     if let Some(number) = value.as_f64() {
@@ -68,6 +83,16 @@ pub(super) fn parse_ffprobe_json(json: &serde_json::Value) -> MediaProbe {
                     let height = stream["height"]
                         .as_u64()
                         .and_then(|v| u32::try_from(v).ok());
+                    let pixel_shape = stream["sample_aspect_ratio"]
+                        .as_str()
+                        .and_then(parse_pixel_shape);
+                    let (width, height) = match (width, height) {
+                        (Some(width), Some(height)) => {
+                            let (width, height) = display_size(width, height, pixel_shape);
+                            (Some(width), Some(height))
+                        }
+                        sizes => sizes,
+                    };
                     if is_quarter_turned(stream) {
                         probe.width = height;
                         probe.height = width;
@@ -161,6 +186,14 @@ pub(super) fn find_frame_size(line: &str) -> Option<(u32, u32)> {
     None
 }
 
+/// The pixel shape of a `Stream ... Video:` line: `[SAR 4:3 DAR 16:9]`. When
+/// the file says something else than the codec, both are there and the
+/// file's comes last; that one counts.
+pub(super) fn find_pixel_shape(line: &str) -> Option<f64> {
+    let (_, rest) = line.rsplit_once("SAR ")?;
+    parse_pixel_shape(rest.split_whitespace().next()?)
+}
+
 /// The number in front of ` fps` of a `Stream ... Video:` line.
 pub(super) fn find_frame_rate(line: &str) -> Option<f64> {
     for part in line.split(',') {
@@ -204,6 +237,7 @@ pub(super) fn parse_ffmpeg_banner(text: &str) -> Option<MediaProbe> {
             }
             probe.has_video = true;
             if let Some((width, height)) = find_frame_size(line) {
+                let (width, height) = display_size(width, height, find_pixel_shape(line));
                 probe.width = Some(width);
                 probe.height = Some(height);
             }

@@ -136,6 +136,23 @@ const unlessLocked =
   (edit: VideoEdit): VideoEdit =>
     edit.mainTrack?.[flag] ? edit : recipe(edit);
 
+/**
+ * `clips` with the transitions they had in `from`, shortened to fit the
+ * lengths the clips have now. Clips that are not in `from` keep their own.
+ */
+const refitTransitions = (
+  clips: readonly Clip[],
+  from: readonly Clip[]
+): Clip[] => {
+  const before = new Map(from.map((clip) => [clip.id, clip.transitionIn]));
+  return fitTransitions(
+    clips.map((clip) => {
+      const transitionIn = before.get(clip.id);
+      return transitionIn ? { ...clip, transitionIn } : clip;
+    })
+  );
+};
+
 const clipActions = ({
   applyEdit: apply,
   get,
@@ -157,6 +174,8 @@ const clipActions = ({
   // when a title's picture is trimmed off and comes back in the same drag, the
   // title must go back too. So the places are read from the edit before this
   // run of clip edits, for as long as nothing else changed clips or tracks.
+  // The same goes for transitions, which get shorter when a clip of theirs
+  // gets too short: their lengths are read from that edit too.
   let lastRun: { from: VideoEdit; to: VideoEdit } | null = null;
   const editClips = (
     recipe: (clips: readonly Clip[]) => Clip[],
@@ -169,7 +188,8 @@ const clipActions = ({
         deepEqual(lastRun.to.tracks, edit.tracks)
           ? lastRun.from
           : edit;
-      const to = followClips(edit, recipe(edit.clips), from);
+      const clips = refitTransitions(recipe(edit.clips), from.clips);
+      const to = followClips(edit, clips, from);
       lastRun = { from, to };
       return to;
     }, label);
@@ -181,11 +201,7 @@ const clipActions = ({
         get().splitTrackItem(selection.id);
         return;
       }
-      editClips(
-        // The part before the split can be too short for its transition.
-        (clips) => fitTransitions(splitAtOutput(clips, playheadMs)),
-        "Split clip"
-      );
+      editClips((clips) => splitAtOutput(clips, playheadMs), "Split clip");
     },
     removeClip: (clipId) =>
       editClips((clips) => removeClip(clips, clipId), "Delete clip"),

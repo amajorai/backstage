@@ -1,4 +1,5 @@
 import { Button } from "@repo/ui/button";
+import { toast } from "@yusufceng1z/ding-react";
 import { FileX, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/shared/loading-skeleton";
@@ -9,6 +10,7 @@ import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { useEditorShortcuts } from "@/studio/components/use-editor-shortcuts";
 import { VideoEditorWorkspace } from "@/studio/components/VideoEditorWorkspace";
 import { adoptBackgroundImage } from "@/studio/lib/background-image";
+import { missingTracksMessage } from "@/studio/lib/missing-tracks";
 import {
   loadCursorTrack,
   loadProject,
@@ -49,13 +51,21 @@ export interface VideoEditorProps {
 
 type LoadState =
   | { status: "loading" }
-  | { status: "ready"; store: VideoEditorStore }
+  | {
+      status: "ready";
+      store: VideoEditorStore;
+      /** Names the files that are gone, or null when all are there. */
+      missingTracks: string | null;
+    }
   | {
       status: "failed";
       kind: "newer-version" | "missing" | "other";
       title: string;
       message: string;
     };
+
+/** Long enough to read two sentences. */
+const WARNING_MS = 10_000;
 
 const urlIfPresent = async (
   projectDir: string,
@@ -128,6 +138,7 @@ const openProject = async (projectDir: string): Promise<LoadState> => {
   return {
     status: "ready",
     store: createVideoEditorStore({ projectDir, project, cursorTrack, media }),
+    missingTracks: missingTracksMessage(project.sources, media),
   };
 };
 
@@ -220,6 +231,24 @@ export const VideoEditor = ({
       store.getState().setPlaying(false);
     }
   }, [onScreen, store]);
+
+  // Once for each opened project, when it is first on screen: a message of
+  // another tab would replace it.
+  const missingTracks = state.status === "ready" ? state.missingTracks : null;
+  const warnedStoreRef = useRef<VideoEditorStore | null>(null);
+  useEffect(() => {
+    if (!(onScreen && store && missingTracks)) {
+      return;
+    }
+    if (warnedStoreRef.current === store) {
+      return;
+    }
+    warnedStoreRef.current = store;
+    toast.warning("Part of the recording is missing", {
+      description: missingTracks,
+      duration: WARNING_MS,
+    });
+  }, [onScreen, store, missingTracks]);
 
   if (state.status === "loading") {
     return <VideoEditorSkeleton />;

@@ -81,6 +81,44 @@ fn a_phone_video_turned_a_quarter_swaps_width_and_height() {
     assert_eq!((probe.width, probe.height), (Some(1920), Some(1080)));
 }
 
+/// The size `parse_ffprobe_json` gives for a stream with this pixel shape.
+fn probed_size(width: u32, height: u32, extra: serde_json::Value) -> (Option<u32>, Option<u32>) {
+    let mut stream = serde_json::json!({
+        "codec_type": "video", "width": width, "height": height
+    });
+    for (key, value) in extra.as_object().unwrap() {
+        stream[key] = value.clone();
+    }
+    let probe = parse_ffprobe_json(&serde_json::json!({ "streams": [stream] }));
+    (probe.width, probe.height)
+}
+
+#[test]
+fn pixels_that_are_not_square_give_the_size_the_video_is_shown_at() {
+    let sar = |text: &str| serde_json::json!({ "sample_aspect_ratio": text });
+    // HDV: stored as 1440x1080, shown as 16:9.
+    assert_eq!(probed_size(1440, 1080, sar("4:3")), (Some(1920), Some(1080)));
+    // Narrow pixels make the picture taller, not smaller.
+    assert_eq!(probed_size(720, 480, sar("8:9")), (Some(720), Some(540)));
+    // A phone held upright: the wide side of the pixels turns with the picture.
+    let turned = serde_json::json!({
+        "sample_aspect_ratio": "4:3", "side_data_list": [{ "rotation": -90 }]
+    });
+    assert_eq!(probed_size(1440, 1080, turned), (Some(1080), Some(1920)));
+}
+
+#[test]
+fn square_and_unknown_pixels_keep_the_stored_size() {
+    for text in ["1:1", "0:1", "N/A", ""] {
+        let extra = serde_json::json!({ "sample_aspect_ratio": text });
+        assert_eq!(probed_size(1441, 1080, extra), (Some(1441), Some(1080)), "{text}");
+    }
+    assert_eq!(
+        probed_size(1441, 1080, serde_json::json!({})),
+        (Some(1441), Some(1080))
+    );
+}
+
 #[test]
 fn cover_art_of_an_audio_file_is_not_a_video() {
     let json = serde_json::json!({
@@ -153,6 +191,22 @@ fn the_banner_gives_duration_size_rate_and_tracks() {
 }
 
 #[test]
+fn the_banner_gives_the_shown_size_of_pixels_that_are_not_square() {
+    let size = |shape: &str| {
+        let banner = BANNER.replace("1920x1080 [SAR 1:1 DAR 16:9]", shape);
+        let probe = parse_ffmpeg_banner(&banner).expect("an input");
+        (probe.width, probe.height)
+    };
+    let shown = (Some(1920), Some(1080));
+    let stored = (Some(1440), Some(1080));
+    assert_eq!(size("1440x1080 [SAR 4:3 DAR 16:9]"), shown);
+    // The file says something else than the codec: the file counts.
+    assert_eq!(size("1440x1080 [SAR 1:1 DAR 4:3], SAR 4:3 DAR 16:9"), shown);
+    assert_eq!(size("1440x1080 [SAR 1:1 DAR 4:3]"), stored);
+    assert_eq!(size("1440x1080"), stored);
+}
+
+#[test]
 fn a_banner_without_an_input_is_not_a_probe() {
     assert!(parse_ffmpeg_banner("clip.mp4: No such file or directory").is_none());
     // A Duration line before the input description does not count.
@@ -208,6 +262,36 @@ fn import_caps_high_rates_and_falls_back_to_30() {
     let (text, value) = import_frame_rate(Some(12.5));
     assert_eq!(text, "12.500");
     assert_eq!(value, 12.5);
+}
+
+// ---------------------------------------------------------------------------
+// The conversion to an editor track
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_converted_track_has_square_pixels_and_even_sides() {
+    let job = VideoTranscode {
+        input: Path::new("/in.m2t"),
+        concat_list: false,
+        part: Path::new("/out.part"),
+        rate: "25",
+        has_audio: false,
+        width: 1920,
+        height: 1080,
+        fps: 25,
+    };
+    let cmd = video_transcode_command(Path::new("ffmpeg"), &job, &[], "yuv420p");
+    let args: Vec<String> = cmd
+        .as_std()
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let at = args.iter().position(|arg| arg == "-vf").expect("a filter");
+    assert_eq!(
+        args[at + 1],
+        "scale=w='trunc(round(iw*max(sar,1))/2)*2':h='trunc(round(ih*max(1/sar,1))/2)*2',\
+         setsar=1,format=yuv420p"
+    );
 }
 
 // ---------------------------------------------------------------------------

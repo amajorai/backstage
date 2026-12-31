@@ -194,9 +194,11 @@ fn video_transcode_command(
     cmd.arg("-i");
     cmd.arg(job.input);
     cmd.args(["-map", "0:v:0", "-sn", "-dn", "-vf"]);
-    // 4:2:0 video needs even sizes.
+    // The track gets square pixels, at the size `display_size` gives. `sar` is
+    // 1 when the shape is unknown. 4:2:0 video needs even sizes.
     cmd.arg(format!(
-        "scale=trunc(iw/2)*2:trunc(ih/2)*2,format={pixel_format}"
+        "scale=w='trunc(round(iw*max(sar,1))/2)*2':h='trunc(round(ih*max(1/sar,1))/2)*2',\
+         setsar=1,format={pixel_format}"
     ));
     cmd.args(video_args);
     cmd.args(["-fps_mode", "cfr", "-r"]);
