@@ -43,6 +43,15 @@ describe("folder export file names", () => {
     expect(safeFileStem("Final cut. . ")).toBe("Final cut");
   });
 
+  test("a name Windows keeps for a device gets an underscore", () => {
+    expect(safeFileStem("CON")).toBe("CON_");
+    expect(safeFileStem("nul.v2")).toBe("nul_.v2");
+    expect(safeFileStem("com1")).toBe("com1_");
+    expect(safeFileStem("Console")).toBe("Console");
+    expect(safeFileStem("COM10")).toBe("COM10");
+    expect(safeFileStem("My con")).toBe("My con");
+  });
+
   test("an empty or missing name falls back to export", () => {
     expect(safeFileStem(undefined)).toBe("export");
     expect(safeFileStem("   ")).toBe("export");

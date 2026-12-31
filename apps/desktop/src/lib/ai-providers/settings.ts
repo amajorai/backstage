@@ -11,6 +11,7 @@ export const AI_SETTINGS_SCHEMA_VERSION = 1;
 
 /** A provider and one of its models. */
 export interface ProviderModelRef {
+  /** Empty while the user has picked the provider but no model yet. */
   modelId: string;
   providerId: string;
 }
@@ -100,11 +101,15 @@ const isObject = (value: unknown): value is Raw =>
 const nonEmpty = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
 
+/**
+ * An empty model is kept: a provider without a known model list starts with
+ * one, and the feature then asks for a model instead of moving to Gemini.
+ */
 const readRef = (raw: Raw): ProviderModelRef | null =>
   nonEmpty(raw.providerId) &&
   isProviderId(raw.providerId) &&
-  nonEmpty(raw.modelId)
-    ? { providerId: raw.providerId, modelId: raw.modelId }
+  typeof raw.modelId === "string"
+    ? { providerId: raw.providerId, modelId: raw.modelId.trim() }
     : null;
 
 const readTextRoute = (value: unknown): TextRoute => {

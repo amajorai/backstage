@@ -33,6 +33,7 @@ export function useExportSource(
   const [pages, setPages] = useState<SourcePage[] | null>(null);
   const [fullImageUrl, setFullImageUrl] = useState<string | null>(null);
   const [isLoadingImage, setIsLoadingImage] = useState(!isBatchMode);
+  const [isLoadingPages, setIsLoadingPages] = useState(!isBatchMode);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [originalDimensions, setOriginalDimensions] = useState<Size>({
@@ -48,6 +49,7 @@ export function useExportSource(
     // The drawn page is what the export makes; it wins over the saved picture.
     let isDrawn = false;
     setIsLoadingImage(true);
+    setIsLoadingPages(true);
 
     const show = (url: string, size: Size) => {
       setFullImageUrl(url);
@@ -71,6 +73,7 @@ export function useExportSource(
         return;
       }
       setPages(source.pages);
+      setIsLoadingPages(false);
       setCurrentPageIndex(source.startPageIndex);
       setSelectedIndices(source.pages.map((_, i) => i));
       if (!(source.size.width && source.size.height)) {
@@ -96,6 +99,7 @@ export function useExportSource(
         }
         if (!isCancelled) {
           setIsLoadingImage(false);
+          setIsLoadingPages(false);
         }
       }
     );
@@ -113,6 +117,7 @@ export function useExportSource(
         page.layers.some((layer) => layer.type === "animated-image")
       ) ?? false,
     isLoadingImage,
+    isLoadingPages,
     originalDimensions,
     pages,
     selectedIndices,

@@ -58,6 +58,9 @@ export function ProviderRow({ provider, status, onConnect }: ProviderRowProps) {
   const testing = useProviderModelsStore((s) => s.loading[provider.id]);
   const [removing, setRemoving] = useState(false);
   const connected = status === "connected";
+  // The custom endpoint is removed as a whole: its key is optional.
+  const removable =
+    provider.id === "custom" ? provider.name : `${provider.name} key`;
 
   const handleTest = async () => {
     const result = await refreshModels(provider.id, endpoints);
@@ -75,6 +78,10 @@ export function ProviderRow({ provider, status, onConnect }: ProviderRowProps) {
     setRemoving(true);
     try {
       await removeProviderKey(provider.id);
+      if (provider.id === "custom") {
+        const { settings, setEndpoints } = useAiSettingsStore.getState();
+        await setEndpoints({ ...settings.endpoints, custom: undefined });
+      }
       await refreshKeys();
       if (provider.id === "google") {
         // Gemini pre-processing for background removal needs this key.
@@ -84,9 +91,9 @@ export function ProviderRow({ provider, status, onConnect }: ProviderRowProps) {
           await setBgRemovalGeminiEnabled(false);
         }
       }
-      toast.success(`${provider.name} key removed`);
+      toast.success(`${removable} removed`);
     } catch {
-      toast.error(`Could not remove the ${provider.name} key`);
+      toast.error(`Could not remove the ${removable}`);
     } finally {
       setRemoving(false);
     }
@@ -138,9 +145,9 @@ export function ProviderRow({ provider, status, onConnect }: ProviderRowProps) {
             {connected ? "Change" : "Add key"}
           </Button>
         )}
-        {connected && provider.id !== "custom" && (
+        {connected && (
           <Button
-            aria-label={`Remove ${provider.name} key`}
+            aria-label={`Remove ${removable}`}
             disabled={removing}
             onClick={() => {
               playDelete();

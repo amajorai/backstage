@@ -25,8 +25,11 @@ const SETTINGS_STORE_NAME = "settings.json";
 interface AiSettingsState {
   /** Call after a key is saved: refreshes key status and routes unrunnable features to it. */
   keyAdded: (providerId: string) => Promise<void>;
-  /** Provider ids that have a key saved. Refreshed by `refreshKeys`. */
-  keyed: Record<string, boolean>;
+  /**
+   * Whether each provider has a key saved; undefined when that could not be
+   * read. Refreshed by `refreshKeys`.
+   */
+  keyed: Record<string, boolean | undefined>;
   loaded: boolean;
   settings: AiSettings;
 
@@ -136,7 +139,7 @@ export const useAiSettingsStore = create<AiSettingsState>()((set, get) => {
             try {
               return [provider.id, await hasProviderKey(provider.id)] as const;
             } catch {
-              return [provider.id, false] as const;
+              return [provider.id, undefined] as const;
             }
           }
         )

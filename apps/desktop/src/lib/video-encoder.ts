@@ -2,6 +2,7 @@ import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile } from "@ffmpeg/util";
 import type { CanvasFrames } from "./gif-encoder";
 import { mp4Args } from "./mp4-args";
+import { untilAborted } from "./until-aborted";
 import { verifiedAssetURL } from "./verified-asset";
 
 let ffmpegInstance: FFmpeg | null = null;
@@ -64,28 +65,6 @@ export interface VideoExportOptions {
   height: number;
   fps?: number;
   bitrate?: string; // e.g., "2M" for 2 Mbps
-}
-
-/** The result of `work`, or the reason of the cancel when that comes first. */
-async function untilAborted<T>(
-  work: Promise<T>,
-  signal: AbortSignal
-): Promise<T> {
-  let stop = () => {
-    // Set below
-  };
-  const aborted = new Promise<never>((_, reject) => {
-    stop = () => reject(signal.reason);
-  });
-  signal.addEventListener("abort", stop);
-  if (signal.aborted) {
-    stop();
-  }
-  try {
-    return await Promise.race([aborted, work]);
-  } finally {
-    signal.removeEventListener("abort", stop);
-  }
 }
 
 /** The parts of ffmpeg an export uses. */

@@ -7,6 +7,7 @@ import {
 import { animationDuration, frameAt } from "@/lib/export-animation";
 import { showExportFailure } from "@/lib/export-failure";
 import type { AnimatedFormat } from "@/lib/export-options";
+import { applyJpegMatte } from "@/lib/export-render";
 import type { SourcePage } from "@/lib/export-source";
 import { askTarget, type PageExport } from "@/lib/export-target";
 import { type CanvasFrame, exportCanvasFramesToGif } from "@/lib/gif-encoder";
@@ -70,6 +71,8 @@ async function drawFrame(
     scratch.forEach(releaseCanvas);
   }
   ctx?.restore();
+  // The files have no transparency: empty parts would turn black
+  applyJpegMatte(canvas);
   if (watermark) {
     watermarkCanvas(canvas);
   }

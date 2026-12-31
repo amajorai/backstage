@@ -19,7 +19,7 @@ import {
 import { ExportWatermarkNote } from "@/components/export-watermark-note";
 import { useExportSource } from "@/hooks/use-export-source";
 import { exportAnimatedPages } from "@/lib/export-animated";
-import { clearExportFailure } from "@/lib/export-failure";
+import { clearExportFailure, showExportFailure } from "@/lib/export-failure";
 import {
   type ExportFormat,
   effectiveLayerScope,
@@ -120,6 +120,7 @@ export function ExportDialog({
     fullImageUrl,
     hasAnimatedLayers,
     isLoadingImage,
+    isLoadingPages,
     originalDimensions,
     pages,
     selectedIndices,
@@ -202,6 +203,10 @@ export function ExportDialog({
       });
     }
     if (!pages) {
+      showExportFailure(
+        "Export failed",
+        new Error("The design could not be read.")
+      );
       return false;
     }
     const pageIndices = selectPageIndices(
@@ -292,6 +297,7 @@ export function ExportDialog({
           problem !== null ||
           (!isBatchMode &&
             (isLoadingImage ||
+              isLoadingPages ||
               !fullImageUrl ||
               (exportScope === "custom" && selectedIndices.length === 0) ||
               (layerScope === "select" && selectedLayerIndices.size === 0)))

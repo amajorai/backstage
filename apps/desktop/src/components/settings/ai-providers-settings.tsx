@@ -84,7 +84,10 @@ export function AiProvidersSettings() {
       <ProviderKeyDialog
         onOpenChange={(open) => {
           if (!open) {
-            setDialogProvider(null);
+            // A save that ends late must not close another provider's dialog.
+            setDialogProvider((current) =>
+              current === dialogProvider ? null : current
+            );
           }
         }}
         open={dialogProvider !== null}

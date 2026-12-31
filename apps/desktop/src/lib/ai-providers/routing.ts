@@ -42,6 +42,9 @@ const providerName = (providerId: string): string =>
 const missingKey = (providerId: string, feature: string): string =>
   `Add a key for ${providerName(providerId)} in Settings > AI, or pick another provider for ${feature}.`;
 
+const missingModel = (providerId: string, feature: string): string =>
+  `Pick a model for ${providerName(providerId)} in Settings > AI, or pick another provider for ${feature}.`;
+
 const toRef = (ref: ProviderModelRef): ProviderModelRef => ({
   providerId: ref.providerId,
   modelId: ref.modelId,
@@ -54,7 +57,9 @@ const fallbackTo = <T extends ProviderModelRef>(
   feature: string
 ): RouteResult<ProviderModelRef> => {
   if (context.ready(wanted.providerId)) {
-    return { ok: true, value: toRef(wanted), fellBack: false };
+    return wanted.modelId
+      ? { ok: true, value: toRef(wanted), fellBack: false }
+      : { ok: false, reason: missingModel(wanted.providerId, feature) };
   }
   if (
     wanted.providerId !== fallback.providerId &&
@@ -141,13 +146,16 @@ export const resolveEmbeddingRoute = (
             "This build has no local search engine. Pick a provider for search in Settings > AI.",
         };
   }
-  return context.ready(route.providerId)
+  if (!context.ready(route.providerId)) {
+    return { ok: false, reason: missingKey(route.providerId, "search") };
+  }
+  return route.modelId
     ? {
         ok: true,
         value: { kind: "provider", ...toRef(route) },
         fellBack: false,
       }
-    : { ok: false, reason: missingKey(route.providerId, "search") };
+    : { ok: false, reason: missingModel(route.providerId, "search") };
 };
 
 /** The model_version label stored next to each vector, so vectors of different models never mix. */

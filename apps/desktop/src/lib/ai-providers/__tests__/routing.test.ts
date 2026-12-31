@@ -125,6 +125,28 @@ describe("image routing", () => {
   });
 });
 
+describe("a picked provider without a model", () => {
+  const picked = {
+    kind: "provider",
+    providerId: "azure",
+    modelId: "",
+  } as const;
+  const both = context(["azure", "google"]);
+
+  test("asks for a model instead of running on Gemini", () => {
+    for (const result of [
+      resolveTextRoute(picked, both),
+      resolveImageRoute(picked, both),
+      resolveEmbeddingRoute(picked, both),
+    ]) {
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.reason).toContain(
+        "Pick a model for Azure OpenAI"
+      );
+    }
+  });
+});
+
 describe("search routing", () => {
   test("auto uses the local engine when the build has it", () => {
     expect(

@@ -40,9 +40,9 @@ import {
   heightLabel,
   isFpsAllowed,
   isHeightAllowed,
+  pickExportPath,
   progressLabel,
   progressPercent,
-  withExtension,
   withFormat,
 } from "@/studio/lib/export-dialog-model";
 import type { ExportFps, ExportHeight } from "@/studio/lib/export-plan";
@@ -143,18 +143,23 @@ export const VideoExportDialog = ({
     }
     clearExportFailure();
     sounds.click();
-    let picked: string | null;
+    let outputPath: string | null;
     try {
-      picked = await save({
-        title: "Export video",
-        defaultPath: exportFileName(request.project.name, choices.format),
-        filters: [
-          {
-            name: FORMAT_LABELS[choices.format],
-            extensions: [choices.format],
-          },
-        ],
-      });
+      outputPath = await pickExportPath(
+        exportFileName(request.project.name, choices.format),
+        choices.format,
+        (defaultPath) =>
+          save({
+            title: "Export video",
+            defaultPath,
+            filters: [
+              {
+                name: FORMAT_LABELS[choices.format],
+                extensions: [choices.format],
+              },
+            ],
+          })
+      );
     } catch (error) {
       logger.error({ err: error }, "[Studio] Export save dialog failed");
       sounds.error();
@@ -166,10 +171,9 @@ export const VideoExportDialog = ({
     } finally {
       closeSaveDialog();
     }
-    if (!picked) {
+    if (!outputPath) {
       return;
     }
-    const outputPath = withExtension(picked, choices.format);
     const controller = new AbortController();
     abortRef.current = controller;
     setPhase({ kind: "running", progress: null });

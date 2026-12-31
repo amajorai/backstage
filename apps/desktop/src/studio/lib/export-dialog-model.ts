@@ -2,6 +2,7 @@
 // the suggested file name, and the progress line. No DOM, no Tauri, so they
 // are unit-tested (`__tests__/export-dialog-model.test.ts`).
 
+import { avoidReservedName } from "@/lib/export-file-name";
 import type { ExportProgressInfo } from "@/studio/lib/export";
 import type {
   ExportFps,
@@ -70,6 +71,8 @@ const UNSAFE_FILE_CHARS = /[<>:"/\\|?*]/g;
 const WHITESPACE_RUN = /\s+/g;
 const TRAILING_DOTS = /[. ]+$/;
 const MAX_NAME_LENGTH = 120;
+/** The first half of an emoji that the length limit cut in two. */
+const HALF_EMOJI = /[\uD800-\uDBFF]$/;
 
 /** "My demo" and mp4 give "My demo.mp4"; an empty or unsafe name gives "Recording.mp4". */
 export const exportFileName = (
@@ -88,13 +91,37 @@ export const exportFileName = (
     .replace(WHITESPACE_RUN, " ")
     .trim()
     .slice(0, MAX_NAME_LENGTH)
+    .replace(HALF_EMOJI, "")
     .replace(TRAILING_DOTS, "");
-  return `${base || "Recording"}.${format}`;
+  return `${avoidReservedName(base) || "Recording"}.${format}`;
 };
 
 /** Makes sure a picked path ends in the format's extension. */
 export const withExtension = (path: string, format: ExportFormat): string =>
   path.toLowerCase().endsWith(`.${format}`) ? path : `${path}.${format}`;
+
+/**
+ * The path for the export, or null when the user closed the dialog. A name
+ * without the extension opens the dialog again with the full name, so the
+ * system asks before it replaces a file of that name.
+ */
+export const pickExportPath = async (
+  suggested: string,
+  format: ExportFormat,
+  openDialog: (defaultPath: string) => Promise<string | null>
+): Promise<string | null> => {
+  let wanted = suggested;
+  for (;;) {
+    const picked = await openDialog(wanted);
+    if (!picked) {
+      return null;
+    }
+    wanted = withExtension(picked, format);
+    if (wanted === picked) {
+      return picked;
+    }
+  }
+};
 
 /** Whole percent of the render, 0 to 100. */
 export const progressPercent = (

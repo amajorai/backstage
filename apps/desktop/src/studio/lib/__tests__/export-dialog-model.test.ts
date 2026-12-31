@@ -7,6 +7,7 @@ import {
   heightLabel,
   isFpsAllowed,
   isHeightAllowed,
+  pickExportPath,
   progressLabel,
   progressPercent,
   withExtension,
@@ -78,6 +79,20 @@ describe("exportFileName", () => {
       `${"x".repeat(120)}.mp4`
     );
   });
+
+  test("the length limit never leaves half an emoji", () => {
+    const start = "x".repeat(119);
+    expect(exportFileName(`${start}🎬 demo`, "mp4")).toBe(`${start}.mp4`);
+    // One that just fits stays
+    const fits = `${"x".repeat(118)}🎬`;
+    expect(exportFileName(`${fits} demo`, "mp4")).toBe(`${fits}.mp4`);
+  });
+
+  test("a name Windows keeps for a device gets an underscore", () => {
+    expect(exportFileName("CON", "mp4")).toBe("CON_.mp4");
+    expect(exportFileName("lpt1", "gif")).toBe("lpt1_.gif");
+    expect(exportFileName("Contest", "mp4")).toBe("Contest.mp4");
+  });
 });
 
 describe("withExtension", () => {
@@ -85,6 +100,39 @@ describe("withExtension", () => {
     expect(withExtension("C:\\out\\clip", "mp4")).toBe("C:\\out\\clip.mp4");
     expect(withExtension("C:\\out\\clip.MP4", "mp4")).toBe("C:\\out\\clip.MP4");
     expect(withExtension("/out/clip.mp4", "gif")).toBe("/out/clip.mp4.gif");
+  });
+});
+
+describe("pickExportPath", () => {
+  /** Answers the dialogs in order and keeps the name each one opened with. */
+  const dialogs = (answers: (string | null)[]) => {
+    const opened: string[] = [];
+    const open = (defaultPath: string) => {
+      opened.push(defaultPath);
+      return Promise.resolve(answers.shift() ?? null);
+    };
+    return { open, opened };
+  };
+
+  test("a name with the extension is taken at once", async () => {
+    const { open, opened } = dialogs(["/out/clip.mp4"]);
+    expect(await pickExportPath("Demo.mp4", "mp4", open)).toBe("/out/clip.mp4");
+    expect(opened).toEqual(["Demo.mp4"]);
+  });
+
+  test("a name without it is asked again in full", async () => {
+    // Before, /out/clip.mp4 was replaced and nobody had asked about it
+    const { open, opened } = dialogs(["/out/clip", "/out/clip.mp4"]);
+    expect(await pickExportPath("Demo.mp4", "mp4", open)).toBe("/out/clip.mp4");
+    expect(opened).toEqual(["Demo.mp4", "/out/clip.mp4"]);
+  });
+
+  test("closing either dialog exports nothing", async () => {
+    const first = dialogs([null]);
+    expect(await pickExportPath("Demo.mp4", "mp4", first.open)).toBeNull();
+    const second = dialogs(["/out/clip", null]);
+    expect(await pickExportPath("Demo.mp4", "mp4", second.open)).toBeNull();
+    expect(second.opened).toHaveLength(2);
   });
 });
 

@@ -1,7 +1,5 @@
 // Processing: how backgrounds are removed, and with which model.
-import { Button } from "@repo/ui/button";
 import { Frame, FrameHeader, FramePanel } from "@repo/ui/frame";
-import { Input } from "@repo/ui/input";
 import {
   Select,
   SelectContent,
@@ -10,23 +8,17 @@ import {
   SelectValue,
 } from "@repo/ui/select";
 import { Switch } from "@repo/ui/switch";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "@yusufceng1z/ding-react";
-import { Check, Download, ExternalLink, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, Download } from "lucide-react";
 import { BriaModelRow } from "@/components/settings/bria-model-row";
+import { HfTokenRow } from "@/components/settings/hf-token-row";
 import { ColorPicker, ColorPickerTrigger } from "@/components/ui/color-picker";
 import { ColorPickerPanel } from "@/components/ui/color-picker/panel";
 import { ColorPickerSwatch } from "@/components/ui/color-picker/swatch";
 import { useBriaModels } from "@/hooks/use-bria-models";
 import type { BriaModel } from "@/lib/bria-models";
-import { HfError } from "@/lib/hf-download";
-import { hasHfToken, removeHfToken, setHfToken } from "@/lib/hf-store";
-import { isComposing } from "@/lib/shortcut-match";
 import {
   click as playClick,
-  delete_ as playDelete,
-  success as playSuccess,
   switchOff as playSwitchOff,
   switchOn as playSwitchOn,
 } from "@/lib/sounds";
@@ -111,31 +103,6 @@ export function ProcessingSettings({
     bgRemovalGeminiAutoRemove,
     setBgRemovalGeminiAutoRemove,
   } = useAppSettingsStore();
-
-  // HuggingFace token (for gated models like RMBG-2.0)
-  const [hfToken, setHfTokenState] = useState("");
-  const [hfTokenSaved, setHfTokenSaved] = useState(false);
-
-  useEffect(() => {
-    hasHfToken().then((saved) => {
-      if (saved) {
-        setHfTokenSaved(true);
-      }
-    });
-  }, []);
-
-  const handleSaveHfToken = useCallback(async () => {
-    try {
-      await setHfToken(hfToken.trim());
-      setHfTokenSaved(true);
-      setHfTokenState("");
-      toast.success("HuggingFace token saved");
-    } catch (error) {
-      toast.error("Failed to save token", {
-        description: error instanceof HfError ? error.message : undefined,
-      });
-    }
-  }, [hfToken]);
 
   const bria = useBriaModels();
   const isBriaAvailable = bria.available;
@@ -294,79 +261,7 @@ export function ProcessingSettings({
           )}
           {bgRemovalProvider === "briaai2" && (
             <FramePanel className="overflow-hidden p-0">
-              <div className="px-4 py-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1 pr-4">
-                    <p className="font-medium text-sm">
-                      HuggingFace Access Token
-                    </p>
-                    <p className="mt-0.5 text-muted-foreground text-xs leading-snug">
-                      {hfTokenSaved
-                        ? "Token saved · used for gated model downloads"
-                        : "RMBG-2.0 is gated. Agree to the license then enter your access token."}
-                    </p>
-                    {!hfTokenSaved && (
-                      <button
-                        className="mt-1.5 inline-flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground hover:underline"
-                        onClick={() =>
-                          openUrl("https://huggingface.co/briaai/RMBG-2.0")
-                        }
-                        type="button"
-                      >
-                        <ExternalLink className="size-3" />
-                        Agree &amp; get token
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {hfTokenSaved ? (
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
-                          <div className="size-2 rounded-full bg-green-500" />
-                          Saved
-                        </div>
-                        <Button
-                          onClick={async () => {
-                            playDelete();
-                            await removeHfToken();
-                            setHfTokenSaved(false);
-                            toast.success("Token removed");
-                          }}
-                          size="sm"
-                          variant="ghost"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          className="w-52"
-                          onChange={(e) => setHfTokenState(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && !isComposing(e)) {
-                              handleSaveHfToken();
-                            }
-                          }}
-                          placeholder="hf_…"
-                          type="password"
-                          value={hfToken}
-                        />
-                        <Button
-                          disabled={!hfToken.trim()}
-                          onClick={() => {
-                            playSuccess();
-                            handleSaveHfToken();
-                          }}
-                          size="sm"
-                        >
-                          Save
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <HfTokenRow />
               <div className="mx-4 h-px bg-border" />
               <div className="px-4 py-3">
                 <BriaModelRow

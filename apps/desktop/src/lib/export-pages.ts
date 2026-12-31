@@ -59,7 +59,7 @@ async function renderFile(
     watermark: watermark && !isUpscaled,
   });
   if (isUpscaled) {
-    canvas = await upscaleCanvas(canvas, upscale, toastId);
+    canvas = await upscaleCanvas(canvas, upscale, toastId, job.signal);
     if (watermark) {
       watermarkCanvas(canvas);
     }

@@ -55,7 +55,7 @@ export const sendToBackstageAgent = async (
 ): Promise<BackstageAgentReply> => {
   const { settings, isReady } = await loadAiSettings();
   const route = settings.agentModel;
-  if (!route) {
+  if (!route?.modelId) {
     throw new FeatureRouteError(
       "Pick a provider and model for the Backstage agent in Settings > AI."
     );

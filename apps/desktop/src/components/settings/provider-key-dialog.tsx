@@ -37,7 +37,8 @@ interface ProviderKeyDialogProps {
   provider: ProviderDefinition | null;
 }
 
-const withEndpoint = (
+/** The endpoints with the typed value; an empty one is not set up. */
+export const withEndpoint = (
   provider: ProviderDefinition,
   endpoints: ProviderEndpoints,
   value: string
@@ -45,17 +46,20 @@ const withEndpoint = (
   const trimmed = value.trim();
   switch (provider.endpointField?.id) {
     case "resourceName":
-      return trimmed
-        ? { ...endpoints, azure: { resourceName: trimmed } }
-        : endpoints;
+      return {
+        ...endpoints,
+        azure: trimmed ? { resourceName: trimmed } : undefined,
+      };
     case "region":
-      return trimmed
-        ? { ...endpoints, bedrock: { region: trimmed } }
-        : endpoints;
+      return {
+        ...endpoints,
+        bedrock: trimmed ? { region: trimmed } : undefined,
+      };
     case "baseUrl":
-      return trimmed
-        ? { ...endpoints, custom: { baseUrl: trimmed } }
-        : endpoints;
+      return {
+        ...endpoints,
+        custom: trimmed ? { baseUrl: trimmed } : undefined,
+      };
     default:
       return endpoints;
   }
@@ -88,15 +92,19 @@ const describeResult = (result: ModelListResult): string => {
 };
 
 /**
+ * One dialog per provider: a test that ends after the user went on to
+ * another provider must not show its result there.
+ */
+export function ProviderKeyDialog(props: ProviderKeyDialogProps) {
+  return <KeyDialog key={props.provider?.id} {...props} />;
+}
+
+/**
  * Add or replace a provider's key (masked), fill in the endpoint some
  * providers need, and test it by reading the model list. The key stays in
  * this dialog's state until Save hands it to secure storage.
  */
-export function ProviderKeyDialog({
-  open,
-  onOpenChange,
-  provider,
-}: ProviderKeyDialogProps) {
+function KeyDialog({ open, onOpenChange, provider }: ProviderKeyDialogProps) {
   const endpoints = useAiSettingsStore((s) => s.settings.endpoints);
   const setEndpoints = useAiSettingsStore((s) => s.setEndpoints);
   const keyAdded = useAiSettingsStore((s) => s.keyAdded);

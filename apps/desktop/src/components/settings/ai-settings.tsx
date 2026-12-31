@@ -5,11 +5,11 @@ import { AiProvidersSettings } from "@/components/settings/ai-providers-settings
 import { ProcessingSettings } from "@/components/settings/processing-settings";
 import { SemanticSearchSettings } from "@/components/settings/semantic-search-settings";
 import { SettingRow } from "@/components/settings/setting-row";
+import { turnOffGeminiWithoutKey } from "@/components/settings/turn-off-gemini";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { RELEASE_FEATURES } from "@/lib/release-features";
 import { sampleList } from "@/lib/skeleton-samples";
 import { useAiSettingsStore } from "@/stores/use-ai-settings-store";
-import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 
 /**
  * The AI tabs read the providers and keys; this loads them first and shows
@@ -21,15 +21,7 @@ export function AiSettingsGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadAiSettings()
-      .then(() => {
-        if (!useAiSettingsStore.getState().keyed.google) {
-          const { bgRemovalGeminiEnabled, setBgRemovalGeminiEnabled } =
-            useAppSettingsStore.getState();
-          if (bgRemovalGeminiEnabled) {
-            setBgRemovalGeminiEnabled(false);
-          }
-        }
-      })
+      .then(turnOffGeminiWithoutKey)
       .catch(() => undefined);
   }, [loadAiSettings]);
 

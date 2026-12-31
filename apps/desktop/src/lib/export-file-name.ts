@@ -5,7 +5,13 @@
 
 const UNSAFE_FILE_CHARS = /[/\\?%*:|"<>]/g;
 const TRAILING_DOTS_AND_SPACES = /[. ]+$/;
+// Windows keeps these for devices, also with an extension: "con.png"
+const RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?= *(?:\.|$))/i;
 const TRAILING_SEPARATORS = /[\\/]+$/;
+
+/** "CON" gives "CON_": Windows makes no file with a device name. */
+export const avoidReservedName = (stem: string): string =>
+  stem.replace(RESERVED_NAME, "$&_");
 
 /** A project name as a file name stem: reserved and control characters become `_`. */
 export const safeFileStem = (
@@ -16,7 +22,7 @@ export const safeFileStem = (
   for (const char of name ?? "") {
     stem += char.charCodeAt(0) < 32 ? "_" : char;
   }
-  return (
+  return avoidReservedName(
     stem
       .replace(UNSAFE_FILE_CHARS, "_")
       .trim()

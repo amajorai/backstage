@@ -77,7 +77,7 @@ describe("AI settings migration", () => {
             providerId: "not-a-provider",
             modelId: "x",
           },
-          images: { kind: "provider", providerId: "openai", modelId: "" },
+          images: { kind: "provider", providerId: "openai", modelId: 5 },
           embeddings: { kind: "something-new" },
         },
         chat: "backstage",
@@ -92,6 +92,18 @@ describe("AI settings migration", () => {
     expect(settings.chat).toEqual({ kind: "acp" });
     expect(settings.agentModel).toBeNull();
     expect(settings.endpoints).toEqual({});
+  });
+
+  test("a picked provider without a model yet is still picked after a restart", () => {
+    const picked = { kind: "provider", modelId: "" } as const;
+    const before = defaultAiSettings();
+    before.routing = {
+      text: { ...picked, providerId: "azure" },
+      images: { ...picked, providerId: "custom" },
+      embeddings: { ...picked, providerId: "ollama" },
+    };
+    const stored = JSON.parse(JSON.stringify(before));
+    expect(migrateAiSettings(stored, noAgent).routing).toEqual(before.routing);
   });
 
   test("fields from a newer app survive a round trip through this version", () => {
