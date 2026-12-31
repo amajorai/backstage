@@ -8,8 +8,11 @@ import { until } from "@/test-support/until";
 const { toast } = await import("@yusufceng1z/ding-react");
 const { dismiss, error, loading, success } = toast;
 const errors: string[] = [];
+const dismissed: (string | undefined)[] = [];
 Object.assign(toast, {
-  dismiss: () => undefined,
+  dismiss: (id?: string) => {
+    dismissed.push(id);
+  },
   error: (title: string, options?: { description?: unknown }) => {
     errors.push(`${title}: ${options?.description}`);
     return "toast-1";
@@ -63,6 +66,7 @@ await useGalleryStore.getState().loadFromDb();
 await until(() => useGalleryStore.getState().isLoaded, "gallery start up");
 const { readSaved } = await import("@/lib/export-source");
 const { exportThumbnails } = await import("@/lib/export-thumbnails");
+const { clearExportFailure } = await import("@/lib/export-failure");
 
 const { loadFullImageForId, loadLayerDataForId } = useGalleryStore.getState();
 useGalleryStore.setState({
@@ -157,5 +161,10 @@ describe("export of several images", () => {
     expect(errors).toEqual([
       "Export failed: WebP cannot be written here. Choose PNG or JPEG.",
     ]);
+    // The next format or export takes this message away, and only this one
+    dismissed.length = 0;
+    clearExportFailure();
+    clearExportFailure();
+    expect(dismissed).toEqual(["toast-1"]);
   });
 });

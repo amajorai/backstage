@@ -122,6 +122,20 @@
   bottom: calc(48px + env(safe-area-inset-bottom, 0px));
 }
 
+/* With a dialog open the tray keeps clear of it (toast-place.ts): lower, or
+   beside it and only as wide as the room there. */
+:root .bs-toasts[data-low] .tst-viewport[data-position^="bottom"] .tst-slot {
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+:root .bs-toasts[data-strip] .tst-body {
+  max-width: calc(var(--bs-toast-strip) - var(--tst-size) + 1px);
+}
+
+:root .bs-toasts[data-strip] .tst-copy {
+  max-width: min(340px, calc(var(--bs-toast-strip) - var(--tst-size) - 48px));
+}
+
 .animate-wiggle {
   animation: ios-wiggle 0.22s ease-in-out infinite;
   transform-origin: 50% 20%;

@@ -19,6 +19,7 @@ import {
 import { ExportWatermarkNote } from "@/components/export-watermark-note";
 import { useExportSource } from "@/hooks/use-export-source";
 import { exportAnimatedPages } from "@/lib/export-animated";
+import { clearExportFailure } from "@/lib/export-failure";
 import {
   type ExportFormat,
   effectiveLayerScope,
@@ -222,8 +223,14 @@ export function ExportDialog({
     });
   };
 
+  const chooseFormat = (next: ExportFormat) => {
+    clearExportFailure();
+    setFormat(next);
+  };
+
   const handleExport = async () => {
     playDownload();
+    clearExportFailure();
     setIsExporting(true);
     try {
       // Once cancelled, the dialog that is open now is another one
@@ -334,7 +341,7 @@ export function ExportDialog({
         canExportDocuments={!isBatchMode}
         format={format}
         hasAnimatedLayers={hasAnimatedLayers}
-        onFormatChange={setFormat}
+        onFormatChange={chooseFormat}
       />
 
       <ExportResolutionOptions

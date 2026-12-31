@@ -1,8 +1,8 @@
 // Exports pages with moving pictures as GIF or MP4 files.
 import { toast } from "@yusufceng1z/ding-react";
 import { renderLayersToCanvas } from "@/lib/canvas-renderer";
-import { messageOf } from "@/lib/error-message";
 import { animationDuration, frameAt } from "@/lib/export-animation";
+import { showExportFailure } from "@/lib/export-failure";
 import type { AnimatedFormat } from "@/lib/export-options";
 import type { SourcePage } from "@/lib/export-source";
 import { askTarget, type PageExport } from "@/lib/export-target";
@@ -129,10 +129,7 @@ export async function exportAnimatedPages(
       return false;
     }
     console.error("Animated export failed:", error);
-    toast.error(`${label} export failed`, {
-      description: messageOf(error),
-      id: toastId,
-    });
+    showExportFailure(`${label} export failed`, error, toastId);
     return false;
   }
 }

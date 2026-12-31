@@ -14,6 +14,7 @@ import { CircleCheck, FolderOpen, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ExportWatermarkNote } from "@/components/export-watermark-note";
 import { messageOf } from "@/lib/error-message";
+import { clearExportFailure } from "@/lib/export-failure";
 import { logger } from "@/lib/logger";
 import * as sounds from "@/lib/sounds";
 import { useRunningJob } from "@/lib/updates/running-jobs";
@@ -134,6 +135,7 @@ export const VideoExportDialog = ({
     if (!closeSaveDialog) {
       return;
     }
+    clearExportFailure();
     sounds.click();
     let picked: string | null;
     try {

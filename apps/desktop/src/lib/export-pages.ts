@@ -1,7 +1,7 @@
 // Exports the pages of a design as pictures, SVG files or one PDF.
 import { toast } from "@yusufceng1z/ding-react";
-import { messageOf } from "@/lib/error-message";
 import { exportPagesToPdf, exportPageToSvg } from "@/lib/export-documents";
+import { showExportFailure } from "@/lib/export-failure";
 import {
   DOCUMENT_FORMATS,
   type ExportFormat,
@@ -136,10 +136,7 @@ export async function exportPages(job: StaticExport): Promise<boolean> {
       return false;
     }
     console.error("Export failed:", error);
-    toast.error("Export failed", {
-      description: messageOf(error),
-      id: toastId,
-    });
+    showExportFailure("Export failed", error, toastId);
     return false;
   }
 }

@@ -1,6 +1,6 @@
 // Exports several images of the gallery into one folder.
 import { toast } from "@yusufceng1z/ding-react";
-import { messageOf } from "@/lib/error-message";
+import { showExportFailure } from "@/lib/export-failure";
 import { createStemPicker, pageFileName } from "@/lib/export-file-name";
 import {
   type ExportFormat,
@@ -110,10 +110,7 @@ export async function exportThumbnails(
       return false;
     }
     console.error("Batch export failed:", error);
-    toast.error("Export failed", {
-      description: messageOf(error),
-      id: toastId,
-    });
+    showExportFailure("Export failed", error, toastId);
     return false;
   }
 }
