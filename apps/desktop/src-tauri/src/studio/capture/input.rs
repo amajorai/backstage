@@ -6,7 +6,7 @@ use super::*;
 /// numbers and fixed words; nothing comes from the webview as text.
 #[derive(Clone, Debug)]
 pub(crate) struct InputPlan {
-    /// "ddagrab", "gdigrab", "avfoundation" or "x11grab".
+    /// "ddagrab", "gdigrab", "screencapturekit", "avfoundation" or "x11grab".
     pub label: &'static str,
     /// Frame rate of the recording made with this plan. It can be lower than
     /// the rate that was asked for (gdigrab is capped).
@@ -15,6 +15,10 @@ pub(crate) struct InputPlan {
     pub input_args: Vec<String>,
     /// Filters that must run before the color conversion (a crop).
     pub pre_filter: Option<String>,
+    /// Set when Backstage captures the screen itself and writes the pictures
+    /// to ffmpeg's stdin.
+    #[cfg(target_os = "macos")]
+    pub screen: Option<screen_stream::ScreenRequest>,
 }
 
 pub(super) fn strings(items: &[&str]) -> Vec<String> {
@@ -116,29 +120,61 @@ pub(crate) fn input_plans(target: &ResolvedTarget, fps: u32, draw_mouse: bool) -
     Ok(plans)
 }
 
+/// The crop of an area that starts at `at` inside a display of `display`
+/// pixels, as parts of the input size, so it is right whether avfoundation
+/// delivers pixels or points. ffmpeg multiplies whole numbers and divides
+/// once: a part written as a decimal is a little too small, and `floor` then
+/// loses two rows or columns (400 of 768 became 398).
+#[cfg(any(target_os = "macos", test))]
+pub(super) fn area_crop(area: &RectPx, at: (i32, i32), display: (u32, u32)) -> String {
+    let (display_w, display_h) = (display.0.max(1), display.1.max(1));
+    format!(
+        "crop=floor(iw*{}/{display_w}/2)*2:floor(ih*{}/{display_h}/2)*2:floor(iw*{}/{display_w}):floor(ih*{}/{display_h})",
+        area.width, area.height, at.0, at.1,
+    )
+}
+
 #[cfg(target_os = "macos")]
 pub(crate) fn input_plans(target: &ResolvedTarget, fps: u32, draw_mouse: bool) -> StudioResult<Vec<InputPlan>> {
     // avfoundation names screens "Capture screen N", N being the index in
     // the active display list.
-    let index = mac::screen_index_for(&target.display)
+    let screen = mac::screen_for(&target.display);
+    let index = screen
+        .map(|(index, _)| index)
         .or(if target.display.is_primary { Some(0) } else { None })
         .ok_or_else(|| StudioError::new("That display was not found among the active screens."))?;
-    let display_w = target.display.width.max(1) as f64;
-    let display_h = target.display.height.max(1) as f64;
-    // The crop is written as fractions of the input size, so it is right
-    // whether avfoundation delivers pixels or points.
+    let mut plans = Vec::new();
+    // ScreenCaptureKit first: only it can leave the toolbar out.
+    if let Some((_, display_id)) = screen.filter(|_| screen_stream::available()) {
+        let rect = &target.info.rect;
+        let points = |pixels: f64| pixels / if target.display.scale_factor > 0.0 { target.display.scale_factor } else { 1.0 };
+        let screen = screen_stream::ScreenRequest {
+            display_id,
+            area: (
+                points(target.local_x.into()),
+                points(target.local_y.into()),
+                points(rect.width.into()),
+                points(rect.height.into()),
+            ),
+            width: rect.width,
+            height: rect.height,
+            fps,
+            draw_mouse,
+        };
+        plans.push(InputPlan {
+            label: "screencapturekit",
+            fps,
+            input_args: screen_stream::input_args(&screen),
+            pre_filter: Some(screen_stream::TAGS.to_string()),
+            screen: Some(screen),
+        });
+    }
     let pre_filter = if target.full_display {
         "crop=floor(iw/2)*2:floor(ih/2)*2:0:0".to_string()
     } else {
-        format!(
-            "crop=floor(iw*{:.6}/2)*2:floor(ih*{:.6}/2)*2:floor(iw*{:.6}):floor(ih*{:.6})",
-            target.info.rect.width as f64 / display_w,
-            target.info.rect.height as f64 / display_h,
-            target.local_x as f64 / display_w,
-            target.local_y as f64 / display_h,
-        )
+        area_crop(&target.info.rect, (target.local_x, target.local_y), (target.display.width, target.display.height))
     };
-    Ok(vec![InputPlan {
+    plans.push(InputPlan {
         label: "avfoundation",
         fps,
         input_args: vec![
@@ -154,7 +190,9 @@ pub(crate) fn input_plans(target: &ResolvedTarget, fps: u32, draw_mouse: bool) -
             format!("Capture screen {index}:none"),
         ],
         pre_filter: Some(pre_filter),
-    }])
+        screen: None,
+    });
+    Ok(plans)
 }
 
 #[cfg(target_os = "linux")]

@@ -22,7 +22,11 @@ use super::{lock, StudioError, StudioResult};
 
 mod capabilities;
 mod encoder;
+#[cfg(any(target_os = "macos", test))]
+mod frame_clock;
 mod input;
+#[cfg(target_os = "macos")]
+pub(crate) mod screen_stream;
 mod target;
 
 pub use encoder::*;

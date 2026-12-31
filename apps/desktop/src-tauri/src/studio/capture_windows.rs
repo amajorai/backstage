@@ -184,9 +184,27 @@ async fn ensure_window(app: &AppHandle, kind: Kind) -> StudioResult<WebviewWindo
     #[cfg(target_os = "macos")]
     let builder = builder.visible_on_all_workspaces(true);
     let window = builder.build()?;
+    #[cfg(target_os = "macos")]
+    leave_out_of_recordings(&window, hide);
     let for_events = window.clone();
     window.on_window_event(move |event| on_window_event(&for_events, kind, event));
     Ok(window)
+}
+
+/// macOS ignores the content protection of a window, so recordings get the
+/// numbers of these windows and leave them out.
+#[cfg(target_os = "macos")]
+fn leave_out_of_recordings(window: &WebviewWindow, hide: bool) {
+    use super::capture::screen_stream::{add_own_window, hide_own_windows, window_number};
+    hide_own_windows(hide);
+    let for_main = window.clone();
+    let _ = window.app_handle().run_on_main_thread(move || {
+        // SAFETY: the window's own NSWindow, on the main thread.
+        let number = for_main.ns_window().ok().and_then(|window| unsafe { window_number(window) });
+        if let Some(number) = number {
+            add_own_window(number);
+        }
+    });
 }
 
 /// Closing a capture window only hides it (and ends an overlay session); a
@@ -430,6 +448,8 @@ pub async fn studio_overlay_hide(app: AppHandle) -> StudioResult<()> {
 
 /// Applies `hideFromCapture` to both windows at once.
 pub(crate) fn set_hide_from_capture(app: &AppHandle, hide: bool) {
+    #[cfg(target_os = "macos")]
+    super::capture::screen_stream::hide_own_windows(hide);
     for label in [HUD_LABEL, OVERLAY_LABEL] {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.set_content_protected(hide);

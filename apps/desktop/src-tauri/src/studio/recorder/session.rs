@@ -69,9 +69,18 @@ pub(super) struct FinishedSegment {
     pub(super) clean: bool,
 }
 
+/// How a segment is told to end.
+pub(super) enum StopBy {
+    /// `q` on stdin. None when ffmpeg has no stdin pipe.
+    Key(Option<ChildStdin>),
+    /// The end of the pictures that Backstage writes to stdin.
+    #[cfg(target_os = "macos")]
+    EndOfPictures(ScreenFeed),
+}
+
 pub(super) struct RunningSegment {
     pub(super) child: Child,
-    pub(super) stdin: Option<ChildStdin>,
+    pub(super) stop_by: StopBy,
     pub(super) file_name: String,
     pub(super) live: Arc<SegmentLive>,
     pub(super) first: FirstFrame,

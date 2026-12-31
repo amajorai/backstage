@@ -100,8 +100,9 @@ pub(super) fn was_asked(app: &AppHandle) -> bool {
 }
 
 /// Index of a display in the active display list, which is the N of
-/// avfoundation's "Capture screen N". Matched by bounds in points.
-pub(super) fn screen_index_for(display: &CaptureDisplay) -> Option<usize> {
+/// avfoundation's "Capture screen N", and its CoreGraphics ID. Matched by
+/// bounds in points.
+pub(super) fn screen_for(display: &CaptureDisplay) -> Option<(usize, u32)> {
     let mut ids = [0u32; 16];
     let mut count: u32 = 0;
     // SAFETY: the call writes at most 16 ids into `ids` and the number of
@@ -129,7 +130,7 @@ pub(super) fn screen_index_for(display: &CaptureDisplay) -> Option<usize> {
             && close(bounds.size.width, want_w)
             && close(bounds.size.height, want_h)
         {
-            return Some(index);
+            return Some((index, *id));
         }
     }
     None

@@ -17,6 +17,7 @@
 //!
 //! ffmpeg is stopped by writing `q` to its stdin (the file is closed
 //! properly); it is killed only when it does not end within the grace time.
+//! On macOS its stdin carries the pictures, and the end of them stops it.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -28,6 +29,8 @@ use tauri::{AppHandle, Emitter, State};
 use tokio::io::AsyncWriteExt;
 use tokio::process::{Child, ChildStdin, ChildStdout};
 
+#[cfg(target_os = "macos")]
+use super::capture::screen_stream::ScreenFeed;
 use super::capture::{self, CaptureInfo, CaptureTarget, Encoder, EncoderCache, InputPlan, ResolvedTarget};
 use super::cursor_tracker::CursorTracker;
 use super::ffmpeg::{self, ffmpeg_command, ProgressParser, ReadyBinary, StderrTail, StdinMode};
@@ -349,12 +352,12 @@ pub async fn studio_cancel_recording(
     if let Some(segment) = session.current.take() {
         let RunningSegment {
             mut child,
-            stdin,
+            stop_by,
             reader,
             ..
         } = segment;
         let _ = child.kill().await;
-        drop(stdin);
+        drop(stop_by);
         let _ = tokio::time::timeout(Duration::from_secs(2), reader).await;
     }
     if let Some(tracker) = session.tracker.take() {

@@ -41,7 +41,7 @@ pub(super) async fn read_progress(stdout: ChildStdout, live: Arc<SegmentLive>) {
 
 pub(super) struct Spawned {
     pub(super) child: Child,
-    pub(super) stdin: Option<ChildStdin>,
+    pub(super) stop_by: StopBy,
     pub(super) live: Arc<SegmentLive>,
     pub(super) stderr: StderrTail,
     pub(super) reader: tauri::async_runtime::JoinHandle<()>,
@@ -58,7 +58,11 @@ pub(super) fn spawn_segment(
     height: u32,
     output: &Path,
 ) -> StudioResult<Spawned> {
-    let mut cmd = ffmpeg_command(&binary.path, StdinMode::Keys);
+    #[cfg(target_os = "macos")]
+    let stdin_mode = if plan.screen.is_some() { StdinMode::Data } else { StdinMode::Keys };
+    #[cfg(not(target_os = "macos"))]
+    let stdin_mode = StdinMode::Keys;
+    let mut cmd = ffmpeg_command(&binary.path, stdin_mode);
     cmd.args([
         "-loglevel",
         "warning",
@@ -77,6 +81,13 @@ pub(super) fn spawn_segment(
     // a frame only when the screen changes and the editor's frame maths is off.
     cmd.args(["-fps_mode", "cfr", "-r"]);
     cmd.arg(plan.fps.to_string());
+    // Without the toolbar in the picture a still screen gives a few KB a
+    // second. ffmpeg would keep many seconds of it in memory, and a crash or
+    // a power cut would lose them.
+    #[cfg(target_os = "macos")]
+    if plan.screen.is_some() {
+        cmd.args(["-flush_packets", "1"]);
+    }
     cmd.args(["-f", "mpegts", "-y"]);
     cmd.arg(output);
 
@@ -84,7 +95,7 @@ pub(super) fn spawn_segment(
         .spawn()
         .map_err(|e| StudioError::new(format!("ffmpeg could not be started: {e}")))?;
     ffmpeg::adopt_child(&child);
-    let stdin = child.stdin.take();
+    let stop_by = stop_by(plan, child.stdin.take())?;
     let stderr = StderrTail::default();
     if let Some(pipe) = child.stderr.take() {
         ffmpeg::drain_stderr(pipe, stderr.clone());
@@ -100,11 +111,23 @@ pub(super) fn spawn_segment(
     let reader = tauri::async_runtime::spawn(read_progress(stdout, live.clone()));
     Ok(Spawned {
         child,
-        stdin,
+        stop_by,
         live,
         stderr,
         reader,
     })
+}
+
+/// Takes stdin for the pictures of the screen, or keeps it for the `q`.
+fn stop_by(plan: &InputPlan, stdin: Option<ChildStdin>) -> StudioResult<StopBy> {
+    #[cfg(target_os = "macos")]
+    if let Some(screen) = plan.screen.clone() {
+        let stdin = stdin.ok_or_else(|| StudioError::new("ffmpeg was started without an input pipe."))?;
+        return ScreenFeed::start(screen, stdin).map(StopBy::EndOfPictures).map_err(StudioError::new);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = plan;
+    Ok(StopBy::Key(stdin))
 }
 
 pub(super) enum FirstFrameWait {
@@ -160,16 +183,24 @@ pub(super) async fn try_segment(
         .map_err(|error| StartFailure::Failed(error.0))?;
     let Spawned {
         mut child,
-        stdin,
+        stop_by,
         live,
         stderr,
         reader,
     } = spawned;
     let outcome = wait_first_frame(&live, abort).await;
     if let FirstFrameWait::Ready(first) = outcome {
+        // The feed knows the moment of frame 0 itself.
+        #[cfg(target_os = "macos")]
+        let first = match &stop_by {
+            StopBy::EndOfPictures(feed) => feed
+                .first_frame()
+                .map_or(first, |(instant, epoch_ms)| FirstFrame { instant, epoch_ms }),
+            StopBy::Key(_) => first,
+        };
         return Ok(RunningSegment {
             child,
-            stdin,
+            stop_by,
             file_name: file_name.to_string(),
             live,
             first,
@@ -177,11 +208,18 @@ pub(super) async fn try_segment(
         });
     }
     let _ = child.kill().await;
-    drop(stdin);
+    #[cfg(target_os = "macos")]
+    let reason = match &stop_by {
+        StopBy::EndOfPictures(feed) => feed.error(),
+        StopBy::Key(_) => None,
+    };
+    drop(stop_by);
     let _ = tokio::time::timeout(Duration::from_secs(2), reader).await;
     let _ = std::fs::remove_file(&output);
     let how = format!("{} with {}", plan.label, encoder.name());
     let tail = stderr.last(6);
+    #[cfg(target_os = "macos")]
+    let tail = reason.map_or(tail.clone(), |reason| format!("{reason}\n{tail}"));
     match outcome {
         FirstFrameWait::Aborted => Err(StartFailure::Aborted),
         FirstFrameWait::TimedOut => Err(StartFailure::Failed(format!(
@@ -194,22 +232,27 @@ pub(super) async fn try_segment(
     }
 }
 
-/// Ends a segment: `q` on stdin, a wait of at most `grace`, then a kill.
+/// Ends a segment: `q` on stdin or the end of the pictures, a wait of at
+/// most `grace`, then a kill.
 pub(super) async fn end_segment(segment: RunningSegment, grace: Duration) -> FinishedSegment {
     let RunningSegment {
         mut child,
-        stdin,
+        mut stop_by,
         file_name,
         live,
         first: _,
         reader,
     } = segment;
-    let mut stdin = stdin;
-    if let Some(pipe) = stdin.as_mut() {
-        // One byte into an empty pipe does not block. A failed write means
-        // ffmpeg is already gone, which the wait below sees.
-        let _ = pipe.write_all(b"q").await;
-        let _ = pipe.flush().await;
+    match &mut stop_by {
+        StopBy::Key(Some(pipe)) => {
+            // One byte into an empty pipe does not block. A failed write means
+            // ffmpeg is already gone, which the wait below sees.
+            let _ = pipe.write_all(b"q").await;
+            let _ = pipe.flush().await;
+        }
+        StopBy::Key(None) => {}
+        #[cfg(target_os = "macos")]
+        StopBy::EndOfPictures(feed) => feed.stop(),
     }
     let mut clean = false;
     match tokio::time::timeout(grace, child.wait()).await {
@@ -221,7 +264,7 @@ pub(super) async fn end_segment(segment: RunningSegment, grace: Duration) -> Fin
         }
     }
     // The pipe stays open until ffmpeg has ended, so it reads the `q`.
-    drop(stdin);
+    drop(stop_by);
     let _ = tokio::time::timeout(Duration::from_secs(2), reader).await;
     let (frames, dropped) = {
         let data = lock(&live.data);

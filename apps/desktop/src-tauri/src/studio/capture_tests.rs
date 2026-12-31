@@ -23,6 +23,8 @@ fn plan(pre_filter: Option<&str>) -> InputPlan {
         fps: 30,
         input_args: Vec::new(),
         pre_filter: pre_filter.map(str::to_string),
+        #[cfg(target_os = "macos")]
+        screen: None,
     }
 }
 
@@ -135,6 +137,42 @@ fn the_record_filter_converts_to_bt709_after_the_crop() {
         record_filter(&plan(Some("crop=640:360:10:20")), qsv),
         "crop=640:360:10:20,scale=out_color_matrix=bt709:out_range=tv,format=nv12"
     );
+}
+
+/// What ffmpeg makes of `area_crop` for an input of `iw` x `ih`: one step
+/// after the other from left to right, as doubles, like its own expressions.
+fn crop_of(filter: &str, iw: u32, ih: u32) -> Vec<u32> {
+    let parts = filter.strip_prefix("crop=").expect("a crop").split(':');
+    parts
+        .map(|part| {
+            let (inside, after) = part.strip_prefix("floor(").unwrap().split_once(')').unwrap();
+            let (name, steps) = inside.split_at(2);
+            let size = if name == "iw" { iw } else { ih };
+            let (times, over) = steps.strip_prefix('*').unwrap().split_once('/').unwrap();
+            let top = f64::from(size) * times.parse::<f64>().unwrap();
+            let whole = over.split('/').fold(top, |value, by| value / by.parse::<f64>().unwrap()).floor();
+            (if after == "*2" { whole * 2.0 } else { whole }) as u32
+        })
+        .collect()
+}
+
+#[test]
+fn an_area_keeps_every_row_and_column() {
+    let area = |width, height| RectPx { x: 300, y: 200, width, height };
+    // 400 of 768 is not a round decimal: it became 398.
+    let crop = area_crop(&area(600, 400), (300, 200), (1024, 768));
+    assert_eq!(crop_of(&crop, 1024, 768), [600, 400, 300, 200]);
+    // Every even size of some usual displays, at an odd start.
+    for (display_w, display_h) in [(1024, 768), (1440, 900), (1728, 1117), (3024, 1964), (3840, 2160)] {
+        for width in (16..display_w - 1).step_by(2) {
+            let height = (width * display_h / display_w / 2 * 2).max(2);
+            let crop = area_crop(&area(width, height), (1, 1), (display_w, display_h));
+            assert_eq!(crop_of(&crop, display_w, display_h), [width, height, 1, 1], "{crop}");
+        }
+    }
+    // A 2x display that arrives in points: half of each number.
+    let crop = area_crop(&area(1200, 800), (600, 400), (2048, 1536));
+    assert_eq!(crop_of(&crop, 1024, 768), [600, 400, 300, 200]);
 }
 
 #[test]
