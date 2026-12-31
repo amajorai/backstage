@@ -217,3 +217,12 @@ Every exception needs the owner's go and is written here and in its issue.
   work once its checks pass, because v2.0.24 loses pictures on new Macs (#252,
   #230) and removes paid licenses (#232). The tag was behind master, so the
   release page had to be made by hand (#345).
+- **v2.0.26 (1 Jan 2027):** the same steps that need a person were not done: a
+  real camera or microphone, the YouTube sign-in, and the installed app on an
+  Intel Mac (#107). Everything else of the checklist passed on the released
+  files, with the release held until then. Decided by the engineer in charge
+  under the team's standing rules, as for v2.0.25. The tests also found two
+  faults that v2.0.25 has too, so they did not hold the release: a library from
+  1.5.3 can lack tables (#346), and on Windows the chosen display is forgotten
+  after it was unplugged (#347). Their fixes go into the next release, and both
+  tests must pass there.

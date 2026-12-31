@@ -194,33 +194,33 @@ describe("getDb on an existing install", () => {
 
   // Regression: up to 2.0.24 the setup could store its version while tables
   // were rolled back, and the library then stayed without them for good.
-  test.each([9, LATEST])(
-    "version %i with missing tables and columns is made complete, with its rows",
-    async (version) => {
-      await getDb();
-      const schema = () =>
-        sqlite().query("SELECT name FROM sqlite_master ORDER BY name").all();
-      const complete = schema();
-      await closeDb();
-      sqlite().run("DROP TABLE folders");
-      sqlite().run("DROP TABLE trash");
-      sqlite().run("ALTER TABLE thumbnails DROP COLUMN archiveFolderId");
-      sqlite().run(
-        "INSERT INTO thumbnails (id, name, createdAt) VALUES ('t1', 'Kept', 5)"
-      );
-      sqlite().run(`PRAGMA user_version = ${version}`);
+  test.each([
+    9,
+    LATEST,
+  ])("version %i with missing tables and columns is made complete, with its rows", async (version) => {
+    await getDb();
+    const schema = () =>
+      sqlite().query("SELECT name FROM sqlite_master ORDER BY name").all();
+    const complete = schema();
+    await closeDb();
+    sqlite().run("DROP TABLE folders");
+    sqlite().run("DROP TABLE trash");
+    sqlite().run("ALTER TABLE thumbnails DROP COLUMN archiveFolderId");
+    sqlite().run(
+      "INSERT INTO thumbnails (id, name, createdAt) VALUES ('t1', 'Kept', 5)"
+    );
+    sqlite().run(`PRAGMA user_version = ${version}`);
 
-      await getDb();
+    await getDb();
 
-      expect(userVersion()).toBe(LATEST);
-      expect(schema()).toEqual(complete);
-      expect(columns("folders")).toContain("color");
-      expect(columns("thumbnails")).toContain("archiveFolderId");
-      expect(sqlite().query("SELECT id, name FROM thumbnails").all()).toEqual([
-        { id: "t1", name: "Kept" },
-      ]);
-    }
-  );
+    expect(userVersion()).toBe(LATEST);
+    expect(schema()).toEqual(complete);
+    expect(columns("folders")).toContain("color");
+    expect(columns("thumbnails")).toContain("archiveFolderId");
+    expect(sqlite().query("SELECT id, name FROM thumbnails").all()).toEqual([
+      { id: "t1", name: "Kept" },
+    ]);
+  });
 
   test("a database from a newer app version is opened as is, never downgraded", async () => {
     sqlite().run("PRAGMA user_version = 42");
