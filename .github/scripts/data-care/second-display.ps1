@@ -36,6 +36,25 @@ public static class D {
       all.Add(new[] { i.all.L, i.all.T, i.all.R - i.all.L, i.all.B - i.all.T, i.flags & 1 }); return true; }, IntPtr.Zero);
     all.Sort((a, b) => b[4] - a[4]); return all; }
 }
+public static class M {
+  delegate bool Each(IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr w, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr w, uint m, IntPtr a, IntPtr b, uint f, uint ms, out IntPtr r);
+  [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetMenuStringW(IntPtr m, uint i, StringBuilder s, int n, uint f);
+  [DllImport("user32.dll")] static extern bool GetMenuItemRect(IntPtr w, IntPtr m, uint i, out D.Rect r);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
+  // The entries of every open menu of Windows: "x|y|text" with the middle of
+  // the entry. UI Automation does not list the menu of a tray icon here.
+  public static List<string> Open() { var all = new List<string>();
+    EnumWindows((w, l) => { var c = new StringBuilder(64); GetClassNameW(w, c, 64); if (c.ToString() != "#32768" || !IsWindowVisible(w)) return true;
+      IntPtr m; SendMessageTimeoutW(w, 0x1E1, IntPtr.Zero, IntPtr.Zero, 2, 2000, out m); int count = m == IntPtr.Zero ? 0 : GetMenuItemCount(m);
+      for (uint i = 0; i < count; i++) { var s = new StringBuilder(256); D.Rect r; GetMenuStringW(m, i, s, 256, 0x400);
+        if (s.Length > 0 && GetMenuItemRect(IntPtr.Zero, m, i, out r)) all.Add((r.L + r.R) / 2 + "|" + (r.T + r.B) / 2 + "|" + s.ToString().Split('\t')[0].Replace("&", "")); }
+      return true; }, IntPtr.Zero); return all; }
+}
 public static class K { [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, int f, IntPtr e); [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
 public static void Key(byte k, bool up) { keybd_event(k, (byte)MapVirtualKey(k, 0), up ? 2 : 0, IntPtr.Zero); } }
 "@
@@ -74,6 +93,8 @@ function AddDisplay {
 # Colored tiles on every display behind the app, blue and green on the main one,
 # red and orange on the other, and a picture of each display with them.
 function Tiles {
+  # The console of the test machine would be on the pictures.
+  Get-Process WindowsTerminal, conhost -EA SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void][M]::ShowWindow($_.MainWindowHandle, 6) }
   if ($script:tiles) { Stop-Process $script:tiles -Force -EA SilentlyContinue }
   $script:tiles = Start-Process python -ArgumentList "`"$PSScriptRoot\second-display-tiles.py`"", (((Displays) | ForEach-Object { $_ -join ',' }) -join ' ') -PassThru -WindowStyle Hidden; Start-Sleep 5
   $n = 0
