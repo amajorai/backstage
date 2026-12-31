@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --entrypoint sh "backstage-server-6kujjd:$TAG" -c \
-            'ls -l server.js && bun build --target=bun --outfile=/tmp/check.js server.js' \
+            'ls -l server.js find-problem.js && bun build --target=bun --outfile=/tmp/check.js server.js' \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Pack

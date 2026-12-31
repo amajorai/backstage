@@ -3,18 +3,23 @@ import { initTracing } from "./tracing.js";
 initTracing();
 
 import { auth } from "@backstage/auth";
+import { sendDownloadLink } from "@backstage/auth/download-link";
 import { client } from "@backstage/db";
 import { env } from "@backstage/env/server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { requestId } from "hono/request-id";
+import { downloadEmailBudget } from "./download-email/budget.js";
 import { hideLinkToken } from "./lib/hide-link-token.js";
 import { posthog } from "./lib/posthog.js";
 import { onShutdown } from "./lib/shutdown.js";
 import { otelMiddleware } from "./middleware/otel.js";
 import { otelLoggerMiddleware } from "./middleware/otel-logger.js";
+import { openProblems, prepareProblems } from "./problems/log.js";
 import { polarRouter } from "./routes/polar.js";
+import { problemsRouter } from "./routes/problems.js";
+import { sendDownloadRouter } from "./routes/send-download.js";
 import { socialRouter } from "./routes/social.js";
 import { togetherRouter } from "./routes/together.js";
 import { readSocialConfig } from "./social/config.js";
@@ -54,6 +59,15 @@ app.use(
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api/polar", polarRouter);
+
+const problems = openProblems(client);
+app.route("/api/problems", problemsRouter(problems));
+const downloadEmails = downloadEmailBudget(client);
+app.route(
+  "/api/send-download",
+  sendDownloadRouter(downloadEmails, sendDownloadLink)
+);
+await Promise.all([prepareProblems(problems), downloadEmails.prepare()]);
 
 const socialConfig = readSocialConfig(env);
 const social = socialConfig ? openSocial(client, socialConfig) : null;
