@@ -40,6 +40,19 @@ test("a short address leads to the newest file", async () => {
   expect(missing.headers.get("location")).toBe("/download#files");
 });
 
+test("the update list answers when GitHub refuses the question", async () => {
+  const answers = [
+    new Response("rate limit exceeded", { status: 403 }),
+    Response.json({ pub_date: "2026-12-31T22:33:39Z", version: "2.0.26" }),
+  ];
+  github(() => Promise.resolve(answers.shift() as Response));
+  const answer = await open("mac");
+  expect(answer.status).toBe(302);
+  expect(answer.headers.get("location")).toBe(
+    "https://github.com/amajorai/backstage/releases/download/v2.0.26/Backstage_2.0.26_aarch64.dmg"
+  );
+});
+
 test("the download page takes over when GitHub cannot be reached", async () => {
   github(() => Promise.reject(new Error("no connection")));
   const answer = await open("linux-deb");

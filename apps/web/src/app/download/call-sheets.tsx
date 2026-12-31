@@ -39,7 +39,7 @@ function Sheet({
           {platform.files.map((file) => (
             <li key={file.url}>
               <DownloadButton
-                detail={megabytes(file.size)}
+                detail={file.size > 0 ? megabytes(file.size) : undefined}
                 href={file.url}
                 onClick={playDownload}
               >

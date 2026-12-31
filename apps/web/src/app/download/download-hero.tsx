@@ -52,7 +52,9 @@ function MainButton({
       data-look="ink"
       href={first.url}
       icon={<PlatformIcon id={platform.id} />}
-      note={`${first.kind}, ${megabytes(first.size)}`}
+      note={
+        first.size > 0 ? `${first.kind}, ${megabytes(first.size)}` : first.kind
+      }
       noteClassName="dh-file"
       onClick={playDownload}
     >
