@@ -116,8 +116,9 @@ function Take($name, $on, $start, $place) {
   $ids = @(Known); $was = @(Get-ChildItem "$data\recordings\*\display-*.ts" -EA SilentlyContinue).FullName
   & $start; $t = Get-Date; $running = $null
   while (-not $running -and ((Get-Date) - $t).TotalSeconds -lt 45) { Start-Sleep 1; $running = Get-ChildItem "$data\recordings\*\display-*.ts" -EA SilentlyContinue | Where-Object { $_.Length -gt 0 -and $_.FullName -notin $was } }
-  Check "${name}: the recording starts" ([bool]$running); Start-Sleep 4; Shot ($name -replace '\W+', '-'); Combo 'R'
-  if (-not $running) { Keys '{ESC}'; return }
+  Check "${name}: the recording starts" ([bool]$running); Start-Sleep 4; Shot ($name -replace '\W+', '-')
+  # Alt+Shift+R starts a recording when none runs: only for one to stop.
+  if (-not $running) { Keys '{ESC}'; return }; Combo 'R'
   $d = if ($on -eq 1) { $script:one } else { $script:two }; $w, $h = $d[2], $d[3]; $part = 'all'
   if ($place) { $w, $h = 640, 360; $part = '200,150,640,360' }
   Check "${name}: a video that plays is in the library" (Right 'wait=90' taken $data $w $h 2 30 @ids)

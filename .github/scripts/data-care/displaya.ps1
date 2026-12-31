@@ -10,7 +10,8 @@ Start-Sleep 6; Take 'pointer on display 2' 2 { Point 2 300 500; Combo '1' }
 Take 'pointer on the main display' 1 { Point 1 300 500; Combo '1' }
 
 # ---------- 2. The toolbar, the pointer on the main display ----------
-Point 1 300 500; Combo 'T'; Check 'the toolbar shows the display button' ([bool](Seek '^Display to record: Under the pointer$' 'Button'))
+# It stays on the screen after a recording, and the shortcut would hide it then.
+Point 1 300 500; if (-not (Seek '^Display to record: ' 'Button' 4)) { Combo 'T' }; Check 'the toolbar shows the display button' ([bool](Seek '^Display to record: Under the pointer$' 'Button'))
 [void](TapOn '^Display to record: ' 'Button'); $offer = Seek '1280 × 720' 'Button'; Shot '2-displays'
 Check 'the toolbar offers display 2 with its size' ([bool]$offer)
 [void](TapOn '1280 × 720' 'Button'); Start-Sleep 1; Shot '2-chosen'

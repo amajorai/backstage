@@ -31,7 +31,7 @@ CloseApp; Launch; Hide
 Take 'display 2 after a restart' 2 { Point 1 300 500; Combo '1' }
 
 # ---------- 3. Without the chosen display ----------
-$device = Get-PnpDevice -Class Display | Where-Object { (Get-PnpDeviceProperty $_.InstanceId DEVPKEY_Device_HardwareIds -EA SilentlyContinue).Data -contains 'Root\MttVDD' }
+$device = Get-PnpDevice -Class Display | Where-Object { (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_HardwareIds -EA SilentlyContinue).Data -contains 'Root\MttVDD' }
 Say "unplug: $($device.InstanceId)"; Disable-PnpDevice $device.InstanceId -Confirm:$false
 Check 'display 2 is gone' (DisplaysBecome 1); Tiles; Shot '3-unplugged'
 Take 'without display 2' 1 { Point 1 300 500; Combo '1' }

@@ -13,7 +13,9 @@ for place in sys.argv[1:]:
         left, top, width, height, main = piece.split(",")
         window = tkinter.Toplevel(root)
         window.overrideredirect(True)
-        window.geometry(f"{width}x{height}+{left}+{top}")
+        # Not the whole height: Windows puts the taskbar, and the tray icon on
+        # it, behind a window that fills the display.
+        window.geometry(f"{width}x{int(height) - 2}+{left}+{top}")
         canvas = tkinter.Canvas(window, width=width, height=height, highlightthickness=0)
         canvas.pack()
         number = 0
