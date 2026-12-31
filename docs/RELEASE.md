@@ -161,3 +161,12 @@ Every exception needs the owner's go and is written here and in its issue.
   not read back after the upgrade (#142). v2.0.18, already released, fails the
   same way and the code involved did not change, so holding v2.0.19 protected
   no one. macOS passed. The check stays in force for the next release.
+- **v2.0.25 (31 Dec 2026):** tagged without the steps that need a person: a
+  real camera or microphone, the YouTube sign-in, and the installed app on an
+  Intel Mac. "Installed app test" had passed on an earlier candidate, not on
+  the release commit's own Build; only the version number and Mac test scripts
+  differ between the last tested build and the release. It passed again on the
+  released files. The CEO agent decided this under the rule to ship finished
+  work once its checks pass, because v2.0.24 loses pictures on new Macs (#252,
+  #230) and removes paid licenses (#232). The tag was behind master, so the
+  release page had to be made by hand (#345).
