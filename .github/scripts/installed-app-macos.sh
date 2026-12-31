@@ -246,8 +246,9 @@ webp)
     save_in "$MADE"
   }
   export_as WebP
+  # The message can take two lines, with "here" on the second.
   for n in 1 2 3; do look "webp-message-$n"; done
-  if grep -qi "cannot be written here" "$OUT"/webp-message-*.ocr.txt; then log "PASS the export as WebP says that it cannot be written here"; else log "FAIL the export as WebP says that it cannot be written here"; FAILS=$((FAILS + 1)); fi
+  if grep -qi "cannot be written" "$OUT"/webp-message-*.ocr.txt; then log "PASS the export as WebP says that it cannot be written here"; else log "FAIL the export as WebP says that it cannot be written here"; FAILS=$((FAILS + 1)); fi
   check "the message says what to choose" grep -qi "PNG or JPEG" "$OUT/webp-message-1.ocr.txt" "$OUT/webp-message-2.ocr.txt" "$OUT/webp-message-3.ocr.txt"
   sleep 5
   ls -la "$MADE" | tee -a "$OUT/summary.txt"

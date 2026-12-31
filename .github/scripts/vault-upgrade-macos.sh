@@ -142,7 +142,12 @@ for round in 1 2; do
   # Settings: the gear in the bottom toolbar (1024x768 runner screen); Cmd+K
   # did not open the palette on the runner.
   log "click Settings gear: $(ui clickxy 954 683 2>&1)"; sleep 4
-  if ui find "AI" >/dev/null 2>&1; then click "AI" 3; else click "Al" 3; fi
+  # A click can get lost while the machine is busy: the page General, where
+  # Settings opens, is then still there.
+  for step in 1 2 3; do
+    if ui find "AI" >/dev/null 2>&1; then click "AI" 3; else click "Al" 3; fi
+    ui find "Seasonal Effects" >/dev/null 2>&1 || break
+  done
   # The API keys list sits below the AI features: scroll down to the Google
   # Gemini row, whose badge reads "Connected" when its key is in the vault.
   ai_text="$OUT/1${round}-new-settings-ai-$round.ocr.txt"

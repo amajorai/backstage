@@ -96,7 +96,16 @@ function Tiles {
   # The console of the test machine would be on the pictures.
   Get-Process WindowsTerminal, conhost -EA SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void][M]::ShowWindow($_.MainWindowHandle, 6) }
   if ($script:tiles) { Stop-Process $script:tiles -Force -EA SilentlyContinue }
-  $script:tiles = Start-Process python -ArgumentList "`"$PSScriptRoot\second-display-tiles.py`"", (((Displays) | ForEach-Object { $_ -join ',' }) -join ' ') -PassThru -WindowStyle Hidden; Start-Sleep 5
+  $script:tiles = Start-Process python -ArgumentList "`"$PSScriptRoot\second-display-tiles.py`"", (((Displays) | ForEach-Object { $_ -join ',' }) -join ' ') -PassThru -WindowStyle Hidden
+  # The first start of Python can take long: the first tile of each display has its color by then.
+  $t = Get-Date
+  do {
+    Start-Sleep 1; $drawn = $true
+    foreach ($d in (Displays)) { $b = New-Object Drawing.Bitmap 1, 1; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($d[0] + 20, $d[1] + 20, 0, 0, $b.Size); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose()
+      $want = if ("$($d[4])" -eq '1') { 0x18, 0x48, 0xc0 } else { 0xc0, 0x28, 0x28 }
+      if ([Math]::Abs($c.R - $want[0]) + [Math]::Abs($c.G - $want[1]) + [Math]::Abs($c.B - $want[2]) -gt 30) { $drawn = $false } }
+  } while (-not $drawn -and ((Get-Date) - $t).TotalSeconds -lt 60)
+  Say "tiles on every display: $drawn after $([int]((Get-Date) - $t).TotalSeconds) s"; Start-Sleep 3
   $n = 0
   foreach ($d in (Displays)) { $n++; $b = New-Object Drawing.Bitmap $d[2], $d[3]; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($d[0], $d[1], 0, 0, $b.Size); $b.Save("$Out\screen$n.png"); $g.Dispose(); $b.Dispose() }
 }
