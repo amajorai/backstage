@@ -6,8 +6,43 @@ import {
   setup,
   TARGET,
 } from "@/studio/stores/__tests__/recorder-store-fixtures";
+import { takeDeviceNotice } from "@/studio/stores/recorder-store/setup";
 
 describe("recorder store: a device that goes away during a take", () => {
+  test("is said while the take goes on, not only after Stop", async () => {
+    const t = setup();
+    await t.startTake({ camera: "cam1" });
+    expect(takeDeviceNotice(t.state())).toBeNull();
+    t.opened[0].tracks[0].end();
+    const notice =
+      "The camera was disconnected. The recording goes on without it.";
+    expect(takeDeviceNotice(t.state())).toBe(notice);
+    await t.state().pause();
+    expect(takeDeviceNotice(t.state())).toBe(notice);
+    await t.state().stop();
+    expect(takeDeviceNotice(t.state())).toBeNull();
+  });
+
+  test("both devices are named", async () => {
+    const t = setup();
+    await t.startTake({ camera: "cam1" });
+    const both = {
+      ...t.state(),
+      cameraStream: null,
+      cameraError: "The camera was disconnected.",
+      microphoneDeviceId: "mic1",
+      microphoneStream: null,
+      microphoneError: "The microphone was disconnected.",
+    };
+    expect(takeDeviceNotice(both)).toBe(
+      "The camera was disconnected. The microphone was disconnected. The recording goes on without them."
+    );
+    // Without a reason nothing was lost: a take found again after a reload.
+    expect(
+      takeDeviceNotice({ ...both, cameraError: null, microphoneError: null })
+    ).toBeNull();
+  });
+
   test("restart opens it again", async () => {
     const t = setup();
     await t.startTake({ camera: "cam1" });

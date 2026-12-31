@@ -167,7 +167,12 @@ export interface HudVisibility {
 
 /** A capture shortcut or tray menu entry that the recorder handles. */
 export interface CaptureShortcutPress {
-  action: "record" | "recordDisplay" | "cancelRecording" | "problem";
+  action:
+    | "record"
+    | "recordDisplay"
+    | "cancelRecording"
+    | "showToolbar"
+    | "problem";
   /** With "recordDisplay". */
   displayId?: string;
   /** With "problem": what went wrong, as a sentence. */

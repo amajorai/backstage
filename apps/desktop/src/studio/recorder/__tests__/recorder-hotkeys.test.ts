@@ -27,10 +27,15 @@ describe("recorderHotkeyAction on Windows and Linux", () => {
     expect(recorderHotkeyAction(key("r"), "paused", false)).toBe("stop");
   });
 
-  test("Ctrl+Shift+R does nothing while the dialog or saving owns the recorder", () => {
-    for (const phase of ["setup", "countdown", "finishing"] as const) {
+  test("Ctrl+Shift+R does nothing during a countdown or while a take is saved", () => {
+    for (const phase of ["countdown", "finishing"] as const) {
       expect(recorderHotkeyAction(key("r"), phase, false)).toBeNull();
     }
+  });
+
+  test("Ctrl+Shift+R opens the dialog while the toolbar is on the screen", () => {
+    // The toolbar keeps the recorder in "setup" with no dialog up.
+    expect(recorderHotkeyAction(key("r"), "setup", false)).toBe("open");
   });
 
   test("Ctrl+Shift+R opens the dialog again after a take failed", () => {

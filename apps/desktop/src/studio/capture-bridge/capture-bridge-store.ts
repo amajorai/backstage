@@ -6,6 +6,10 @@ import { create } from "zustand";
 import type { HudPresentation } from "@/capture/protocol";
 import type { DisplayChoice, OverlayMode } from "@/studio/lib/capture-native";
 import type { CaptureDisplay } from "@/studio/lib/native";
+import {
+  type TakeDevices,
+  takeDeviceNotice,
+} from "@/studio/stores/recorder-store/setup";
 import type { RecorderState } from "@/studio/stores/recorder-store/types";
 
 export interface CaptureBridgeState {
@@ -52,18 +56,48 @@ export const useCaptureBridgeStore = create<CaptureBridgeState>()(() => ({
 export const toolbarOnScreen = (state: CaptureBridgeState): boolean =>
   state.hudVisible && state.presentation === "toolbar";
 
+/** What the bridge keeps when the HUD window comes or goes. */
+export const hudVisibilityPatch = (
+  visible: boolean
+): Partial<CaptureBridgeState> =>
+  visible
+    ? { hudVisible: true }
+    : { hudVisible: false, presentation: null, readinessNotice: null };
+
+/** The setup is complete, so no start is refused for it any more. */
+export const clearReadinessNotice = (): void => {
+  if (useCaptureBridgeStore.getState().readinessNotice !== null) {
+    useCaptureBridgeStore.setState({ readinessNotice: null });
+  }
+};
+
+type TakeState = TakeDevices & Pick<RecorderState, "status">;
+
+/** What the running take has lost, each as its own sentences. */
+const lossesOf = (recorder: TakeState): (string | null | undefined)[] => [
+  recorder.phase === "paused" ? recorder.status?.captureLost : null,
+  takeDeviceNotice(recorder),
+];
+
 /**
- * True when a take that just paused has lost its screen capture and nothing
- * on the screen says so: the toolbar is away and the app is not in front.
+ * True when a take has just lost its screen capture, its microphone or its
+ * camera and nothing on the screen says so: the toolbar is away and the app
+ * is not in front.
  */
 export const lossNeedsToolbar = (
-  recorder: Pick<RecorderState, "phase" | "status">,
+  recorder: TakeState,
+  previous: TakeState,
   bridge: CaptureBridgeState,
   appInFront: boolean
-): boolean =>
-  recorder.phase === "paused" &&
-  Boolean(recorder.status?.captureLost) &&
-  !(appInFront || toolbarOnScreen(bridge));
+): boolean => {
+  if (appInFront || toolbarOnScreen(bridge)) {
+    return false;
+  }
+  const before = lossesOf(previous);
+  return lossesOf(recorder).some(
+    (loss, index) => Boolean(loss) && loss !== before[index]
+  );
+};
 
 /**
  * True when the capture toolbar shows the countdown that is starting, so

@@ -17,6 +17,7 @@ import {
 } from "@/studio/recorder/recorder-hotkeys";
 import { headTrimMs, isDroppingFrames } from "@/studio/recorder/recording-math";
 import type { DeviceOption } from "@/studio/recorder/use-media-devices";
+import { takeDeviceNotice } from "@/studio/stores/recorder-store/setup";
 import type { RecorderState } from "@/studio/stores/recorder-store/types";
 
 export type SnapshotRecorder = Pick<
@@ -27,6 +28,10 @@ export type SnapshotRecorder = Pick<
   | "countdownRemaining"
   | "cameraDeviceId"
   | "microphoneDeviceId"
+  | "cameraStream"
+  | "microphoneStream"
+  | "cameraError"
+  | "microphoneError"
   | "systemAudio"
   | "status"
   | "statusReceivedAtMs"
@@ -101,6 +106,7 @@ const noticeOf = (input: SnapshotInput): string | null => {
   const sentences = [
     recorder.phase === "error" ? recorder.error : null,
     recorder.status?.captureLost,
+    takeDeviceNotice(recorder),
     input.readinessNotice,
     recorder.systemAudioNotice,
     unavailableHotkeyNotice(
@@ -130,6 +136,7 @@ export const buildHudState = (input: SnapshotInput): CaptureHudState => {
     microphones: input.microphones,
     cameraDeviceId: recorder.cameraDeviceId,
     microphoneDeviceId: recorder.microphoneDeviceId,
+    microphoneLive: recorder.microphoneStream !== null,
     systemAudio: recorder.systemAudio,
     systemAudioSupported: input.systemAudioSupported,
     elapsed: {

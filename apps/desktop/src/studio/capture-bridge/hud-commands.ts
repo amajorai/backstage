@@ -136,7 +136,11 @@ export const createCaptureCommands = (
       recorder.openSetup();
     }
     const missing = await deps.waitForDevices();
-    if (missing && canBegin(deps.recorder().phase)) {
+    if (!canBegin(deps.recorder().phase)) {
+      // Another take began meanwhile, and took the overlay away.
+      return;
+    }
+    if (missing) {
       await refuseTake(missing, outline);
       return;
     }
@@ -176,8 +180,8 @@ export const createCaptureCommands = (
 
   const startPicked = async (target: CaptureTarget): Promise<void> => {
     if (target.kind === "region") {
-      if (deps.recorder().phase === "finishing") {
-        // The last take is still being saved, so nothing starts: never leave
+      if (!canBegin(deps.recorder().phase)) {
+        // A take runs or is still being saved, so nothing starts: never leave
         // the overlay on the screen for it.
         await deps.overlayHide();
         return;

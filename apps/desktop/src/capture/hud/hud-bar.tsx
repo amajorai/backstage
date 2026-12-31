@@ -55,7 +55,7 @@ export const HudBar = ({
         discardShortcut={state.hotkeys.cancel}
         droppingFrames={state.droppingFrames}
         elapsedMs={hudElapsedMs(state.elapsed, now)}
-        microphone={state.microphoneDeviceId !== null}
+        microphone={state.microphoneLive}
         onDiscard={() => send({ type: "discard" })}
         onKeep={() => send({ type: "keepTake" })}
         onPause={() => send({ type: "pause" })}

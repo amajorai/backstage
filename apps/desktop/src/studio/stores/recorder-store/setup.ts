@@ -81,6 +81,35 @@ export const lostDeviceNotice = (
     ? missingDeviceNotice(now)
     : null;
 
+/** What `takeDeviceNotice` reads. */
+export type TakeDevices = Pick<
+  RecorderState,
+  | "phase"
+  | "cameraDeviceId"
+  | "microphoneDeviceId"
+  | "cameraStream"
+  | "microphoneStream"
+  | "cameraError"
+  | "microphoneError"
+>;
+
+/** Why the running take records without a chosen device, or null. */
+export const takeDeviceNotice = (state: TakeDevices): string | null => {
+  if (state.phase !== "recording" && state.phase !== "paused") {
+    return null;
+  }
+  const reasons = DEVICE_KINDS.flatMap((kind) => {
+    const fields = DEVICE_FIELDS[kind];
+    const reason = state[fields.error];
+    return state[fields.id] !== null && !state[fields.stream] && reason
+      ? [reason]
+      : [];
+  });
+  return reasons.length > 0
+    ? `${reasons.join(" ")} The recording goes on without ${reasons.length > 1 ? "them" : "it"}.`
+    : null;
+};
+
 const deviceConstraints = (
   kind: WebviewTrackKind,
   deviceId: string

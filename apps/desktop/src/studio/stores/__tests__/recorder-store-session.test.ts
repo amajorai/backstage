@@ -77,7 +77,7 @@ describe("recorder store: session", () => {
     expect(t.state().phase).toBe("setup");
   });
 
-  test("cancel during the countdown cancels ffmpeg once it is up and keeps setup", async () => {
+  test("cancel during the countdown cancels a start at once and keeps setup", async () => {
     const t = setup();
     const { state } = t;
     state().openSetup();
@@ -88,13 +88,32 @@ describe("recorder store: session", () => {
     await flush();
     const cancelled = state().cancelCountdown();
     expect(state().phase).toBe("setup");
+    await flush();
+    // Rust hears it while ffmpeg still waits for its first frame.
+    expect(cancelCount(t.log)).toBe(1);
     t.resolveSession();
     await Promise.all([started, cancelled]);
-    expect(cancelCount(t.log)).toBe(1);
+    // It came up all the same, so it is cancelled again.
+    expect(cancelCount(t.log)).toBe(2);
     expect(t.log.some((entry) => entry.startsWith("tracks:"))).toBe(false);
     expect(state().phase).toBe("setup");
     // The dialog is still open, so the preview stream stays.
     expect(t.opened[0].tracks[0].stopped).toBe(false);
+  });
+
+  test("a start that the cancel ended needs no second cancel", async () => {
+    const t = setup();
+    t.state().openSetup();
+    t.state().setTarget(TARGET);
+    const started = t.state().start();
+    await flush();
+    const cancelled = t.state().cancelCountdown();
+    await flush();
+    t.rejectSession(new Error("cancelled"));
+    await Promise.all([started, cancelled]);
+    expect(cancelCount(t.log)).toBe(1);
+    expect(t.state().phase).toBe("setup");
+    expect(t.state().error).toBeNull();
   });
 
   test("cancel after the session exists stops the webview tracks first", async () => {
@@ -151,6 +170,34 @@ describe("recorder store: session", () => {
     expect(t.opened[0].tracks[0].stopped).toBe(true);
   });
 
+  test("a setup that opens during a discard keeps its own devices", async () => {
+    const t = setup();
+    await t.startTake({ camera: "cam1" });
+    const discarded = t.state().discard();
+    t.state().openSetup();
+    await discarded;
+    await flush();
+    expect(t.state().phase).toBe("setup");
+    expect(t.opened).toHaveLength(2);
+    expect(t.opened[0].tracks[0].stopped).toBe(true);
+    expect(t.opened[1].tracks[0].stopped).toBe(false);
+    expect(t.state().cameraStream).toBe(t.opened[1].stream);
+  });
+
+  test("a discard that fails closes the devices of a setup opened meanwhile", async () => {
+    const t = setup({
+      cancelRecording: () => Promise.reject(new Error("locked")),
+    });
+    await t.startTake({ camera: "cam1" });
+    const discarded = t.state().discard();
+    t.state().openSetup();
+    await discarded;
+    await flush();
+    expect(t.state().phase).toBe("error");
+    expect(t.state().cameraStream).toBeNull();
+    expect(t.opened.every(({ tracks }) => tracks[0].stopped)).toBe(true);
+  });
+
   test("restart cancels the take and records again with the same setup and devices", async () => {
     const t = setup();
     await t.startTake({ camera: "cam1", fps: 30 });
@@ -184,9 +231,7 @@ describe("recorder store: session", () => {
 
   test("a restart whose cancel fails ends in error", async () => {
     const t = setup({
-      cancelRecording: async () => {
-        throw new Error("busy");
-      },
+      cancelRecording: () => Promise.reject(new Error("busy")),
     });
     await t.startTake();
     await t.state().restart();
@@ -212,9 +257,10 @@ describe("recorder store: session", () => {
 
   test("a failing project write ends in error", async () => {
     const t = setup({
-      finishRecording: async () => {
-        throw new Error("The recording is on disk in C:/rec/p1, but ...");
-      },
+      finishRecording: () =>
+        Promise.reject(
+          new Error("The recording is on disk in C:/rec/p1, but ...")
+        ),
     });
     await t.startTake();
     expect(await t.state().stop()).toBeNull();

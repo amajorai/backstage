@@ -20,6 +20,9 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 use super::capture::{CaptureDisplay, RectPx};
 use super::{capture_displays, capture_log, capture_settings, elapsed_ms, lock, screenshot, studio_state, StudioError, StudioResult, StudioState};
 
+mod toggle;
+pub(crate) use toggle::toggle_hud;
+
 pub const HUD_LABEL: &str = "capture-hud";
 pub const OVERLAY_LABEL: &str = "capture-overlay";
 pub const HUD_VISIBILITY_EVENT: &str = "capture-hud-visibility";
@@ -330,23 +333,6 @@ fn hide_hud(app: &AppHandle) -> StudioResult<()> {
         window.hide()?;
     }
     let _ = app.emit(HUD_VISIBILITY_EVENT, HudVisibility { visible: false });
-    Ok(())
-}
-
-/// The toggle shortcut: hides a visible toolbar, otherwise shows it where
-/// and as large as the webview last asked for, without taking focus.
-pub(crate) async fn toggle_hud(app: &AppHandle) -> StudioResult<()> {
-    let started = Instant::now();
-    let visible = app
-        .get_webview_window(HUD_LABEL)
-        .and_then(|window| window.is_visible().ok())
-        .unwrap_or(false);
-    if visible {
-        hide_hud(app)?;
-    } else {
-        show_hud(app, false).await?;
-    }
-    capture_log("toolbar-toggle", elapsed_ms(started));
     Ok(())
 }
 

@@ -210,6 +210,28 @@ describe("startWithTarget", () => {
     expect(log).toEqual(["overlayHide"]);
   });
 
+  test("an area picked while a take runs only closes the overlay", async () => {
+    for (const phase of ["countdown", "recording", "paused"] as const) {
+      const { commands, log } = harness(phase);
+      await commands.run({ type: "startWithTarget", target: REGION });
+      expect(log).toEqual(["overlayHide"]);
+    }
+  });
+
+  test("a take that began while the devices opened keeps its own overlay", async () => {
+    const { bridge, commands, log, recorder } = harness("idle");
+    recorder.openSetup = () => {
+      recorder.phase = "countdown";
+    };
+    await commands.run({ type: "startWithTarget", target: REGION });
+    expect(log).toEqual([
+      "rememberArea main",
+      "setTarget region",
+      "waitForDevices",
+    ]);
+    expect(bridge().regionOutline).toBe(false);
+  });
+
   test("nothing starts while a take runs", async () => {
     const { log, commands } = harness("recording");
     await commands.run({

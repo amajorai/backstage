@@ -257,6 +257,7 @@ export const createRecorderSession = (
       if (get().phase !== "countdown") {
         return;
       }
+      const cancelNative = () => deps.cancelRecording().catch(() => undefined);
       const hadSession = get().session !== null;
       const starting = runtime.pendingSession;
       nextSession();
@@ -265,17 +266,20 @@ export const createRecorderSession = (
       await settle(
         (async () => {
           await stopTracks();
-          // ffmpeg still starting is cancelled once it is up. A start that
-          // failed needs no cancel.
-          const started =
-            hadSession ||
-            (starting !== null &&
-              (await starting.then(
-                () => true,
-                () => false
-              )));
+          if (hadSession || starting) {
+            // Also ends a start that still waits for its first frame.
+            await cancelNative();
+          }
+          if (hadSession || !starting) {
+            return;
+          }
+          // The cancel may have come before Rust knew of the start.
+          const started = await starting.then(
+            () => true,
+            () => false
+          );
           if (started) {
-            await deps.cancelRecording().catch(() => undefined);
+            await cancelNative();
           }
         })()
       );
@@ -341,10 +345,14 @@ export const createRecorderSession = (
       await settle(
         (async () => {
           await stopTracks();
-          releaseDevices();
+          // The setup may be open again already, with devices of its own.
+          if (get().phase !== "setup") {
+            releaseDevices();
+          }
           try {
             await deps.cancelRecording();
           } catch (error) {
+            releaseDevices();
             set({
               phase: "error",
               error: `The recording was stopped, but its files could not be removed. ${messageOf(error)}`,

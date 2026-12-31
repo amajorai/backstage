@@ -10,6 +10,7 @@ import { Circle, Loader2, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { logger } from "@/lib/logger";
 import { cn } from "@/lib/utils";
+import { clearReadinessNotice } from "@/studio/capture-bridge/capture-bridge-store";
 import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { CaptureGate, captureBlocked } from "@/studio/recorder/CaptureGate";
 import { CountdownView } from "@/studio/recorder/CountdownView";
@@ -79,6 +80,13 @@ export const RecorderDialog = ({ open, onOpenChange }: RecorderDialogProps) => {
     readiness.ffmpeg?.state === "ready" &&
     readiness.capabilities !== null &&
     !captureBlocked(readiness.capabilities);
+
+  // The toolbar says why it could not start; that is solved here.
+  useEffect(() => {
+    if (open && ready) {
+      clearReadinessNotice();
+    }
+  }, [open, ready]);
 
   const start = (): void => {
     recorderStore

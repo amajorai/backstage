@@ -206,10 +206,14 @@ export const useRecordingsStore = create<RecordingsState>()((set, get) => {
       try {
         const { savePoster } = await import("@/studio/lib/poster");
         const posterPath = await savePoster(projectDir, project);
-        const withPoster = { ...item, posterPath };
         patch(item.id, { posterPath });
-        await persist(withPoster, "Failed to save the poster path");
-        return withPoster;
+        // Renamed since: the new name stays. Deleted since: no row again.
+        const current = get().items.find(({ id }) => id === item.id);
+        if (!current) {
+          return item;
+        }
+        await persist(current, "Failed to save the poster path");
+        return current;
       } catch (error) {
         logger.warn(
           { err: error, projectId: item.id },
@@ -226,6 +230,11 @@ export const useRecordingsStore = create<RecordingsState>()((set, get) => {
       }
       const fresh = await readProjectItem(current.projectDir);
       if (!fresh) {
+        return;
+      }
+      if (get().items.find((item) => item.id === projectId) !== current) {
+        // Renamed or deleted while the file was read: what was read is old.
+        await get().refreshProject(projectId);
         return;
       }
       const merged = mergeScanned([current], [fresh]);

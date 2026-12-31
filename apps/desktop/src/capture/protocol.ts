@@ -62,6 +62,8 @@ export interface CaptureHudState {
   /** null is off, "" the system default. */
   cameraDeviceId: string | null;
   microphoneDeviceId: string | null;
+  /** The microphone is open, so a running take records it. */
+  microphoneLive: boolean;
   systemAudio: boolean;
   /** Recording the computer's sound is possible here (Windows). */
   systemAudioSupported: boolean;

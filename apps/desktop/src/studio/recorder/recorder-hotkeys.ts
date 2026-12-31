@@ -68,8 +68,8 @@ export const isRecorderShortcut = (
 /**
  * What a key press does to the recorder, or null when it is not a recorder
  * shortcut in this phase.
- * - Mod+Shift+R: open the record dialog when idle or after a failed take,
- *   stop while recording or paused.
+ * - Mod+Shift+R: open the record dialog when no take runs, stop while
+ *   recording or paused.
  * - Mod+Shift+P: pause while recording, resume while paused.
  */
 export const recorderHotkeyAction = (
@@ -86,9 +86,10 @@ export const recorderHotkeyAction = (
       return "stop";
     }
     // A take that failed from the recording bar leaves "error" with the
-    // dialog closed; opening it again is the way out. In setup and
-    // countdown the dialog is up, and saving must finish first.
-    return phase === "idle" || phase === "error" ? "open" : null;
+    // dialog closed; opening it again is the way out. The capture toolbar
+    // is in "setup" without the dialog; one that is open just stays. The
+    // countdown shows itself, and saving must finish first.
+    return phase === "countdown" || phase === "finishing" ? null : "open";
   }
   if (letter === "p") {
     if (phase === "recording") {

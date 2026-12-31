@@ -24,6 +24,7 @@ import {
   isDroppingFrames,
 } from "@/studio/recorder/recording-math";
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
+import { takeDeviceNotice } from "@/studio/stores/recorder-store/setup";
 
 interface RecordingBarProps {
   /**
@@ -55,6 +56,7 @@ export const RecordingBar = ({
   const dropped = useRecorder((state) => state.dropped);
   const actionError = useRecorder((state) => state.actionError);
   const systemAudioNotice = useRecorder((state) => state.systemAudioNotice);
+  const deviceNotice = useRecorder(takeDeviceNotice);
   const visible = showsRecordingBar(phase);
   const [now, setNow] = useState(() => Date.now());
 
@@ -111,6 +113,7 @@ export const RecordingBar = ({
 
   const inAppHotkeys = recorderHotkeyLabels(isMacPlatform());
   const notices = [
+    deviceNotice,
     systemAudioNotice,
     unavailableHotkeyNotice(inAppHotkeys, session?.hotkeys),
   ].filter((text): text is string => Boolean(text));

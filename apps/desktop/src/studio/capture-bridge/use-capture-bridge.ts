@@ -18,12 +18,13 @@ import {
   showCaptureToolbar,
 } from "@/studio/capture-bridge/capture-actions";
 import {
-  lossNeedsToolbar,
+  hudVisibilityPatch,
   toolbarOnScreen,
   useCaptureBridgeStore,
 } from "@/studio/capture-bridge/capture-bridge-store";
 import { useCaptureSettingsStore } from "@/studio/capture-bridge/capture-settings-store";
 import { waitForDevices } from "@/studio/capture-bridge/device-wait";
+import { createRecorderFollower } from "@/studio/capture-bridge/follow-recorder";
 import { createCaptureCommands } from "@/studio/capture-bridge/hud-commands";
 import { buildHudState } from "@/studio/capture-bridge/hud-snapshot";
 import {
@@ -56,7 +57,6 @@ import {
   useMediaDevices,
 } from "@/studio/recorder/use-media-devices";
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
-import type { RecorderState } from "@/studio/stores/recorder-store/types";
 import { useStudioUiStore } from "@/studio/stores/studio-ui-store";
 
 const checkReadiness = async (): Promise<string | null> => {
@@ -118,50 +118,17 @@ const syncSetup = (): void => {
   }
 };
 
-/** Ends what a capture take left behind once it is over (or cancelled). */
-const followRecorderPhase = (
-  state: RecorderState,
-  previous: RecorderState
-): void => {
-  if (state.phase === previous.phase) {
-    return;
-  }
-  const bridge = useCaptureBridgeStore.getState();
-  if (
-    bridge.askDiscard &&
-    state.phase !== "recording" &&
-    state.phase !== "paused"
-  ) {
-    useCaptureBridgeStore.setState({ askDiscard: false });
-  }
-  const ended =
-    state.phase === "idle" ||
-    state.phase === "error" ||
-    (state.phase === "setup" && previous.phase === "countdown");
-  if (ended && (bridge.takeFromCapture || bridge.regionOutline)) {
-    if (bridge.regionOutline) {
-      overlayHide()
-        .then(() => overlaySetPassthrough(false))
-        .catch(logCaptureFailure("overlay hide"));
-    }
-    useCaptureBridgeStore.setState({
-      takeFromCapture: false,
-      regionOutline: false,
-    });
-  }
-  // A take started by the shortcut while the toolbar was away: the HUD
-  // shows its countdown.
-  if (
-    state.phase === "countdown" &&
-    bridge.takeFromCapture &&
-    !toolbarOnScreen(bridge)
-  ) {
-    showCaptureToolbar(false).catch(logCaptureFailure("toolbar show"));
-  }
-  if (lossNeedsToolbar(state, bridge, document.hasFocus())) {
-    showCaptureToolbar(false).catch(logCaptureFailure("toolbar show"));
-  }
-};
+const followRecorder = createRecorderFollower({
+  bridge: () => useCaptureBridgeStore.getState(),
+  setBridge: (patch) => useCaptureBridgeStore.setState(patch),
+  recorderOpen: () => useStudioUiStore.getState().recorderOpen,
+  appInFront: () => document.hasFocus(),
+  showToolbar: () => showCaptureToolbar(false),
+  overlayHide,
+  overlaySetPassthrough,
+  syncSetup,
+  logFailure: logCaptureFailure,
+});
 
 let latestDevices: MediaDeviceLists = {
   cameras: [],
@@ -278,6 +245,9 @@ const runShortcut = async (press: CaptureShortcutPress): Promise<void> => {
     case "cancelRecording":
       await commands.cancelRecording();
       return;
+    case "showToolbar":
+      await showCaptureToolbar(false);
+      return;
     case "problem":
       await showProblem(press.message ?? "Try the shortcut again.");
       return;
@@ -308,7 +278,7 @@ export const useCaptureBridge = (): void => {
     recoverRecordingsOnStart().catch(logCaptureFailure("recording recovery"));
     const stops = [
       recorderStore.subscribe((state, previous) => {
-        followRecorderPhase(state, previous);
+        followRecorder(state, previous);
         schedulePublish();
       }),
       useCaptureBridgeStore.subscribe(schedulePublish),
@@ -322,11 +292,7 @@ export const useCaptureBridge = (): void => {
       ),
       subscribe(
         onHudVisibility(({ visible }) => {
-          useCaptureBridgeStore.setState(
-            visible
-              ? { hudVisible: true }
-              : { hudVisible: false, presentation: null }
-          );
+          useCaptureBridgeStore.setState(hudVisibilityPatch(visible));
           if (visible) {
             refreshSources().catch(logCaptureFailure("capture sources"));
           }

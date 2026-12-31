@@ -63,6 +63,10 @@ const idle: SnapshotRecorder = {
   countdownRemaining: 0,
   cameraDeviceId: null,
   microphoneDeviceId: "",
+  cameraStream: null,
+  microphoneStream: null,
+  cameraError: null,
+  microphoneError: null,
   systemAudio: false,
   status: null,
   statusReceivedAtMs: 0,
@@ -247,6 +251,31 @@ describe("buildHudState", () => {
     expect(
       buildHudState(input({ recorder: { ...recorder, status: byUser } })).notice
     ).toBeNull();
+  });
+
+  test("a microphone that goes away during a take is said at once", () => {
+    const recorder = {
+      ...idle,
+      phase: "recording",
+      session: session(),
+    } as const;
+    const live = buildHudState(
+      input({ recorder: { ...recorder, microphoneStream: {} as MediaStream } })
+    );
+    expect(live.microphoneLive).toBe(true);
+    expect(live.notice).toBeNull();
+    const lost = buildHudState(
+      input({
+        recorder: {
+          ...recorder,
+          microphoneError: "The microphone was disconnected.",
+        },
+      })
+    );
+    expect(lost.microphoneLive).toBe(false);
+    expect(lost.notice).toBe(
+      "The microphone was disconnected. The recording goes on without it."
+    );
   });
 
   test("dropped frames warn while the counter grew recently", () => {

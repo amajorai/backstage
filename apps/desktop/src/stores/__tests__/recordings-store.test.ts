@@ -1,4 +1,11 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import {
+  afterEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import type { RecordingResult } from "@/studio/lib/native";
 import type { StudioProject } from "@/studio/types";
 import { installFakeTauri } from "@/test-support/fake-tauri";
@@ -9,7 +16,9 @@ const { closeDb } = await import("@/lib/db");
 const { useRecordingsStore } = await import("@/stores/use-recordings-store");
 const { buildImportedProject } = await import("@/studio/lib/import-video");
 const { registerOpenEditor } = await import("@/studio/lib/open-editors");
-const { saveProject } = await import("@/studio/lib/project-storage");
+const poster = await import("@/studio/lib/poster");
+const storage = await import("@/studio/lib/project-storage");
+const { loadProject, saveProject } = storage;
 
 const ROOT = `${APP_DATA_DIR}/recordings`;
 const T0 = Date.UTC(2026, 10, 1);
@@ -179,6 +188,38 @@ describe("addProject", () => {
   });
 });
 
+describe("a change while the poster is made", () => {
+  /** Adds project "a"; `change` runs before its poster is ready. */
+  const addWhile = async (change: () => Promise<void>) => {
+    const value = project("a", "Fresh");
+    await writeProject(value);
+    const spy = spyOn(poster, "savePoster").mockImplementation(async () => {
+      await change();
+      return "poster.jpg";
+    });
+    try {
+      return await recordings().addProject(`${ROOT}/a`, value);
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  test("a new name stays", async () => {
+    const item = await addWhile(() => recordings().rename("a", "Renamed"));
+    expect(item).toMatchObject({ name: "Renamed", posterPath: "poster.jpg" });
+    expect(recordings().items).toEqual([item]);
+    expect(rows()).toEqual([
+      { id: "a", name: "Renamed", deletedAt: null, posterPath: "poster.jpg" },
+    ]);
+  });
+
+  test("a deleted recording does not come back", async () => {
+    await addWhile(() => recordings().deleteForever("a"));
+    expect(recordings().items).toEqual([]);
+    expect(rows()).toEqual([]);
+  });
+});
+
 describe("noteRenamed", () => {
   test("the editor's rename only updates the index", async () => {
     setSystemTime(new Date(T0 + 2000));
@@ -274,6 +315,45 @@ describe("refreshProject", () => {
     await recordings().refreshProject("missing");
 
     expect(recordings().items.map((i) => i.name)).toEqual(["Kept"]);
+  });
+});
+
+describe("a change while a project is read again", () => {
+  /** Refreshes project "a"; `change` runs after its file was read. */
+  const refreshWhile = async (change: () => Promise<void>) => {
+    await writeProject(project("a", "Before"));
+    await recordings().load();
+    await writeProject(project("a", "From the editor"));
+    let changed = false;
+    const spy = spyOn(storage, "loadProject").mockImplementation(
+      async (projectDir) => {
+        const value = await loadProject(projectDir);
+        if (!changed) {
+          changed = true;
+          await change();
+        }
+        return value;
+      }
+    );
+    try {
+      await recordings().refreshProject("a");
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  test("a new name stays", async () => {
+    await refreshWhile(() => recordings().rename("a", "Renamed"));
+    expect(recordings().items.map((i) => i.name)).toEqual(["Renamed"]);
+    expect(rows()).toEqual([
+      expect.objectContaining({ id: "a", name: "Renamed" }),
+    ]);
+  });
+
+  test("a deleted recording does not come back", async () => {
+    await refreshWhile(() => recordings().deleteForever("a"));
+    expect(recordings().items).toEqual([]);
+    expect(rows()).toEqual([]);
   });
 });
 
