@@ -164,6 +164,10 @@ pub async fn studio_start_recording(
     publish(&shared, Phase::Starting, None);
     emit_status(&app, &shared);
 
+    // The countdown is on screen by now, so the keys work before the first
+    // frame too: a cancel or stop ends the start.
+    let hotkeys = register_hotkeys(&app).await;
+
     let started = start_session(
         &app,
         &state.encoders,
@@ -180,7 +184,7 @@ pub async fn studio_start_recording(
             // The control lock is held, so a stop or cancel cannot run
             // between this and the session becoming visible.
             recover::write_note(&session, &options.project_name);
-            session.info.hotkeys = register_hotkeys(&app).await;
+            session.info.hotkeys = hotkeys;
             let info = session.info.clone();
             publish(&shared, Phase::Recording, Some(&session));
             *control = Some(session);
@@ -190,6 +194,7 @@ pub async fn studio_start_recording(
             Ok(info)
         }
         Err(error) => {
+            unregister_hotkeys(&app).await;
             publish(&shared, Phase::Idle, None);
             emit_status(&app, &shared);
             Err(error)
