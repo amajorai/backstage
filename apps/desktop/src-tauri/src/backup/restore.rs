@@ -1,12 +1,14 @@
 //! Puts a backup back. All of it is unpacked and checked in a folder beside
 //! the data before the first file is replaced; then the files are renamed
 //! into place, not copied. So a restore needs room for the unpacked backup
-//! once, next to the data it replaces.
+//! once, next to the data it replaces. The settings go last: when another
+//! file cannot be replaced, the current ones stay.
 
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
+use serde_json::{json, Map, Value};
 use tempfile::TempDir;
 
 use super::{archive, copy, is_left_behind, safe_name, space, CopyError, Folders, COPY_BUFFER, GALLERY, MANIFEST, SETTINGS};
@@ -69,14 +71,86 @@ impl Place {
     }
 }
 
-/// The settings of a backup without its coding agents: those are programs to
-/// run, and a backup from somebody else could name any.
-fn without_agents(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let mut settings: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| "Backup settings are corrupt")?;
+/// The coding agents of a computer in its settings, and which of them the
+/// chat panel uses. `AI` holds which one writes text (`routing.text`).
+const AGENTS: &str = "acp_agents";
+const CHAT_AGENT: &str = "acp_text_gen_agent_id";
+const AI: &str = "ai_settings";
+
+/// The settings this computer has now. A file that is missing or damaged has
+/// none to keep. One that is there but cannot be read stops the restore,
+/// which would delete the agents in it.
+fn current_settings(folder: &Path) -> Result<Map<String, Value>, String> {
+    match std::fs::read(folder.join(SETTINGS)) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Map::new()),
+        Err(error) => Err(format!("The current settings could not be read: {error}")),
+    }
+}
+
+/// Whether the page uses the routing in these AI settings. It replaces older
+/// ones, and then the agent of the chat panel writes the text too
+/// (`migrateAiSettings` in `ai-providers/settings.ts`).
+fn has_routing(ai: &Value) -> bool {
+    ai.get("schemaVersion").and_then(Value::as_f64).is_some_and(|version| version != 0.0)
+}
+
+/// The settings of a backup with the coding agents of this computer. An agent
+/// is a program to run, and a backup from somebody else could name any. So
+/// none comes from the backup, and neither does the choice of one: its id
+/// could be that of an agent here.
+fn with_own_agents(backup: &[u8], own: &Map<String, Value>) -> Result<Vec<u8>, String> {
+    let mut settings: Value = serde_json::from_slice(backup).map_err(|_| "Backup settings are corrupt")?;
     let object = settings.as_object_mut().ok_or("Backup settings must be an object")?;
-    object.insert("acp_agents".into(), serde_json::json!([]));
-    object.insert("acp_text_gen_agent_id".into(), serde_json::Value::Null);
+
+    let agents = own.get(AGENTS).and_then(Value::as_array).cloned().unwrap_or_default();
+    let is_own = |id: &&Value| id.is_string() && agents.iter().any(|agent| agent.get("id") == Some(*id));
+    let chat_agent = own.get(CHAT_AGENT).filter(is_own);
+    let own_ai = own.get(AI).filter(|ai| has_routing(ai));
+    let own_text = own_ai.and_then(|ai| ai.pointer("/routing/text"));
+    let text_agent = match own_ai {
+        Some(_) => own_text.filter(|text| text["kind"] == "agent").and_then(|text| text.get("agentId")),
+        None => chat_agent,
+    }
+    .filter(is_own);
+
+    if let Some(ai) = object.get_mut(AI).filter(|ai| has_routing(ai)).and_then(Value::as_object_mut) {
+        let mut routing = match ai.remove("routing") {
+            Some(Value::Object(routing)) => routing,
+            _ => Map::new(),
+        };
+        let is_provider = |text: &Value| text["kind"] == "provider";
+        let text = match text_agent {
+            Some(id) => Some(json!({ "kind": "agent", "agentId": id })),
+            None => routing.remove("text").filter(is_provider).or_else(|| own_text.cloned().filter(is_provider)),
+        };
+        // Without a route the page takes its default provider.
+        routing.remove("text");
+        if let Some(text) = text {
+            routing.insert("text".into(), text);
+        }
+        ai.insert("routing".into(), Value::Object(routing));
+    } else {
+        // The backup is from before there was a routing.
+        object.remove(AI);
+        if let Some(ai) = own_ai {
+            object.insert(AI.into(), ai.clone());
+        }
+    }
+    object.insert(CHAT_AGENT.into(), chat_agent.cloned().unwrap_or_default());
+    object.insert(AGENTS.into(), Value::Array(agents));
     serde_json::to_vec(&settings).map_err(|e| e.to_string())
+}
+
+/// Removes the log files of the database that was replaced.
+fn remove_gallery_logs(folder: &cap_std::fs::Dir) -> Result<(), String> {
+    for name in ["gallery.db-wal", "gallery.db-shm"] {
+        match folder.remove_file(name) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.to_string()),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// `progress` gets the work done, all work and the file. Unpacking counts by
@@ -131,7 +205,8 @@ pub(super) fn restore(path: &Path, folders: &Folders, mut progress: impl FnMut(u
             continue;
         }
         if name == SETTINGS {
-            let settings = without_agents(&std::fs::read(&staged).map_err(|e| e.to_string())?)?;
+            let backup = std::fs::read(&staged).map_err(|e| e.to_string())?;
+            let settings = with_own_agents(&backup, &current_settings(folder)?)?;
             drop(file);
             std::fs::write(&staged, settings).map_err(failed)?;
             file = File::options().write(true).open(&staged).map_err(failed)?;
@@ -139,6 +214,7 @@ pub(super) fn restore(path: &Path, folders: &Folders, mut progress: impl FnMut(u
         file.sync_all().map_err(failed)?;
         files.push((place, relative, temporary));
     }
+    files.sort_by_key(|(_, relative, _)| relative == Path::new(SETTINGS));
 
     let open = |folder: &Path| {
         cap_std::fs::Dir::open_ambient_dir(folder, cap_std::ambient_authority()).map_err(|e| e.to_string())
@@ -159,17 +235,10 @@ pub(super) fn restore(path: &Path, folders: &Folders, mut progress: impl FnMut(u
         };
         let file_name = relative.file_name().ok_or("Missing backup filename")?;
         staged.rename(temporary, &output, file_name).map_err(|e| e.to_string())?;
-        progress(needed + index as u64 + 1, total, &relative.to_string_lossy());
-    }
-    // The log files of the database that was replaced.
-    if files.iter().any(|(_, relative, _)| relative == Path::new(GALLERY)) {
-        for name in ["gallery.db-wal", "gallery.db-shm"] {
-            match handles[gallery_place].0.remove_file(name) {
-                Ok(()) => {}
-                Err(error) if error.kind() == ErrorKind::NotFound => {}
-                Err(error) => return Err(error.to_string()),
-            }
+        if relative == Path::new(GALLERY) {
+            remove_gallery_logs(root)?;
         }
+        progress(needed + index as u64 + 1, total, &relative.to_string_lossy());
     }
     Ok(())
 }

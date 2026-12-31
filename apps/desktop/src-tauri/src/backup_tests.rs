@@ -14,6 +14,9 @@ use tempfile::TempDir;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+#[path = "backup_agents_tests.rs"]
+mod agents;
+
 const DEFLATED: SimpleFileOptions = SimpleFileOptions::DEFAULT.compression_method(CompressionMethod::Deflated);
 
 /// The app folders of one computer, and a folder for its backups.
