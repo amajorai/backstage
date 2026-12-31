@@ -1,5 +1,6 @@
 //! "Delete Workspace" in Settings, Storage: deletes all a backup holds, but
-//! for the recordings and the presets.
+//! for the recordings and the presets. The capture settings are in no backup,
+//! but they are settings, so they are reset too.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -7,6 +8,7 @@ use std::time::Duration;
 
 use super::restore::{Place, STAGE_PREFIX};
 use super::{Folders, DIRS, FILES, GALLERY};
+use crate::{private_settings, settings_file};
 
 /// In a backup, but not part of the workspace. The docs say that they stay.
 const KEPT: &[&str] = &["recordings", "preset-images", "presets.json", "manifest.json"];
@@ -82,11 +84,13 @@ pub(super) fn wipe(folders: &Folders) -> Result<(), String> {
         return Err(message);
     }
 
+    let unfinished = |error: std::io::Error| format!("Some files could not be deleted: {error} Try again.");
     for place in &places {
-        retry(|| delete_moved(&place.folder))
-            .map_err(|error| format!("Some files could not be deleted: {error} Try again."))?;
+        retry(|| delete_moved(&place.folder)).map_err(unfinished)?;
     }
-    Ok(())
+    // Last, so a wipe that fails above leaves the capture settings alone.
+    retry(|| settings_file::forget(&folders.data).and_then(|()| private_settings::reset(&folders.data)))
+        .map_err(unfinished)
 }
 #[cfg(test)]
 mod tests {
@@ -131,6 +135,36 @@ mod tests {
     }
 
     #[test]
+    fn a_wipe_resets_the_settings_in_the_private_folder() {
+        use private_settings::{
+            CAPTURE_DISPLAY_KEY, CAPTURE_KEY, FFMPEG_PATH_KEY, FFMPEG_SHA256_KEY, MIGRATED_KEY, TRAY_NOTICE_KEY,
+        };
+        const KEYS: [&str; 5] =
+            [CAPTURE_KEY, CAPTURE_DISPLAY_KEY, FFMPEG_PATH_KEY, FFMPEG_SHA256_KEY, TRAY_NOTICE_KEY];
+        let root = tempfile::tempdir().unwrap();
+        let folders = Folders { data: root.path().to_path_buf(), gallery: root.path().to_path_buf() };
+        std::fs::write(folders.data.join("settings.json"), br#"{"theme":"light"}"#).unwrap();
+        settings_file::protect(&folders.data);
+        private_settings::update(&folders.data, |values| {
+            for key in KEYS {
+                values.insert(key.to_string(), "old".into());
+            }
+            values.insert(MIGRATED_KEY.to_string(), true.into());
+        })
+        .unwrap();
+        let private = folders.data.join(private_settings::PRIVATE_DIR);
+        assert_eq!(names(&private), ["last-good-settings.json", "settings.json"]);
+
+        wipe(&folders).unwrap();
+        assert_eq!(names(&private), ["settings.json"]);
+        for key in KEYS {
+            assert_eq!(private_settings::get(&folders.data, key), None, "{key}");
+        }
+        // The next start must not look for them in the page's settings again.
+        assert!(private_settings::is_set(&folders.data, MIGRATED_KEY));
+    }
+
+    #[test]
     fn a_wipe_takes_the_open_search_index_too() {
         let root = tempfile::tempdir().unwrap();
         let folders = Folders { data: root.path().to_path_buf(), gallery: root.path().to_path_buf() };
@@ -159,12 +193,18 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let folders = Folders { data: root.path().to_path_buf(), gallery: root.path().to_path_buf() };
         fill(&folders);
+        let capture = || private_settings::get(&folders.data, private_settings::CAPTURE_KEY);
+        private_settings::update(&folders.data, |values| {
+            values.insert(private_settings::CAPTURE_KEY.to_string(), "mine".into());
+        })
+        .unwrap();
         let before = names(&folders.data);
         for used in ["gallery.db", "thumbnails/inner/file", "ai-projects/inner/file"] {
             let open = std::fs::File::options().read(true).share_mode(SHARE_READ).open(folders.data.join(used)).unwrap();
             let error = wipe(&folders).unwrap_err();
             assert!(error.contains(used.split('/').next().unwrap()), "{error}");
             assert_eq!(names(&folders.data), before);
+            assert_eq!(capture(), Some("mine".into()));
             for name in DIRS {
                 assert!(folders.data.join(name).join("inner/file").exists(), "{name}");
             }
@@ -172,5 +212,6 @@ mod tests {
         }
         wipe(&folders).unwrap();
         assert!(!folders.data.join("thumbnails").exists());
+        assert_eq!(capture(), None);
     }
 }

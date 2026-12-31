@@ -97,9 +97,25 @@ export async function installFakeTauri(): Promise<FakeTauri> {
   const fs = fakeFs(state);
   const store = storeApi(state, live);
 
-  const invoke = (command: string, args: Record<string, unknown> = {}) => {
+  // `write_export`: the file comes as bytes and its place in a header
+  const writeExport = (bytes: unknown, headers?: Record<string, string>) => {
+    const target = new URLSearchParams(headers?.["x-target"]);
+    return fs.writeFile(target.get("path") ?? "", bytes as Uint8Array, {
+      createNew: target.get("replace") !== "true",
+    });
+  };
+
+  const invoke = (
+    command: string,
+    args: Record<string, unknown> = {},
+    options?: { headers?: Record<string, string> }
+  ) => {
     state.calls.push({ command, args });
-    const handler = state.commands.get(command);
+    const handler =
+      state.commands.get(command) ??
+      (command === "write_export"
+        ? () => writeExport(args, options?.headers)
+        : undefined);
     if (!handler) {
       return Promise.reject(new Error(`unexpected command ${command}`));
     }

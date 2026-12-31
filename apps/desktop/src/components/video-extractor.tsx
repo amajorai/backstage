@@ -2,12 +2,14 @@ import { Button } from "@repo/ui/button";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { X } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useRef, useState } from "react";
 import { addImages } from "@/components/gallery/add-images";
 import { reportNotAdded } from "@/components/gallery/report-not-added";
 import { ModalBackdrop } from "@/components/shared/ModalBackdrop";
+import { VideoProblem } from "@/components/shared/video-problem";
 import { withClickSound } from "@/lib/click-sound";
 import { delete_, success } from "@/lib/sounds";
+import { captureFrame, videoProblem } from "@/lib/video-frame";
 
 interface VideoExtractorProps {
   onClose: () => void;
@@ -30,6 +32,69 @@ function frameCount(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
+interface VideoStageProps
+  extends Pick<
+    ComponentProps<"video">,
+    | "onError"
+    | "onLoadedData"
+    | "onLoadedMetadata"
+    | "onLoadStart"
+    | "onTimeUpdate"
+    | "ref"
+    | "src"
+  > {
+  /** Why the video cannot be played, or null. */
+  problem: string | null;
+  captureFailed: boolean;
+}
+
+/** The picked video, or a message in its place when it cannot be played. */
+function VideoStage({
+  problem,
+  captureFailed,
+  onError,
+  onLoadedData,
+  onLoadedMetadata,
+  onLoadStart,
+  onTimeUpdate,
+  ref,
+  src,
+}: VideoStageProps) {
+  if (problem) {
+    return (
+      <VideoProblem
+        className="aspect-video rounded-lg bg-muted"
+        detail={problem}
+        title="This video cannot be played"
+      />
+    );
+  }
+  return (
+    <>
+      <div className="aspect-video overflow-hidden rounded-lg bg-black">
+        {/* biome-ignore lint/a11y/useMediaCaption: a local file the user picked, there are no captions to load. */}
+        <video
+          className="h-full w-full object-contain"
+          crossOrigin="anonymous"
+          onError={onError}
+          onLoadedData={onLoadedData}
+          onLoadedMetadata={onLoadedMetadata}
+          onLoadStart={onLoadStart}
+          onTimeUpdate={onTimeUpdate}
+          preload="auto"
+          ref={ref}
+          src={src}
+        />
+      </div>
+      {captureFailed && (
+        <p className="mt-2 text-destructive text-xs" role="alert">
+          This frame could not be added. Try again, or pick another moment.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function VideoExtractor({ onClose }: VideoExtractorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -39,6 +104,11 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
   const [selectedFrames, setSelectedFrames] = useState<SelectedFrame[]>([]);
   const [previewFrame, setPreviewFrame] = useState<SelectedFrame | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  /** Why the video cannot be played, or null. */
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The video has loaded and has a picture. */
+  const [canCapture, setCanCapture] = useState(false);
+  const [captureFailed, setCaptureFailed] = useState(false);
 
   const handleSelectVideo = useCallback(async () => {
     const selected = await open({
@@ -56,8 +126,28 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
       setVideoSrc(assetUrl);
       setSelectedFrames([]);
       setPreviewFrame(null);
+      // Shows the video again, which also loads the same file once more
+      setProblem(null);
+      setCaptureFailed(false);
     }
   }, []);
+
+  /** A new file, or the same one after a preview: it starts at 0 again. */
+  const handleLoadStart = useCallback(() => {
+    setCurrentTime(0);
+    setCanCapture(false);
+    setCaptureFailed(false);
+  }, []);
+
+  /** On the first frame, and on an error at any time. */
+  const checkVideo = useCallback(
+    (e: React.SyntheticEvent<HTMLVideoElement>) => {
+      const found = videoProblem(e.currentTarget);
+      setProblem(found);
+      setCanCapture(!found);
+    },
+    []
+  );
 
   const handleLoadedMetadata = useCallback(() => {
     if (videoRef.current) {
@@ -76,34 +166,16 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
     if (videoRef.current) {
       videoRef.current.currentTime = time;
       setCurrentTime(time);
-    }
-  }, []);
-
-  const captureCurrentFrame = useCallback((): string | null => {
-    if (!(videoRef.current && canvasRef.current)) {
-      return null;
-    }
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (video.videoWidth === 0 || video.videoHeight === 0) {
-      return null;
-    }
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      return null;
-    }
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    try {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/png");
-    } catch {
-      return null;
+      setCaptureFailed(false);
     }
   }, []);
 
   const handleAddFrame = useCallback(() => {
-    const dataUrl = captureCurrentFrame();
+    if (!(videoRef.current && canvasRef.current)) {
+      return;
+    }
+    const dataUrl = captureFrame(videoRef.current, canvasRef.current);
+    setCaptureFailed(!dataUrl);
     if (!dataUrl) {
       return;
     }
@@ -113,7 +185,7 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
       timestamp: currentTime,
     };
     setSelectedFrames((prev) => [...prev, frame]);
-  }, [captureCurrentFrame, currentTime]);
+  }, [currentTime]);
 
   const handleRemoveFrame = useCallback((id: string) => {
     setSelectedFrames((prev) => prev.filter((f) => f.id !== id));
@@ -181,20 +253,20 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
                 </button>
               </div>
             ) : (
-              <div className="aspect-video overflow-hidden rounded-lg bg-black">
-                {/* biome-ignore lint/a11y/useMediaCaption: a local file the user picked, there are no captions to load. */}
-                <video
-                  className="h-full w-full object-contain"
-                  crossOrigin="anonymous"
-                  onLoadedMetadata={handleLoadedMetadata}
-                  onTimeUpdate={handleTimeUpdate}
-                  ref={videoRef}
-                  src={videoSrc}
-                />
-              </div>
+              <VideoStage
+                captureFailed={captureFailed}
+                onError={checkVideo}
+                onLoadedData={checkVideo}
+                onLoadedMetadata={handleLoadedMetadata}
+                onLoadStart={handleLoadStart}
+                onTimeUpdate={handleTimeUpdate}
+                problem={problem}
+                ref={videoRef}
+                src={videoSrc}
+              />
             )}
 
-            {!previewFrame && (
+            {!(previewFrame || problem) && (
               <div className="mt-4">
                 <input
                   aria-label="Position in the video"
@@ -291,7 +363,11 @@ export function VideoExtractor({ onClose }: VideoExtractorProps) {
             Cancel
           </Button>
           {videoSrc && !previewFrame && (
-            <Button onClick={withClickSound(handleAddFrame)} variant="outline">
+            <Button
+              disabled={!canCapture}
+              onClick={withClickSound(handleAddFrame)}
+              variant="outline"
+            >
               Add Frame
             </Button>
           )}

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BACKUP_CONTENTS,
   backupSizeText,
   sizeText,
   writtenBackupText,
@@ -15,6 +16,12 @@ describe("backup texts", () => {
     expect(sizeText(850.4 * MB)).toBe("850 MB");
     expect(sizeText(1000 * MB)).toBe("1.0 GB");
     expect(sizeText(3.24 * GB)).toBe("3.2 GB");
+  });
+
+  test("the export says what a backup does not hold", () => {
+    expect(BACKUP_CONTENTS).toEndWith(
+      "Capture settings, API keys and downloaded models are not included."
+    );
   });
 
   test("the size before an export says how much of it is recordings", () => {

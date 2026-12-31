@@ -9,6 +9,8 @@ import {
 } from "@/lib/canvas-renderer";
 import {
   type ExportFormat,
+  fitSize,
+  getOutputSize,
   type Size,
   wantsTransparentBackground,
 } from "@/lib/export-options";
@@ -20,8 +22,13 @@ export interface RenderPageOptions {
   layers: Layer[];
   /** Canvas size of the design (layer units). */
   sourceSize: Size;
-  /** Pixel size of the file (resolution times pixel ratio). */
+  /**
+   * Pixel size of the file (resolution times pixel ratio). A design of another
+   * shape gets the largest file of its own shape inside it, never stretched.
+   */
   outputSize: Size;
+  /** Make the canvas exactly `outputSize` (video needs even sides). */
+  exactSize?: boolean;
   format: ExportFormat;
   transparentBackground: boolean;
   /** Draw the free-version badge on top (lib/watermark.ts). */
@@ -52,11 +59,14 @@ export const applyJpegMatte = (canvas: HTMLCanvasElement): void => {
   ctx.restore();
 };
 
-/** A fresh canvas of the output size with the page drawn into it. */
+/** A fresh canvas with the page drawn into it, in the page's own shape. */
 export const renderPageForExport = async (
   options: RenderPageOptions
 ): Promise<HTMLCanvasElement> => {
-  const { sourceSize, outputSize, format } = options;
+  const { sourceSize, format } = options;
+  const outputSize = options.exactSize
+    ? options.outputSize
+    : getOutputSize(fitSize(sourceSize, options.outputSize), 1);
   const canvas = (options.createCanvas ?? defaultCreateCanvas)(
     outputSize.width,
     outputSize.height

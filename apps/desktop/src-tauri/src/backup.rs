@@ -13,6 +13,7 @@ use std::path::{Component, Path, PathBuf};
 mod archive;
 pub mod commands;
 mod export;
+mod replace;
 mod restore;
 mod space;
 mod wipe;
@@ -27,6 +28,7 @@ const MAX_LICENSE: u64 = 1024 * 1024;
 const MAX_SETTINGS: u64 = 16 * 1024 * 1024;
 const GALLERY: &str = "gallery.db";
 const SETTINGS: &str = "settings.json";
+const LICENSE: &str = "license.json";
 const MANIFEST: &str = "manifest.json";
 const RECORDINGS: &str = "recordings";
 /// The search index (`embeddings.db*`) was part of backups up to 2.0.23. It
@@ -108,7 +110,7 @@ fn is_left_behind(name: &str) -> bool {
 fn entry_limit(name: &str) -> Option<u64> {
     match name {
         MANIFEST => Some(MAX_MANIFEST),
-        "license.json" => Some(MAX_LICENSE),
+        LICENSE => Some(MAX_LICENSE),
         SETTINGS | "presets.json" => Some(MAX_SETTINGS),
         _ => None,
     }

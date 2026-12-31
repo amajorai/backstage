@@ -42,12 +42,15 @@ export type UpdateEvent =
   | { type: "installDone" }
   | { type: "installFailed"; reason: string }
   | { type: "retryDue" }
-  | { type: "online" };
+  | { type: "online" }
+  /** The user turned automatic checks on (again). */
+  | { type: "autoCheckOn" };
 
 /** What a manual check (Settings, command palette, onboarding) answers. */
 export type ManualAnswer = "upToDate" | "downloading" | "ready" | "error";
 
 export type UpdateEffect =
+  /** An automatic check: does nothing while the user has those off. */
   | { type: "check" }
   | { type: "startDownload"; version: string }
   | { type: "showPrompt"; version: string }
@@ -283,15 +286,16 @@ export const step = (state: UpdateState, event: UpdateEvent): Step => {
     case "installFailed":
       return onInstallResult(state, event);
     case "retryDue":
-    case "online": {
+    case "online":
+    case "autoCheckOn": {
       if (state.status !== "error") {
         return stay(state);
       }
       return stay(
         state,
-        event.type === "online"
-          ? [{ type: "cancelRetry" }, { type: "check" }]
-          : [{ type: "check" }]
+        event.type === "retryDue"
+          ? [{ type: "check" }]
+          : [{ type: "cancelRetry" }, { type: "check" }]
       );
     }
     default:

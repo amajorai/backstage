@@ -170,7 +170,36 @@ export async function checkForUpdate(
   }
 }
 
-setUpdateCheck((manual) => checkForUpdate({ manual }));
+/**
+ * Every check that Backstage starts by itself: at start, every few hours, the
+ * retry after a failure and coming back online. It reads the switch when the
+ * check is due, so a check that was already waiting stops with it too.
+ */
+export async function automaticCheck(): Promise<void> {
+  if (useAppSettingsStore.getState().autoCheckForUpdates) {
+    await checkForUpdate();
+  }
+}
+
+setUpdateCheck((manual) =>
+  manual ? checkForUpdate({ manual }) : automaticCheck()
+);
+
+/** The first check of a session, a moment after the start. */
+export function scheduleFirstCheck(): void {
+  if (sessionChecked) {
+    return;
+  }
+  sessionChecked = true;
+  setTimeout(() => {
+    if (!useAppSettingsStore.getState().autoCheckForUpdates) {
+      // Switched off while it waited: due again once the switch is back on.
+      sessionChecked = false;
+      return;
+    }
+    automaticCheck().catch(() => undefined);
+  }, 3000);
+}
 
 // ─── Version gate check ───────────────────────────────────────────────────────
 
@@ -282,14 +311,9 @@ export function useAppUpdater() {
 
     followLicense(updateWindow);
 
-    if (!autoCheckForUpdates) {
-      return;
+    if (autoCheckForUpdates) {
+      scheduleFirstCheck();
     }
-    if (sessionChecked) {
-      return;
-    }
-    sessionChecked = true;
-    setTimeout(() => checkForUpdate(), 3000);
   }, [isInitialLoadDone, autoCheckForUpdates, updateWindow, isValidating]);
 
   // Again every 4 hours while the app runs.
@@ -297,8 +321,10 @@ export function useAppUpdater() {
     if (!(isInitialLoadDone && autoCheckForUpdates)) {
       return;
     }
+    // A retry that came due while the switch was off runs now.
+    dispatch({ type: "autoCheckOn" });
     const timer = setInterval(() => {
-      checkForUpdate().catch(() => undefined);
+      automaticCheck().catch(() => undefined);
     }, RECHECK_MS);
     return () => clearInterval(timer);
   }, [isInitialLoadDone, autoCheckForUpdates]);

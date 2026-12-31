@@ -5,7 +5,6 @@ import {
   type ExportFormat,
   PIXEL_RATIOS,
   type PixelRatio,
-  type Size,
   supportsPixelRatio,
   supportsTransparency,
 } from "@/lib/export-options";
@@ -17,8 +16,8 @@ interface ExportOutputOptionsProps {
   onPixelRatioChange: (ratio: PixelRatio) => void;
   transparentBackground: boolean;
   onTransparentBackgroundChange: (transparent: boolean) => void;
-  /** Pixel size of the exported file for the current choices. */
-  outputSize: Size;
+  /** The size of the exported file for the current choices, in words. */
+  sizeText: string;
 }
 
 /** Size (1x / 2x / 3x) and transparent background rows of the Export dialog. */
@@ -28,7 +27,7 @@ export function ExportOutputOptions({
   onPixelRatioChange,
   transparentBackground,
   onTransparentBackgroundChange,
-  outputSize,
+  sizeText,
 }: ExportOutputOptionsProps) {
   const showSize = supportsPixelRatio(format);
   const showTransparency = supportsTransparency(format);
@@ -41,9 +40,7 @@ export function ExportOutputOptions({
         <div>
           <span className="mb-2 flex justify-between font-medium text-sm">
             <span>Size</span>
-            <span className="text-muted-foreground">
-              {outputSize.width} × {outputSize.height} px
-            </span>
+            <span className="text-muted-foreground">{sizeText}</span>
           </span>
           <div className="flex gap-2">
             {PIXEL_RATIOS.map((ratio) => (

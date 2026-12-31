@@ -1,12 +1,15 @@
 // Exports pages with moving pictures as GIF or MP4 files.
 import { toast } from "@yusufceng1z/ding-react";
-import { renderLayersToCanvas } from "@/lib/canvas-renderer";
+import {
+  defaultCreateCanvas,
+  renderLayersToCanvas,
+} from "@/lib/canvas-renderer";
 import { animationDuration, frameAt } from "@/lib/export-animation";
 import { showExportFailure } from "@/lib/export-failure";
 import type { AnimatedFormat } from "@/lib/export-options";
 import type { SourcePage } from "@/lib/export-source";
 import { askTarget, type PageExport } from "@/lib/export-target";
-import { exportCanvasFramesToGif } from "@/lib/gif-encoder";
+import { type CanvasFrame, exportCanvasFramesToGif } from "@/lib/gif-encoder";
 import { exportCanvasFramesToMp4 } from "@/lib/video-encoder";
 import { watermarkCanvas } from "@/lib/watermark";
 import type { Layer } from "@/stores/use-editor-store";
@@ -14,11 +17,6 @@ import type { Layer } from "@/stores/use-editor-store";
 export interface AnimatedExport extends PageExport {
   format: AnimatedFormat;
   fps: number;
-}
-
-interface CapturedFrame {
-  canvas: HTMLCanvasElement;
-  delay: number;
 }
 
 /** The page as it looks at a moment, with moving pictures as still ones. */
@@ -33,6 +31,15 @@ const stillLayers = (page: SourcePage, time: number): Layer[] =>
       : layer
   );
 
+/**
+ * An empty canvas gives its pixels back at once, not when the browser next
+ * cleans up.
+ */
+const releaseCanvas = (canvas: HTMLCanvasElement): void => {
+  canvas.width = 0;
+  canvas.height = 0;
+};
+
 async function drawFrame(
   { dims, sourceSize, watermark }: AnimatedExport,
   layers: Layer[]
@@ -43,12 +50,25 @@ async function drawFrame(
   const ctx = canvas.getContext("2d");
   ctx?.save();
   ctx?.scale(dims.width / sourceSize.width, dims.height / sourceSize.height);
-  await renderLayersToCanvas(
-    layers,
-    sourceSize.width,
-    sourceSize.height,
-    canvas
-  );
+  // The renderer bakes each picture on a canvas of its own
+  const scratch: HTMLCanvasElement[] = [];
+  try {
+    await renderLayersToCanvas(
+      layers,
+      sourceSize.width,
+      sourceSize.height,
+      canvas,
+      {
+        createCanvas: (width, height) => {
+          const extra = defaultCreateCanvas(width, height);
+          scratch.push(extra);
+          return extra;
+        },
+      }
+    );
+  } finally {
+    scratch.forEach(releaseCanvas);
+  }
   ctx?.restore();
   if (watermark) {
     watermarkCanvas(canvas);
@@ -56,26 +76,44 @@ async function drawFrame(
   return canvas;
 }
 
-async function captureFrames(
+/**
+ * Lets the window draw and take clicks, such as one on Cancel. Not a timer:
+ * those run once a second while the window is hidden.
+ */
+const letWindowReact = (): Promise<void> =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+
+/**
+ * Draws one frame when the encoder asks for it and lets go of the one before:
+ * a long animation has no more canvases in memory than a short one.
+ */
+async function* captureFrames(
   job: AnimatedExport,
   page: SourcePage,
   toastId: string
-): Promise<CapturedFrame[]> {
+): AsyncGenerator<CanvasFrame> {
   const duration = animationDuration(page.layers);
   const delay = 1000 / job.fps;
-  const frames: CapturedFrame[] = [];
+  job.signal.throwIfAborted();
   for (let time = 0; time < duration; time += delay) {
-    job.signal.throwIfAborted();
     toast.loading(
       `Capturing frames... ${Math.round((time / duration) * 100)}%`,
       { duration: 0, id: toastId }
     );
-    frames.push({
-      canvas: await drawFrame(job, stillLayers(page, time)),
-      delay,
-    });
+    const canvas = await drawFrame(job, stillLayers(page, time));
+    yield { canvas, delay };
+    // The encoder has it now
+    releaseCanvas(canvas);
+    await letWindowReact();
+    job.signal.throwIfAborted();
   }
-  return frames;
 }
 
 /** Returns whether the files were written. */
@@ -102,17 +140,16 @@ export async function exportAnimatedPages(
     }
     const video = { width: dims.width, height: dims.height, fps };
     for (const pageIndex of pageIndices) {
-      const frames = await captureFrames(job, pages[pageIndex], toastId);
-      const blob =
+      const frames = captureFrames(job, pages[pageIndex], toastId);
+      const bytes =
         format === "gif"
           ? await exportCanvasFramesToGif(frames, video)
-          : await exportCanvasFramesToMp4(frames, video, (p) =>
+          : await exportCanvasFramesToMp4(frames, video, signal, (p) =>
               toast.loading(`Encoding MP4... ${Math.round(p * 100)}%`, {
                 duration: 0,
                 id: toastId,
               })
             );
-      const bytes = new Uint8Array(await blob.arrayBuffer());
       signal.throwIfAborted();
       await write(pageIndex, bytes);
     }

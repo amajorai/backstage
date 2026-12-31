@@ -187,6 +187,26 @@ describe("revision data", () => {
     await storage.deleteAllRevisionData();
     await storage.deleteAllProjectRevisionData("p2");
   });
+
+  test("a failed deletion is reported to the caller", async () => {
+    await storage.saveRevisionData("p1", "r1", work(page("a")));
+    fake.fsFault = (operation) => {
+      if (operation === "remove") {
+        throw new Error("Access is denied");
+      }
+    };
+    await expect(storage.deleteRevisionData("p1", "r1")).rejects.toThrow(
+      "Access is denied"
+    );
+    await expect(storage.deleteAllProjectRevisionData("p1")).rejects.toThrow(
+      "Access is denied"
+    );
+    await expect(storage.deleteAllRevisionData()).rejects.toThrow(
+      "Access is denied"
+    );
+    expect(await storage.revisionDataExists("p1", "r1")).toBe(true);
+    expect(await storage.revisionDataExists("p1", "r2")).toBe(false);
+  });
 });
 
 describe("storage size", () => {
@@ -204,7 +224,7 @@ describe("storage size", () => {
     expect(await storage.getProjectStorageSize("p3")).toBe(0);
   });
 
-  test("a path that cannot be measured is skipped, not fatal", async () => {
+  test("a path that cannot be measured is skipped for a project, and is not an empty history", async () => {
     fake.writeText(`${REVISIONS}/p1/r1.json`, "12345");
     fake.writeText(`${RECOVERY}/p1.json`, "12");
     fake.fsFault = (operation, path) => {
@@ -213,6 +233,8 @@ describe("storage size", () => {
       }
     };
     expect(await storage.getProjectStorageSize("p1")).toBe(2);
-    expect(await storage.getRevisionStorageSize()).toBe(0);
+    await expect(storage.getRevisionStorageSize()).rejects.toThrow(
+      "permission denied"
+    );
   });
 });

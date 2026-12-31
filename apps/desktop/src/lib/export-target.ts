@@ -1,6 +1,7 @@
 // Where an export goes: one file the user names, or a folder for several.
+import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
-import { exists, writeFile } from "@tauri-apps/plugin-fs";
+import { exists } from "@tauri-apps/plugin-fs";
 import {
   fileInFolder,
   freeStem,
@@ -53,6 +54,26 @@ export async function areFree(
 }
 
 /**
+ * Writes the file of every kind of export (`export_write.rs`). With `replace`
+ * the new file takes the place of the old one only when it is complete, so a
+ * failed export leaves the old one as it was.
+ */
+const writeExport = (
+  path: string,
+  bytes: Uint8Array,
+  replace: boolean
+): Promise<void> =>
+  invoke("write_export", bytes, {
+    // A header holds plain ASCII only, and a file name can hold anything
+    headers: {
+      "x-target": new URLSearchParams({
+        path,
+        replace: String(replace),
+      }).toString(),
+    },
+  });
+
+/**
  * Writes a file into a picked folder. The folder dialog does not ask about
  * the files in it, so a file that came there since `areFree` looked is an
  * error, never replaced.
@@ -61,8 +82,7 @@ export const writeNewFile = (
   folder: string,
   fileName: string,
   bytes: Uint8Array
-): Promise<void> =>
-  writeFile(fileInFolder(folder, fileName), bytes, { createNew: true });
+): Promise<void> => writeExport(fileInFolder(folder, fileName), bytes, false);
 
 /**
  * Asks where to save and returns what writes the files there; `null` when the
@@ -82,7 +102,7 @@ export async function askTarget({
       filters: [{ name: label, extensions: [format] }],
     });
     // The dialog has asked before it returns a file that exists
-    return file ? (_, bytes) => writeFile(file, bytes) : null;
+    return file ? (_, bytes) => writeExport(file, bytes, true) : null;
   }
   const folder = await pickFolder({ title: "Select Export Directory" });
   if (!folder) {

@@ -11,6 +11,7 @@
 //! access is denied the whole folder (`secret_folders::protected_dirs` and
 //! `capabilities/default.json`), the file is not one of
 //! `plugin_guard::STORE_FILES`, and backups neither save nor restore it.
+//! "Delete Workspace" empties it (`reset`).
 //!
 //! `studio::settings_migration` moves the two keys out of `settings.json`
 //! once, at startup.
@@ -66,6 +67,19 @@ pub(crate) fn update(app_data_dir: &Path, change: impl FnOnce(&mut Map<String, V
     let mut values = read_all(app_data_dir);
     change(&mut values);
     write_all(app_data_dir, &values)
+}
+
+/// Forgets every setting, for "Delete Workspace". Only the marker of the move
+/// is left: without it the next start would take capture settings out of
+/// `settings.json` again, which the page can write.
+pub(crate) fn reset(app_data_dir: &Path) -> std::io::Result<()> {
+    if !file_path(app_data_dir).exists() {
+        return Ok(());
+    }
+    update(app_data_dir, |values| {
+        values.clear();
+        values.insert(MIGRATED_KEY.to_string(), Value::Bool(true));
+    })
 }
 
 /// Every saved value. A missing file holds none; a file that is not a JSON

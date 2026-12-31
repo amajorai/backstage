@@ -14,6 +14,7 @@ import { Clock, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
 import { useTimeZone } from "@/hooks/use-time-zone";
+import { messageOf } from "@/lib/error-message";
 import { replacePages } from "@/lib/load-editor-project";
 import * as sounds from "@/lib/sounds";
 import { formatInTimeZone } from "@/lib/time-zone";
@@ -53,8 +54,14 @@ export function RevisionPanel({ projectId, onRestored }: RevisionPanelProps) {
   };
 
   const handleDelete = async (revId: string) => {
-    await deleteRevision(revId, projectId);
-    toast.success("Revision deleted");
+    try {
+      await deleteRevision(revId, projectId);
+      toast.success("Revision deleted");
+    } catch (error) {
+      toast.error("Failed to delete revision", {
+        description: messageOf(error),
+      });
+    }
   };
 
   if (isLoading) {

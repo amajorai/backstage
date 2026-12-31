@@ -15,6 +15,12 @@ const handle = async (
   args: unknown,
   options?: InvokeOptions
 ): Promise<unknown> => {
+  if (cmd === "write_export") {
+    // An export sends the file as bytes and its place in a header
+    const target = new URLSearchParams(options?.headers?.["x-target"]);
+    const path = encodeURIComponent(target.get("path") ?? "");
+    return await pluginCommand("fs", "write_file", args, { headers: { path } });
+  }
   const plugin = PLUGIN_COMMAND.exec(cmd);
   if (!plugin) {
     return await appCommand(cmd, (args ?? {}) as Record<string, unknown>);

@@ -36,7 +36,7 @@ interface TrashState {
   restoreFromTrash: (id: string) => Promise<TrashItem | null>;
   restoreFromTrashBatch: (ids: string[]) => Promise<TrashItem[]>;
   // The ones below answer how many projects are gone. A project whose files
-  // could not be deleted stays in the trash.
+  // or saved versions could not be deleted stays in the trash.
   deletePermanently: (id: string) => Promise<number>;
   deletePermanentlyBatch: (ids: string[]) => Promise<number>;
   emptyTrash: () => Promise<number>;
@@ -111,14 +111,22 @@ async function idsDone(
 /**
  * The saved versions and the recovery copy hold the pictures too. A project
  * that is back in the gallery keeps them, also when its old trash row stayed.
+ * The ids without copies come back; a failed one is logged where it failed.
  */
-async function deleteCopies(ids: string[]): Promise<void> {
+async function deleteCopies(ids: string[]): Promise<string[]> {
+  const done: string[] = [];
   for (const id of ids) {
-    if (!(await thumbnailFilesExist(id))) {
-      await useRevisionStore.getState().purgeProjectRevisions(id);
-      await deleteRecovery(id);
+    try {
+      if (!(await thumbnailFilesExist(id))) {
+        await useRevisionStore.getState().purgeProjectRevisions(id);
+        await deleteRecovery(id);
+      }
+      done.push(id);
+    } catch {
+      // This project stays in the trash, the others go on.
     }
   }
+  return done;
 }
 
 /** How a failed DB write is handled: single-item actions log, batch actions also rethrow. */
@@ -175,8 +183,9 @@ export const useTrashStore = create<TrashState>()((set, get) => {
 
   const deleteItems = async (ids: string[], onDbError: OnDbError) => {
     logger.info({ count: ids.length }, "[Trash] Permanently deleting items");
-    const deleted = await idsDone(ids, deleteFromTrash);
-    await deleteCopies(deleted);
+    // Copies first: a project that stays in the trash because of them still
+    // has its own files, so it can be restored or deleted again.
+    const deleted = await idsDone(await deleteCopies(ids), deleteFromTrash);
     try {
       await deleteTrashRows(deleted);
       logger.info({ count: deleted.length }, "[Trash] Permanent delete done");

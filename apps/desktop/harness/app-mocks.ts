@@ -339,7 +339,8 @@ const fileCommand = async (cmd: string, record: Row): Promise<Answer> => {
       );
     case "plugin:fs|read_file":
       return value(await readBytes(String(record.path)));
-    case "plugin:fs|write_file": {
+    case "plugin:fs|write_file":
+    case "write_export": {
       // Keep the bytes the app wrote (exports), so a check can open them
       const bytes = record as unknown;
       if (bytes instanceof Uint8Array) {
@@ -453,7 +454,11 @@ export const appCommand = async (cmd: string, record: Row): Promise<Answer> => {
   if (cmd.startsWith("plugin:sql|")) {
     return value(sqlCommand(cmd.slice("plugin:sql|".length), record));
   }
-  if (cmd.startsWith("plugin:path|") || cmd.startsWith("plugin:fs|")) {
+  if (
+    cmd === "write_export" ||
+    cmd.startsWith("plugin:path|") ||
+    cmd.startsWith("plugin:fs|")
+  ) {
     return await fileCommand(cmd, record);
   }
   return (await updateCommand(cmd, record)) ?? nativeCommand(cmd, record);

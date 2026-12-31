@@ -7,6 +7,18 @@ export interface GifExportOptions {
   quality?: number; // 1-30, lower is better quality
 }
 
+/** A frame of an export and how long it shows, in milliseconds. */
+export interface CanvasFrame {
+  canvas: HTMLCanvasElement;
+  delay: number;
+}
+
+/**
+ * The frames of an export in order. An encoder is done with a frame before it
+ * asks for the next one, which empties the canvas of the last one.
+ */
+export type CanvasFrames = AsyncIterable<CanvasFrame> | Iterable<CanvasFrame>;
+
 /**
  * Create a GIF encoder for exporting animated content
  */
@@ -46,20 +58,11 @@ export function createGifEncoder(options: GifExportOptions) {
     },
 
     /**
-     * Finish encoding and return the GIF as a Blob
-     */
-    finish(): Blob {
-      gif.finish();
-      const bytes = gif.bytes();
-      return new Blob([bytes], { type: "image/gif" });
-    },
-
-    /**
-     * Get the raw bytes of the GIF
+     * Finish encoding and get the raw bytes of the GIF
      */
     getBytes(): Uint8Array {
       gif.finish();
-      return gif.bytes();
+      return gif.bytesView();
     },
   };
 }
@@ -67,10 +70,10 @@ export function createGifEncoder(options: GifExportOptions) {
 /**
  * Export a sequence of canvas frames as a GIF
  */
-export function exportCanvasFramesToGif(
-  frames: { canvas: HTMLCanvasElement; delay: number }[],
+export async function exportCanvasFramesToGif(
+  frames: CanvasFrames,
   options: GifExportOptions
-): Blob {
+): Promise<Uint8Array> {
   const encoder = createGifEncoder(options);
 
   // A GIF counts in hundredths of a second. Rounding every delay by itself
@@ -78,12 +81,12 @@ export function exportCanvasFramesToGif(
   // frame ends keeps the whole file at its length.
   let time = 0;
   let writtenCs = 0;
-  for (const frame of frames) {
+  for await (const frame of frames) {
     time += frame.delay;
     const endCs = Math.round(time / 10);
     encoder.addFrame(frame.canvas, (endCs - writtenCs) * 10);
     writtenCs = endCs;
   }
 
-  return encoder.finish();
+  return encoder.getBytes();
 }

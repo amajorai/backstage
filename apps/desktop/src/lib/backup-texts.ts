@@ -27,6 +27,10 @@ export const sizeText = (bytes: number): string => {
     : `${(bytes / GB).toFixed(1)} GB`;
 };
 
+/** What Export Full Backup saves, and what it leaves out on purpose. */
+export const BACKUP_CONTENTS =
+  "All projects, images, screen recordings, revision history, presets and settings. Capture settings, API keys and downloaded models are not included.";
+
 /** The line under Export Full Backup, before the export starts. */
 export const backupSizeText = ({ recordings, total }: BackupSize): string => {
   const size = `About ${sizeText(total)}`;

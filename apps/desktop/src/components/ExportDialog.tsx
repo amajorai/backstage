@@ -30,7 +30,8 @@ import {
   layerScopePage,
   type PageScope,
   type PixelRatio,
-  type Size,
+  planOutput,
+  type SizeInput,
   selectLayers,
   selectPageIndices,
   supportsQuality,
@@ -66,7 +67,7 @@ function BatchPreview({ thumbnails }: { thumbnails: ThumbnailItem[] }) {
           {t.previewUrl && (
             <img
               alt={t.name}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
               src={t.previewUrl}
             />
           )}
@@ -96,10 +97,8 @@ export function ExportDialog({
   const [pixelRatio, setPixelRatio] = useState<PixelRatio>(1);
   const [transparentBackground, setTransparentBackground] = useState(false);
   const [resolution, setResolution] = useState<string>("original");
-  const [customSize, setCustomSize] = useState<Size>({
-    width: 1920,
-    height: 1080,
-  });
+  // Null until a size is typed: Custom starts at the design's own size
+  const [typedSize, setTypedSize] = useState<SizeInput | null>(null);
   const [quality, setQuality] = useState(90);
   const [fps, setFps] = useState(15);
   const [upscaleEnabled, setUpscaleEnabled] = useState(false);
@@ -150,9 +149,11 @@ export function ExportDialog({
     setLayerScope("composite");
   }, [layerPage]);
 
-  const getFinalDimensions = (): Size => {
+  const ownSize = getOutputSize(originalDimensions, 1);
+  const customSize = typedSize ?? ownSize;
+  const getChosenSize = (): SizeInput => {
     if (resolution === "original") {
-      return originalDimensions;
+      return ownSize;
     }
     if (resolution === "custom") {
       return customSize;
@@ -160,11 +161,36 @@ export function ExportDialog({
     const [w, h] = resolution.split("x").map(Number);
     return { width: w, height: h };
   };
+  const { dims, fileSize, problem } = planOutput({
+    box: getChosenSize(),
+    format,
+    pixelRatio,
+    shape: isBatchMode ? null : originalDimensions,
+    upscale:
+      upscaleEnabled && !isBatchMode && isImageFormat(format)
+        ? upscaleScale
+        : 1,
+  });
+  const getSizeText = (): string => {
+    if (!fileSize) {
+      return "";
+    }
+    if (isBatchMode && resolution === "original") {
+      return pixelRatio === 1
+        ? "Each at its own size"
+        : `Each at ${pixelRatio}x its own size`;
+    }
+    const pixels = `${fileSize.width} × ${fileSize.height} px`;
+    return isBatchMode ? `Each up to ${pixels}` : pixels;
+  };
 
   const runExport = async () => {
+    if (!dims) {
+      return false;
+    }
     if (isBatchMode) {
       return await exportThumbnails({
-        dims: resolution === "original" ? null : getFinalDimensions(),
+        dims: resolution === "original" ? null : dims,
         fallbackSize: originalDimensions,
         format,
         pixelRatio,
@@ -188,7 +214,6 @@ export function ExportDialog({
       toast.error("No pages selected");
       return false;
     }
-    const dims = getFinalDimensions();
     const job = {
       dims,
       name: primaryThumbnail?.name,
@@ -264,6 +289,7 @@ export function ExportDialog({
       <Button
         disabled={
           isExporting ||
+          problem !== null ||
           (!isBatchMode &&
             (isLoadingImage ||
               !fullImageUrl ||
@@ -346,7 +372,8 @@ export function ExportDialog({
 
       <ExportResolutionOptions
         customSize={customSize}
-        onCustomSizeChange={setCustomSize}
+        isBatchMode={isBatchMode}
+        onCustomSizeChange={setTypedSize}
         onResolutionChange={setResolution}
         originalSize={originalDimensions}
         resolution={resolution}
@@ -356,10 +383,16 @@ export function ExportDialog({
         format={format}
         onPixelRatioChange={setPixelRatio}
         onTransparentBackgroundChange={setTransparentBackground}
-        outputSize={getOutputSize(getFinalDimensions(), pixelRatio)}
         pixelRatio={pixelRatio}
+        sizeText={getSizeText()}
         transparentBackground={transparentBackground}
       />
+
+      {problem && (
+        <p className="text-destructive text-sm" role="alert">
+          {problem}
+        </p>
+      )}
 
       {/* JPEG, WebP, and PDF pages embedded as JPEG */}
       {supportsQuality(format) && (

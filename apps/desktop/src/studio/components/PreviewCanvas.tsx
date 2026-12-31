@@ -1,6 +1,6 @@
-import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SkeletonBox } from "@/components/shared/loading-skeleton";
+import { VideoProblem } from "@/components/shared/video-problem";
 import { AI_TEXT_CLASS } from "@/studio/ai/ai-text-class";
 import { projectCaptionCues } from "@/studio/ai/captions";
 import "@/studio/lib/caption-font-faces";
@@ -199,14 +199,11 @@ export const PreviewCanvas = () => {
         </button>
       </div>
       {error && (
-        <div
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/80 p-6 text-center"
-          role="alert"
-        >
-          <TriangleAlert className="size-6 text-destructive" />
-          <p className="font-medium text-sm">The video cannot be shown</p>
-          <p className="max-w-sm text-muted-foreground text-xs">{error}</p>
-        </div>
+        <VideoProblem
+          className="absolute inset-0 bg-background/80"
+          detail={error}
+          title="The video cannot be shown"
+        />
       )}
     </div>
   );

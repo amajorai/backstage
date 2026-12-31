@@ -1,8 +1,10 @@
 //! Puts a backup back. All of it is unpacked and checked in a folder beside
 //! the data before the first file is replaced; then the files are renamed
-//! into place, not copied. So a restore needs room for the unpacked backup
-//! once, next to the data it replaces. The settings go last: when another
-//! file cannot be replaced, the current ones stay.
+//! into place, not copied (`replace`). So a restore needs room for the
+//! unpacked backup once, next to the data it replaces. The settings go last.
+//!
+//! Some things are of this computer and stay: its coding agents, what agents
+//! may do, and its license.
 
 use std::fs::File;
 use std::io::{ErrorKind, Read};
@@ -11,14 +13,15 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Map, Value};
 use tempfile::TempDir;
 
-use super::{archive, copy, is_left_behind, safe_name, space, CopyError, Folders, COPY_BUFFER, GALLERY, MANIFEST, SETTINGS};
+use super::{archive, copy, is_left_behind, replace, safe_name, space, CopyError, Folders};
+use super::{COPY_BUFFER, GALLERY, LICENSE, MANIFEST, SETTINGS};
 
 pub(super) const STAGE_PREFIX: &str = ".backstage-restore-";
 /// Room on top of the files: a small file takes a whole block on the disk.
 const SPARE: u64 = 64 * 1024 * 1024;
 const BLOCK: u64 = 4096;
 
-fn reject_destination_links(root: &Path, relative: &Path) -> Result<(), String> {
+pub(super) fn reject_destination_links(root: &Path, relative: &Path) -> Result<(), String> {
     let mut current = root.to_path_buf();
     for component in relative.components() {
         current.push(component.as_os_str());
@@ -38,17 +41,22 @@ fn reject_destination_links(root: &Path, relative: &Path) -> Result<(), String> 
 }
 
 /// Removes what a restore left when the computer went down in the middle of
-/// it. That can be as large as the whole library.
-fn remove_old_stages(folder: &Path) {
+/// it. That can be as large as the whole library. One that still holds files
+/// of the user is not removed and stops what comes next.
+fn remove_old_stages(folder: &Path) -> Result<(), String> {
     let Ok(entries) = std::fs::read_dir(folder) else {
-        return;
+        return Ok(());
     };
     for entry in entries.flatten() {
         let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
         if is_folder && entry.file_name().to_string_lossy().starts_with(STAGE_PREFIX) {
+            if replace::is_unfinished(&entry.path()) {
+                return Err(replace::unfinished(&entry.path()));
+            }
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }
+    Ok(())
 }
 
 /// A folder files go to, with the folder they wait in until all are checked.
@@ -62,7 +70,7 @@ pub(super) struct Place {
 impl Place {
     pub fn new(folder: &Path) -> Result<Self, String> {
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-        remove_old_stages(folder);
+        remove_old_stages(folder)?;
         let stage = tempfile::Builder::new()
             .prefix(STAGE_PREFIX)
             .tempdir_in(folder)
@@ -77,15 +85,30 @@ const AGENTS: &str = "acp_agents";
 const CHAT_AGENT: &str = "acp_text_gen_agent_id";
 const AI: &str = "ai_settings";
 
-/// The settings this computer has now. A file that is missing or damaged has
-/// none to keep. One that is there but cannot be read stops the restore,
-/// which would delete the agents in it.
-fn current_settings(folder: &Path) -> Result<Map<String, Value>, String> {
-    match std::fs::read(folder.join(SETTINGS)) {
+/// Whether agents may connect (`http_bridge`) and what they may do without a
+/// question (`tools::permissions`). Without a value both are at the safe
+/// default.
+const AGENT_RULES: [&str; 2] = ["mcp_bridge_enabled", "agent_tool_policy"];
+
+/// What this computer has now in its settings or license file. A file that is
+/// missing or damaged has nothing to keep. One that is there but cannot be
+/// read stops the restore, which would delete what is in it.
+fn current(folder: &Path, name: &str) -> Result<Map<String, Value>, String> {
+    match std::fs::read(folder.join(name)) {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(Map::new()),
-        Err(error) => Err(format!("The current settings could not be read: {error}")),
+        Err(error) => Err(format!("The current \"{name}\" could not be read: {error}")),
     }
+}
+
+/// Whether this computer has a license. The page keeps the key with the
+/// activation of this computer, and deletes both once the license server
+/// refuses them (`loadStoredLicense` in `use-license-store.ts`). So when both
+/// are there, they are the ones that work, and those of a backup may not.
+fn has_license(folder: &Path) -> Result<bool, String> {
+    let license = current(folder, LICENSE)?;
+    let is_set = |key: &str| license.get(key).and_then(Value::as_str).is_some_and(|text| !text.is_empty());
+    Ok(is_set("license_key") && is_set("activation_id"))
 }
 
 /// Whether the page uses the routing in these AI settings. It replaces older
@@ -95,10 +118,10 @@ fn has_routing(ai: &Value) -> bool {
     ai.get("schemaVersion").and_then(Value::as_f64).is_some_and(|version| version != 0.0)
 }
 
-/// The settings of a backup with the coding agents of this computer. An agent
-/// is a program to run, and a backup from somebody else could name any. So
-/// none comes from the backup, and neither does the choice of one: its id
-/// could be that of an agent here.
+/// The settings of a backup with the coding agents of this computer and its
+/// rules for agents. An agent is a program to run, and a backup from somebody
+/// else could name any. So none comes from the backup, and neither does the
+/// choice of one: its id could be that of an agent here.
 fn with_own_agents(backup: &[u8], own: &Map<String, Value>) -> Result<Vec<u8>, String> {
     let mut settings: Value = serde_json::from_slice(backup).map_err(|_| "Backup settings are corrupt")?;
     let object = settings.as_object_mut().ok_or("Backup settings must be an object")?;
@@ -139,18 +162,13 @@ fn with_own_agents(backup: &[u8], own: &Map<String, Value>) -> Result<Vec<u8>, S
     }
     object.insert(CHAT_AGENT.into(), chat_agent.cloned().unwrap_or_default());
     object.insert(AGENTS.into(), Value::Array(agents));
-    serde_json::to_vec(&settings).map_err(|e| e.to_string())
-}
-
-/// Removes the log files of the database that was replaced.
-fn remove_gallery_logs(folder: &cap_std::fs::Dir) -> Result<(), String> {
-    for name in ["gallery.db-wal", "gallery.db-shm"] {
-        match folder.remove_file(name) {
-            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.to_string()),
-            _ => {}
-        }
+    for key in AGENT_RULES {
+        match own.get(key) {
+            Some(value) => object.insert(key.into(), value.clone()),
+            None => object.remove(key),
+        };
     }
-    Ok(())
+    serde_json::to_vec(&settings).map_err(|e| e.to_string())
 }
 
 /// `progress` gets the work done, all work and the file. Unpacking counts by
@@ -158,6 +176,8 @@ fn remove_gallery_logs(folder: &cap_std::fs::Dir) -> Result<(), String> {
 pub(super) fn restore(path: &Path, folders: &Folders, mut progress: impl FnMut(u64, u64, &str)) -> Result<(), String> {
     let archive::Backup { mut archive, files: count, bytes: needed } = archive::open(path)?;
     let total = needed + count;
+    // One that stopped in the middle first: its files are not all the user's.
+    replace::undo_unfinished(folders)?;
     // The gallery is in a folder of its own only on Linux.
     let mut places = vec![Place::new(&folders.data)?];
     if folders.gallery != folders.data {
@@ -206,39 +226,17 @@ pub(super) fn restore(path: &Path, folders: &Folders, mut progress: impl FnMut(u
         }
         if name == SETTINGS {
             let backup = std::fs::read(&staged).map_err(|e| e.to_string())?;
-            let settings = with_own_agents(&backup, &current_settings(folder)?)?;
+            let settings = with_own_agents(&backup, &current(folder, SETTINGS)?)?;
             drop(file);
             std::fs::write(&staged, settings).map_err(failed)?;
             file = File::options().write(true).open(&staged).map_err(failed)?;
         }
         file.sync_all().map_err(failed)?;
-        files.push((place, relative, temporary));
+        files.push((name, temporary));
     }
-    files.sort_by_key(|(_, relative, _)| relative == Path::new(SETTINGS));
-
-    let open = |folder: &Path| {
-        cap_std::fs::Dir::open_ambient_dir(folder, cap_std::ambient_authority()).map_err(|e| e.to_string())
-    };
-    let mut handles = Vec::new();
-    for place in &places {
-        handles.push((open(&place.folder)?, open(place.stage.path())?));
+    if files.iter().any(|(name, _)| name == LICENSE) && has_license(&folders.data)? {
+        files.retain(|(name, _)| name != LICENSE);
     }
-    for (index, (place, relative, temporary)) in files.iter().enumerate() {
-        let (root, staged) = &handles[*place];
-        reject_destination_links(&places[*place].folder, relative)?;
-        let parent = relative.parent().filter(|p| !p.as_os_str().is_empty());
-        let output = if let Some(parent) = parent {
-            root.create_dir_all(parent).map_err(|e| e.to_string())?;
-            root.open_dir(parent).map_err(|e| e.to_string())?
-        } else {
-            root.try_clone().map_err(|e| e.to_string())?
-        };
-        let file_name = relative.file_name().ok_or("Missing backup filename")?;
-        staged.rename(temporary, &output, file_name).map_err(|e| e.to_string())?;
-        if relative == Path::new(GALLERY) {
-            remove_gallery_logs(root)?;
-        }
-        progress(needed + index as u64 + 1, total, &relative.to_string_lossy());
-    }
-    Ok(())
+    files.sort_by_key(|(name, _)| name == SETTINGS);
+    replace::replace(places, folders, files, |left, name| progress(total - left as u64, total, name))
 }

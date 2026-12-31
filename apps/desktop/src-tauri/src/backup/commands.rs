@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_store::StoreExt;
 
 use super::export::{BackupSize, Written};
-use super::{archive, export, restore, wipe, Folders, SETTINGS};
+use super::{archive, export, replace, restore, wipe, Folders, SETTINGS};
 
 /// The progress shows at least this often while one file takes long.
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
@@ -34,6 +34,14 @@ fn folders(app: &AppHandle) -> Result<Folders, String> {
         data: app.path().app_data_dir().map_err(|e| e.to_string())?,
         gallery: app.path().app_config_dir().map_err(|e| e.to_string())?,
     })
+}
+
+/// Run at each start, before anything opens the data: a restore that stopped
+/// in the middle, for example in a power cut, is taken back.
+pub(crate) fn undo_unfinished_restore(app: &AppHandle) {
+    if let Err(error) = folders(app).and_then(|folders| replace::undo_unfinished(&folders)) {
+        eprintln!("[backup] {error}");
+    }
 }
 
 async fn in_background<T: Send + 'static>(

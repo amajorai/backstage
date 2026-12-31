@@ -142,6 +142,7 @@ beforeEach(() => {
   fake.files.clear();
   fake.fsFault = null;
   fake.dirs.add("/out");
+  fake.commands.delete("write_export");
   fake.commands.set("pick_folder", () => "/out");
 });
 
@@ -300,5 +301,27 @@ describe("export of the pages of a design", () => {
     fake.writeText("/out/Mine.png", "old");
     expect(await exportPictures([1])).toBe(true);
     expect(files()).toEqual({ "Mine.png": "4x2: 20x20" });
+  });
+
+  test("a failed export leaves the file that was there", async () => {
+    // The app puts the file in place only when it is complete
+    // (`export_write.rs`). A write by the page empties the old file first.
+    const byThePage: string[] = [];
+    fake.commands.set("write_export", () => {
+      throw new Error("The disk is full.");
+    });
+    fake.fsFault = (operation, path) => {
+      if (operation === "writeFile") {
+        byThePage.push(path);
+      }
+    };
+    fake.writeText("/out/Mine.png", "old");
+    fake.commands.set("plugin:dialog|save", () => "/out/Mine.png");
+    expect(await exportPictures([1])).toBe(false);
+    expect(await exportGifs([1])).toBe(false);
+    expect(await exportPictures([0, 1])).toBe(false);
+    expect(await exportImages([picture("Photo")])).toBe(false);
+    expect(byThePage).toEqual([]);
+    expect(files()).toEqual({ "Mine.png": "old" });
   });
 });

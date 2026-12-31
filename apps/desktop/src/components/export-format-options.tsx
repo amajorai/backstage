@@ -17,7 +17,9 @@ import {
   getResolutionPresets,
   IMAGE_FORMATS,
   isAnimatedFormat,
+  linkSize,
   type Size,
+  type SizeInput,
 } from "@/lib/export-options";
 
 export function ExportFormatOptions({
@@ -72,8 +74,8 @@ function SizeField({
 }: {
   id: string;
   label: string;
-  onChange: (value: number) => void;
-  value: number;
+  onChange: (value: number | null) => void;
+  value: number | null;
 }) {
   return (
     <div className="flex-1">
@@ -83,9 +85,12 @@ function SizeField({
       <input
         className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
         id={id}
-        onChange={(e) => onChange(Number(e.target.value))}
+        min={1}
+        onChange={(e) =>
+          onChange(e.target.value === "" ? null : Number(e.target.value))
+        }
         type="number"
-        value={value}
+        value={value ?? ""}
       />
     </div>
   );
@@ -93,21 +98,35 @@ function SizeField({
 
 export function ExportResolutionOptions({
   customSize,
+  isBatchMode,
   onCustomSizeChange,
   onResolutionChange,
   originalSize,
   resolution,
 }: {
-  customSize: Size;
-  onCustomSizeChange: (size: Size) => void;
+  customSize: SizeInput;
+  /** Several images: the size is a box, else it keeps the design's shape. */
+  isBatchMode: boolean;
+  onCustomSizeChange: (size: SizeInput) => void;
   onResolutionChange: (resolution: string) => void;
   originalSize: Size;
   resolution: string;
 }) {
   const presets = useMemo(
-    () => getResolutionPresets(originalSize.width, originalSize.height),
-    [originalSize.width, originalSize.height]
+    () =>
+      getResolutionPresets(
+        originalSize.width,
+        originalSize.height,
+        isBatchMode
+      ),
+    [originalSize.width, originalSize.height, isBatchMode]
   );
+  const changeSide = (side: keyof Size, value: number | null) =>
+    onCustomSizeChange(
+      isBatchMode
+        ? { ...customSize, [side]: value }
+        : linkSize(originalSize, side, value)
+    );
   return (
     <>
       <div>
@@ -136,16 +155,21 @@ export function ExportResolutionOptions({
           <SizeField
             id="export-width"
             label="Width"
-            onChange={(width) => onCustomSizeChange({ ...customSize, width })}
+            onChange={(value) => changeSide("width", value)}
             value={customSize.width}
           />
           <SizeField
             id="export-height"
             label="Height"
-            onChange={(height) => onCustomSizeChange({ ...customSize, height })}
+            onChange={(value) => changeSide("height", value)}
             value={customSize.height}
           />
         </div>
+      )}
+      {isBatchMode && resolution !== "original" && (
+        <p className="text-muted-foreground text-xs">
+          Each image keeps its shape and is made to fit inside this size.
+        </p>
       )}
     </>
   );

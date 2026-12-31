@@ -69,15 +69,142 @@ export const getOutputSize = (size: Size, pixelRatio: number): Size => ({
   height: Math.max(1, Math.round(size.height * pixelRatio)),
 });
 
+/** A size as it is typed: a side is `null` while its field is empty. */
+export interface SizeInput {
+  width: number | null;
+  height: number | null;
+}
+
+/**
+ * The largest size with the proportions of `shape` inside `box`, so a chosen
+ * size never stretches a picture. A box that is only a pixel off because its
+ * sides are whole numbers (854 x 480 for 16:9) keeps its long side. The sides
+ * can have a fraction: `getOutputSize` makes them whole after the pixel ratio.
+ */
+export const fitSize = (shape: Size, box: Size): Size => {
+  if (!(shape.width > 0 && shape.height > 0)) {
+    return box;
+  }
+  const byWidth = {
+    width: box.width,
+    height: (box.width * shape.height) / shape.width,
+  };
+  const byHeight = {
+    width: (box.height * shape.width) / shape.height,
+    height: box.height,
+  };
+  const [byLongSide, byShortSide] =
+    shape.width >= shape.height ? [byWidth, byHeight] : [byHeight, byWidth];
+  const isInside =
+    Math.round(byLongSide.width) <= box.width &&
+    Math.round(byLongSide.height) <= box.height;
+  return isInside ? byLongSide : byShortSide;
+};
+
+/** One side as typed, and the other side that keeps the proportions. */
+export const linkSize = (
+  shape: Size,
+  side: keyof Size,
+  value: number | null
+): SizeInput => {
+  if (value === null) {
+    return { width: null, height: null };
+  }
+  return side === "width"
+    ? {
+        width: value,
+        height: Math.round((value * shape.height) / shape.width),
+      }
+    : {
+        width: Math.round((value * shape.width) / shape.height),
+        height: value,
+      };
+};
+
+/** Every web view makes a canvas up to this side and this many pixels. */
+const MAX_CANVAS_SIDE = 32_767;
+const MAX_CANVAS_PIXELS = 16_384 * 16_384;
+/** The WebP format holds no longer side. */
+const MAX_WEBP_SIDE = 16_383;
+
+const isWholeSize = (size: SizeInput): size is Size =>
+  [size.width, size.height].every(
+    (side) => side !== null && Number.isInteger(side) && side >= 1
+  );
+
+/** Why no file of this size can be made, or `null`. */
+const tooLargeProblem = (
+  { width, height }: Size,
+  format: ExportFormat
+): string | null => {
+  // SVG is text: it needs no canvas of its size
+  if (format === "svg") {
+    return null;
+  }
+  const side = Math.max(width, height);
+  if (side > MAX_CANVAS_SIDE || width * height > MAX_CANVAS_PIXELS) {
+    return "This size is too large to export. Choose a smaller one.";
+  }
+  if (format === "webp" && side > MAX_WEBP_SIDE) {
+    return `A WebP file can be at most ${MAX_WEBP_SIDE} pixels wide or high. Choose a smaller size or PNG.`;
+  }
+  return null;
+};
+
+export interface OutputPlan {
+  /** The size before the pixel ratio, `null` when no size is chosen. */
+  dims: Size | null;
+  /** Pixel size of the file. */
+  fileSize: Size | null;
+  /** Why the size cannot be exported, or `null`. */
+  problem: string | null;
+}
+
+/** What the chosen size gives for a design of the proportions of `shape`. */
+export const planOutput = ({
+  box,
+  format,
+  pixelRatio,
+  shape,
+  upscale = 1,
+}: {
+  box: SizeInput;
+  format: ExportFormat;
+  pixelRatio: number;
+  /** `null` for several images: each one is fitted into the box by itself. */
+  shape: Size | null;
+  upscale?: number;
+}): OutputPlan => {
+  if (!isWholeSize(box)) {
+    return {
+      dims: null,
+      fileSize: null,
+      problem: "Width and height must be whole numbers, 1 or more.",
+    };
+  }
+  const fitted = shape ? fitSize(shape, box) : box;
+  const hasPixelRatio = supportsPixelRatio(format);
+  const fileSize = getOutputSize(
+    getOutputSize(fitted, hasPixelRatio ? pixelRatio : 1),
+    upscale
+  );
+  return {
+    dims: hasPixelRatio ? fitted : getOutputSize(fitted, 1),
+    fileSize,
+    problem: tooLargeProblem(fileSize, format),
+  };
+};
+
 /** Leave out the Background rect only when asked and the format has alpha. */
 export const wantsTransparentBackground = (
   format: ExportFormat,
   transparentBackground: boolean
 ): boolean => transparentBackground && supportsTransparency(format);
 
-const preset = (w: number, h: number, note?: string) => ({
-  value: `${w}x${h}`,
-  label: `${w} × ${h}${note ? ` (${note})` : ""}`,
+const preset = (width: number, height: number, note?: string) => ({
+  width,
+  height,
+  note,
 });
 
 const PRESETS_BY_RATIO: {
@@ -127,10 +254,15 @@ const PRESETS_BY_RATIO: {
 
 const RATIO_TOLERANCE = 0.05;
 
-/** "Original", the presets for the canvas aspect ratio, then "Custom". */
+/**
+ * "Original", the presets for the canvas aspect ratio, then "Custom". A preset
+ * is named by the size that this canvas gets from it; for several images
+ * (`isBatch`) by the size that each of them has to fit in.
+ */
 export const getResolutionPresets = (
   width: number,
-  height: number
+  height: number,
+  isBatch = false
 ): { value: string; label: string }[] => {
   const ratio = width / height;
   const match = PRESETS_BY_RATIO.find(
@@ -138,7 +270,15 @@ export const getResolutionPresets = (
   );
   return [
     { value: "original", label: "Original" },
-    ...(match?.presets ?? []),
+    ...(match?.presets ?? []).map((p) => {
+      const size = isBatch
+        ? p
+        : getOutputSize(fitSize({ width, height }, p), 1);
+      return {
+        value: `${p.width}x${p.height}`,
+        label: `${size.width} × ${size.height}${p.note ? ` (${p.note})` : ""}`,
+      };
+    }),
     { value: "custom", label: "Custom" },
   ];
 };

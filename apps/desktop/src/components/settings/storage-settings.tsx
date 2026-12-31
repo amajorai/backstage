@@ -16,8 +16,14 @@ import {
   writeBackup,
 } from "@/components/settings/app-data-backup";
 import { formatBytes } from "@/components/settings/bria-model-row";
+import {
+  purgeRevisionHistory,
+  type RevisionSize,
+  readRevisionSize,
+} from "@/components/settings/revision-history";
 import { SettingRow } from "@/components/settings/setting-row";
 import {
+  BACKUP_CONTENTS,
   type BackupSize,
   backupSection,
   backupSizeText,
@@ -35,9 +41,12 @@ import { useRunningJob } from "@/lib/updates/running-jobs";
 const EXPORT_TOAST_ID = "export-backup";
 const IMPORT_TOAST_ID = "import-backup";
 
-function storageLabel(size: number | null): string {
+function storageLabel(size: RevisionSize | null): string {
   if (size === null) {
     return "Calculating…";
+  }
+  if (size === "unknown") {
+    return "All";
   }
   return size === 0 ? "0 MB" : formatBytes(size);
 }
@@ -48,7 +57,7 @@ export function StorageSettings({
   onTransferChange: (active: boolean) => void;
 }) {
   const [isPurging, setIsPurging] = useState(false);
-  const [storageSize, setStorageSize] = useState<number | null>(null);
+  const [storageSize, setStorageSize] = useState<RevisionSize | null>(null);
   const [backupSize, setBackupSize] = useState<BackupSize | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -69,15 +78,9 @@ export function StorageSettings({
     onTransferChange(exporting || importing);
   }, [exporting, importing, onTransferChange]);
 
-  const loadSize = useCallback(async () => {
-    const { getRevisionStorageSize } = await import("@/lib/revision-storage");
-    const size = await getRevisionStorageSize();
-    setStorageSize(size);
-  }, []);
-
   useEffect(() => {
-    loadSize();
-  }, [loadSize]);
+    readRevisionSize().then(setStorageSize);
+  }, []);
 
   useEffect(() => {
     // Only a hint. When it fails, the export itself says what is wrong.
@@ -88,18 +91,8 @@ export function StorageSettings({
 
   const handlePurge = async () => {
     setIsPurging(true);
-    try {
-      const { purgeAllRevisions } = await import(
-        "@/stores/use-revision-store"
-      ).then((m) => m.useRevisionStore.getState());
-      await purgeAllRevisions();
-      setStorageSize(0);
-      toast.success("All revision history deleted");
-    } catch {
-      toast.error("Failed to purge revision history");
-    } finally {
-      setIsPurging(false);
-    }
+    setStorageSize(await purgeRevisionHistory());
+    setIsPurging(false);
   };
 
   const handleRegeneratePreviews = useCallback(async () => {
@@ -261,7 +254,7 @@ export function StorageSettings({
     const zipPath = filePath as string;
     toast.warning("Replace all current data?", {
       description:
-        "This will overwrite all your projects and settings. A large backup takes a while. The app will restart automatically. This cannot be undone.",
+        "This will overwrite your projects and settings. A large backup takes a while. The app will restart automatically. This cannot be undone.",
       duration: 0,
       action: {
         label: "Yes, restore backup",
@@ -298,7 +291,7 @@ export function StorageSettings({
         </p>
         <div className="space-y-2">
           <SettingRow
-            description={`All projects, images, screen recordings, revision history, presets and settings.${backupHint}`}
+            description={`${BACKUP_CONTENTS}${backupHint}`}
             title="Export Full Backup"
           >
             <Button
@@ -336,7 +329,7 @@ export function StorageSettings({
             </Button>
           </SettingRow>
           <SettingRow
-            description="Replaces your projects, images, revision history, trash, AI projects, presets, settings and license with the ones in a backup ZIP, and adds its screen recordings. API keys saved on this computer stay as they are."
+            description="Replaces your projects, images, revision history, trash, AI projects, presets and settings with the ones in a backup ZIP, and adds its screen recordings. The license, capture settings, API keys, coding agents and rules for agents on this computer stay as they are."
             title="Import Backup"
           >
             <Button
@@ -452,7 +445,7 @@ export function StorageSettings({
                 onClick={() => {
                   toast.warning("Delete everything permanently?", {
                     description:
-                      "All projects, images, revision history, settings and your license on this computer will be deleted. Press Deactivate under License first if you want to use it elsewhere. Screen recordings stay. The app will restart. This cannot be undone.",
+                      "All projects, images, revision history, settings and your license on this computer will be deleted. Press Deactivate under License first if you want to use it elsewhere. Screen recordings, presets and API keys stay. The app will restart. This cannot be undone.",
                     duration: 0,
                     action: {
                       label: "Yes, delete everything",

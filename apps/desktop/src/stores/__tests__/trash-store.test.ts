@@ -237,6 +237,31 @@ describe("deleting for good", () => {
     expect(await loadRecovery("b")).not.toBeNull();
   });
 
+  test("a project whose saved versions cannot be deleted stays in the trash, whole", async () => {
+    const { createRevision } = useRevisionStore.getState();
+    for (const id of ["a", "b"]) {
+      onDiskProject(id);
+      await createRevision(
+        id,
+        { canvasHeight: 720, canvasWidth: 1280, pages: [] },
+        "First"
+      );
+    }
+    await trash().moveToTrashBatch([project("a"), project("b")]);
+    failMoving(`${APP_DATA_DIR}/revisions/a`);
+
+    expect(await trash().emptyTrash()).toBe(1);
+    expect(trashIds()).toEqual(["a"]);
+    expect(trash().trashItems.map((t) => t.id)).toEqual(["a"]);
+    expect(fake.readText(`${TRASH}/a/full.webp`)).toBe("full a");
+    expect(revisionOwners()).toEqual(["a"]);
+
+    fake.fsFault = null;
+    expect(await trash().deletePermanently("a")).toBe(1);
+    expect(trashIds()).toEqual([]);
+    expect(revisionOwners()).toEqual([]);
+  });
+
   test("a project that is back in the gallery keeps its versions", async () => {
     onDiskProject("a");
     await useRevisionStore

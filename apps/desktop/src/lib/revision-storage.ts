@@ -170,62 +170,53 @@ export async function loadRevisionData(
   }
 }
 
+/** Whether the revision is still on the disk. Yes when that cannot be read. */
+export async function revisionDataExists(
+  projectId: string,
+  revId: string
+): Promise<boolean> {
+  try {
+    const base = await getRevisionsBaseDir();
+    return await exists(await join(base, projectId, `${revId}.json`));
+  } catch {
+    return true;
+  }
+}
+
+// The deletions below throw when files are left, so the caller can say so.
+
 export async function deleteRevisionData(
   projectId: string,
   revId: string
 ): Promise<void> {
-  try {
-    const base = await getRevisionsBaseDir();
-    const filePath = await join(base, projectId, `${revId}.json`);
-    if (await exists(filePath)) {
-      await remove(filePath);
-    }
-  } catch (error) {
-    logger.error({ err: error }, "[Revisions] Failed to delete revision file");
+  const base = await getRevisionsBaseDir();
+  const filePath = await join(base, projectId, `${revId}.json`);
+  if (await exists(filePath)) {
+    await remove(filePath);
   }
 }
 
 export async function deleteAllProjectRevisionData(
   projectId: string
 ): Promise<void> {
-  try {
-    const base = await getRevisionsBaseDir();
-    const projectDir = await join(base, projectId);
-    if (await exists(projectDir)) {
-      await remove(projectDir, { recursive: true });
-    }
-  } catch (error) {
-    logger.error(
-      { err: error },
-      "[Revisions] Failed to purge project revisions"
-    );
+  const base = await getRevisionsBaseDir();
+  const projectDir = await join(base, projectId);
+  if (await exists(projectDir)) {
+    await remove(projectDir, { recursive: true });
   }
 }
 
 export async function deleteAllRevisionData(): Promise<void> {
-  try {
-    const base = await getRevisionsBaseDir();
-    if (await exists(base)) {
-      await remove(base, { recursive: true });
-    }
-  } catch (error) {
-    logger.error(
-      { err: error },
-      "[Revisions] Failed to purge all revision data"
-    );
+  const base = await getRevisionsBaseDir();
+  if (await exists(base)) {
+    await remove(base, { recursive: true });
   }
 }
 
+/** Throws when the size cannot be read: that is not the same as empty. */
 export async function getRevisionStorageSize(): Promise<number> {
-  try {
-    const base = await getRevisionsBaseDir();
-    if (!(await exists(base))) {
-      return 0;
-    }
-    return await fsSize(base);
-  } catch {
-    return 0;
-  }
+  const base = await getRevisionsBaseDir();
+  return (await exists(base)) ? await fsSize(base) : 0;
 }
 
 export async function getProjectStorageSize(

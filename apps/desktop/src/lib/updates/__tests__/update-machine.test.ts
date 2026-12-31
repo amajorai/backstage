@@ -161,10 +161,24 @@ describe("failures and retries", () => {
     expect(started.effects).toEqual([{ type: "cancelRetry" }]);
   });
 
+  test("automatic checks turned on again: a failed check runs at once", () => {
+    const failed: UpdateState = {
+      status: "error",
+      reason: "offline",
+      attempt: 2,
+      retryAt: NOW,
+    };
+    expect(step(failed, { type: "autoCheckOn" })).toEqual({
+      state: failed,
+      effects: [{ type: "cancelRetry" }, { type: "check" }],
+    });
+  });
+
   test("online and retry do nothing unless something failed", () => {
     for (const state of [IDLE, ready, deferred]) {
       expect(step(state, { type: "online" }).effects).toEqual([]);
       expect(step(state, { type: "retryDue" }).effects).toEqual([]);
+      expect(step(state, { type: "autoCheckOn" }).effects).toEqual([]);
     }
   });
 });

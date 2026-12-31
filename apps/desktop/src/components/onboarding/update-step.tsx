@@ -18,7 +18,8 @@ import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 /** The step's headline and line under it for the update flow's state. */
 const stepText = (
   phase: UpdateState,
-  version: string | null
+  version: string | null,
+  autoCheck: boolean
 ): { title: string; detail: string } => {
   if (phase.status === "checking") {
     return { title: "Checking for updates", detail: "Just a moment..." };
@@ -38,7 +39,9 @@ const stepText = (
   if (phase.status === "error") {
     return {
       title: "Could not check for updates",
-      detail: "Backstage tries again by itself",
+      detail: autoCheck
+        ? "Backstage tries again by itself"
+        : "You can check again anytime in Settings",
     };
   }
   return {
@@ -58,8 +61,8 @@ export function UpdateStep() {
   const downloading = isDownloading(phase);
   const progress = downloadProgress(phase);
   const ready = readyVersion(phase) !== null;
-  const text = stepText(phase, available?.version ?? null);
   const { autoCheckForUpdates, setAutoCheckForUpdates } = useAppSettingsStore();
+  const text = stepText(phase, available?.version ?? null, autoCheckForUpdates);
   const [didCheck, setDidCheck] = useState(false);
 
   useEffect(() => {

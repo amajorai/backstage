@@ -231,19 +231,6 @@ describe("createGifEncoder", () => {
     expect(gif.frames.map((f) => f.delayCs)).toEqual([10, 25]);
     expect(gif.frames[1].pixels).toEqual([BLUE, BLUE, BLUE, BLUE]);
   });
-
-  test("finish returns an image/gif blob with the same bytes", async () => {
-    const a = createGifEncoder({ width: 2, height: 1 });
-    a.addFrame(
-      fakeCanvas(2, 1, (x) => (x === 0 ? RED : BLUE)),
-      40
-    );
-    const blob = a.finish();
-    expect(blob.type).toBe("image/gif");
-    const gif = decodeGif(new Uint8Array(await blob.arrayBuffer()));
-    expect(gif.frames[0].pixels).toEqual([RED, BLUE]);
-    expect(gif.frames[0].delayCs).toBe(4);
-  });
 });
 
 describe("exportCanvasFramesToGif", () => {
@@ -252,8 +239,8 @@ describe("exportCanvasFramesToGif", () => {
       canvas: fakeCanvas(1, 1, () => RED),
       delay: 1000 / fps,
     }));
-    const blob = await exportCanvasFramesToGif(frames, { width: 1, height: 1 });
-    const gif = decodeGif(new Uint8Array(await blob.arrayBuffer()));
+    const size = { width: 1, height: 1 };
+    const gif = decodeGif(await exportCanvasFramesToGif(frames, size));
     return {
       frames: gif.frames.length,
       cs: gif.frames.reduce((sum, frame) => sum + frame.delayCs, 0),
@@ -264,5 +251,39 @@ describe("exportCanvasFramesToGif", () => {
     for (const fps of [5, 10, 15, 20, 25, 30]) {
       expect(await lengthOf(fps)).toEqual({ frames: fps * 2, cs: 200 });
     }
+  });
+
+  test("a frame is encoded before the next one is asked for", async () => {
+    const steps: string[] = [];
+    async function* frames() {
+      for (const [i, colour] of [RED, BLUE, OFF_GREY].entries()) {
+        await Promise.resolve();
+        steps.push(`draw ${i}`);
+        const canvas = fakeCanvas(1, 1, () => colour);
+        const getContext = canvas.getContext.bind(canvas);
+        Object.assign(canvas, {
+          getContext: () => {
+            steps.push(`encode ${i}`);
+            return getContext("2d");
+          },
+        });
+        yield { canvas, delay: 100 };
+      }
+    }
+    const size = { width: 1, height: 1 };
+    const gif = decodeGif(await exportCanvasFramesToGif(frames(), size));
+    expect(gif.frames.map((frame) => frame.pixels)).toEqual([
+      [RED],
+      [BLUE],
+      [OFF_GREY],
+    ]);
+    expect(steps).toEqual([
+      "draw 0",
+      "encode 0",
+      "draw 1",
+      "encode 1",
+      "draw 2",
+      "encode 2",
+    ]);
   });
 });

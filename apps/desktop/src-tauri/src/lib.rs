@@ -12,6 +12,7 @@ pub mod embeddings;
 mod collab;
 pub mod http_bridge;
 mod http_auth;
+mod export_write;
 mod folder_picks;
 mod plugin_guard;
 mod protected_paths;
@@ -179,6 +180,8 @@ pub fn run() {
             let app_name = app.package_info().name.clone();
 
             data_migration::migrate_app_data_to(&app_data_dir).map_err(std::io::Error::other)?;
+            // Before anything opens the data: half a restore is taken back.
+            backup::commands::undo_unfinished_restore(app.handle());
             // Before anything opens the store: a damaged settings file is put back.
             settings_file::protect(&app_data_dir);
             // Never a panic: without a key store the app starts with secure
@@ -332,6 +335,7 @@ pub fn run() {
             #[cfg(feature = "local-embeddings")]
             embeddings::unload_embedding_models,
             fetch_as_base64,
+            export_write::write_export,
             folder_picks::pick_folder,
             http_bridge::mcp_bridge_configuration,
             is_bria_available,

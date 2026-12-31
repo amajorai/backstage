@@ -9,6 +9,7 @@
 //! The copy is in the private folder: the window cannot reach it, it is not
 //! part of a backup, and deleting all data deletes it too.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -43,6 +44,18 @@ pub fn protect(app_data_dir: &Path) {
     if let Err(error) = result {
         eprintln!("[settings] could not keep settings.json safe: {error}");
     }
+}
+
+/// Deletes the copy, for "Delete Workspace": the deleted settings must not
+/// come back from it.
+pub(crate) fn forget(app_data_dir: &Path) -> std::io::Result<()> {
+    for name in [COPY_NAME, TEMP_NAME] {
+        match std::fs::remove_file(app_data_dir.join(PRIVATE_DIR).join(name)) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// What the store plugin can load: one JSON object.

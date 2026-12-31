@@ -1,5 +1,6 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile } from "@ffmpeg/util";
+import type { CanvasFrames } from "./gif-encoder";
 import { mp4Args } from "./mp4-args";
 import { verifiedAssetURL } from "./verified-asset";
 
@@ -65,53 +66,98 @@ export interface VideoExportOptions {
   bitrate?: string; // e.g., "2M" for 2 Mbps
 }
 
+/** The result of `work`, or the reason of the cancel when that comes first. */
+async function untilAborted<T>(
+  work: Promise<T>,
+  signal: AbortSignal
+): Promise<T> {
+  let stop = () => {
+    // Set below
+  };
+  const aborted = new Promise<never>((_, reject) => {
+    stop = () => reject(signal.reason);
+  });
+  signal.addEventListener("abort", stop);
+  if (signal.aborted) {
+    stop();
+  }
+  try {
+    return await Promise.race([aborted, work]);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
+/** The parts of ffmpeg an export uses. */
+export type Mp4Encoder = Pick<
+  FFmpeg,
+  "deleteFile" | "exec" | "readFile" | "writeFile"
+>;
+
 /**
- * Export a sequence of canvas frames as an MP4 video
+ * Export a sequence of canvas frames as an MP4 video. Rejects as soon as
+ * `signal` is aborted.
  */
 export async function exportCanvasFramesToMp4(
-  frames: { canvas: HTMLCanvasElement; delay: number }[],
+  frames: CanvasFrames,
   options: VideoExportOptions,
-  onProgress?: (progress: number) => void
-): Promise<Blob> {
-  const ffmpeg = await loadFFmpeg();
+  signal: AbortSignal,
+  onProgress?: (progress: number) => void,
+  load: () => Promise<Mp4Encoder> = loadFFmpeg
+): Promise<Uint8Array> {
+  const ffmpeg = await untilAborted(load(), signal);
   const { fps = 30 } = options;
   // Every export shares one ffmpeg file system: names of its own keep the
   // frames of another export, or of one that failed, out of this one.
   const id = crypto.randomUUID();
   const output = `${id}.mp4`;
   const written: string[] = [];
+  const removeWritten = async () => {
+    for (const name of written) {
+      try {
+        await ffmpeg.deleteFile(name);
+      } catch {
+        // ffmpeg made no such file
+      }
+    }
+  };
 
   try {
-    // Write each frame as a PNG file
-    for (let i = 0; i < frames.length; i++) {
-      const { canvas } = frames[i];
+    // Write each frame as a PNG file, before the next one is drawn
+    let count = 0;
+    let totalDuration = 0;
+    for await (const { canvas, delay } of frames) {
+      count++;
+      totalDuration += delay;
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (b) =>
             b
               ? resolve(b)
-              : reject(new Error(`Frame ${i + 1} could not be drawn.`)),
+              : reject(new Error(`Frame ${count} could not be drawn.`)),
           "image/png"
         );
       });
       const data = await fetchFile(blob);
-      const name = `${id}-${String(i).padStart(5, "0")}.png`;
+      const name = `${id}-${String(count - 1).padStart(5, "0")}.png`;
       written.push(name);
-      await ffmpeg.writeFile(name, data);
+      await untilAborted(ffmpeg.writeFile(name, data), signal);
+    }
 
-      if (onProgress) {
-        onProgress((i / frames.length) * 0.5); // First 50% is writing frames
-      }
+    if (onProgress) {
+      onProgress(0.5); // First 50% is writing frames
     }
 
     // Calculate average frame duration for consistent framerate
-    const totalDuration = frames.reduce((sum, f) => sum + f.delay, 0);
-    const avgFps = Math.round((frames.length / totalDuration) * 1000) || fps;
+    const avgFps = Math.round((count / totalDuration) * 1000) || fps;
 
     // Run FFmpeg to create MP4
     written.push(output);
-    const exitCode = await ffmpeg.exec(
-      mp4Args(`${id}-%05d.png`, output, { ...options, fps: avgFps })
+    const exitCode = await untilAborted(
+      ffmpeg.exec(
+        mp4Args(`${id}-%05d.png`, output, { ...options, fps: avgFps })
+      ),
+      signal
     );
     if (exitCode !== 0) {
       throw new Error(`ffmpeg could not make the MP4 (exit code ${exitCode})`);
@@ -122,22 +168,18 @@ export async function exportCanvasFramesToMp4(
     }
 
     // Read the output file
-    const data = await ffmpeg.readFile(output);
+    const data = await untilAborted(ffmpeg.readFile(output), signal);
 
     if (onProgress) {
       onProgress(1); // 100% done
     }
 
-    return new Blob([data as unknown as Uint8Array<ArrayBuffer>], {
-      type: "video/mp4",
-    });
+    return data as Uint8Array;
   } finally {
-    for (const name of written) {
-      try {
-        await ffmpeg.deleteFile(name);
-      } catch {
-        // ffmpeg made no such file
-      }
+    const removed = removeWritten();
+    // After a cancel ffmpeg first ends the work it is in: nobody waits for it
+    if (!signal.aborted) {
+      await removed;
     }
   }
 }

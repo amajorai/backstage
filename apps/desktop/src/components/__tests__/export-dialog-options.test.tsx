@@ -7,6 +7,7 @@ const noop = () => undefined;
 muteSounds();
 
 const { ExportChoiceButton } = await import("../export-choice-button");
+const { ExportResolutionOptions } = await import("../export-format-options");
 const { ExportOutputOptions } = await import("../export-output-options");
 const { ExportUpscaleOptions } = await import("../export-upscale-options");
 
@@ -87,8 +88,8 @@ describe("Export dialog choice buttons", () => {
         format="png"
         onPixelRatioChange={noop}
         onTransparentBackgroundChange={noop}
-        outputSize={{ width: 3840, height: 2160 }}
         pixelRatio={2}
+        sizeText="3840 × 2160 px"
         transparentBackground={false}
       />
     );
@@ -96,5 +97,39 @@ describe("Export dialog choice buttons", () => {
     expect(buttonTag(html, "2x")).toContain("bg-foreground text-background");
     expect(buttonTag(html, "1x")).toContain("border-0");
     expect(html).toContain("3840 × 2160 px");
+  });
+});
+
+describe("Export dialog custom size", () => {
+  const custom = (
+    customSize: { width: number | null; height: number | null },
+    isBatchMode: boolean
+  ) =>
+    renderToStaticMarkup(
+      <ExportResolutionOptions
+        customSize={customSize}
+        isBatchMode={isBatchMode}
+        onCustomSizeChange={noop}
+        onResolutionChange={noop}
+        originalSize={{ width: 1080, height: 1350 }}
+        resolution="custom"
+      />
+    );
+  /** The `<input ...>` tag with this id. */
+  const inputTag = (html: string, id: string): string =>
+    [...html.matchAll(/<input[^>]*>/g)]
+      .map((m) => m[0])
+      .find((tag) => tag.includes(`id="${id}"`)) ?? "";
+
+  test("an empty field shows empty, not 0 or 1", () => {
+    const html = custom({ width: null, height: 500 }, true);
+    expect(inputTag(html, "export-width")).toContain('value=""');
+    expect(inputTag(html, "export-height")).toContain('value="500"');
+  });
+
+  test("several images: it says that each one keeps its shape", () => {
+    const size = { width: 1080, height: 1350 };
+    expect(custom(size, true)).toContain("Each image keeps its shape");
+    expect(custom(size, false)).not.toContain("Each image keeps its shape");
   });
 });

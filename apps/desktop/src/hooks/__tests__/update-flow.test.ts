@@ -24,7 +24,7 @@ import {
 
 await installUpdaterTest();
 
-const { checkForUpdate } = updater;
+const { automaticCheck, checkForUpdate, scheduleFirstCheck } = updater;
 const { answerUnsaved, requestQuit, restartToUpdate } = runner;
 
 /** What Rust was told about a running install, in order. */
@@ -116,6 +116,105 @@ describe("checkForUpdate guards and failures", () => {
     });
     await checkForUpdate({ manual: true });
     expect(toasts).toMatchObject([{ title: "Update ready" }]);
+  });
+});
+
+describe("automatic checks switched off", () => {
+  const setAuto = (autoCheckForUpdates: boolean) =>
+    useAppSettingsStore.setState({ autoCheckForUpdates });
+
+  /** Runs `work` and returns the timers it set, without starting them. */
+  const timersOf = (work: () => void): Array<() => void> => {
+    const callbacks: Array<() => void> = [];
+    const original = globalThis.setTimeout;
+    globalThis.setTimeout = ((callback: () => void) => {
+      callbacks.push(callback);
+      return 0;
+    }) as unknown as typeof setTimeout;
+    try {
+      work();
+    } finally {
+      globalThis.setTimeout = original;
+    }
+    return callbacks;
+  };
+
+  for (const manual of [false, true]) {
+    const kind = manual ? "manual" : "automatic";
+    test(`a failed ${kind} check is not retried until it is on again`, async () => {
+      setAuto(true);
+      app.checkError = new Error("offline");
+      await checkForUpdate({ manual });
+      expect(app.checks).toBe(1);
+      const failed = phase();
+
+      setAuto(false);
+      runner.dispatch({ type: "retryDue" });
+      runner.dispatch({ type: "online" });
+      await settle();
+      expect(app.checks).toBe(1);
+      // Still a failed check, not "up to date".
+      expect(failed.status).toBe("error");
+      expect(phase()).toEqual(failed);
+
+      setAuto(true);
+      app.checkError = null;
+      runner.dispatch({ type: "autoCheckOn" });
+      await settle();
+      expect(app.checks).toBe(2);
+      expect(phase()).toEqual({ status: "idle" });
+    });
+  }
+
+  test("the button and its Retry still check", async () => {
+    setAuto(false);
+    await automaticCheck();
+    expect(app.checks).toBe(0);
+
+    app.checkError = new Error("offline");
+    await checkForUpdate({ manual: true });
+    expect(app.checks).toBe(1);
+    app.checkError = null;
+    toasts[0]?.action?.onClick();
+    await settle();
+    expect(app.checks).toBe(2);
+    expect(toasts.at(-1)?.title).toBe("You're up to date");
+  });
+
+  test("the first check stops too, and runs once it is on again", async () => {
+    setAuto(true);
+    const first = timersOf(scheduleFirstCheck);
+    expect(first).toHaveLength(1);
+    setAuto(false);
+    first[0]?.();
+    await settle();
+    expect(app.checks).toBe(0);
+
+    setAuto(true);
+    const second = timersOf(scheduleFirstCheck);
+    expect(second).toHaveLength(1);
+    second[0]?.();
+    await settle();
+    expect(app.checks).toBe(1);
+    // Once per session.
+    expect(timersOf(scheduleFirstCheck)).toHaveLength(0);
+  });
+
+  test("a download that already runs goes on and gets ready", async () => {
+    let finish = (): void => undefined;
+    app.update = {
+      ...stableUpdate("1.6.0"),
+      download: () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    };
+    await checkForUpdate();
+    expect(phase().status).toBe("downloading");
+    setAuto(false);
+    finish();
+    await settle();
+    expect(phase()).toEqual({ status: "ready", version: "1.6.0" });
   });
 });
 

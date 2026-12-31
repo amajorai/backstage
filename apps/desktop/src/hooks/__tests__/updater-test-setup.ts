@@ -193,7 +193,10 @@ export const installUpdaterTest = async (): Promise<void> => {
     useUpdateStore.setState(initialUpdate, true);
     useVersionGateStore.setState(initialGate, true);
     useLicenseStore.setState(initialLicense, true);
-    useAppSettingsStore.setState({ betaUpdatesEnabled: false });
+    useAppSettingsStore.setState({
+      autoCheckForUpdates: true,
+      betaUpdatesEnabled: false,
+    });
     Object.assign(app, {
       version: "1.5.0",
       update: null,

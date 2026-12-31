@@ -16,6 +16,8 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 #[path = "backup_agents_tests.rs"]
 mod agents;
+#[path = "backup_restore_tests.rs"]
+mod restoring;
 
 const DEFLATED: SimpleFileOptions = SimpleFileOptions::DEFAULT.compression_method(CompressionMethod::Deflated);
 

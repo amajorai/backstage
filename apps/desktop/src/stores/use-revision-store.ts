@@ -6,6 +6,7 @@ import {
   deleteAllRevisionData,
   deleteRevisionData,
   loadRevisionData,
+  revisionDataExists,
   type SizedPages,
   type StoredPages,
   saveRevisionData,
@@ -33,9 +34,27 @@ interface RevisionState {
     revisionId: string,
     projectId: string
   ) => Promise<StoredPages | null>;
+  // The ones below throw when the deletion failed. The list then holds what
+  // is still on the disk.
   deleteRevision: (id: string, projectId: string) => Promise<void>;
   purgeProjectRevisions: (projectId: string) => Promise<void>;
   purgeAllRevisions: () => Promise<void>;
+}
+
+/** The revisions whose file is gone, such as after a deletion that broke off. */
+async function goneFromDisk(revisions: RevisionMeta[]): Promise<Set<string>> {
+  const found = await Promise.all(
+    revisions.map((r) => revisionDataExists(r.projectId, r.id))
+  );
+  return new Set(revisions.filter((_, i) => !found[i]).map((r) => r.id));
+}
+
+/** After a failed deletion a part can be gone: lists only what is left. */
+async function dropGoneFromList(): Promise<void> {
+  const gone = await goneFromDisk(useRevisionStore.getState().revisions);
+  useRevisionStore.setState((state) => ({
+    revisions: state.revisions.filter((r) => !gone.has(r.id)),
+  }));
 }
 
 export const useRevisionStore = create<RevisionState>()((set, get) => ({
@@ -50,12 +69,13 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
         "SELECT id, projectId, createdAt, name FROM project_revisions WHERE projectId = $1 ORDER BY createdAt DESC",
         [projectId]
       );
+      const gone = await goneFromDisk(results);
       // Two image tabs can show their revisions side by side, so the list
       // keeps every loaded project and only this project's part is replaced.
       set((state) => ({
         revisions: [
           ...state.revisions.filter((r) => r.projectId !== projectId),
-          ...results,
+          ...results.filter((r) => !gone.has(r.id)),
         ],
         isLoading: false,
       }));
@@ -84,10 +104,15 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
       if (all.length > MAX_REVISIONS) {
         const toDelete = all.slice(MAX_REVISIONS);
         for (const rev of toDelete) {
-          await deleteRevisionData(projectId, rev.id);
-          await db.execute("DELETE FROM project_revisions WHERE id = $1", [
-            rev.id,
-          ]);
+          try {
+            await deleteRevisionData(projectId, rev.id);
+            await db.execute("DELETE FROM project_revisions WHERE id = $1", [
+              rev.id,
+            ]);
+          } catch (error) {
+            // The new revision is saved. The next save tries this one again.
+            logger.error({ err: error }, "[Revisions] Failed to prune");
+          }
         }
       }
       await get().loadRevisions(projectId);
@@ -115,6 +140,8 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
       }));
     } catch (error) {
       logger.error({ err: error }, "[Revisions] Failed to delete");
+      await dropGoneFromList();
+      throw error;
     }
   },
 
@@ -130,6 +157,8 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
       }));
     } catch (error) {
       logger.error({ err: error }, "[Revisions] Failed to purge project");
+      await dropGoneFromList();
+      throw error;
     }
   },
 
@@ -141,6 +170,8 @@ export const useRevisionStore = create<RevisionState>()((set, get) => ({
       set({ revisions: [] });
     } catch (error) {
       logger.error({ err: error }, "[Revisions] Failed to purge all");
+      await dropGoneFromList();
+      throw error;
     }
   },
 }));

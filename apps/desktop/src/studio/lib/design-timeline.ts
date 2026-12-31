@@ -192,6 +192,7 @@ const makeTrack = async (
         layers: page.layers,
         sourceSize: { width: design.width, height: design.height },
         outputSize: size,
+        exactSize: true,
         format: "jpeg",
         transparentBackground: false,
       });
