@@ -18,6 +18,11 @@
         // Storage can be off; the class below still sets the first frame.
       }
       document.documentElement.classList.toggle("dark", theme === "dark");
+      // In a frame the home page keeps its own picture up until the app shows.
+      document.documentElement.classList.toggle(
+        "demo-alone",
+        window.self === window.top
+      );
     })();
     </script>
     <script>
@@ -31,6 +36,7 @@
         document
           .querySelector('meta[name="viewport"]')
           ?.setAttribute("content", `width=${smallestWindow}`);
+        document.documentElement.classList.add("demo-small");
       }
     })();
     </script>
@@ -41,13 +47,33 @@
     html.dark {
       background: #161616;
     }
+    /* Shows until the app draws its first screen in #root. */
+    .demo-start {
+      display: none;
+    }
+    .demo-alone .demo-start {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      margin: 0;
+      place-items: center;
+      font: 500 16px / 1.5 system-ui, sans-serif;
+      color: #525252;
+    }
+    /* The wide layout is drawn smaller here, so the words start larger. */
+    .demo-alone.demo-small .demo-start {
+      font-size: 36px;
+    }
+    .demo-alone.dark .demo-start {
+      color: #b5b5b5;
+    }
     </style>
     <link rel="preload" as="fetch" type="application/wasm" crossorigin href="%BASE_URL%vendor/sql-wasm.wasm">
     <link rel="preload" as="fetch" type="application/json" crossorigin href="%BASE_URL%seed/manifest.json">
-    <script src="%BASE_URL%vendor/sql-wasm.js"></script>
+    <script defer src="%BASE_URL%vendor/sql-wasm.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p class="demo-start" role="status">Loading the demo</p></div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>
