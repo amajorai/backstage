@@ -6,7 +6,12 @@
     "target": "aarch64-apple-darwin",
     "args": "--target aarch64-apple-darwin",
     "rustTargets": "aarch64-apple-darwin,x86_64-apple-darwin",
-    "bundleDir": "apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle"
+    "bundleDir": "apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle",
+    "installers": ["Backstage_{version}_aarch64.dmg"],
+    "updates": {
+      "darwin-aarch64": "Backstage_aarch64.app.tar.gz",
+      "darwin-aarch64-app": "Backstage_aarch64.app.tar.gz"
+    }
   },
   {
     "id": "macos-x64",
@@ -15,7 +20,12 @@
     "target": "x86_64-apple-darwin",
     "args": "--target x86_64-apple-darwin -- --no-default-features",
     "rustTargets": "aarch64-apple-darwin,x86_64-apple-darwin",
-    "bundleDir": "apps/desktop/src-tauri/target/x86_64-apple-darwin/release/bundle"
+    "bundleDir": "apps/desktop/src-tauri/target/x86_64-apple-darwin/release/bundle",
+    "installers": ["Backstage_{version}_x64.dmg"],
+    "updates": {
+      "darwin-x86_64": "Backstage_x64.app.tar.gz",
+      "darwin-x86_64-app": "Backstage_x64.app.tar.gz"
+    }
   },
   {
     "id": "linux-x64",
@@ -24,7 +34,18 @@
     "target": "x86_64-unknown-linux-gnu",
     "args": "",
     "rustTargets": "",
-    "bundleDir": "apps/desktop/src-tauri/target/release/bundle"
+    "bundleDir": "apps/desktop/src-tauri/target/release/bundle",
+    "installers": [
+      "Backstage_{version}_amd64.deb",
+      "Backstage-{version}-1.x86_64.rpm",
+      "Backstage_{version}_amd64.AppImage"
+    ],
+    "updates": {
+      "linux-x86_64": "Backstage_{version}_amd64.AppImage",
+      "linux-x86_64-appimage": "Backstage_{version}_amd64.AppImage",
+      "linux-x86_64-deb": "Backstage_{version}_amd64.deb",
+      "linux-x86_64-rpm": "Backstage-{version}-1.x86_64.rpm"
+    }
   },
   {
     "id": "windows-x64",
@@ -33,6 +54,15 @@
     "target": "x86_64-pc-windows-msvc",
     "args": "",
     "rustTargets": "",
-    "bundleDir": "apps/desktop/src-tauri/target/release/bundle"
+    "bundleDir": "apps/desktop/src-tauri/target/release/bundle",
+    "installers": [
+      "Backstage_{version}_x64-setup.exe",
+      "Backstage_{version}_x64_en-US.msi"
+    ],
+    "updates": {
+      "windows-x86_64": "Backstage_{version}_x64-setup.exe",
+      "windows-x86_64-nsis": "Backstage_{version}_x64-setup.exe",
+      "windows-x86_64-msi": "Backstage_{version}_x64_en-US.msi"
+    }
   }
 ]

@@ -10,8 +10,9 @@ checklist to tick before the tag goes out.
 | --- | --- | --- |
 | `checks.yml` (Checks) | every push to master, every pull request | type ratchet, lint of changed files, desktop unit tests, Rust `cargo check` and `cargo test` on Windows |
 | `build.yml` (Build) | every push to master (4 targets), every pull request (Windows only), by hand on any branch (4 targets) | installers as workflow artifacts (no updater signature; the macOS app code signed as below), kept 14 days, named `backstage-<version>-<target>` |
-| `release.yml` (Release) | a `v*` tag, or a push to a `release/v*` branch | signed updater artifacts, the GitHub release with notes, `latest.json` for the in-app updater, sha256 files |
+| `release.yml` (Release) | a `v*` tag, or a push to a `release/v*` branch | the GitHub release with notes (a pre-release until all 4 targets are on it), signed updater artifacts, `latest.json` for the in-app updater, sha256 files |
 | `e2e-tests.yml` (E2E Tests) | nightly, by hand, or called from another workflow | WebDriver specs against a debug build on Windows |
+| `no-machine.yml` (No machine, try again) | after each master Build and each Release | starts the jobs again that never got a machine, up to three times |
 | `update-release-notes.yml` | by hand | rewrites the notes of an existing release |
 | `update-proof-windows.yml`, `update-proof-macos.yml` (Update proof) | by hand, after a release | installs the release before it, lets the app find the new one and clicks its own "Update ready" prompt; checks the version after the restart (screenshots as artifacts) |
 
@@ -19,7 +20,8 @@ The 4 targets (runner, Rust target, `tauri build` arguments) live in one
 place, `.github/actions/desktop-targets/targets.json`. Bun, Rust, the Linux
 libraries, the Rust cache and `bun install --frozen-lockfile` live in
 `.github/actions/setup-desktop/action.yml`. `build.yml` and `release.yml`
-both use them, so a target or setup change is made once.
+both use them, so a target or setup change is made once. `targets.json` also
+lists the files each target must put on a release.
 
 | id | Installer | Notes |
 | --- | --- | --- |
@@ -59,10 +61,23 @@ both use them, so a target or setup change is made once.
    Pre-release tags (`-beta.N`, `-alpha.N`, `-rc.N`, `-nightly`) are marked as
    pre-releases. A `release/v2.0.0` branch push runs the same workflow, for a
    release that is not on master yet.
-6. Watch the 4 Release jobs. Each one uploads its installers, the signed
-   updater files and the sha256 files to the GitHub release, and the release
-   gets `latest.json`, which the updater of every installed copy reads from
-   `releases/latest/download/latest.json`.
+6. Watch the Release run:
+   - "Make the release page" makes the page with its notes, as a pre-release.
+     The site and the in-app update still offer the release before it.
+   - The 4 Release jobs upload their installers, the signed updater files and
+     the sha256 files, and add their system to `latest.json`.
+   - "Make it the current release" runs when all 4 are green. It checks that
+     every file of `targets.json` is there and that `latest.json` offers each
+     system this release with the right signature. Only then do the site and
+     every installed copy, which reads
+     `releases/latest/download/latest.json`, get the new version. A
+     pre-release tag stays a pre-release.
+
+   A job that got no machine is started again by itself, up to three times.
+   After any other failure, start the failed jobs again
+   (`gh run rerun <run id> --failed`): the last job then runs too. What is
+   missing from a release is printed by
+   `bash .github/scripts/release-files.sh amajorai/backstage v2.0.0`.
 7. When the notes need fixing, run "Update Release Notes" by hand with the
    tag.
 
@@ -71,6 +86,26 @@ Release signing uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
 (`plugins.updater.pubkey`) must match it, or no installed copy accepts the
 update. Only `release.yml` uses these secrets; `build.yml` turns the updater
 artifacts off.
+
+### A tag behind master
+
+A tag does not have to be on the newest commit of master, but when files in
+`.github/workflows` have changed on master since that commit, GitHub can refuse
+to let the workflow make the page: "Resource not accessible by integration"
+(v2.0.25, #345). The workflow no longer names the commit when it makes the
+page, which should prevent this. If "Make the release page" still fails with
+that message, nothing was built. Make the page with your own sign-in, as a
+pre-release and with empty notes (the workflow fills them in), then start the
+run again:
+
+```sh
+gh release create v2.0.0 --verify-tag --prerelease --title "v2.0.0 - Short title" --notes ""
+gh run rerun <run id> --failed
+```
+
+A tag runs the workflow files of its own commit. A tag on a commit from before
+the change of #345 therefore still publishes with its first finished job: hold
+it by hand as a pre-release until all 4 jobs are done.
 
 ### macOS code signing (keeps the keychain from asking after updates)
 

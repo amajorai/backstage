@@ -1,3 +1,7 @@
+# Builds and publishes a release (docs/RELEASE.md). One job makes the page as a
+# pre-release, the four builds put their files on it, and the last job makes it
+# the current release once every system is there. Until then the site and the
+# in-app update keep offering the release before it.
 name: Release
 
 on:
@@ -34,16 +38,16 @@ jobs:
         id: targets
         uses: ./.github/actions/desktop-targets
 
-  release:
-    name: Release (${{ matrix.name }})
-    needs: targets
+  page:
+    name: Make the release page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
-
-    runs-on: ${{ matrix.platform }}
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      prev_tag: ${{ steps.prev_tag.outputs.prev_tag }}
+      id: ${{ steps.page.outputs.id }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -64,12 +68,7 @@ jobs:
             echo "Ref is not a valid v-prefixed SemVer release: $VERSION" >&2
             exit 1
           fi
-          echo "tag=$VERSION" >> $GITHUB_OUTPUT
-
-      - name: Set up the desktop build
-        uses: ./.github/actions/setup-desktop
-        with:
-          rust-targets: ${{ matrix.rustTargets }}
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Get previous tag
         id: prev_tag
@@ -89,7 +88,6 @@ jobs:
           echo "message=$TAG_MSG" >> $GITHUB_OUTPUT
 
       - name: Generate changelog
-        id: changelog
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.tag }}
@@ -131,10 +129,6 @@ jobs:
             fi
           done <<< "$COMMITS"
 
-          # The full notes go to a file that the "Set release notes" step
-          # puts on the release after the build. tauri-action gets only one
-          # line: its inputs become environment variables of the build, and
-          # long notes (48 KB for v2.0.0) crash bunx on Windows (Bun 1.3.5).
           {
             echo "## What's Changed"
             echo ""
@@ -175,18 +169,45 @@ jobs:
             bash .github/scripts/release-downloads.sh "$REPO" "$VERSION"
           } > "$RUNNER_TEMP/release-notes.md"
 
-          if [ -n "$PREV_TAG" ]; then
-            echo "body=**Full Changelog**: https://github.com/${REPO}/compare/${PREV_TAG}...${VERSION}" >> "$GITHUB_OUTPUT"
-          else
-            echo "body=**All Commits**: https://github.com/${REPO}/commits/${VERSION}/" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Make the page, or use the one that is there
+        id: page
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.tag }}
+          SUBJECT: ${{ steps.tag_message.outputs.message }}
+        run: |
+          id=$(bash .github/scripts/release-page.sh "$GITHUB_REPOSITORY" "$VERSION" \
+            "$VERSION${SUBJECT:+ - $SUBJECT}" "$RUNNER_TEMP/release-notes.md")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Release (${{ matrix.name }})
+    needs: [targets, page]
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up the desktop build
+        uses: ./.github/actions/setup-desktop
+        with:
+          rust-targets: ${{ matrix.rustTargets }}
 
       - name: Select bundles
         id: bundles
         shell: bash
         env:
           BUNDLE_PLATFORM: ${{ matrix.name }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.page.outputs.tag }}
         run: |
           # WiX MSI rejects non-numeric semver pre-release identifiers (e.g.
           # "1.4.0-beta.1" fails with "pre-release identifier ... must be
@@ -195,8 +216,8 @@ jobs:
           # updater artifacts come from NSIS either way
           # (bundle.createUpdaterArtifacts = true).
           EXTRA=""
-          case "$BUNDLE_PLATFORM|$RELEASE_TAG" in
-            Windows*beta*|Windows*alpha*|Windows*rc*|Windows*nightly*)
+          case "$BUNDLE_PLATFORM|${RELEASE_TAG%%+*}" in
+            Windows*\|*-*)
               EXTRA=" --bundles nsis" ;;
           esac
           echo "extra=$EXTRA" >> "$GITHUB_OUTPUT"
@@ -231,11 +252,17 @@ jobs:
         with:
           projectPath: apps/desktop
           tauriScript: bunx tauri
-          tagName: ${{ steps.version.outputs.tag }}
-          releaseName: "${{ steps.version.outputs.tag }}${{ steps.tag_message.outputs.message && format(' - {0}', steps.tag_message.outputs.message) || '' }}"
-          releaseBody: ${{ steps.changelog.outputs.body }}
+          tagName: ${{ needs.page.outputs.tag }}
+          # The page is there already ("page" above). Were it gone, the action
+          # would make a new one, so that one is a pre-release too.
+          releaseName: ${{ needs.page.outputs.tag }}
+          # Goes into latest.json. One line: the inputs become environment
+          # variables of the build, and long notes (48 KB for v2.0.0) crash
+          # bunx on Windows (Bun 1.3.5).
+          releaseBody: >-
+            ${{ needs.page.outputs.prev_tag && format('**Full Changelog**: https://github.com/{0}/compare/{1}...{2}', github.repository, needs.page.outputs.prev_tag, needs.page.outputs.tag) || format('**All Commits**: https://github.com/{0}/commits/{1}/', github.repository, needs.page.outputs.tag) }}
           releaseDraft: false
-          prerelease: ${{ contains(steps.version.outputs.tag, 'beta') || contains(steps.version.outputs.tag, 'alpha') || contains(steps.version.outputs.tag, 'nightly') || contains(steps.version.outputs.tag, 'rc') }}
+          prerelease: true
           includeUpdaterJson: true
           # The plain "windows-x86_64" entry of latest.json points at the NSIS
           # setup, not the MSI. Apps up to 2.0.8 look up only that entry, and
@@ -255,22 +282,6 @@ jobs:
           BUNDLE_DIR: ${{ matrix.bundleDir }}
         run: bash .github/scripts/macos-signature-check.sh "$BUNDLE_DIR" "$APPLE_SIGNING_IDENTITY"
 
-      # Every job writes the same notes after its own build, so the release
-      # ends up with them whichever job created it.
-      - name: Set release notes
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
-        run: |
-          if [ -z "$RELEASE_ID" ]; then
-            echo "::error::tauri-action returned no release id"
-            exit 1
-          fi
-          gh api -X PATCH "repos/$REPO/releases/$RELEASE_ID" \
-            -F "body=@$RUNNER_TEMP/release-notes.md" --jq '"notes set on \(.tag_name): \(.body | length) characters"'
-
       # One .sha256 file (the hash only) per installer, uploaded next to it.
       # The folder comes from targets.json (bundleDir): building from
       # matrix.target looked in <triple>/release/bundle, which only the macOS
@@ -280,7 +291,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.page.outputs.tag }}
           BUNDLE_DIR: ${{ matrix.bundleDir }}
         run: |
           set -euo pipefail
@@ -316,7 +327,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.page.outputs.tag }}
           MAPS: backstage-desktop-maps-${{ matrix.id }}.json
           NODE_OPTIONS: --max-old-space-size=6144
           VITE_POLAR_ORGANIZATION_ID: ${{ secrets.VITE_POLAR_ORGANIZATION_ID }}
@@ -330,7 +341,7 @@ jobs:
           mv dist-maps/maps.json "dist-maps/$MAPS"
           gh release upload "$RELEASE_TAG" "dist-maps/$MAPS" --clobber
 
-      # Last, so a red check never holds back the notes or the checksums.
+      # Last, so a red check never holds back the checksums.
       # Fails when the released DMG has no window layout; the screenshots
       # (light and dark mode) are kept as an artifact.
       - name: Check the DMG window
@@ -357,3 +368,30 @@ jobs:
           if [ -n "${BACKSTAGE_SIGNING_KEYCHAIN:-}" ]; then
             security delete-keychain "$BACKSTAGE_SIGNING_KEYCHAIN" || true
           fi
+
+  # Only when every build above is green. A build without a machine is started
+  # again by no-machine.yml, and this job with it.
+  current:
+    name: Make it the current release
+    needs: [page, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ needs.page.outputs.tag }}
+      RELEASE_ID: ${{ needs.page.outputs.id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github
+
+      - name: Check that every system is there
+        run: bash .github/scripts/release-files.sh "$GITHUB_REPOSITORY" "$RELEASE_TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Offer it to everyone
+        run: bash .github/scripts/release-publish.sh "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

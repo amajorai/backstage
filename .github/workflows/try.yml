@@ -83,6 +83,9 @@ jobs:
       - name: File lengths
         if: ${{ !cancelled() }}
         run: bun scripts/check-file-lines.ts --all
+      - name: Release scripts
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/release-test.sh
       - name: Type check
         if: ${{ !cancelled() }}
         run: bash .github/scripts/tsc-baseline.sh

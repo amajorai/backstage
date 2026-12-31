@@ -1,4 +1,4 @@
-# Starts the jobs of a master build again that never got a machine.
+# Starts the jobs of a master build or a release again that never got a machine.
 #
 # GitHub is often short of Macs and gives up after 15 minutes: "The job was not
 # acquired by Runner of type hosted even after multiple attempts". All 6 failed
@@ -7,28 +7,31 @@
 # A build with any other failure stays red. When a newer push has a build of
 # its own, that one brings the Mac installers, so the old one is left alone,
 # also by hand: a build from an older commit can cancel the newer one.
-# By hand: gh workflow run no-machine.yml -f run=<id of the build>
+# A release has no newer run that replaces it; it is left alone only when its tag
+# was moved (#345).
+# By hand: gh workflow run no-machine.yml -f run=<id of the build or release>
 name: No machine, try again
 
 on:
   workflow_run:
-    workflows: [Build]
-    branches: [master]
+    workflows: [Build, Release]
     types: [completed]
   workflow_dispatch:
     inputs:
       run:
-        description: The id of the build to look at
+        description: The id of the build or release to look at
         required: true
         type: string
 
 permissions:
   actions: write
   checks: read
+  contents: read
 
 jobs:
   again:
-    # Three more tries; the next push builds anyway.
+    # Three more tries. A push is a build of master or a release: only those
+    # two start Build and Release that way.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'failure' &&
@@ -36,23 +39,12 @@ jobs:
       github.event.workflow_run.run_attempt < 4)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      RUN: ${{ inputs.run || github.event.workflow_run.id }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
       - name: Start the jobs without a machine again
-        run: |
-          set -euo pipefail
-          api="repos/$GH_REPO/actions"
-          newest=$(gh api "$api/workflows/build.yml/runs?branch=master&event=push&per_page=1" --jq '.workflow_runs[0].id')
-          [ "$newest" = "$RUN" ] || { echo "Run $newest is newer and builds the same"; exit 0; }
-          jobs=$(gh api "$api/runs/$RUN/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
-          [ -n "$jobs" ] || { echo "Every job of run $RUN passed"; exit 0; }
-          for job in $jobs; do
-            why=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message')
-            grep -q 'was not acquired by Runner' <<<"$why" || { echo "Job $job has another fault, so the build stays red"; exit 0; }
-          done
-          gh run rerun "$RUN" --failed
-          echo "Started again, without a machine before: $(wc -w <<<"$jobs") job(s) of run $RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run || github.event.workflow_run.id }}
+        run: bash .github/scripts/no-machine.sh "$GITHUB_REPOSITORY" "$RUN"
