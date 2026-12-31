@@ -3,6 +3,7 @@
 # it from then on (release.yml, after release-files.sh).
 # Usage: release-publish.sh <owner/repo> <tag> <id of the page>
 # A tag older than the current release is published next to it, not over it.
+# The tag named in HOLD stays a pre-release, to be tested first.
 # Needs GH_TOKEN.
 set -euo pipefail
 
@@ -14,6 +15,11 @@ case "${tag%%+*}" in
     exit 0
     ;;
 esac
+
+if [ -n "${HOLD:-}" ] && [ "$HOLD" = "$tag" ]; then
+  echo "$tag is whole, and stays a pre-release while RELEASE_HOLD names it (docs/RELEASE.md)"
+  exit 0
+fi
 
 current=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
 latest=true

@@ -382,6 +382,8 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RELEASE_TAG: ${{ needs.page.outputs.tag }}
       RELEASE_ID: ${{ needs.page.outputs.id }}
+      # A tag that is to be tested before everyone gets it (docs/RELEASE.md).
+      HOLD: ${{ vars.RELEASE_HOLD }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

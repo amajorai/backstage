@@ -53,6 +53,7 @@ lists the files each target must put on a release.
 5. Tag the release commit on master and push the tag:
 
    ```sh
+   gh variable set RELEASE_HOLD -b v2.0.0
    git tag -a v2.0.0 -m "Short title of the release"
    git push origin v2.0.0
    ```
@@ -71,7 +72,15 @@ lists the files each target must put on a release.
      system this release with the right signature. Only then do the site and
      every installed copy, which reads
      `releases/latest/download/latest.json`, get the new version. A
-     pre-release tag stays a pre-release.
+     pre-release tag stays a pre-release, and so does the tag that the
+   repository variable `RELEASE_HOLD` names: that leaves time to test the
+   released files and the in-app update before anyone is offered them. When
+   the tests pass:
+
+   ```sh
+   gh variable delete RELEASE_HOLD
+   gh release edit v2.0.0 --prerelease=false --latest
+   ```
 
    A job that got no machine is started again by itself, up to three times.
    After any other failure, start the failed jobs again
@@ -181,10 +190,13 @@ so macOS asked for the login password after every update.
       is known and written in the pull request of the release commit.
 - [ ] Release notes: the generated list is readable; write a one line tag
       subject that says what the release is about.
-- [ ] After the release: the previous version offers the update and installs
-      it, on Windows AND on macOS. Run "Update proof (Windows)" and "Update
-      proof (macOS)" with `from_tag` set to the previous release; both must
-      pass. Also run "Launch proof" with the new tag (the published Windows
+- [ ] While the release is held: the previous version offers the update and
+      installs it, on Windows AND on macOS. Run "Update proof (Windows)" and
+      "Update proof (macOS)" with `from_tag` set to the previous release,
+      `to_version` set to the new one and `update_endpoint` set to
+      `https://github.com/amajorai/backstage/releases/download/v2.0.0/latest.json`
+      (the new tag); both must pass. Once it is the current release, run both
+      again without `update_endpoint`. Also run "Launch proof" with the new tag (the published Windows
       installer starts) and "Vault upgrade test" with `new_tag`.
 
 ## Exceptions to the checklist

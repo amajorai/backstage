@@ -168,6 +168,12 @@ fresh
 expect "a pre-release stays one" 0 "stays one" publish v2.1.0-rc.1
 never "its page is left alone" PATCH
 fresh
+HOLD=v2.1.0 expect "a held release stays a pre-release" 0 "stays a pre-release while" publish v2.1.0
+never "its page is left alone too" PATCH
+answer GET repos/o/r/releases/latest '{"tag_name":"v2.0.9"}'
+answer PATCH repos/o/r/releases/7 '{}'
+HOLD=v2.1.0 expect "a hold counts for its own tag only" 0 "v2.0.10 is the current release" publish v2.0.10
+fresh
 answer GET repos/o/r/releases/latest '{"tag_name":"v2.0.9"}'
 answer PATCH repos/o/r/releases/7 refused
 expect "a refusal gives the command" 1 "gh release edit v2.1.0" publish v2.1.0
