@@ -17,6 +17,7 @@ import {
   type TextRoute,
 } from "@/lib/ai-providers/settings";
 import { logger } from "@/lib/logger";
+import { showSettingNotSaved } from "@/lib/setting-not-saved";
 import { useAppSettingsStore } from "./use-app-settings-store";
 
 const SETTINGS_STORE_NAME = "settings.json";
@@ -62,6 +63,10 @@ export const useAiSettingsStore = create<AiSettingsState>()((set, get) => {
       await persist(next);
     } catch (error) {
       logger.error({ err: error }, "[AI settings] Failed to save");
+      await showSettingNotSaved(
+        "Could not save the AI settings",
+        "Your change works until you close Backstage. Try again to keep it."
+      );
     }
   };
 

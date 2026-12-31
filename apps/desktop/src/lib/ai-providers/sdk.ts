@@ -91,7 +91,11 @@ export const connectProvider = async (
     provider,
     baseUrl,
     apiKey,
-    setting: endpoints.azure?.resourceName ?? endpoints.bedrock?.region,
+    // By provider: with both set up, Bedrock must not get the Azure name.
+    setting:
+      provider.id === "azure"
+        ? endpoints.azure?.resourceName
+        : endpoints.bedrock?.region,
   };
 };
 

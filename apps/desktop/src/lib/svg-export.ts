@@ -16,7 +16,7 @@
  *
  * buildSvg is pure: bitmaps and text measuring come in through options.
  */
-import { getExportLayers } from "@/lib/export-layers";
+import { getExportLayers, normalizeFontFamily } from "@/lib/export-layers";
 import { getImageShadow, type ShadowSpec } from "@/lib/image-layer-composite";
 import {
   type Point,
@@ -177,7 +177,8 @@ const shapeElement = (layer: ShapeLayer): string => {
 const fontAttrs = (layer: TextLayer): Attrs => {
   const style = layer.fontStyle ?? "normal";
   return {
-    "font-family": layer.fontFamily || "Arial",
+    // Unquoted, a name with a part like "2P" is no CSS font name
+    "font-family": normalizeFontFamily(layer.fontFamily || "Arial"),
     "font-size": layer.fontSize,
     "font-weight": style.includes("bold") && "bold",
     "font-style": style.includes("italic") && "italic",

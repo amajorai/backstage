@@ -201,9 +201,9 @@ pub(super) async fn finish_pipe(
             let _ = stdin.shutdown().await;
         }
     }
-    let success = match tokio::time::timeout(FINISH_TIMEOUT, wait_exit(exit)).await {
-        Ok(success) => success,
-        Err(_) => {
+    let success = match awake_timeout(FINISH_TIMEOUT, wait_exit(exit)).await {
+        Some(success) => success,
+        None => {
             // The watcher kills ffmpeg and deletes the partial file.
             end_job(
                 app,
@@ -258,14 +258,14 @@ pub(super) async fn run_step(app: &AppHandle, job: &Arc<Job>, mut cmd: Command) 
         .take()
         .map(|stdout| tauri::async_runtime::spawn(read_progress(app.clone(), job.clone(), stdout)));
     let waited = tokio::select! {
-        result = tokio::time::timeout(GIF_PASS_TIMEOUT, child.wait()) => Some(result),
+        result = awake_timeout(GIF_PASS_TIMEOUT, child.wait()) => Some(result),
         _ = job.kill.notified() => None,
     };
     // 0 success, 1 failed, 2 took too long, 3 cancelled
     let kind: u8 = match waited {
-        Some(Ok(Ok(status))) if status.success() => 0,
-        Some(Ok(_)) => 1,
-        Some(Err(_)) => 2,
+        Some(Some(Ok(status))) if status.success() => 0,
+        Some(Some(_)) => 1,
+        Some(None) => 2,
         None => 3,
     };
     if kind >= 2 {

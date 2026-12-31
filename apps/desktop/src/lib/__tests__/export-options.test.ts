@@ -172,13 +172,14 @@ describe("page and layer scope", () => {
   });
 
   test("single, picked or all layers", () => {
-    const layers = ["bg", "photo", "title"];
+    const layers = ["bg", "photo", "title"].map((id) => rect({ id }));
+    const [bg, , title] = layers;
     expect(selectLayers(layers, "composite", 0, new Set())).toEqual(layers);
-    expect(selectLayers(layers, "single", 2, new Set())).toEqual(["title"]);
+    expect(selectLayers(layers, "single", 2, new Set())).toEqual([title]);
     expect(selectLayers(layers, "single", 5, new Set())).toEqual([]);
     expect(selectLayers(layers, "select", 0, new Set([2, 0]))).toEqual([
-      "bg",
-      "title",
+      bg,
+      title,
     ]);
   });
   test("Layer Export applies to the one page an export covers", () => {

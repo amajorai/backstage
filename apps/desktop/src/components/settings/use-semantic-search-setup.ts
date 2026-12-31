@@ -225,11 +225,8 @@ export function useSemanticSearchSetup() {
     });
     await setEnabled(true);
     // A failed save keeps the switch off: indexing now would fill an index
-    // that search does not use.
+    // that search does not use. The store has told the user.
     if (!useAppSettingsStore.getState().semanticSearchEnabled) {
-      toast.error("Could not turn on search", {
-        description: "The setting could not be saved. Try again.",
-      });
       return;
     }
     setAskClear(false);
@@ -239,10 +236,8 @@ export function useSemanticSearchSetup() {
   const turnOff = useCallback(async () => {
     await setEnabled(false);
     // A failed save leaves search on: asking about the index would be wrong.
+    // The store has told the user.
     if (useAppSettingsStore.getState().semanticSearchEnabled) {
-      toast.error("Could not turn off search", {
-        description: "The setting could not be saved. Try again.",
-      });
       return;
     }
     setAskClear(true);

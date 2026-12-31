@@ -1,6 +1,8 @@
 import { load } from "@tauri-apps/plugin-store";
 import { create } from "zustand";
+import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
+import { showSettingNotSaved } from "@/lib/setting-not-saved";
 import { AUTO_TIME_ZONE } from "@/lib/time-zone";
 import type { AcpAgent } from "./acp-agent";
 
@@ -215,8 +217,8 @@ async function removeRetiredSettings(
 
 export const useAppSettingsStore = create<AppSettingsState>()((set) => {
   /**
-   * Saves a setting, then shows it. `after` runs only once it is saved; a
-   * failure in either is logged and the old value stays.
+   * Saves a setting, then shows it. When it cannot be saved the old value
+   * stays and the user is told. `after` runs only once it is saved.
    */
   const save = async <K extends SettingName>(
     name: K,
@@ -225,12 +227,21 @@ export const useAppSettingsStore = create<AppSettingsState>()((set) => {
   ) => {
     try {
       await saveToDisk(name, value);
-      set({ [name]: value } as Pick<SavedSettings, K>);
-      await after?.();
     } catch (error) {
       logger.error(
         { err: error },
         `[Settings] Failed to save setting: ${String(name)}`
+      );
+      await showSettingNotSaved("Could not save the setting", messageOf(error));
+      return;
+    }
+    set({ [name]: value } as Pick<SavedSettings, K>);
+    try {
+      await after?.();
+    } catch (error) {
+      logger.error(
+        { err: error },
+        `[Settings] Failed to apply setting: ${String(name)}`
       );
     }
   };

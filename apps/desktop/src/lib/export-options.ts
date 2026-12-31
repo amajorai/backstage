@@ -3,6 +3,9 @@
  * presets, page ranges, pixel ratio and transparent background. Pure, so the
  * dialog stays a thin view over these rules.
  */
+import { getExportLayers } from "@/lib/export-layers";
+import { getGroupDescendants } from "@/lib/layer-geometry";
+import type { Layer } from "@/stores/use-editor-store";
 
 export type ImageFormat = "png" | "jpeg" | "webp";
 export type DocumentFormat = "pdf" | "svg";
@@ -357,19 +360,50 @@ export const currentPageScopeLabel = (currentPageIndex: number): string =>
     ? "Current page (cover)"
     : `Current page (${currentPageIndex + 1})`;
 
+/** The layer, or for a group everything in it: the header draws nothing. */
+const withGroupContent = (
+  layers: readonly Layer[],
+  layer: Layer | undefined
+): Layer[] => {
+  if (layer?.type === "group") {
+    return getGroupDescendants(layers, layer.id);
+  }
+  return layer ? [layer] : [];
+};
+
+/**
+ * Places of the layers that "Layer Export" offers. Each one draws something,
+ * so no choice makes an empty file. A group is offered as a single choice;
+ * among the picks its layers have their own rows.
+ */
+export const layerChoices = (
+  layers: readonly Layer[],
+  scope: "single" | "select"
+): number[] => {
+  const drawn = new Set(getExportLayers(layers));
+  return layers.flatMap((layer, i) => {
+    const isOffered =
+      (scope === "single" || layer.type !== "group") &&
+      withGroupContent(layers, layer).some((l) => drawn.has(l));
+    return isOffered ? [i] : [];
+  });
+};
+
 /** The layers of a page the "Layer Export" choice keeps, in stack order. */
-export const selectLayers = <T>(
-  layers: readonly T[],
+export const selectLayers = (
+  layers: readonly Layer[],
   scope: LayerScope,
   singleIndex: number,
   picked: ReadonlySet<number>
-): T[] => {
-  if (scope === "single") {
-    const layer = layers[singleIndex];
-    return layer === undefined ? [] : [layer];
+): Layer[] => {
+  if (scope === "composite") {
+    return [...layers];
   }
-  if (scope === "select") {
-    return layers.filter((_, i) => picked.has(i));
-  }
-  return [...layers];
+  const chosen =
+    scope === "single"
+      ? withGroupContent(layers, layers[singleIndex])
+      : layers.filter((_, i) => picked.has(i));
+  // The choice can leave out the hidden group that hides one of these
+  const drawn = new Set(getExportLayers(layers));
+  return chosen.filter((l) => drawn.has(l));
 };

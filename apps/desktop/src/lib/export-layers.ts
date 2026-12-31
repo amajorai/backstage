@@ -3,6 +3,7 @@
  * Shared by the raster exporter (canvas-renderer.ts) and the SVG writer
  * (svg-export.ts).
  */
+import { buildParentMap, getAncestors } from "@/lib/layer-stack";
 import type { Layer, TextLayer } from "@/stores/use-editor-store";
 
 export interface ExportLayerOptions {
@@ -24,7 +25,7 @@ export const isPageBackgroundLayer = (layer: Layer): boolean =>
 
 /**
  * Layers drawn by an export, bottom to top: visible, not inside a hidden group
- * (the canvas hides those children too, B36), and without the Background rect
+ * at any depth (the canvas hides those too, B36), and without the Background rect
  * when the background is transparent (B38). Group headers draw nothing.
  */
 export const getExportLayers = (
@@ -34,11 +35,12 @@ export const getExportLayers = (
   const hiddenGroupIds = new Set(
     layers.filter((l) => l.type === "group" && !l.visible).map((l) => l.id)
   );
+  const parents = buildParentMap(layers);
   return layers.filter(
     (l) =>
       l.visible &&
       l.type !== "group" &&
-      !(l.groupId && hiddenGroupIds.has(l.groupId)) &&
+      !getAncestors(parents, l.id).some((id) => hiddenGroupIds.has(id)) &&
       !(options.transparentBackground && isPageBackgroundLayer(l))
   );
 };

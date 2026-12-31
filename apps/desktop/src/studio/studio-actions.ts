@@ -6,6 +6,7 @@ import { toast } from "@yusufceng1z/ding-react";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
 import { error as errorSound, success as successSound } from "@/lib/sounds";
+import { beginJob } from "@/lib/updates/running-jobs";
 import { requestCloseTab } from "@/stores/tab-close";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
@@ -62,8 +63,10 @@ const runImport = async (
   module: ImportModule,
   task: (onStart: (name: string) => void) => Promise<ImportedVideo>
 ): Promise<ImportOutcome> => {
+  let endJob = (): void => undefined;
   try {
     const imported = await task((name) => {
+      endJob = beginJob("A video import");
       toast.info("Importing video", {
         description: `${name} is being prepared for the editor.`,
       });
@@ -90,6 +93,8 @@ const runImport = async (
       description: messageOf(error),
     });
     return "failed";
+  } finally {
+    endJob();
   }
 };
 

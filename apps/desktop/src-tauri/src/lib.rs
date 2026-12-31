@@ -190,6 +190,8 @@ pub fn run() {
             // Moves the capture settings and the ffmpeg program out of the
             // store the page can write, once, before anything reads them.
             studio::settings_migration::run(app.handle(), &app_data_dir);
+            // Before the page can import: what an import cut short left behind.
+            studio::media_import::clear_cut_short_imports(&app_data_dir);
 
             // Initialize Embedding DB (sqlite-vec)
             let embedding_conn = embeddings::init_embedding_db(&app_data_dir)

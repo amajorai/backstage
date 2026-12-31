@@ -9,7 +9,10 @@ import {
 } from "@repo/ui/select";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { ProviderCapability } from "@/lib/ai-providers/catalog";
+import {
+  getProvider,
+  type ProviderCapability,
+} from "@/lib/ai-providers/catalog";
 import { modelsWith } from "@/lib/ai-providers/model-lists";
 import { isComposing } from "@/lib/shortcut-match";
 import { click as playClick } from "@/lib/sounds";
@@ -44,32 +47,55 @@ export function ModelSelect({
   }, [value]);
 
   const models = modelsWith(modelsForProvider(lists, providerId), capability);
+  const refreshButton = (
+    <Button
+      aria-label="Refresh model list"
+      disabled={loading}
+      onClick={() => {
+        playClick();
+        refresh(providerId, endpoints);
+      }}
+      size="icon-sm"
+      variant="ghost"
+    >
+      <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+    </Button>
+  );
+
+  // Without a list the name stays a text box, also once one is saved: a list
+  // with only the saved name in it would leave no way to change it.
+  if (models.length === 0) {
+    return (
+      <div className="flex items-center gap-1">
+        <Input
+          aria-label="Model or deployment name"
+          className="h-8 w-48"
+          onBlur={() => {
+            const name = draft.trim();
+            if (!name) {
+              setDraft(value);
+            } else if (name !== value) {
+              onChange(name);
+            }
+          }}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !isComposing(e) && draft.trim()) {
+              onChange(draft.trim());
+            }
+          }}
+          placeholder="Model name"
+          value={draft}
+        />
+        {getProvider(providerId)?.modelList !== "static" && refreshButton}
+      </div>
+    );
+  }
+
   const options =
     value && !models.some((entry) => entry.id === value)
       ? [{ id: value, name: value }, ...models]
       : models;
-
-  if (options.length === 0) {
-    return (
-      <Input
-        aria-label="Model or deployment name"
-        className="h-8 w-48"
-        onBlur={() => {
-          if (draft.trim() && draft.trim() !== value) {
-            onChange(draft.trim());
-          }
-        }}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !isComposing(e) && draft.trim()) {
-            onChange(draft.trim());
-          }
-        }}
-        placeholder="Model name"
-        value={draft}
-      />
-    );
-  }
 
   return (
     <div className="flex items-center gap-1">
@@ -95,18 +121,7 @@ export function ModelSelect({
           ))}
         </SelectContent>
       </Select>
-      <Button
-        aria-label="Refresh model list"
-        disabled={loading}
-        onClick={() => {
-          playClick();
-          refresh(providerId, endpoints);
-        }}
-        size="icon-sm"
-        variant="ghost"
-      >
-        <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-      </Button>
+      {refreshButton}
     </div>
   );
 }

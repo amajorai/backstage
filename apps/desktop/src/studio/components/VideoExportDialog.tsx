@@ -46,6 +46,7 @@ import {
   withFormat,
 } from "@/studio/lib/export-dialog-model";
 import type { ExportFps, ExportHeight } from "@/studio/lib/export-plan";
+import { withoutMissingTracks } from "@/studio/lib/missing-tracks";
 import type { ExportFormat } from "@/studio/lib/native";
 import {
   useStudioUiStore,
@@ -84,8 +85,13 @@ const runExport = async (
   const cursorTrack = await storage
     .loadCursorTrack(request.projectDir, request.project)
     .catch(() => null);
+  // The editor opens without a camera or sound file that is gone, so the
+  // export does too.
+  const project = await withoutMissingTracks(request.project, (fileName) =>
+    storage.mediaExists(request.projectDir, fileName)
+  );
   await exportProject({
-    project: request.project,
+    project,
     projectDir: request.projectDir,
     cursorTrack,
     settings: { ...choices, outputPath },

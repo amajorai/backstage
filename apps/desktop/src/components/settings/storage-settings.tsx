@@ -16,6 +16,7 @@ import {
   writeBackup,
 } from "@/components/settings/app-data-backup";
 import { formatBytes } from "@/components/settings/bria-model-row";
+import { rebuildMissingPreviews } from "@/components/settings/rebuild-previews";
 import {
   purgeRevisionHistory,
   type RevisionSize,
@@ -99,25 +100,7 @@ export function StorageSettings({
     setRegenerating(true);
     setRegenerateProgress("Loading…");
     try {
-      const { regeneratePreviewFromFull } = await import(
-        "@/lib/thumbnail-storage"
-      );
-      const { useGalleryStore } = await import("@/stores/use-gallery-store");
-      const { thumbnails, previewCache } = useGalleryStore.getState();
-      const missing = thumbnails.filter((t) => !previewCache.has(t.id));
-      let done = 0;
-      for (const t of missing) {
-        setRegenerateProgress(`${done}/${missing.length}`);
-        const url = await regeneratePreviewFromFull(t.id);
-        if (url) {
-          useGalleryStore.setState((s) => ({
-            previewCache: new Map(s.previewCache).set(t.id, url),
-          }));
-        }
-        done++;
-      }
-      setRegenerateProgress("");
-      toast.success(`Regenerated ${done} preview${done === 1 ? "" : "s"}`);
+      await rebuildMissingPreviews(setRegenerateProgress);
     } catch (err) {
       toast.error(`Failed: ${err}`);
     } finally {

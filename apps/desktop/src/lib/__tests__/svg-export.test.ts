@@ -15,6 +15,9 @@ const TAG = /<(\/?)([a-zA-Z:]+)[^>]*?(\/?)>/g;
 
 const XML_DECLARATION = /<\?xml[^>]*\?>/;
 
+/** Filters and colours that readers of plain SVG 1.1 do not know. */
+const NEW_CSS = /feDropShadow|rgba?\(|hsla?\(|#[0-9a-f]{8}\b|transparent/i;
+
 /** Problems with the tag nesting ([] when the markup is well formed). */
 const nestingProblems = (svg: string): string[] => {
   const problems: string[] = [];
@@ -198,6 +201,15 @@ describe("text", () => {
     expect(svg).toContain('xml:space="preserve"');
   });
 
+  test("a font name with a number in it is quoted, or readers skip it", () => {
+    const svg = svgOf([
+      text({ id: "a", fontFamily: "Press Start 2P" }),
+      text({ id: "b", fontFamily: "Inter" }),
+    ]);
+    expect(svg).toContain('font-family="&quot;Press Start 2P&quot;"');
+    expect(svg).toContain('font-family="Inter"');
+  });
+
   test("bold italic, letter spacing, stroke", () => {
     const svg = svgOf([
       text({
@@ -209,7 +221,7 @@ describe("text", () => {
       }),
     ]);
     expect(svg).toContain(
-      'font-family="Open Sans" font-size="20" font-weight="bold" font-style="italic" letter-spacing="2" fill="#111111" stroke="#ffffff" stroke-width="1.5"'
+      'font-family="&quot;Open Sans&quot;" font-size="20" font-weight="bold" font-style="italic" letter-spacing="2" fill="#111111" stroke="#ffffff" stroke-width="1.5"'
     );
   });
 
@@ -254,9 +266,7 @@ describe("text", () => {
         strokeWidth: 1,
       }),
     ]);
-    expect(svg).not.toMatch(
-      /feDropShadow|rgba?\(|hsla?\(|#[0-9a-f]{8}\b|transparent/i
-    );
+    expect(svg).not.toMatch(NEW_CSS);
     expect(svg).toContain('fill="#ff0000" fill-opacity="0.5"');
     expect(svg).toContain('stroke="#008000" stroke-opacity="0.25"');
     expect(svg).toContain('fill="#0000ff" fill-opacity="0.502"');

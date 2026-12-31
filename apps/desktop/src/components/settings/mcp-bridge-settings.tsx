@@ -173,9 +173,11 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
     }
     try {
       await setMcpPort(port);
-      // The port is saved either way. Only a bridge that is on is restarted
-      // on it; an off bridge opens there the next time it is turned on.
-      if (useAppSettingsStore.getState().mcpBridgeEnabled) {
+      const saved = useAppSettingsStore.getState();
+      // Only a bridge that is on is restarted on the new port; an off bridge
+      // opens there the next time it is turned on. When the port could not be
+      // saved, the store has said so and there is nothing to restart for.
+      if (saved.mcpPort === port && saved.mcpBridgeEnabled) {
         setStatus(await setBridgeEnabled(true));
       }
     } catch (error) {
@@ -189,12 +191,10 @@ export function McpBridgeSettings({ exePath = null }: McpBridgeSettingsProps) {
     async (on: boolean) => {
       on ? playSwitchOn() : playSwitchOff();
       await setMcpBridgeEnabled(on);
-      // The store keeps the old value when the switch could not be saved.
+      // The store keeps the old value, and says so, when the switch could not
+      // be saved. The bridge then runs, or not, as before.
       if (useAppSettingsStore.getState().mcpBridgeEnabled !== on) {
-        toast.error(
-          on ? "Could not turn the bridge on" : "Could not turn the bridge off",
-          { description: "The setting could not be saved. Try again." }
-        );
+        return;
       }
       try {
         const next = await getBridgeStatus();

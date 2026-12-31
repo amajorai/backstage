@@ -331,7 +331,12 @@ pub(super) fn spawn_watchdog(app: AppHandle, shared: SharedExports, job: Arc<Job
     tauri::async_runtime::spawn(async move {
         let mut reported: u64 = 0;
         loop {
+            let tick = Instant::now();
             tokio::time::sleep(Duration::from_millis(500)).await;
+            if slept(tick.elapsed()) {
+                // No frame could arrive while the PC slept.
+                job.touch();
+            }
             let (stage, idle) = {
                 let state = lock(&job.state);
                 (state.stage, state.last_activity.elapsed())

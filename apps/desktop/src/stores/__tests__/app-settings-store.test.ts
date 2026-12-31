@@ -1,6 +1,16 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { installFakeBrowser } from "@/test-support/fake-browser";
 import { installFakeTauri } from "@/test-support/fake-tauri";
+
+// A setting that cannot be saved shows a toast (settings-not-saved.test.ts).
+// The toast library adds its CSS when it loads if a document exists, so it
+// loads before the browser fakes.
+const { toast } = await import("@yusufceng1z/ding-react");
+const showError = toast.error;
+toast.error = () => "toast-1";
+afterAll(() => {
+  toast.error = showError;
+});
 
 // The settings module reads the OS colour scheme while it loads, so the
 // browser fakes go in before it is imported.

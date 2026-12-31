@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@repo/ui/select";
 import { CheckSquare2, Layers, Square } from "lucide-react";
-import type { LayerScope } from "@/lib/export-options";
+import { type LayerScope, layerChoices } from "@/lib/export-options";
 import type { Layer } from "@/stores/use-editor-store";
 
 interface ExportLayerScopeOptionsProps {
@@ -29,7 +29,7 @@ const layerLabel = (layer: Layer | undefined, index: number): string =>
 
 /**
  * The Layer Export card of the Export dialog: all layers, one layer, or a
- * picked set. Hidden when the page has one layer or none.
+ * picked set. Hidden when the page shows one layer or none.
  */
 export function ExportLayerScopeOptions({
   layers,
@@ -40,7 +40,9 @@ export function ExportLayerScopeOptions({
   selectedIndices,
   onSelectedIndicesChange,
 }: ExportLayerScopeOptionsProps) {
-  if (layers.length <= 1) {
+  const singleChoices = layerChoices(layers, "single");
+  const pickChoices = layerChoices(layers, "select");
+  if (singleChoices.length <= 1) {
     return null;
   }
   return (
@@ -52,7 +54,11 @@ export function ExportLayerScopeOptions({
           const next = v as LayerScope;
           onScopeChange(next);
           if (next === "select") {
-            onSelectedIndicesChange(new Set(layers.map((_, i) => i)));
+            onSelectedIndicesChange(new Set(pickChoices));
+          }
+          // The first place can be a hidden layer, or one of another page
+          if (next === "single" && !singleChoices.includes(selectedIndex)) {
+            onSelectedIndexChange(singleChoices[0]);
           }
         }}
         value={scope}
@@ -99,9 +105,9 @@ export function ExportLayerScopeOptions({
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {layers.map((layer, i) => (
-              <SelectItem key={layer.id ?? i} value={String(i)}>
-                {layerLabel(layer, i)}
+            {singleChoices.map((i) => (
+              <SelectItem key={layers[i].id ?? i} value={String(i)}>
+                {layerLabel(layers[i], i)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -109,10 +115,10 @@ export function ExportLayerScopeOptions({
       )}
       {scope === "select" && (
         <div className="space-y-1 rounded-md border border-border bg-background/30 p-2">
-          {layers.map((layer, i) => (
+          {pickChoices.map((i) => (
             <label
               className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-muted"
-              key={layer.id ?? i}
+              key={layers[i].id ?? i}
             >
               <input
                 checked={selectedIndices.has(i)}
@@ -128,7 +134,7 @@ export function ExportLayerScopeOptions({
                 }}
                 type="checkbox"
               />
-              <span className="text-xs">{layerLabel(layer, i)}</span>
+              <span className="text-xs">{layerLabel(layers[i], i)}</span>
             </label>
           ))}
         </div>

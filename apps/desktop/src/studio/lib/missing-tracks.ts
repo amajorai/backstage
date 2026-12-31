@@ -1,7 +1,8 @@
-// The message when a recording opens without some of its files. Pure.
+// A recording that opens without some of its files: the message, and the
+// project an export makes from what is left.
 
 import type { EditorMediaUrls } from "@/studio/stores/video-editor-store";
-import type { StudioSources } from "@/studio/types";
+import type { RecordingProject, StudioSources } from "@/studio/types";
 
 const TRACK_NAMES = [
   ["camera", "camera"],
@@ -28,4 +29,23 @@ export const missingTracksMessage = (
   }
   const list = `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return `The ${list} files are no longer in the project folder. The recording opens without them.`;
+};
+
+/**
+ * The project without the camera and sound files that are gone (`exists`
+ * says no), so an export makes what the editor shows. A file that could not
+ * be checked stays: the export then says what is wrong with it.
+ */
+export const withoutMissingTracks = async (
+  project: RecordingProject,
+  exists: (fileName: string) => Promise<boolean>
+): Promise<RecordingProject> => {
+  const sources = { ...project.sources };
+  for (const [track] of TRACK_NAMES) {
+    const file = sources[track]?.path;
+    if (file && !(await exists(file).catch(() => true))) {
+      delete sources[track];
+    }
+  }
+  return { ...project, sources };
 };

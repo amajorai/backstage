@@ -29,6 +29,53 @@ pub struct ImportVideoArgs {
 }
 
 // ---------------------------------------------------------------------------
+// What an import that was cut short left behind
+// ---------------------------------------------------------------------------
+
+/// Work folder of the webview: copies of dropped videos (`lib/import-video.ts`)
+/// and the pictures of a design (`lib/design-timeline.ts`).
+const WORK_FOLDER: &str = "studio-import";
+
+/// Deletes what an import left behind when the app was closed or stopped in
+/// the middle of it: the work folder and the project folders that hold only a
+/// half-made screen track. Runs at the start, when no import is under way.
+pub(crate) fn clear_cut_short_imports(app_data: &Path) {
+    let _ = std::fs::remove_dir_all(app_data.join(WORK_FOLDER));
+    let Ok(projects) = std::fs::read_dir(app_data.join("recordings")) else {
+        return;
+    };
+    for project in projects.flatten() {
+        let is_dir = project.file_type().map(|kind| kind.is_dir()).unwrap_or(false);
+        if is_dir && is_cut_short_import(&project.path()) {
+            let _ = std::fs::remove_dir_all(project.path());
+        }
+    }
+}
+
+/// True for a folder with a half-made screen track and nothing else but the
+/// list of pictures it is made from. A recording always has more in its
+/// folder (its note or its segments), so it is never taken for one.
+fn is_cut_short_import(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    let part = format!("{DISPLAY_FILE}.part");
+    let mut has_part = false;
+    for entry in entries {
+        let Ok(entry) = entry else {
+            return false;
+        };
+        let name = entry.file_name();
+        if name == part.as_str() {
+            has_part = true;
+        } else if name != STILLS_LIST {
+            return false;
+        }
+    }
+    has_part
+}
+
+// ---------------------------------------------------------------------------
 // Import a video file as a new project
 // ---------------------------------------------------------------------------
 
@@ -308,3 +355,7 @@ pub async fn studio_import_stills(
     )
     .await
 }
+
+#[cfg(test)]
+#[path = "media_import_tests.rs"]
+mod tests;

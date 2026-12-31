@@ -52,6 +52,7 @@ use audio::atempo_chain;
 use audio::{build_audio_graph, build_group_graph, AudioPiece};
 
 mod args;
+mod awake;
 mod job;
 mod plan;
 mod sound;
@@ -59,6 +60,7 @@ mod steps;
 
 pub use job::*;
 use args::*;
+use awake::{awake_timeout, slept};
 use plan::*;
 use sound::*;
 use steps::*;
@@ -247,10 +249,10 @@ pub async fn studio_export_write(
         let mut sink = job.sink.lock().await;
         match &mut *sink {
             Sink::Pipe(stdin) => {
-                match tokio::time::timeout(WRITE_TIMEOUT, stdin.write_all(&bytes)).await {
-                    Ok(Ok(())) => Ok(()),
-                    Ok(Err(error)) => Err(format!("ffmpeg stopped taking the video ({error}).")),
-                    Err(_) => Err(format!(
+                match awake_timeout(WRITE_TIMEOUT, stdin.write_all(&bytes)).await {
+                    Some(Ok(())) => Ok(()),
+                    Some(Err(error)) => Err(format!("ffmpeg stopped taking the video ({error}).")),
+                    None => Err(format!(
                         "ffmpeg did not take the video for {} seconds.",
                         WRITE_TIMEOUT.as_secs()
                     )),
@@ -430,6 +432,10 @@ pub(crate) async fn shutdown(shared: SharedExports) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "export/awake_tests.rs"]
+mod awake_tests;
 
 #[cfg(test)]
 #[path = "export/reveal_tests.rs"]

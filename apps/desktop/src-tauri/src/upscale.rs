@@ -1,11 +1,16 @@
 use base64::Engine;
 use serde::Serialize;
 use std::path::PathBuf;
+use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 // xinntao/Real-ESRGAN v0.2.5.0 — these ZIPs bundle the binary + DLLs + models/ folder
 const RELEASE_BASE: &str = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0";
 const UPSCALER_SUBDIR: &str = "upscaler";
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+/// Until the answer starts, and between two pieces of the download.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[cfg(target_os = "windows")]
 const BINARY_NAME: &str = "realesrgan-ncnn-vulkan.exe";
@@ -52,14 +57,21 @@ pub async fn upscaler_status(app: AppHandle) -> Result<UpscalerStatus, String> {
     })
 }
 
+/// No limit on the whole download: the archive is 45 MB, which takes minutes
+/// on a slow connection. Only one that stands still is given up.
+fn download_client(idle: Duration) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(idle)
+        .build()
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub async fn download_upscaler(app: AppHandle) -> Result<(), String> {
     let dir = upscaler_dir(&app)?;
     let expected = crate::upscaler_integrity::manifest(PLATFORM)?;
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(120))
-        .build()
-        .map_err(|error| error.to_string())?;
+    let client = download_client(IDLE_TIMEOUT)?;
     let mut response = client
         .get(format!("{RELEASE_BASE}/{RELEASE_ZIP}"))
         .send()
@@ -174,4 +186,49 @@ pub async fn upscale_image(
 
     let b64 = base64::engine::general_purpose::STANDARD.encode(&out_bytes);
     Ok(format!("data:image/png;base64,{b64}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    /// Answers one request with `pieces` bytes, each one after `pause`.
+    fn serve(pieces: usize, pause: Duration) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0u8; 4096]);
+            let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {pieces}\r\n\r\n");
+            let _ = stream.write_all(head.as_bytes());
+            for _ in 0..pieces {
+                std::thread::sleep(pause);
+                if stream.write_all(b"x").is_err() {
+                    return;
+                }
+            }
+        });
+        url
+    }
+
+    async fn download(url: String, idle: Duration) -> reqwest::Result<usize> {
+        let client = download_client(idle).unwrap();
+        let body = client.get(url).send().await?.bytes().await?;
+        Ok(body.len())
+    }
+
+    #[tokio::test]
+    async fn a_slow_download_that_keeps_going_is_finished() {
+        // 3 s in all, longer than the 2 s that one piece may take
+        let url = serve(6, Duration::from_millis(500));
+        assert_eq!(download(url, Duration::from_secs(2)).await.unwrap(), 6);
+    }
+
+    #[tokio::test]
+    async fn a_download_that_stands_still_is_given_up() {
+        let url = serve(1, Duration::from_secs(20));
+        let result = download(url, Duration::from_millis(300)).await;
+        assert!(result.unwrap_err().is_timeout());
+    }
 }
