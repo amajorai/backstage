@@ -1,6 +1,7 @@
 // The arrow keys of the page that generates images (#310): they change the
 // picture only with the page in front, nothing open above it and nobody typing.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { arrowKeysMoveLayers } from "@/components/editor/image-editor/arrow-keys";
 import { imageArrowKeys } from "@/components/gemini/image-arrow-keys";
 import { listenForShortcuts } from "@/lib/listen-for-shortcuts";
 import { useTabsStore } from "@/stores/use-tabs-store";
@@ -19,12 +20,16 @@ let isMenuOpen = false;
 let viewing = 0;
 let stop: () => void = () => undefined;
 
-const showImages = (count: number): void => {
+const showImages = (count: number, isTaken?: () => boolean): void => {
   stop();
   stop = listenForShortcuts(
-    imageArrowKeys(count, (next) => {
-      viewing = next(viewing);
-    }),
+    imageArrowKeys(
+      count,
+      (next) => {
+        viewing = next(viewing);
+      },
+      isTaken
+    ),
     PAGE
   );
 };
@@ -99,6 +104,24 @@ describe("arrow keys on the generated images", () => {
     useTabsStore.setState({ activeTabId: "other" });
     expect(press("ArrowRight")).toBe(false);
     expect(viewing).toBe(0);
+  });
+
+  test("move the selected layer beside an editor, and only that", () => {
+    const editor: Parameters<typeof arrowKeysMoveLayers>[0] = {
+      activeLayerIds: ["title"],
+      activeTool: "select",
+    };
+    showImages(3, () => arrowKeysMoveLayers(editor));
+    press("ArrowRight");
+    expect(viewing).toBe(0);
+    // Without a selection, or with another tool, no layer moves.
+    editor.activeLayerIds = [];
+    press("ArrowRight");
+    expect(viewing).toBe(1);
+    editor.activeLayerIds = ["title"];
+    editor.activeTool = "brush";
+    press("ArrowRight");
+    expect(viewing).toBe(2);
   });
 
   test("leave a press with Alt to the app", () => {

@@ -1,6 +1,7 @@
 // The keys of the image editor. Kept in one table for each kind of key.
 import { toast } from "@yusufceng1z/ding-react";
 import { useEffect, useRef } from "react";
+import { arrowKeysMoveLayers } from "@/components/editor/image-editor/arrow-keys";
 import { selectedImage } from "@/components/editor/image-editor/use-ai-edits";
 import type { EditorDialog } from "@/components/editor/image-editor/use-editor-dialog";
 import { updateNewLayer } from "@/components/editor/new-layer-placement";
@@ -131,10 +132,10 @@ function layerKey(
   store: EditorStore,
   e: KeyboardEvent
 ): (() => void) | undefined {
-  const { activeLayerIds, activeTool, nudgeLayers, removeLayers } =
-    store.getState();
+  const state = store.getState();
+  const { activeLayerIds, activeTool, nudgeLayers, removeLayers } = state;
   const direction = NUDGE_DIRECTIONS[e.key];
-  if (direction && activeLayerIds.length > 0 && activeTool === "select") {
+  if (direction && arrowKeysMoveLayers(state)) {
     const step = e.shiftKey ? NUDGE_LARGE_STEP : 1;
     return () =>
       nudgeLayers(activeLayerIds, direction[0] * step, direction[1] * step);

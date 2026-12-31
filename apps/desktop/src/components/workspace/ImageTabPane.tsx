@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { arrowKeysMoveLayers } from "@/components/editor/image-editor/arrow-keys";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { PageFallback } from "@/components/workspace/PageFallback";
 import { WorkspacePane } from "@/components/workspace/Workspace";
@@ -46,6 +47,12 @@ interface ImageTabPaneProps {
   onClose: () => void;
   onExport: (thumbnail: ThumbnailItem, tabId: string) => void;
 }
+
+/** One press moves the layers of the tab or changes the picture, never both. */
+const areArrowKeysTaken = (tabId: string): boolean => {
+  const store = peekEditorStore(tabId);
+  return store ? arrowKeysMoveLayers(store.getState()) : false;
+};
 
 /** A generated image goes in as a new layer of the tab whose panel made it. */
 const addGeneratedLayer = (tabId: string, dataUrl: string) => {
@@ -105,6 +112,7 @@ export function ImageTabPane({
               <Suspense fallback={<PageFallback bare />}>
                 <div className="flex h-full flex-col overflow-hidden">
                   <GeminiImagePage
+                    areArrowKeysTaken={() => areArrowKeysTaken(tab.id)}
                     canvasHeight={ai.canvasHeight}
                     canvasWidth={ai.canvasWidth}
                     editorLayers={ai.editorLayers}

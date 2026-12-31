@@ -26,6 +26,8 @@ import { withItem } from "@/lib/toggle-in-set";
 import type { Layer } from "@/stores/use-editor-store";
 
 interface GeminiImagePageProps {
+  /** Beside an editor: true while the arrow keys move its layers. */
+  areArrowKeysTaken?: () => boolean;
   editorLayers: Layer[] | null;
   canvasWidth: number;
   canvasHeight: number;
@@ -178,6 +180,7 @@ function countInputs({
 }
 
 export function GeminiImagePage({
+  areArrowKeysTaken,
   editorLayers,
   canvasWidth,
   canvasHeight,
@@ -221,7 +224,9 @@ export function GeminiImagePage({
   const remix = useRemixSource(remixSourceUrl);
   const characterSet = useCharacterSet();
 
-  useShortcuts(imageArrowKeys(images.length, setViewingIndex));
+  useShortcuts(
+    imageArrowKeys(images.length, setViewingIndex, areArrowKeysTaken)
+  );
 
   const isReusing = reuseSelected && selectedIndices.size > 0;
 
