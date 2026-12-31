@@ -375,3 +375,112 @@ describe("captions", () => {
     ).toBe(true);
   });
 });
+
+describe("closing the video", () => {
+  /** The three jobs with an engine that waits for `gate`, or for its signal. */
+  const jobs = [
+    {
+      name: "transcribe",
+      run: transcribe,
+      engine: (work: Work): Partial<AiEngines> => ({
+        transcription: {
+          id: "slow",
+          transcribe: (_audio, options) =>
+            work(options?.signal).then(() => structuredClone(ASR_RESULT)),
+        },
+      }),
+    },
+    {
+      name: "findSilences",
+      run: findSilences,
+      engine: (work: Work): Partial<AiEngines> => ({
+        vad: {
+          id: "slow",
+          analyse: (_audio, options) =>
+            work(options?.signal).then(() => ({
+              frameMs: FRAME_MS,
+              probabilities: vadPattern(),
+            })),
+        },
+      }),
+    },
+    {
+      name: "findFillers",
+      run: findFillers,
+      engine: (work: Work): Partial<AiEngines> => ({
+        fillers: {
+          id: "slow",
+          detect: (_audio, options) =>
+            work(options?.signal).then(() => [{ start: 0.62, end: 0.95 }]),
+        },
+      }),
+    },
+  ];
+  type Work = (signal?: AbortSignal) => Promise<void>;
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 1));
+
+  for (const { name, run, engine } of jobs) {
+    test(`stops a running ${name}`, async () => {
+      const signals: (AbortSignal | undefined)[] = [];
+      const { editor, ai, context } = setup(
+        engine((signal) => {
+          signals.push(signal);
+          return new Promise((_resolve, reject) => {
+            signal?.addEventListener("abort", () =>
+              reject(new CancelledError())
+            );
+          });
+        })
+      );
+      const job = run(editor, ai, context).catch((error: unknown) => error);
+      await turn();
+      expect(ai.getState().job).not.toBeNull();
+      await editor.getState().dispose();
+      expect(signals[0]?.aborted).toBe(true);
+      expect(await job).toBeInstanceOf(CancelledError);
+      expect(ai.getState().job).toBeNull();
+      expect(ai.getState().error).toBeNull();
+    });
+
+    test(`${name} uses nothing of an engine that goes on`, async () => {
+      const gate = deferred<void>();
+      const { editor, ai, context, saved } = setup(engine(() => gate.promise));
+      const job = run(editor, ai, context).catch((error: unknown) => error);
+      await turn();
+      await editor.getState().dispose();
+      gate.resolve();
+      expect(await job).toBeInstanceOf(CancelledError);
+      expect(editor.getState().project.transcripts).toEqual([]);
+      expect(ai.getState().silences).toBeNull();
+      expect(ai.getState().fillers).toBeNull();
+      expect(editor.getState().dirty).toBe(false);
+      expect(saved).toHaveLength(0);
+    });
+  }
+
+  test("a transcription of a closed video cannot write over a newer edit", async () => {
+    const gate = deferred<TranscriptionResult>();
+    const { editor, ai, context, saved } = setup({
+      transcription: { id: "slow", transcribe: () => gate.promise },
+    });
+    const job = transcribe(editor, ai, context).catch(() => undefined);
+    await turn();
+    // The tab closes; a new editor of the project would now own the file.
+    await editor.getState().dispose();
+    gate.resolve(structuredClone(ASR_RESULT));
+    await job;
+    await editor.getState().save();
+    await editor.getState().dispose();
+    expect(saved).toHaveLength(0);
+  });
+
+  test("no job starts on a closed video", async () => {
+    const { editor, ai, context, audioLoads } = setup();
+    await editor.getState().dispose();
+    expect(
+      await transcribe(editor, ai, context).catch((error: unknown) => error)
+    ).toBeInstanceOf(CancelledError);
+    expect(audioLoads()).toBe(0);
+    expect(ai.getState().job).toBeNull();
+  });
+});

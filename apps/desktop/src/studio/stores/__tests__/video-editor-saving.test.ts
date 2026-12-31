@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { AUTOSAVE_DELAY_MS } from "@/studio/stores/video-editor-store";
+import type { Transcript } from "@/studio/types";
 import {
   advance,
   deferred,
@@ -140,5 +141,48 @@ describe("saving", () => {
     const { store, saves } = setup();
     await store.getState().dispose();
     expect(saves).toHaveLength(0);
+  });
+});
+
+describe("a closed editor", () => {
+  const transcript: Transcript = {
+    source: "microphone",
+    model: { engine: "fake-asr", name: "Fake", version: "1" },
+    createdAt: "2026-12-01T00:00:00.000Z",
+    words: [],
+  };
+
+  test("never saves again, whatever still changes it", async () => {
+    const { store, saves } = setup();
+    const state = () => store.getState();
+    state().updateFrame({ padding: 0.1 });
+    await state().dispose();
+    expect(saves).toHaveLength(1);
+    // A job, an agent tool or a session that still holds the editor.
+    state().setTranscript(transcript);
+    state().updateFrame({ padding: 0.3 });
+    state().rename("Late");
+    expect(pendingTimerCount()).toBe(0);
+    await state().save();
+    advance(AUTOSAVE_DELAY_MS * 2);
+    await settle();
+    await state().dispose();
+    expect(saves).toHaveLength(1);
+  });
+
+  test("writes nothing after a change that came during the last save", async () => {
+    const gate = deferred();
+    const { store, saves } = setup({ gate: () => gate.promise });
+    const state = () => store.getState();
+    state().updateFrame({ padding: 0.1 });
+    const closing = state().dispose();
+    await settle();
+    state().setTranscript(transcript);
+    const asked = state().save();
+    gate.resolve();
+    await Promise.all([closing, asked]);
+    advance(AUTOSAVE_DELAY_MS * 2);
+    await settle();
+    expect(saves).toHaveLength(1);
   });
 });

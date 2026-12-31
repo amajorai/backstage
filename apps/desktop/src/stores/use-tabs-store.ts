@@ -44,7 +44,10 @@ export interface PageTabEntry {
   page: PageId;
 }
 
-/** A recording open in the video editor. The editor autosaves, so it is never dirty. */
+/**
+ * A recording open in the video editor. The editor autosaves; what it could
+ * not save is found when the tab closes (`tab-close.ts`).
+ */
 export interface VideoTabEntry {
   kind: "video";
   id: string;

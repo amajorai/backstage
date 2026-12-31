@@ -1,7 +1,8 @@
 // Ctrl+Tab, Ctrl+1 to 9, Ctrl+\, Ctrl+Shift+T and Ctrl+W.
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { isTabDirty, useTabsStore } from "@/stores/use-tabs-store";
+import { requestCloseTab } from "@/stores/tab-close";
+import { useTabsStore } from "@/stores/use-tabs-store";
 
 const DIGIT_KEY = /^[1-9]$/;
 
@@ -14,38 +15,23 @@ function tabForDigit<T>(tabs: readonly T[], key: string): T | undefined {
   return n === 9 ? tabs.at(-1) : tabs[n - 1];
 }
 
-interface TabShortcuts {
-  /** Where each image tab's live history stands. */
-  historyIndexes: Record<string, number>;
-  /** Called instead of closing a tab with changes that are not saved. */
-  onDirtyClose: (close: () => void) => void;
-}
-
 /** Returns the tab that Ctrl+Tab points at while Ctrl is held. */
-export function useTabShortcuts({
-  historyIndexes,
-  onDirtyClose,
-}: TabShortcuts): string | null {
+export function useTabShortcuts(): string | null {
   const [ctrlTabPendingId, setCtrlTabPendingId] = useState<string | null>(null);
   const ctrlTabPendingIdRef = useRef<string | null>(null);
   const ctrlTabLastTimeRef = useRef<number>(0);
   const tabs = useTabsStore((s) => s.tabs);
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const setActiveTab = useTabsStore((s) => s.setActiveTab);
-  const closeTab = useTabsStore((s) => s.closeTab);
   const reopenClosedTab = useTabsStore((s) => s.reopenClosedTab);
   const toggleSplit = useTabsStore((s) => s.toggleSplit);
 
   // Stable refs so the keyboard handler never goes stale
   const tabsRef = useRef(tabs);
   const activeTabIdRef = useRef(activeTabId);
-  const historyIndexesRef = useRef(historyIndexes);
   tabsRef.current = tabs;
   activeTabIdRef.current = activeTabId;
-  historyIndexesRef.current = historyIndexes;
   ctrlTabPendingIdRef.current = ctrlTabPendingId;
-  const onDirtyCloseRef = useRef(onDirtyClose);
-  onDirtyCloseRef.current = onDirtyClose;
 
   // Keyboard shortcuts. They use refs so the handler is registered once
   useLayoutEffect(() => {
@@ -65,15 +51,8 @@ export function useTabShortcuts({
     };
 
     const closeActiveTab = () => {
-      const tab = tabsRef.current.find((t) => t.id === activeTabIdRef.current);
-      if (!tab) {
-        return;
-      }
-      const close = () => closeTab(tab.id);
-      if (isTabDirty(tab, historyIndexesRef.current[tab.id])) {
-        onDirtyCloseRef.current(close);
-      } else {
-        close();
+      if (activeTabIdRef.current) {
+        requestCloseTab(activeTabIdRef.current);
       }
     };
 
@@ -124,7 +103,7 @@ export function useTabShortcuts({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [setActiveTab, reopenClosedTab, closeTab, toggleSplit]);
+  }, [setActiveTab, reopenClosedTab, toggleSplit]);
 
   return ctrlTabPendingId;
 }

@@ -32,7 +32,11 @@ import { timelineDuration } from "@/studio/lib/editing/frame";
 import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
 import { saveProject } from "@/studio/lib/project-storage";
-import { createEditorAutosave } from "@/studio/stores/video-editor-autosave";
+import {
+  createEditorAutosave,
+  type EditorAutosave,
+  mountVideoEditor,
+} from "@/studio/stores/video-editor-autosave";
 import { createEditActions } from "@/studio/stores/video-editor-edits";
 import {
   createTrackActions,
@@ -94,7 +98,9 @@ export interface EditorCollabView {
 /** Which part of a zoom segment a drag moves. */
 export type ZoomDragMode = "move" | "start" | "end";
 
-export interface VideoEditorState extends EditorTrackActions {
+export interface VideoEditorState
+  extends EditorTrackActions,
+    Pick<EditorAutosave, "open" | "dispose"> {
   projectDir: string;
   /** Project metadata and sources. Its `edit` is NOT kept current: read `edit`. */
   project: RecordingProject;
@@ -121,6 +127,8 @@ export interface VideoEditorState extends EditorTrackActions {
   dirty: boolean;
   saveState: SaveState;
   saveError: string | null;
+  /** The tab was closed: nothing is saved any more and jobs have to stop. */
+  closed: boolean;
   canUndo: boolean;
   canRedo: boolean;
   undoLabel: string | null;
@@ -205,8 +213,6 @@ export interface VideoEditorState extends EditorTrackActions {
   // Persistence
   /** Saves now (cancels a pending autosave). */
   save: () => Promise<void>;
-  /** Saves pending changes and stops the autosave timer. Safe to call twice. */
-  dispose: () => Promise<void>;
 }
 
 export type VideoEditorStore = StoreApi<VideoEditorState>;
@@ -303,6 +309,7 @@ export const createVideoEditorStore = (
       dirty: false,
       saveState: "saved",
       saveError: null,
+      closed: false,
       ...historyFlags(),
       collab: null,
 
@@ -435,7 +442,8 @@ export const createVideoEditorStore = (
       },
 
       save: () => autosave.saveNow(),
-      dispose: () => autosave.dispose(),
+      open: autosave.open,
+      dispose: autosave.dispose,
     };
   });
 };
@@ -459,15 +467,7 @@ export const VideoEditorProvider = ({
   store,
   children,
 }: VideoEditorProviderProps) => {
-  useEffect(
-    () => () => {
-      store
-        .getState()
-        .dispose()
-        .catch(() => undefined);
-    },
-    [store]
-  );
+  useEffect(() => mountVideoEditor(store), [store]);
   return createElement(VideoEditorContext.Provider, { value: store }, children);
 };
 

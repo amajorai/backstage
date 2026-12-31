@@ -1,17 +1,8 @@
-import {
-  Credenza,
-  CredenzaAction,
-  CredenzaCancel,
-  CredenzaContent,
-  CredenzaDescription,
-  CredenzaFooter,
-  CredenzaHeader,
-  CredenzaTitle,
-} from "@repo/ui/credenza";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MessageCircle } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BackstageMark } from "@/components/backstage-mark";
+import { CloseQuestionDialog } from "@/components/editor/tab-bar/close-question";
 import {
   AllTabsMenu,
   NewTabMenu,
@@ -39,6 +30,7 @@ import {
 import { useTabStripDrag } from "@/components/tabs/use-tab-strip-drag";
 import * as sounds from "@/lib/sounds";
 import { useLiveHistoryIndexes } from "@/stores/editor-store-registry";
+import { requestCloseOtherTabs, requestCloseTab } from "@/stores/tab-close";
 import { visibleTabIds } from "@/stores/tab-splits";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import {
@@ -68,7 +60,6 @@ export function TabBar({
   }
 
   const [bounceKey, setBounceKey] = useState(0);
-  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
 
@@ -76,8 +67,6 @@ export function TabBar({
   const splits = useTabsStore((s) => s.splits);
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const setActiveTab = useTabsStore((s) => s.setActiveTab);
-  const closeTab = useTabsStore((s) => s.closeTab);
-  const closeOtherTabs = useTabsStore((s) => s.closeOtherTabs);
   // Each image tab has its own editor store; dirty dots read every one.
   const historyIndexes = useLiveHistoryIndexes();
 
@@ -104,31 +93,7 @@ export function TabBar({
 
   const dirtyOf = (tab: TabEntry) => isTabDirty(tab, historyIndexes[tab.id]);
 
-  const guardDirty = (tab: TabEntry | null, action: () => void) => {
-    if (tab && dirtyOf(tab)) {
-      setPendingAction(() => action);
-    } else {
-      action();
-    }
-  };
-
-  const handleCloseTab = (tab: TabEntry) => {
-    guardDirty(tab, () => closeTab(tab.id));
-  };
-
-  const handleCloseOtherTabs = (tab: TabEntry) => {
-    const others = tabs.filter((t) => t.id !== tab.id);
-    if (others.some((t) => dirtyOf(t))) {
-      setPendingAction(() => () => closeOtherTabs(tab.id));
-    } else {
-      closeOtherTabs(tab.id);
-    }
-  };
-
-  const ctrlTabPendingId = useTabShortcuts({
-    historyIndexes,
-    onDirtyClose: (close) => setPendingAction(() => close),
-  });
+  const ctrlTabPendingId = useTabShortcuts();
   const shownId = ctrlTabPendingId ?? activeTabId;
 
   const { measureOverflow, overflow } = useStripOverflow(stripRef, segments);
@@ -180,8 +145,8 @@ export function TabBar({
       key={tab.id}
       menu={
         <TabMenu
-          onClose={handleCloseTab}
-          onCloseOthers={handleCloseOtherTabs}
+          onClose={(target) => requestCloseTab(target.id)}
+          onCloseOthers={(target) => requestCloseOtherTabs(target.id)}
           shownIds={shownIds}
           tab={tab}
         />
@@ -193,7 +158,7 @@ export function TabBar({
         sounds.click();
         setActiveTab(tab.id);
       }}
-      onClose={() => handleCloseTab(tab)}
+      onClose={() => requestCloseTab(tab.id)}
       onPointerDown={(event) => onTabPointerDown(tab.id, event)}
       tab={tab}
     />
@@ -325,39 +290,7 @@ export function TabBar({
 
       <DragGhost tabs={tabs} />
 
-      <Credenza
-        onOpenChange={(open) => {
-          if (!open) {
-            setPendingAction(null);
-          }
-        }}
-        open={pendingAction !== null}
-        variant="alert"
-      >
-        <CredenzaContent>
-          <CredenzaHeader>
-            <CredenzaTitle>Unsaved Changes</CredenzaTitle>
-            <CredenzaDescription>
-              You have unsaved changes. Discard them and continue, or cancel to
-              go back and save first.
-            </CredenzaDescription>
-          </CredenzaHeader>
-          <CredenzaFooter>
-            <CredenzaCancel onClick={() => sounds.click()}>
-              Cancel
-            </CredenzaCancel>
-            <CredenzaAction
-              onClick={() => {
-                sounds.click();
-                pendingAction?.();
-                setPendingAction(null);
-              }}
-            >
-              Discard
-            </CredenzaAction>
-          </CredenzaFooter>
-        </CredenzaContent>
-      </Credenza>
+      <CloseQuestionDialog />
     </>
   );
 }

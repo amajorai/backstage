@@ -4,6 +4,7 @@
 // like image tabs.
 
 import { useRef } from "react";
+import { requestCloseTab } from "@/stores/tab-close";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore, type VideoTabEntry } from "@/stores/use-tabs-store";
 import { VideoEditor } from "@/studio/components/VideoEditor";
@@ -72,7 +73,7 @@ export const VideoTabPane = ({
       <VideoEditor
         isActive={isActive}
         isVisible={isVisible}
-        onClose={() => useTabsStore.getState().closeTab(tab.id)}
+        onClose={() => requestCloseTab(tab.id)}
         onExport={(project) =>
           useStudioUiStore
             .getState()

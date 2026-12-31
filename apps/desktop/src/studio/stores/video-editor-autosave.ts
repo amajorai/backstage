@@ -3,6 +3,10 @@
 // state the header shows. Only the edit and the project metadata are
 // written; nothing ephemeral (playhead, selection, a collaboration session's
 // presence) is part of what is saved.
+//
+// Closing an editor (`dispose`) writes what is still unsaved and is the last
+// save: whatever still holds the store (a job, a session) can change it, but
+// no longer writes over the project, which may be open in a new editor.
 
 import { logger } from "@/lib/logger";
 import type {
@@ -27,8 +31,13 @@ export interface EditorAutosave {
   markDirty: () => void;
   /** Saves now (cancels a pending autosave). Resolves once it is written. */
   saveNow: () => Promise<void>;
-  /** Saves pending changes and stops the timer. Safe to call twice. */
-  dispose: () => Promise<void>;
+  /** Lets an editor that was closed save again (it is on screen again). */
+  open: () => void;
+  /**
+   * Saves pending changes, then never saves again until `open`. Safe to call
+   * twice. With `save: false` the pending changes are given up.
+   */
+  dispose: (options?: { save?: boolean }) => Promise<void>;
 }
 
 const errorMessage = (error: unknown): string =>
@@ -89,7 +98,7 @@ export const createEditorAutosave = (
 
   // Everyone who asks waits for the last write, not for the running one:
   // that one holds the edit from before the call.
-  const saveNow = async (): Promise<void> => {
+  const write = async (): Promise<void> => {
     clear();
     if (inFlight) {
       saveQueued = true;
@@ -99,24 +108,63 @@ export const createEditorAutosave = (
     await inFlight;
   };
 
+  const markDirty = (): void => {
+    set({ dirty: true, saveState: "pending" });
+    clear();
+    if (get().closed) {
+      return;
+    }
+    timer = setTimeout(() => {
+      timer = null;
+      write().catch(() => undefined);
+    }, delayMs);
+  };
+
   return {
-    markDirty: () => {
-      set({ dirty: true, saveState: "pending" });
-      clear();
-      timer = setTimeout(() => {
-        timer = null;
-        saveNow().catch(() => undefined);
-      }, delayMs);
-    },
-    saveNow,
-    dispose: async () => {
-      const hadTimer = timer !== null;
-      clear();
-      if (hadTimer || get().dirty) {
-        await saveNow();
-      } else if (inFlight) {
+    markDirty,
+    saveNow: async () => {
+      if (get().closed) {
         await inFlight;
+      } else {
+        await write();
       }
     },
+    open: () => {
+      if (!get().closed) {
+        return;
+      }
+      set({ closed: false });
+      if (get().dirty) {
+        markDirty();
+      }
+    },
+    dispose: async ({ save = true } = {}) => {
+      const unsaved = !get().closed && (timer !== null || get().dirty);
+      clear();
+      set({ closed: true });
+      if (!save) {
+        saveQueued = false;
+      } else if (unsaved) {
+        await write();
+        return;
+      }
+      await inFlight;
+    },
+  };
+};
+
+/**
+ * Opens the store while its editor is mounted. Returns the close, which saves
+ * any pending change (the autosave timer would otherwise be lost). Strict
+ * mode closes a new editor and mounts it again with the same store, so a
+ * mount always opens it.
+ */
+export const mountVideoEditor = (store: VideoEditorStore): (() => void) => {
+  store.getState().open();
+  return () => {
+    store
+      .getState()
+      .dispose()
+      .catch(() => undefined);
   };
 };

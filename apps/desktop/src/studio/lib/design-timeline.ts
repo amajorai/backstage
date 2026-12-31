@@ -58,6 +58,7 @@ import {
   mediaUrl,
   saveProject,
 } from "@/studio/lib/project-storage";
+import { saveOpenEditor } from "@/studio/lib/save-open-editor";
 import { outputToSource } from "@/studio/lib/timeline";
 import { openRecordingTab, takeFinishedProject } from "@/studio/studio-actions";
 import {
@@ -227,9 +228,16 @@ const refreshTimeline = async (
   link: TimelineLink,
   key: string
 ): Promise<void> => {
-  // The open editor owns project.json: save it and close it first.
+  // The open editor owns project.json: save it and close it first. If it
+  // cannot be saved, it stays open with its edits and nothing is replaced.
   const editor = openEditorFor(link.projectId);
   if (editor) {
+    const reason = await saveOpenEditor(editor);
+    if (reason !== null) {
+      throw new Error(
+        `The last changes on the timeline could not be saved, so it was not updated. ${reason}`
+      );
+    }
     await editor.getState().dispose();
   }
   useTabsStore.getState().closeVideoTabs(link.projectId);

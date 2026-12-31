@@ -99,12 +99,21 @@ export const loadSpeechAudio = async (
   return audio;
 };
 
+/** Results of a cancelled job are never used, also when the engine sent them. */
+const stopIfCancelled = (signal: AbortSignal): void => {
+  if (signal.aborted) {
+    throw new CancelledError();
+  }
+};
+
 /**
  * Runs one job: shows its progress, turns a failure into the readable error
  * of the section (a License Check failure gets its own message), and makes
- * sure one video runs one job at a time. Rethrows so agent tools see it.
+ * sure one video runs one job at a time. Closing the video cancels it.
+ * Rethrows so agent tools see it.
  */
 const runJob = async <T>(
+  editor: VideoEditorStore,
   ai: AiEditorStore,
   kind: AiJobKind,
   label: string,
@@ -113,10 +122,18 @@ const runJob = async <T>(
     progress: (fraction: number | null, label?: string) => void;
   }) => Promise<T>
 ): Promise<T> => {
+  if (editor.getState().closed) {
+    throw new CancelledError();
+  }
   if (ai.getState().job) {
     throw new AiBusyError();
   }
   const controller = new AbortController();
+  const stopWatching = editor.subscribe((state) => {
+    if (state.closed) {
+      controller.abort();
+    }
+  });
   ai.setState({
     job: { kind, progress: null, label, controller },
     error: null,
@@ -145,6 +162,7 @@ const runJob = async <T>(
     }
     throw error;
   } finally {
+    stopWatching();
     if (ai.getState().job?.controller === controller) {
       ai.setState({ job: null });
     }
@@ -200,13 +218,15 @@ export const findSilences = async (
   ai: AiEditorStore,
   context: AiContext
 ): Promise<SilenceSummary> =>
-  await runJob(ai, "silences", "Reading the audio", async (job) => {
+  await runJob(editor, ai, "silences", "Reading the audio", async (job) => {
     const audio = await context.loadAudio(editor, job.signal);
+    stopIfCancelled(job.signal);
     job.progress(0, "Listening");
     const analysis = await context.engines.vad.analyse(audio, {
       onProgress: job.progress,
       signal: job.signal,
     });
+    stopIfCancelled(job.signal);
     const vad = {
       analysis,
       offsetMs: audio.offsetMs,
@@ -297,16 +317,18 @@ export const transcribe = async (
   ai: AiEditorStore,
   context: AiContext
 ): Promise<TranscribeSummary> =>
-  await runJob(ai, "transcribe", "Reading the audio", async (job) => {
+  await runJob(editor, ai, "transcribe", "Reading the audio", async (job) => {
     const track = speechTrackOf(editor.getState().project.sources);
     if (!track) {
       throw new NoSpeechTrackError();
     }
     const audio = await context.loadAudio(editor, job.signal);
+    stopIfCancelled(job.signal);
     const result = await context.engines.transcription.transcribe(audio, {
       onProgress: job.progress,
       signal: job.signal,
     });
+    stopIfCancelled(job.signal);
     const transcript: Transcript = {
       source: track.kind,
       model: result.model,
@@ -342,12 +364,14 @@ export const findFillers = async (
   ai: AiEditorStore,
   context: AiContext
 ): Promise<SilenceSummary> =>
-  await runJob(ai, "fillers", "Reading the audio", async (job) => {
+  await runJob(editor, ai, "fillers", "Reading the audio", async (job) => {
     const audio = await context.loadAudio(editor, job.signal);
+    stopIfCancelled(job.signal);
     const spans = await context.engines.fillers.detect(audio, {
       onProgress: job.progress,
       signal: job.signal,
     });
+    stopIfCancelled(job.signal);
     const fillers = spans
       .filter((span) => span.end > span.start)
       .map((span) => ({

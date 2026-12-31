@@ -6,6 +6,7 @@ import { toast } from "@yusufceng1z/ding-react";
 import { messageOf } from "@/lib/error-message";
 import { logger } from "@/lib/logger";
 import { error as errorSound, success as successSound } from "@/lib/sounds";
+import { requestCloseTab } from "@/stores/tab-close";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { useTabsStore } from "@/stores/use-tabs-store";
 import type { DesignForTimeline } from "@/studio/lib/design-timeline";
@@ -102,7 +103,8 @@ let switching = false;
  * loading toast while the pages become video (or the frame becomes an
  * image), then the other tab, or a clear error. One switch at a time.
  * With `replaceTab`, the other mode takes the place of the tab the switch
- * was made in, so a project keeps one tab like in Canva.
+ * was made in, so a project keeps one tab like in Canva. A video that cannot
+ * be saved asks before its tab goes.
  * True when the other tab opened.
  */
 export const runModeSwitch = async (
@@ -124,7 +126,13 @@ export const runModeSwitch = async (
     toast.dismiss(toastId);
     const tabs = useTabsStore.getState();
     if (replaceTab && sourceTabId && tabs.activeTabId !== sourceTabId) {
-      tabs.closeTab(sourceTabId);
+      const source = tabs.tabs.find((tab) => tab.id === sourceTabId);
+      if (source?.kind === "video") {
+        // Not awaited: the switch is done, whatever the answer is.
+        requestCloseTab(sourceTabId);
+      } else {
+        tabs.closeTab(sourceTabId);
+      }
     }
     return true;
   } catch (error) {
