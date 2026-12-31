@@ -1,32 +1,14 @@
-import { useEffect } from "react";
-import {
-  isEditableTarget,
-  matchesShortcut,
-  type Shortcut,
-} from "@/lib/shortcut-match";
+import { useContext, useEffect } from "react";
+import { PaneTabContext } from "@/components/workspace/pane-tab";
+import { listenForShortcuts } from "@/lib/listen-for-shortcuts";
+import type { Shortcut } from "@/lib/shortcut-match";
 
 /**
- * Listens for window key presses and runs every matching shortcut (each one
- * prevents the browser default). With `ignoreEditable`, presses inside text
- * fields are left alone.
+ * The keyboard shortcuts of a page, live while the page is in front: see
+ * `listenForShortcuts` for when a press is left alone. Inside a
+ * `WorkspacePane` the page is in front while its tab has the focus.
  */
-export function useShortcuts(
-  shortcuts: Shortcut[],
-  { ignoreEditable = false }: { ignoreEditable?: boolean } = {}
-) {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (ignoreEditable && isEditableTarget(e.target)) {
-        return;
-      }
-      for (const shortcut of shortcuts) {
-        if (matchesShortcut(e, shortcut)) {
-          e.preventDefault();
-          shortcut.run();
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [shortcuts, ignoreEditable]);
+export function useShortcuts(shortcuts: Shortcut[]) {
+  const tabId = useContext(PaneTabContext);
+  useEffect(() => listenForShortcuts(shortcuts, tabId), [shortcuts, tabId]);
 }

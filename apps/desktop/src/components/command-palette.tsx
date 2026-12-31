@@ -84,7 +84,10 @@ function PaletteDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[15vh]">
+    <div
+      className="fixed inset-0 z-[9999] flex items-start justify-center pt-[15vh]"
+      data-app-layer=""
+    >
       <button
         aria-label="Close command palette"
         className="absolute inset-0 cursor-default bg-black/50"

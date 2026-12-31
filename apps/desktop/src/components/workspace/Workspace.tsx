@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { PaneTabContext } from "@/components/workspace/pane-tab";
 import {
   paneDropTargetAt,
   useTabDragStore,
@@ -114,7 +115,9 @@ export function WorkspacePane({
       }}
       style={style}
     >
-      {children}
+      <PaneTabContext.Provider value={tabId ?? null}>
+        {children}
+      </PaneTabContext.Provider>
       {shared && (
         <div
           aria-hidden="true"

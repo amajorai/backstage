@@ -59,6 +59,7 @@ export function ModalBackdrop({
         "fixed inset-0 flex items-center justify-center",
         overlayTones[tone]
       )}
+      data-app-layer=""
       onClick={onClose}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >

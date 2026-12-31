@@ -364,7 +364,7 @@ export default function App() {
             )}
             <AppExportDialogs appExport={appExport} />
             {licenseGateOpen && !isValidated && (
-              <div className="fixed inset-0 z-[1100]">
+              <div className="fixed inset-0 z-[1100]" data-app-layer="">
                 <LicenseActivation onBack={closeLicenseGate} />
               </div>
             )}

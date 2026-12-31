@@ -60,41 +60,38 @@ export function BottomToolbar({
     searchRef.current?.select();
   };
 
-  useShortcuts(
-    [
-      { keys: ["/"], plain: true, run: focusSearch },
-      { keys: ["f"], mod: true, run: focusSearch },
-      {
-        keys: ["Delete", "Backspace"],
-        when: hasSelection,
-        run: () => bulk.setTrashDialogOpen(true),
+  useShortcuts([
+    { keys: ["/"], plain: true, run: focusSearch },
+    { keys: ["f"], mod: true, run: focusSearch },
+    {
+      keys: ["Delete", "Backspace"],
+      when: hasSelection,
+      run: () => bulk.setTrashDialogOpen(true),
+    },
+    { keys: ["d", "j"], mod: true, when: hasSelection, run: bulk.duplicate },
+    {
+      keys: ["b"],
+      mod: true,
+      when: hasSelection,
+      run: bulk.removeBackground,
+    },
+    {
+      keys: ["a"],
+      mod: true,
+      run: () => {
+        if (!isSelectionMode) {
+          selection.toggleSelectionMode();
+        }
+        selection.selectAll(useGalleryUIStore.getState().filteredIds);
       },
-      { keys: ["d", "j"], mod: true, when: hasSelection, run: bulk.duplicate },
-      {
-        keys: ["b"],
-        mod: true,
-        when: hasSelection,
-        run: bulk.removeBackground,
-      },
-      {
-        keys: ["a"],
-        mod: true,
-        run: () => {
-          if (!isSelectionMode) {
-            selection.toggleSelectionMode();
-          }
-          selection.selectAll(useGalleryUIStore.getState().filteredIds);
-        },
-      },
-      { keys: ["Escape"], when: hasSelection, run: selection.clearSelection },
-      {
-        keys: ["Escape"],
-        when: !hasSelection && isSelectionMode,
-        run: selection.exitSelectionMode,
-      },
-    ],
-    { ignoreEditable: true }
-  );
+    },
+    { keys: ["Escape"], when: hasSelection, run: selection.clearSelection },
+    {
+      keys: ["Escape"],
+      when: !hasSelection && isSelectionMode,
+      run: selection.exitSelectionMode,
+    },
+  ]);
 
   const showDefaultToolbar = !(isSelectionMode && hasSelection);
 
