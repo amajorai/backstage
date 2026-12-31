@@ -208,7 +208,7 @@ run_takes() {
   # The Record key starts what the toolbar has chosen: the whole display on a new installation.
   KNOWN="$(known)"
   ui key optshiftr
-  if take_runs "Option+Shift+R with the windows closed starts a recording"; then sleep 4; stop_take "record key" "$P1" "$Q1" 2 15; fi
+  if take_runs "Option+Shift+R with the windows closed starts a recording"; then sleep 6; stop_take "record key" "$P1" "$Q1" 2 15; fi
   check "the menu bar icon opens its menu" menu_bar
   look menu-bar
   click "Quit Backstage" 1
@@ -267,7 +267,7 @@ run_toolbar() {
   close_windows
   ui key optshift1
   if take_runs "a recording with a toolbar that may be captured starts"; then
-    sleep 4; look toolbar-recording
+    sleep 6; look toolbar-recording
     stop_take "with toolbar" "$P1" "$Q1" 2 15
     shows "the check of the other parts sees a toolbar that is on a recording" extra "take:$DATA" screen1 all $(SKIP "$S1")
   fi
@@ -281,7 +281,7 @@ record_shows() {
   if [ "$on" = 2 ]; then wide="$P2"; high="$Q2"; scale="$S2"; fi
   if [ -n "${3:-}" ]; then place="$(box "$scale" 200 150 640 360)"; wide=$((640 * scale)); high=$((360 * scale)); fi
   if take_runs "$name: the recording starts"; then
-    sleep 4
+    sleep 6
     stop_take "$name" "$wide" "$high" 2 20
     shows "$name: it shows display $on" most "take:$DATA" "screen$on" "$place"
     # A picture of another size is told apart by its size.
@@ -381,7 +381,7 @@ run_displaymenu() {
   KNOWN="$(known)"
   ui key optshift1
   if take_runs "without display 2: the recording starts"; then
-    sleep 4; stop_take "without display 2" "$P1" "$Q1" 2 20
+    sleep 6; stop_take "without display 2" "$P1" "$Q1" 2 20
     shows "without display 2: it shows the main display" most "take:$DATA" screen1 all
   fi
   check "the choice is kept while display 2 is gone" chose "$CHOSEN"
