@@ -1,91 +1,62 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
+import { keepProblem } from "./problem-log";
+import type { LogRecord } from "./server-log";
 
-import {
-  keepProblem,
-  notKeptReason,
-  parseWhen,
-  problemFilter,
-  toProblemLine,
-} from "./problem-log";
+const RECORD: LogRecord = {
+  errorId: "ab12cd34",
+  event: "desktop_error",
+  level: "error",
+  time: "2026-12-31T08:00:00.000Z",
+};
 
-describe("problem log", () => {
-  test("a stored line has a real date, the account id and no empty fields", () => {
-    expect(
-      toProblemLine(
-        {
-          errorId: "ab12cd34",
-          event: "client_error",
-          level: "error",
-          stack: undefined,
-          time: "2026-12-16T08:00:00.000Z",
-          userId: "user_1",
-        },
-        "line one"
-      )
-    ).toEqual({
-      accountId: "user_1",
-      at: new Date("2026-12-16T08:00:00.000Z"),
-      errorId: "ab12cd34",
-      event: "client_error",
-      hasLog: true,
-      level: "error",
-      log: "line one",
-    });
-  });
+let answer: Response | Error = Response.json({ kept: true });
+const asked: { body: unknown; url: string }[] = [];
+const warned: Record<string, unknown>[] = [];
+const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
+  Object.assign(
+    (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      asked.push({ body: JSON.parse(String(init?.body)), url: String(url) });
+      return answer instanceof Error
+        ? Promise.reject(answer)
+        : Promise.resolve(answer);
+    },
+    { preconnect: globalThis.fetch.preconnect }
+  )
+);
+const warnSpy = spyOn(console, "warn").mockImplementation((line: unknown) => {
+  warned.push(JSON.parse(String(line)));
+});
 
-  test("searches by either id, the account and the time", () => {
-    const since = new Date("2026-12-15T00:00:00Z");
-    expect(problemFilter({ account: "user_1", id: "ab12cd34", since })).toEqual(
-      {
-        $or: [{ errorId: "ab12cd34" }, { requestId: "ab12cd34" }],
-        accountId: "user_1",
-        at: { $gte: since },
-      }
-    );
-    expect(problemFilter({})).toEqual({});
-  });
+afterEach(() => {
+  asked.length = 0;
+  warned.length = 0;
+});
+afterAll(() => {
+  fetchSpy.mockRestore();
+  warnSpy.mockRestore();
+});
 
-  test("reads a time ago and a date", () => {
-    const now = new Date("2026-12-16T12:00:00Z");
-    expect(parseWhen("24h", now)).toEqual(new Date("2026-12-15T12:00:00Z"));
-    expect(parseWhen("7d", now)).toEqual(new Date("2026-12-09T12:00:00Z"));
-    expect(parseWhen("2026-12-01", now)).toEqual(new Date("2026-12-01"));
-    expect(parseWhen("soon", now)).toBeNull();
-  });
+test("a line and its app log go to the account server", async () => {
+  answer = Response.json({ kept: true });
+  expect(await keepProblem(RECORD, "app log")).toBeUndefined();
+  expect(asked).toHaveLength(1);
+  expect(asked[0]?.url).toEndWith("/api/problems");
+  expect(asked[0]?.body).toEqual({ log: "app log", record: RECORD });
+  expect(warned).toHaveLength(0);
+});
 
-  test("a site without a database says so, in its answer and in its log", async () => {
-    const before = process.env.DATABASE_URL;
-    process.env.DATABASE_URL = "";
-    const warned: string[] = [];
-    const warn = spyOn(console, "warn").mockImplementation((line: unknown) => {
-      warned.push(String(line));
-    });
-    try {
-      const reason = await keepProblem({
-        errorId: "ab12cd34",
-        event: "desktop_error",
-        level: "error",
-        time: "2026-12-31T08:00:00.000Z",
-      });
-      expect(reason).toBe("not_set_up");
-      expect(warned).toHaveLength(1);
-      expect(JSON.parse(warned[0] ?? "")).toMatchObject({
-        errorId: "ab12cd34",
-        event: "problem_log_not_kept",
-        reason: "not_set_up",
-      });
-    } finally {
-      warn.mockRestore();
-      if (before !== undefined) {
-        process.env.DATABASE_URL = before;
-      }
-    }
-  });
-
-  test("a refused sign-in is told apart from other database errors", () => {
-    expect(notKeptReason({ code: 18 })).toBe("no_access");
-    expect(notKeptReason({ code: 8000 })).toBe("no_access");
-    expect(notKeptReason(new Error("socket closed"))).toBe("failed");
-    expect(notKeptReason(undefined)).toBe("failed");
-  });
+test("a line that is not kept says why, in the answer and in the log", async () => {
+  const cases = [
+    [Response.json({ kept: false, notKept: "full" }), "full"],
+    [Response.json({ notKept: "busy" }, { status: 429 }), "busy"],
+    [Response.json({ kept: false, notKept: "secret text" }), "failed"],
+    [new Response("404 Not Found", { status: 404 }), "failed"],
+    [new DOMException("too long", "TimeoutError"), "too_slow"],
+    [new TypeError("fetch failed"), "failed"],
+  ] as const;
+  for (const [given, reason] of cases) {
+    answer = given;
+    expect(await keepProblem(RECORD)).toBe(reason);
+    expect(warned.at(-1)).toMatchObject({ errorId: "ab12cd34", reason });
+  }
 });

@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 // the app log when the person attached it. Its stack becomes readable with the
 // maps on that version's release (lib/desktop-maps.ts).
 //
-// Errors are kept 30 days (lib/problem-log.ts).
+// Errors are kept 30 days on the account server (lib/problem-log.ts).
 
 /** The visitor's address: Vercel sets x-real-ip from the connection. */
 function clientIp(headers: Headers): string {

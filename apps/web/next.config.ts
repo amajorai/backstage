@@ -1,19 +1,18 @@
 import "@backstage/env/web";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { ACCOUNT_SERVER_ORIGIN } from "./src/lib/account-server";
 import {
   CLIENT_MAPS_DIR,
   keepSourceMapsPrivate,
 } from "./src/lib/private-source-maps";
 
-// The account server (apps/server: better-auth, the Polar, the social and
-// the Backstage Together routes) runs on its own host. The site proxies
-// /api/auth, /api/polar, /api/social and /api/together to it, so the session
-// cookie belongs to this origin and the dashboard can read it on the server.
-// NEXT_PUBLIC_SERVER_URL is then this site's own address.
-const ACCOUNT_SERVER_ORIGIN = (
-  process.env.ACCOUNT_SERVER_ORIGIN || "https://backstage-api.amajor.ai"
-).replace(/\/+$/, "");
+// The account server (apps/server: better-auth, the Polar, the social, the
+// Backstage Together and the download mail routes) runs on its own host. The
+// site proxies /api/auth, /api/polar, /api/social, /api/together and
+// /api/send-download to it, so the session cookie belongs to this origin and
+// the dashboard can read it on the server. NEXT_PUBLIC_SERVER_URL is then this
+// site's own address.
 
 const nextConfig: NextConfig = {
   // The build error screens show and error reports carry (lib/build-id.ts).
@@ -83,6 +82,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/together/:path*",
         destination: `${ACCOUNT_SERVER_ORIGIN}/api/together/:path*`,
+      },
+      {
+        source: "/api/send-download",
+        destination: `${ACCOUNT_SERVER_ORIGIN}/api/send-download`,
       },
     ]),
 };

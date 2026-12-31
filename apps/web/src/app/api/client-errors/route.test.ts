@@ -25,10 +25,15 @@ const errorSpy = spyOn(console, "error").mockImplementation(keepLine);
 const infoSpy = spyOn(console, "info").mockImplementation(keepLine);
 
 const sessionCookies: string[] = [];
+const kept: unknown[] = [];
 let session: Response | Error = Response.json(null);
 const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
   Object.assign(
-    (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (String(input).endsWith("/api/problems")) {
+        kept.push(JSON.parse(String(init?.body)));
+        return Promise.resolve(Response.json({ kept: true }));
+      }
       sessionCookies.push(new Headers(init?.headers).get("cookie") ?? "");
       return session instanceof Error
         ? Promise.reject(session)
@@ -39,6 +44,7 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
 );
 
 afterEach(() => {
+  kept.length = 0;
   later.length = 0;
   lines.length = 0;
   sessionCookies.length = 0;
@@ -170,6 +176,8 @@ test("a desktop report's stack is kept with the lines of the source", async () =
     stack: "t@tauri://localhost/assets/a.js:1:14",
   });
   expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ kept: true });
+  expect(kept).toEqual([{ record: lines[0] }]);
   expect(lines[0]).toMatchObject({
     event: "desktop_error",
     page: "capture-toolbar",
