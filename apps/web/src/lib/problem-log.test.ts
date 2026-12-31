@@ -1,6 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
-import { parseWhen, problemFilter, toProblemLine } from "./problem-log";
+import {
+  keepProblem,
+  notKeptReason,
+  parseWhen,
+  problemFilter,
+  toProblemLine,
+} from "./problem-log";
 
 describe("problem log", () => {
   test("a stored line has a real date, the account id and no empty fields", () => {
@@ -45,5 +51,41 @@ describe("problem log", () => {
     expect(parseWhen("7d", now)).toEqual(new Date("2026-12-09T12:00:00Z"));
     expect(parseWhen("2026-12-01", now)).toEqual(new Date("2026-12-01"));
     expect(parseWhen("soon", now)).toBeNull();
+  });
+
+  test("a site without a database says so, in its answer and in its log", async () => {
+    const before = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = "";
+    const warned: string[] = [];
+    const warn = spyOn(console, "warn").mockImplementation((line: unknown) => {
+      warned.push(String(line));
+    });
+    try {
+      const reason = await keepProblem({
+        errorId: "ab12cd34",
+        event: "desktop_error",
+        level: "error",
+        time: "2026-12-31T08:00:00.000Z",
+      });
+      expect(reason).toBe("not_set_up");
+      expect(warned).toHaveLength(1);
+      expect(JSON.parse(warned[0] ?? "")).toMatchObject({
+        errorId: "ab12cd34",
+        event: "problem_log_not_kept",
+        reason: "not_set_up",
+      });
+    } finally {
+      warn.mockRestore();
+      if (before !== undefined) {
+        process.env.DATABASE_URL = before;
+      }
+    }
+  });
+
+  test("a refused sign-in is told apart from other database errors", () => {
+    expect(notKeptReason({ code: 18 })).toBe("no_access");
+    expect(notKeptReason({ code: 8000 })).toBe("no_access");
+    expect(notKeptReason(new Error("socket closed"))).toBe("failed");
+    expect(notKeptReason(undefined)).toBe("failed");
   });
 });

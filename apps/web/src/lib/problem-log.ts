@@ -105,10 +105,34 @@ export function problemLog(): Promise<Collection<ProblemLine>> {
   return opened;
 }
 
-async function write(record: LogRecord, log?: string): Promise<boolean> {
+/**
+ * Why a line was not stored whole. The answer to a desktop report has it too,
+ * so it never says more than this.
+ */
+export type NotKept =
+  | "failed"
+  | "full"
+  | "log_left_out"
+  | "no_access"
+  | "not_set_up"
+  | "too_slow";
+
+/** MongoDB's numbers for a refused sign-in or a missing right. */
+const NO_ACCESS_CODES = new Set<unknown>([13, 18, 8000]);
+
+/** The reason behind an error of the database. */
+export function notKeptReason(error: unknown): NotKept {
+  const { code } = (error ?? {}) as { code?: unknown };
+  return NO_ACCESS_CODES.has(code) ? "no_access" : "failed";
+}
+
+async function write(
+  record: LogRecord,
+  log?: string
+): Promise<NotKept | undefined> {
   const lines = await problemLog();
   if ((await lines.estimatedDocumentCount()) >= MAX_LINES) {
-    return false;
+    return "full";
   }
   const roomForLog =
     !log ||
@@ -117,39 +141,56 @@ async function write(record: LogRecord, log?: string): Promise<boolean> {
       { limit: MAX_ATTACHED_LOGS }
     )) < MAX_ATTACHED_LOGS;
   await lines.insertOne(toProblemLine(record, roomForLog ? log : undefined));
-  return roomForLog;
+  return roomForLog ? undefined : "log_left_out";
+}
+
+/** Stores a line, or says why not; `error` is the database's own error. */
+async function tryToKeep(
+  record: LogRecord,
+  log?: string
+): Promise<{ error?: unknown; reason?: NotKept }> {
+  if (!process.env.DATABASE_URL) {
+    return { reason: "not_set_up" };
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<{ reason: NotKept }>((resolve) => {
+    timer = setTimeout(() => resolve({ reason: "too_slow" }), WRITE_WAIT_MS);
+  });
+  const result = await Promise.race([
+    write(record, log).then(
+      (reason) => ({ reason }),
+      (error: unknown) => ({ error, reason: notKeptReason(error) })
+    ),
+    late,
+  ]);
+  clearTimeout(timer);
+  return result;
 }
 
 /**
- * Keeps a line. True when it was stored whole. Never throws and never waits
- * long: the server's own output already has the line.
+ * Keeps a line. Undefined when it was stored whole, else the reason. Never
+ * throws and never waits long: the server's own output already has the line.
  */
 export async function keepProblem(
   record: LogRecord,
   log?: string
-): Promise<boolean> {
-  if (!process.env.DATABASE_URL) {
-    return false;
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), WRITE_WAIT_MS);
-  });
-  const kept = await Promise.race([
-    write(record, log).catch(() => false),
-    late,
-  ]);
-  clearTimeout(timer);
-  if (!kept) {
+): Promise<NotKept | undefined> {
+  const { error, reason } = await tryToKeep(record, log);
+  if (reason) {
+    // Only the error's name and number: its text can hold the server's address.
+    const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown };
     console.warn(
       JSON.stringify({
         event: "problem_log_not_kept",
+        code,
+        error: name,
         errorId: record.errorId,
         level: "warn",
+        reason,
         requestId: record.requestId,
         time: new Date().toISOString(),
       })
     );
   }
-  return kept;
+  return reason;
 }

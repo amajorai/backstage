@@ -60,7 +60,10 @@ function fromThisSite(request: NextRequest): boolean {
   }
 }
 
-/** A report of the desktop app: "kept" says whether it was stored whole. */
+/**
+ * A report of the desktop app: "kept" says whether it was stored whole, and
+ * "notKept" why it was not.
+ */
 async function takeDesktopReport(
   body: unknown,
   request: NextRequest,
@@ -84,8 +87,13 @@ async function takeDesktopReport(
     }
   );
   after(() => sendToAxiom(record));
-  const kept = await keepProblem(record, log);
-  return Response.json({ errorId: report.errorId, kept, requestId });
+  const notKept = await keepProblem(record, log);
+  return Response.json({
+    errorId: report.errorId,
+    kept: !notKept,
+    notKept,
+    requestId,
+  });
 }
 
 export async function POST(request: NextRequest): Promise<Response> {
