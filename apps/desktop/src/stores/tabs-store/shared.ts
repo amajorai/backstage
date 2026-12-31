@@ -10,6 +10,7 @@ import {
 } from "@/stores/editor-store-registry";
 import {
   makeProjectTab as buildProjectTab,
+  findVideoTab,
   makePageTab,
 } from "@/stores/tab-descriptors";
 import {
@@ -59,6 +60,21 @@ function withClosingSnapshot(tab: TabEntry, leaving: Set<string>): TabEntry {
   return snapshot ? { ...tab, snapshot } : tab;
 }
 
+/**
+ * A recording and a page have one tab at most: two editors of one recording
+ * would save over each other. Such a tab is not offered for reopening while
+ * it is open again. An image may be open in two tabs.
+ */
+function isOpenAgain(closed: TabEntry, tabs: readonly TabEntry[]): boolean {
+  if (closed.kind === "video") {
+    return findVideoTab(tabs, closed.projectId) !== undefined;
+  }
+  return (
+    closed.kind === "page" &&
+    tabs.some((tab) => tab.kind === "page" && tab.page === closed.page)
+  );
+}
+
 interface StripChange {
   tabs?: TabEntry[];
   splits?: SplitGroup[];
@@ -80,7 +96,8 @@ export interface TabsStoreContext extends StoreAccess {
 // Every change of tabs, splits or the active tab ends here. It keeps the
 // rules that used to be repeated per action: splits only hold open tabs,
 // their tabs sit together in the strip, and an image tab that is closed
-// is snapshotted for reopening and then frees its editor store.
+// is snapshotted for reopening and then frees its editor store. The closed
+// tabs hold no recording or page that is open.
 export const createCommit =
   ({ get, set }: StoreAccess) =>
   (change: StripChange): void => {
@@ -90,9 +107,9 @@ export const createCommit =
     const leaving = new Set(
       prev.tabs.filter((t) => !kept.has(t.id)).map((t) => t.id)
     );
-    const closedTabs = change.closedTabs?.map((t) =>
-      withClosingSnapshot(t, leaving)
-    );
+    const closedTabs = (change.closedTabs ?? prev.closedTabs)
+      .filter((t) => !isOpenAgain(t, rawTabs))
+      .map((t) => withClosingSnapshot(t, leaving));
     const splits = reconcileSplits(change.splits ?? prev.splits, rawTabs);
     const candidate =
       change.activeTabId === undefined ? prev.activeTabId : change.activeTabId;
@@ -115,7 +132,7 @@ export const createCommit =
       splits,
       activeTabId,
       previousActiveTabId,
-      ...(closedTabs ? { closedTabs } : {}),
+      closedTabs,
     });
     for (const tabId of leaving) {
       disposeEditorStore(tabId);

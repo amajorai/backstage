@@ -1,19 +1,14 @@
 import { buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { ArrowLeft, Settings, Sparkles } from "lucide-react";
-import {
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-  useEffect,
-  useState,
-} from "react";
+import { type ReactNode, useState } from "react";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { CharacterSetSection } from "@/components/gemini/character-set-section";
 import { EditorInputSection } from "@/components/gemini/editor-input-section";
 import { GeminiPromptPanel } from "@/components/gemini/GeminiPromptPanel";
 import { GalleryInputSection } from "@/components/gemini/gallery-input-section";
 import { GenerateToolbar } from "@/components/gemini/generate-toolbar";
+import { imageArrowKeys } from "@/components/gemini/image-arrow-keys";
 import { RemixSourceSection } from "@/components/gemini/remix-source-section";
 import { ResultsArea } from "@/components/gemini/results-area";
 import { SaveImagesFooter } from "@/components/gemini/save-images-footer";
@@ -24,6 +19,7 @@ import { useFullImages } from "@/hooks/use-full-images";
 import { useImageGeneration } from "@/hooks/use-image-generation";
 import { estimateRouteCost, useImageRoute } from "@/hooks/use-image-route";
 import { useRemixSource } from "@/hooks/use-remix-source";
+import { useShortcuts } from "@/hooks/use-shortcuts";
 import { buildAutoPrompt } from "@/lib/image-generation";
 import { click as playClick } from "@/lib/sounds";
 import { withItem } from "@/lib/toggle-in-set";
@@ -162,29 +158,6 @@ function ProviderNeeded({ onClose, onSettings, reason }: ProviderNeededProps) {
   );
 }
 
-/** The arrow keys walk through the generated images. */
-function useArrowKeys(
-  count: number,
-  setViewingIndex: Dispatch<SetStateAction<number>>
-): void {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (count <= 1 || (e.target as HTMLElement).tagName === "TEXTAREA") {
-        return;
-      }
-      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-        e.preventDefault();
-        setViewingIndex((i) => Math.max(0, i - 1));
-      } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-        e.preventDefault();
-        setViewingIndex((i) => Math.min(count - 1, i + 1));
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [count, setViewingIndex]);
-}
-
 interface InputCounts {
   /** Null outside the editor. */
   editorCount: number | null;
@@ -248,7 +221,7 @@ export function GeminiImagePage({
   const remix = useRemixSource(remixSourceUrl);
   const characterSet = useCharacterSet();
 
-  useArrowKeys(images.length, setViewingIndex);
+  useShortcuts(imageArrowKeys(images.length, setViewingIndex));
 
   const isReusing = reuseSelected && selectedIndices.size > 0;
 

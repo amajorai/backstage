@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { makePageTab } from "@/stores/tab-descriptors";
-import { useTabsStore } from "@/stores/use-tabs-store";
+import type { ThumbnailItem } from "@/stores/use-gallery-store";
+import { type TabEntry, useTabsStore } from "@/stores/use-tabs-store";
 
 const DEMO = { projectId: "rec1", projectDir: "/rec/rec1", name: "Demo" };
 const OTHER = { projectId: "rec2", projectDir: "/rec/rec2", name: "Other" };
@@ -17,6 +18,9 @@ const reset = (): void => {
 };
 
 const state = () => useTabsStore.getState();
+
+const nameOf = (tab: TabEntry): string =>
+  tab.kind === "page" ? tab.page : tab.name;
 
 describe("video tabs in the tab store", () => {
   beforeEach(reset);
@@ -77,5 +81,43 @@ describe("video tabs in the tab store", () => {
     const reopened = state().tabs.find((tab) => tab.kind === "video");
     expect(reopened).toMatchObject({ projectId: "rec1", name: "Demo" });
     expect(reopened?.id).not.toBe(id);
+  });
+
+  test("a recording that is open again is not reopened in a second tab (#311)", () => {
+    state().closeTab(state().openVideoTab(OTHER));
+    state().closeTab(state().openVideoTab(DEMO));
+    const again = state().openVideoTab(DEMO);
+    expect(state().closedTabs.map(nameOf)).toEqual(["Other"]);
+    state().reopenClosedTab();
+    state().reopenClosedTab();
+    expect(state().tabs.map(nameOf)).toEqual(["gallery", "Demo", "Other"]);
+    expect(state().tabs[1]?.id).toBe(again);
+  });
+
+  test("nor when it was opened in the background", () => {
+    state().closeTab(state().openVideoTab(DEMO));
+    state().openVideoTab(DEMO, { background: true });
+    expect(state().closedTabs).toEqual([]);
+  });
+
+  test("a page that is open again is not reopened either", () => {
+    state().closeTab(state().openPageTab("trash"));
+    state().openPageTab("trash");
+    state().reopenClosedTab();
+    expect(state().tabs.map(nameOf)).toEqual(["gallery", "trash"]);
+  });
+
+  test("the library that takes the place of the last closed tab is not offered twice", () => {
+    state().closeTab("home");
+    expect(state().tabs.map(nameOf)).toEqual(["gallery"]);
+    expect(state().closedTabs).toEqual([]);
+  });
+
+  test("an image can still be open twice", () => {
+    const image = { id: "img1", name: "Photo" } as ThumbnailItem;
+    state().closeTab(state().openTab(image));
+    state().openTab(image);
+    state().reopenClosedTab();
+    expect(state().tabs.map(nameOf)).toEqual(["gallery", "Photo", "Photo"]);
   });
 });
