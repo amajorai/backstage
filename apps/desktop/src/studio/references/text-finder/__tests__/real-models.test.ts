@@ -47,20 +47,17 @@ afterAll(() => {
   globalThis.Worker = workerBefore;
 });
 
-const expectNear = (
+/** The side of the box that is furthest from the edge of its letters. */
+const furthestSide = (
   box: TextBox,
   letters: { left: number; top: number; right: number; bottom: number }
-): void => {
-  const sides = [
-    [box.x * 640, letters.left],
-    [box.y * 360, letters.top],
-    [(box.x + box.width) * 640, letters.right],
-    [(box.y + box.height) * 360, letters.bottom],
-  ];
-  for (const [found, drawn] of sides) {
-    expect(Math.abs(found - drawn)).toBeLessThan(NEAR);
-  }
-};
+): number =>
+  Math.max(
+    Math.abs(box.x * 640 - letters.left),
+    Math.abs(box.y * 360 - letters.top),
+    Math.abs((box.x + box.width) * 640 - letters.right),
+    Math.abs((box.y + box.height) * 360 - letters.bottom)
+  );
 
 describe("the bundled text models", () => {
   test("read the title and the caption, one box each", () => {
@@ -79,7 +76,11 @@ describe("the bundled text models", () => {
 
   test("say where they are", () => {
     const [title, caption] = boxes;
-    expectNear(title, { left: 44, top: 58, right: 557, bottom: 108 });
-    expectNear(caption, { left: 177, top: 284, right: 459, bottom: 323 });
+    expect(
+      furthestSide(title, { left: 44, top: 58, right: 557, bottom: 108 })
+    ).toBeLessThan(NEAR);
+    expect(
+      furthestSide(caption, { left: 177, top: 284, right: 459, bottom: 323 })
+    ).toBeLessThan(NEAR);
   });
 });
