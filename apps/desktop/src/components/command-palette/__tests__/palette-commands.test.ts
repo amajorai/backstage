@@ -8,6 +8,8 @@ import {
 } from "@/components/command-palette/palette-commands";
 import type { AppTheme } from "@/stores/use-app-settings-store";
 
+const NEW_RECORDING_KEYS = /^(Ctrl|Cmd)\+Shift\+R$/;
+
 /** Records every callback the palette runs, and every run wrapper call. */
 const harness = (optional: Partial<PaletteActions> = {}) => {
   const log: string[] = [];
@@ -34,6 +36,7 @@ describe("navigationCommands", () => {
       "go-gallery",
       "go-explore",
       "go-ai-generate",
+      "go-styles",
       "go-trash",
       "go-archive",
       "go-settings",
@@ -81,7 +84,7 @@ describe("actionCommands", () => {
     const { actions, run } = harness({ onNewRecording: () => undefined });
     const rows = actionCommands(actions, run);
     const recording = rows.find((r) => r.value === "new-recording");
-    expect(recording?.shortcut).toMatch(/^(Ctrl|Cmd)\+Shift\+R$/);
+    expect(recording?.shortcut).toMatch(NEW_RECORDING_KEYS);
     for (const row of rows.filter((r) => r.value !== "new-recording")) {
       expect(row.shortcut).toBeUndefined();
     }

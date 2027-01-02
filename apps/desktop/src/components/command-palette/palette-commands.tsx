@@ -11,6 +11,7 @@ import {
   SettingsIcon,
   SparklesIcon,
   SunIcon,
+  SwatchBookIcon,
   TrashIcon,
   TvIcon,
   VideoIcon,
@@ -30,10 +31,11 @@ export type PalettePage =
   | "trash"
   | "settings"
   | "explore"
+  | "styles"
   | "archive";
 
 /** App callbacks behind the palette's commands. */
-export type PaletteActions = {
+export interface PaletteActions {
   onPageChange: (page: PalettePage) => void;
   onNewProject: () => void;
   onNewFolder: () => void;
@@ -45,7 +47,7 @@ export type PaletteActions = {
   onImportVideo?: () => void;
   /** Shows or hides the capture toolbar. */
   onCaptureToolbar?: () => void;
-};
+}
 
 /** Plays the click sound, closes the palette, then runs fn. */
 export type RunCommand = (fn: () => void) => void;
@@ -71,6 +73,12 @@ const NAVIGATION: (Omit<CommandSpec, "value"> & { page: PalettePage })[] = [
     label: "AI Generate",
     icon: <SparklesIcon />,
     keywords: ["ai", "generate", "gemini", "image"],
+  },
+  {
+    page: "styles",
+    label: "Styles",
+    icon: <SwatchBookIcon />,
+    keywords: ["style", "reference", "videos", "captions", "pace", "look"],
   },
   {
     page: "trash",
@@ -186,7 +194,9 @@ export function actionCommands(
 ): PaletteCommand[] {
   return ACTIONS.flatMap(({ handler, ...spec }) => {
     const action = actions[handler];
-    if (!action) return [];
+    if (!action) {
+      return [];
+    }
     let shortcut: string | undefined;
     if (handler === "onNewRecording") {
       shortcut = recorderHotkeyLabels(isMacPlatform()).record;

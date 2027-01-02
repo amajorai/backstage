@@ -1,8 +1,8 @@
 import { Sidebar, SidebarContent, SidebarProvider } from "@repo/ui/sidebar";
 import { TooltipProvider } from "@repo/ui/tooltip";
 import { type CSSProperties, lazy, Suspense, useRef, useState } from "react";
-import { AgentPermissionPrompt } from "@/components/AgentPermissionPrompt";
 import { AutoRenameQueue } from "@/components/AutoRenameQueue";
+import { AgentPermissionPrompt } from "@/components/agent-permission-prompt";
 import { BackgroundRemovalQueue } from "@/components/BackgroundRemovalQueue";
 import { BottomToolbar } from "@/components/BottomToolbar";
 import { CommandPaletteShortcut } from "@/components/command-palette/palette-shortcut";
@@ -36,7 +36,10 @@ import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
 import { useWindowBounds } from "@/hooks/use-window-bounds";
 import { createProject } from "@/lib/create-project";
 import { RELEASE_FEATURES } from "@/lib/release-features";
-import * as sounds from "@/lib/sounds";
+import {
+  dialogClose as playDialogClose,
+  dialogOpen as playDialogOpen,
+} from "@/lib/sounds";
 import { visibleTabIds } from "@/stores/tab-splits";
 import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useFolderStore } from "@/stores/use-folder-store";
@@ -95,6 +98,7 @@ export type Page =
   | "settings"
   | "explore"
   | "my-channel"
+  | "styles"
   | "archive";
 
 function UpdateChecker() {
@@ -385,7 +389,11 @@ export default function App() {
               useFolderStore.getState().createFolder(name, color)
             }
             onOpenChange={(open) => {
-              open ? sounds.dialogOpen() : sounds.dialogClose();
+              if (open) {
+                playDialogOpen();
+              } else {
+                playDialogClose();
+              }
               setNewFolderOpen(open);
             }}
             open={newFolderOpen}

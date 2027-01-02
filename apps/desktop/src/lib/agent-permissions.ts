@@ -17,6 +17,8 @@ export interface PermissionRequest {
   expiresInSecs: number;
   requestId: string;
   risk: "read" | "write" | "destructive";
+  /** True when the tool hands the agent pictures of the user's videos. */
+  share: boolean;
   /** The tool's arguments, shortened by Rust. */
   summary: string;
   title: string;
@@ -24,7 +26,12 @@ export interface PermissionRequest {
 }
 
 export type PolicyMode = "allow" | "ask" | "deny";
-export type PolicyClass = "read" | "write" | "destructive" | "capture";
+export type PolicyClass =
+  | "read"
+  | "write"
+  | "destructive"
+  | "capture"
+  | "share";
 export type CallerPolicy = Record<PolicyClass, PolicyMode>;
 
 export interface AgentToolPolicy {
@@ -108,6 +115,12 @@ export const POLICY_CLASSES: PolicyClassInfo[] = [
     label: "Record",
     help: "Start a recording of the screen, a window, the camera or the microphone. Always asks.",
     modes: ["ask", "deny"],
+  },
+  {
+    id: "share",
+    label: "See your videos",
+    help: "Look at stills of your reference videos. The agent sends them to the AI provider it uses.",
+    modes: ["allow", "ask", "deny"],
   },
 ];
 

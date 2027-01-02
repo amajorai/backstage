@@ -52,7 +52,7 @@
         "enable": true,
         "scope": {
           "requireLiteralLeadingDot": false,
-          "allow": ["$APPDATA/recordings/**", "$APPDATA/preset-images/**"],
+          "allow": ["$APPDATA/recordings/**", "$APPDATA/preset-images/**", "$APPDATA/references/**"],
           "deny": [
             "$APPDATA/secure_storage",
             "$APPDATA/secure_storage/**",

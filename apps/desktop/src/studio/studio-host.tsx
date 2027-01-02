@@ -22,6 +22,7 @@ import {
   recorderHotkeyAction,
 } from "@/studio/recorder/recorder-hotkeys";
 import { opensRecorderDialog } from "@/studio/recorder/recorder-phase";
+import { startReadingQueue } from "@/studio/references/reading-queue";
 import { recorderStore } from "@/studio/stores/recorder-store";
 import { useStudioUiStore } from "@/studio/stores/studio-ui-store";
 import { takeFinishedProject } from "@/studio/studio-actions";
@@ -173,6 +174,11 @@ export const StudioHost = () => {
       .getState()
       .load()
       .catch(() => undefined);
+  }, []);
+
+  // Goes on with the reference videos that were not read yet.
+  useEffect(() => {
+    startReadingQueue();
   }, []);
 
   return (

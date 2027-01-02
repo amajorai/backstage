@@ -15,6 +15,7 @@ const request = (requestId: string): PermissionRequest => ({
   title: "Remove layer",
   risk: "destructive",
   capture: false,
+  share: false,
   summary: "{}",
   allowAlways: true,
   expiresInSecs: 120,

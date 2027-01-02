@@ -8,6 +8,7 @@ export type NavigablePage =
   | "settings"
   | "explore"
   | "my-channel"
+  | "styles"
   | "archive";
 
 interface NavigationStore {

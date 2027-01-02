@@ -121,7 +121,7 @@ pub(crate) fn file(path: &Path) -> PathBuf {
 }
 
 #[test]
-fn the_asset_protocol_serves_only_recordings_and_preset_images() {
+fn the_asset_protocol_serves_only_recordings_preset_images_and_reference_stills() {
     let root = tempfile::tempdir().expect("temp dir");
     let home = root.path().join("home");
     let data = home.join("AppData").join("Roaming");
@@ -132,6 +132,7 @@ fn the_asset_protocol_serves_only_recordings_and_preset_images() {
         file(&app_data.join("recordings").join("p1").join("display.mp4")),
         file(&app_data.join("recordings").join("p1").join("poster.jpg")),
         file(&app_data.join("preset-images").join("x.png")),
+        file(&app_data.join("references").join("r1").join("frames").join("f_00000000.jpg")),
     ] {
         assert!(served(&scope, &allowed), "{}", allowed.display());
     }

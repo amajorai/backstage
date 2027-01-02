@@ -2,14 +2,17 @@
 //!
 //! Every tool call has a class: its `risk` (read, write, destructive), or
 //! `capture` when the tool starts a recording of the screen, a window, the
-//! camera or the microphone. The policy maps (caller kind, class) to allow,
+//! camera or the microphone, or `share` when it hands the agent pictures of
+//! the user's own videos. The policy maps (caller kind, class) to allow,
 //! ask or deny. It is kept in `settings.json` under `agent_tool_policy`.
 //!
 //! Defaults: an external caller (holder of the bridge token) is asked for
 //! destructive tools; the in-app chat is not. A capture ALWAYS asks, for
 //! every caller, whatever the settings file says: "allow" is read as "ask",
 //! and "always allow" is not offered for it. So no agent can start a
-//! recording without a click in the Backstage window.
+//! recording without a click in the Backstage window. A share asks every
+//! caller too, as the pictures go on to the AI provider of the agent, but the
+//! user may allow it for good.
 //!
 //! "Ask" shows a prompt in the main window (event `agent-permission-request`)
 //! and waits for `agent_permission_respond`. No answer within
@@ -78,12 +81,15 @@ pub enum Class {
     Write,
     Destructive,
     Capture,
+    Share,
 }
 
 impl Class {
     pub fn of(tool: &ToolDef) -> Self {
-        if tool.confirm == Confirm::Capture {
-            return Class::Capture;
+        match tool.confirm {
+            Confirm::Capture => return Class::Capture,
+            Confirm::Share => return Class::Share,
+            Confirm::Risk => {}
         }
         match tool.risk {
             Risk::Read => Class::Read,
@@ -98,6 +104,7 @@ impl Class {
             Class::Write => "write",
             Class::Destructive => "destructive",
             Class::Capture => "capture",
+            Class::Share => "share",
         }
     }
 }
@@ -128,6 +135,8 @@ pub struct PermissionRequest {
     pub risk: String,
     /// True when the tool starts a capture.
     pub capture: bool,
+    /// True when the tool hands the agent pictures of the user's videos.
+    pub share: bool,
     /// The arguments, shortened, for the user to read.
     pub summary: String,
     /// Whether "always allow for this run" may be offered.
@@ -205,6 +214,7 @@ impl PermissionState {
             title: tool.title.clone(),
             risk: tool.risk.as_str().to_string(),
             capture: class == Class::Capture,
+            share: class == Class::Share,
             summary: summarize_arguments(arguments),
             allow_always: class != Class::Capture,
             expires_in_secs: ASK_TIMEOUT_SECS,

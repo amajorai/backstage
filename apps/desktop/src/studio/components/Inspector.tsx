@@ -5,6 +5,7 @@ import { CaptionsSection } from "@/studio/components/CaptionsSection";
 import { ClipSection } from "@/studio/components/ClipSection";
 import { CursorSection } from "@/studio/components/CursorSection";
 import { ClipAudioSection } from "@/studio/components/clip-audio-section";
+import { EditStyleSection } from "@/studio/components/edit-style-section";
 import { FillerWordsSection } from "@/studio/components/FillerWordsSection";
 import { FrameSection } from "@/studio/components/FrameSection";
 import { PresetsSection } from "@/studio/components/presets-section";
@@ -27,6 +28,7 @@ export const Inspector = () => (
     <FillerWordsSection />
     <CaptionsSection />
     <ZoomSection />
+    <EditStyleSection />
     <PresetsSection />
     <BackgroundSection />
     <FrameSection />

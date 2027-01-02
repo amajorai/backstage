@@ -39,17 +39,18 @@ const MANIFESTS: &[&str] = &[
     include_str!("../../tools/image.json"),
     include_str!("../../tools/recording.json"),
     include_str!("../../tools/video.json"),
+    include_str!("../../tools/style.json"),
     include_str!("../../tools/jobs.json"),
 ];
 
 /// Highest manifest `schemaVersion` this build reads.
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
 
-/// Domains whose tools always work. The others (`recording`, `video`) are
+/// Domains whose tools always work. The others (`recording`, `video`, `style`) are
 /// switched on by the webview once their code is part of the build and bound
 /// (`agent_tools_set_domains`).
 const ALWAYS_AVAILABLE_DOMAINS: &[&str] = &["image"];
-const OPTIONAL_DOMAINS: &[&str] = &["recording", "video"];
+const OPTIONAL_DOMAINS: &[&str] = &["recording", "video", "style"];
 /// Listed only while at least one available tool is long running.
 const JOBS_DOMAIN: &str = "jobs";
 

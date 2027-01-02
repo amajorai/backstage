@@ -8,7 +8,7 @@ import { type AgentToolCall, errorMessage, fail } from "./types";
 export const TOOL_CALL_EVENT = "agent-tool-call";
 
 /** Optional tool domains this build serves (`agent_tools_set_domains`). */
-export const BOUND_TOOL_DOMAINS = ["video"] as const;
+export const BOUND_TOOL_DOMAINS = ["video", "style"] as const;
 
 /** Answers one `agent-tool-call` event from Rust, also when nothing loads. */
 export const answerToolCall = async (call: AgentToolCall): Promise<void> => {

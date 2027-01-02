@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useVideoEditorStore } from "@/studio/stores/video-editor-store";
+import { useOptionalVideoEditorStore } from "@/studio/stores/video-editor-store";
 
 export interface HistoryTransaction {
   /** Opens the transaction (ignored when one is already open). */
@@ -13,9 +13,10 @@ export interface HistoryTransaction {
  * Wraps a drag (slider, color area, trim handle) in `begin()` / `end(label)`
  * exactly once, however many updates it sends. Safe against a missing end:
  * a stray `finish` is ignored and an open transaction is closed on unmount.
+ * Outside an editor there is no history, and it does nothing.
  */
 export const useHistoryTransaction = (label: string): HistoryTransaction => {
-  const store = useVideoEditorStore();
+  const store = useOptionalVideoEditorStore();
   const activeRef = useRef(false);
   const labelRef = useRef(label);
   labelRef.current = label;
@@ -25,7 +26,7 @@ export const useHistoryTransaction = (label: string): HistoryTransaction => {
       return;
     }
     activeRef.current = false;
-    store.getState().end(labelRef.current);
+    store?.getState().end(labelRef.current);
   }, [store]);
 
   const start = useCallback(() => {
@@ -33,7 +34,7 @@ export const useHistoryTransaction = (label: string): HistoryTransaction => {
       return;
     }
     activeRef.current = true;
-    store.getState().begin();
+    store?.getState().begin();
   }, [store]);
 
   const active = useCallback(() => activeRef.current, []);

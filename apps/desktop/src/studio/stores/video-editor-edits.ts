@@ -291,11 +291,13 @@ const zoomActions = ({
         (edit) => ({
           ...edit,
           // A zoom the user touched is theirs: regenerating keeps it.
-          zooms: edit.zooms.map((zoom) =>
-            zoom.id === zoomId
-              ? { ...zoom, ...patch, origin: "manual" as const }
-              : zoom
-          ),
+          zooms: edit.zooms.map((zoom) => {
+            if (zoom.id !== zoomId) {
+              return zoom;
+            }
+            const { fromStyle: _style, ...own } = zoom;
+            return { ...own, ...patch, origin: "manual" as const };
+          }),
         }),
         label
       ),

@@ -48,6 +48,15 @@ Filler-word detection (Uhm) by Desert Ant Labs: https://desertant.com
 - MIT License, Copyright (c) 2020-present Silero Team. The full license text
   is in `public/models/silero-vad/LICENSE`.
 
+## PP-OCR (words in reference videos)
+
+- Model files in `public/models/pp-ocr/`, from
+  https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx and
+  https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx,
+  shipped with the app. Used through ONNX Runtime Web.
+- Apache License 2.0, Copyright (c) 2016 PaddlePaddle Authors. The full
+  license text is in `public/models/pp-ocr/LICENSE`.
+
 ## ONNX Runtime Web
 
 - Package `onnxruntime-web`, https://github.com/microsoft/onnxruntime.

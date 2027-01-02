@@ -88,6 +88,11 @@ export default function PrivacyPage() {
                     "On your machine, built into the app",
                   ],
                   [
+                    "PP-OCR",
+                    "Reads captions and titles in the videos you learn a style from",
+                    "On your machine, built into the app",
+                  ],
+                  [
                     "Uhm, by Desert Ant Labs",
                     "Finds filler words such as um, uh and hmm",
                     "On your machine",
@@ -140,6 +145,11 @@ export default function PrivacyPage() {
                   ],
                   [
                     "Silero VAD, 2 MB",
+                    "Built into the app.",
+                    "Never. There is nothing to download.",
+                  ],
+                  [
+                    "PP-OCR, 10 MB",
                     "Built into the app.",
                     "Never. There is nothing to download.",
                   ],

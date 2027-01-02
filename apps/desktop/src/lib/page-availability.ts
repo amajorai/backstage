@@ -20,6 +20,7 @@ const MENU_ORDER: readonly PageId[] = [
   "gallery",
   "ai-generate",
   "ai-projects",
+  "styles",
   "my-channel",
   "explore",
   "archive",

@@ -59,6 +59,9 @@ pub enum Confirm {
     /// The tool starts a capture of the screen, a window, the camera or the
     /// microphone. Its own, stricter policy class (`permissions`).
     Capture,
+    /// The tool hands the agent pictures of the user's own videos, which go on
+    /// to the agent's AI provider. Asked for, but can be allowed for good.
+    Share,
 }
 
 #[derive(Clone, Debug, Deserialize)]

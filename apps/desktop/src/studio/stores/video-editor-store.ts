@@ -480,6 +480,10 @@ export const useVideoEditorStore = (): VideoEditorStore => {
   return store;
 };
 
+/** The same, or null outside an editor (the Styles page shares some fields). */
+export const useOptionalVideoEditorStore = (): VideoEditorStore | null =>
+  useContext(VideoEditorContext);
+
 /**
  * Subscribes to a slice of the editor state. Return stored values or
  * primitives from the selector; a new object or array on every call would

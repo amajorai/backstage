@@ -87,7 +87,7 @@ function fsApi(state: FakeTauri) {
     writeFile: (
       raw: string,
       data: Uint8Array,
-      options?: { createNew?: boolean }
+      options?: { append?: boolean; createNew?: boolean }
     ) => {
       fault("writeFile", raw);
       const path = normalize(raw);
@@ -98,7 +98,12 @@ function fsApi(state: FakeTauri) {
       if (options?.createNew && state.files.has(path)) {
         throw new Error(`File exists: ${path}`);
       }
-      write(path, new Uint8Array(data));
+      const before = options?.append ? state.files.get(path) : undefined;
+      const from = before?.byteLength ?? 0;
+      const bytes = new Uint8Array(from + data.length);
+      bytes.set(before ?? []);
+      bytes.set(data, from);
+      write(path, bytes);
     },
     writeTextFile: (raw: string, text: string) => {
       fault("writeFile", raw);

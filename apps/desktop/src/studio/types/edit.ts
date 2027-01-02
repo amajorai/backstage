@@ -24,6 +24,12 @@ export interface ZoomSegment {
   origin: "auto" | "manual";
   easeInMs?: number;
   easeOutMs?: number;
+  /**
+   * Put there by a style as a closer shot (`presets/edit-style/pace.ts`):
+   * applying a style again replaces it, and the camera bubble keeps its
+   * size. Gone once the user changes the zoom.
+   */
+  fromStyle?: true;
 }
 
 export type AspectRatio =

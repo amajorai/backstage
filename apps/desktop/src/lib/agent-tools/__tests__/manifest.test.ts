@@ -8,6 +8,10 @@ import {
   type ToolDomain,
   toolsOfDomain,
 } from "@/lib/agent-tools/manifest";
+import {
+  createStyleHandlers,
+  type StyleToolHost,
+} from "@/lib/agent-tools/style";
 import type { ToolHandlerTable } from "@/lib/agent-tools/types";
 import {
   createVideoHandlers,
@@ -41,7 +45,7 @@ const SCHEMA_TYPES = new Set([
   "integer",
   "boolean",
 ]);
-const DOMAINS: ToolDomain[] = ["image", "recording", "video", "jobs"];
+const DOMAINS: ToolDomain[] = ["image", "recording", "video", "style", "jobs"];
 const TOOL_NAME = /^backstage_[a-z0-9_]+$/;
 const MAX_TOOL_NAME_LENGTH = 64;
 const MIN_TIMEOUT_MS = 1000;
@@ -138,6 +142,10 @@ const WEBVIEW_HANDLERS: Record<ToolDomain, ToolHandlerTable> = {
   image: createImageHandlers(unusedImageHost),
   recording: {},
   video: createVideoHandlers(unusedVideoHost),
+  style: createStyleHandlers({
+    ...unusedVideoHost,
+    loadStill: () => Promise.reject(new Error("not used by this test")),
+  } satisfies StyleToolHost),
   jobs: {},
 };
 
@@ -165,7 +173,7 @@ describe("tool manifests", () => {
     for (const tool of allTools()) {
       expect(["webview", "rust"]).toContain(tool.executor);
       expect(["read", "write", "destructive"]).toContain(tool.risk);
-      expect([undefined, "risk", "capture"]).toContain(tool.confirm);
+      expect([undefined, "risk", "capture", "share"]).toContain(tool.confirm);
       expect(Number.isInteger(tool.timeoutMs)).toBe(true);
       expect(tool.timeoutMs).toBeGreaterThanOrEqual(MIN_TIMEOUT_MS);
       expect(tool.timeoutMs).toBeLessThanOrEqual(MAX_TIMEOUT_MS);

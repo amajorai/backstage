@@ -2,11 +2,12 @@
 
 use super::*;
 
-pub(super) const CLASSES: [Class; 4] = [
+pub(super) const CLASSES: [Class; 5] = [
     Class::Read,
     Class::Write,
     Class::Destructive,
     Class::Capture,
+    Class::Share,
 ];
 
 /// Settings key of a caller kind (`Caller::kind`).
@@ -20,7 +21,7 @@ pub(super) fn caller_key(kind: &str) -> &'static str {
 
 pub(super) fn default_mode(caller_kind: &str, class: Class) -> Mode {
     match (caller_kind, class) {
-        (_, Class::Capture) => Mode::Ask,
+        (_, Class::Capture | Class::Share) => Mode::Ask,
         ("in-app", _) => Mode::Allow,
         (_, Class::Destructive) => Mode::Ask,
         _ => Mode::Allow,

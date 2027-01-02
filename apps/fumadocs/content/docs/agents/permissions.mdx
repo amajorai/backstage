@@ -18,14 +18,17 @@ There is one rule per kind of action. For each, pick **Allow**, **Ask me** or **
 | **Edit** | Add and change layers, clips and zooms, open and create projects, export into Backstage's export folder | **Allow** |
 | **Delete or overwrite** | Remove layers and clips, save over a project, resize the canvas, discard a recording | **Ask me** |
 | **Record** | Start a recording of the screen, a window, the camera or the microphone | **Ask me** |
+| **See your videos** | Look at a still of one of your reference videos | **Ask me** |
 
 **Record** can only be **Ask me** or **Never**. No setting lets an agent start a recording without your click. No tool in this version starts a recording.
 
 The video tools count as follows. **Transcribe recording** and **Add captions** are **Edit**. **Remove silences** and **Remove filler words** are **Delete or overwrite**. Showing another page, setting the background color, undo and redo count as **Edit**.
 
+The style tools count as follows. Listing references and styles, and checking a video against a style, are **Look**. Adding reference videos and making or changing a style are **Edit**. **Apply a style** is **Delete or overwrite**, because it changes the whole edit; you can undo it in one step. **Show a still of a reference video** is **See your videos**: the agent gets a small picture and sends it to the AI provider it works with. The video file itself never leaves your computer.
+
 ## Answer a permission prompt
 
-When a rule says **Ask me**, a dialog opens in the Backstage window. Its title is **Allow this action?**, or **Allow a recording?** for a capture. It says **An agent connected from outside Backstage** wants to run the action, and names it. Below that you see the tool name and a short version of what the agent sent.
+When a rule says **Ask me**, a dialog opens in the Backstage window. Its title is **Allow this action?**, **Allow a recording?** for a capture, or **Show the agent a picture?** for a still of a reference video. It says **An agent connected from outside Backstage** wants to run the action, and names it. Below that you see the tool name and a short version of what the agent sent.
 
 Pick one answer.
 

@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { isPageOpenable, NEW_TAB_MENU_PAGES } from "@/lib/page-availability";
 
 describe("page availability", () => {
-  test("Sessions and My Channel open", () => {
+  test("Sessions, Styles and My Channel open", () => {
     expect(isPageOpenable("ai-projects")).toBe(true);
+    expect(isPageOpenable("styles")).toBe(true);
     expect(isPageOpenable("my-channel")).toBe(true);
   });
 
@@ -12,6 +13,7 @@ describe("page availability", () => {
       "gallery",
       "ai-generate",
       "ai-projects",
+      "styles",
       "my-channel",
       "explore",
       "archive",

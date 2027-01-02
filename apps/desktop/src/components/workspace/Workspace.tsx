@@ -57,6 +57,7 @@ export const UNDER_HEADER_PAGES: ReadonlySet<string> = new Set([
   "trash",
   "archive",
   "ai-projects",
+  "styles",
   "explore",
   "my-channel",
 ]);

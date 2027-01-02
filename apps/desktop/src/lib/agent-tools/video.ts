@@ -52,8 +52,8 @@ const NO_VIDEO =
 const seconds = (ms: number): number => Math.round(ms / 10) / 100;
 
 /** The active video, or a failed outcome explaining why there is none. */
-const resolveVideo = (
-  host: VideoToolHost,
+export const resolveVideo = (
+  host: Pick<VideoToolHost, "activeVideo">,
   args: ToolArgs
 ): ActiveVideo | ToolOutcome => {
   const active = host.activeVideo();
@@ -69,8 +69,9 @@ const resolveVideo = (
   return active;
 };
 
-const isOutcome = (value: ActiveVideo | ToolOutcome): value is ToolOutcome =>
-  "isError" in value;
+export const isOutcome = (
+  value: ActiveVideo | ToolOutcome
+): value is ToolOutcome => "isError" in value;
 
 export const createVideoHandlers = (host: VideoToolHost): ToolHandlerTable => ({
   backstage_transcribe_recording: async (args) => {

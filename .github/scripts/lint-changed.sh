@@ -33,4 +33,4 @@ echo "Linting ${#files[@]} changed file(s)."
 # Biome directly, with the repo's biome.json (which extends the Ultracite
 # presets). `ultracite check` 7.0.8 returned exit code 0 even when Biome
 # reported errors, so it could never fail the job.
-bun x biome check --no-errors-on-unmatched "${files[@]}"
+bun x biome check --max-diagnostics=200 --no-errors-on-unmatched "${files[@]}"

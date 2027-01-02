@@ -254,6 +254,7 @@ export const viewAt = (
     scale,
     cx: clamp(lerp(0.5, targetX, amount), half, 1 - half),
     cy: clamp(lerp(0.5, targetY, amount), half, 1 - half),
-    amount,
+    // A closer shot is a cut, not a zoom: the camera bubble does not shrink.
+    amount: zoom.fromStyle ? 0 : amount,
   };
 };

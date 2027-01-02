@@ -32,6 +32,11 @@ const MyChannelPage = lazy(() =>
     default: m.MyChannelPage,
   }))
 );
+const StylesPage = lazy(() =>
+  import("@/studio/references/components/styles-page").then((m) => ({
+    default: m.StylesPage,
+  }))
+);
 const TrashPage = lazy(() =>
   import("@/components/TrashPage").then((m) => ({ default: m.TrashPage }))
 );
@@ -79,6 +84,12 @@ export function PageContent({
           ) : (
             <AiProjectsGallery onOpenProject={(id) => onOpenAiProject(id)} />
           )}
+        </div>
+      );
+    case "styles":
+      return (
+        <div className="bs-stage" data-dialog-container="active">
+          <StylesPage />
         </div>
       );
     case "explore":

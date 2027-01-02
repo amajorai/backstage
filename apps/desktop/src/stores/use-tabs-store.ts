@@ -27,6 +27,7 @@ export type PageId =
   | "settings"
   | "explore"
   | "my-channel"
+  | "styles"
   | "archive";
 
 export interface ProjectTabEntry {

@@ -26,6 +26,21 @@ fn a_capture_always_asks_whatever_the_settings_say() {
 }
 
 #[test]
+fn sharing_pictures_asks_until_the_user_allows_it() {
+    for caller in ["external", "in-app"] {
+        assert_eq!(mode_from_policy(None, caller, Class::Share), Mode::Ask);
+    }
+    let allowed = json!({ "external": { "share": "allow", "read": "allow" } });
+    assert_eq!(mode_from_policy(Some(&allowed), "external", Class::Share), Mode::Allow);
+    assert_eq!(mode_from_policy(Some(&allowed), "in-app", Class::Share), Mode::Ask);
+    let tool = super::super::all_tools()
+        .iter()
+        .find(|tool| tool.name == "backstage_show_reference_still")
+        .expect("tool");
+    assert_eq!(Class::of(tool), Class::Share);
+}
+
+#[test]
 fn garbage_in_the_settings_falls_back_to_the_defaults() {
     for bad in [json!("x"), json!({ "external": 5 }), json!({ "external": { "destructive": "yes" } })] {
         assert_eq!(mode_from_policy(Some(&bad), "external", Class::Destructive), Mode::Ask);

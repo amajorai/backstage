@@ -18,7 +18,7 @@ export function useAcpToolRunner() {
     const unlistenPromise = listen<AgentToolCall>(TOOL_CALL_EVENT, (event) => {
       answerToolCall(event.payload).catch(() => undefined);
     });
-    // The video tools are served by this build: tell Rust to list them.
+    // The video and style tools are served by this build: tell Rust to list them.
     invoke("agent_tools_set_domains", {
       domains: [...BOUND_TOOL_DOMAINS],
     }).catch(() => undefined);

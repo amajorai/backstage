@@ -19,12 +19,29 @@ import {
   type PermissionRequest,
   respondToPermission,
 } from "@/lib/agent-permissions";
-import * as sounds from "@/lib/sounds";
+import {
+  click as playClick,
+  dialogClose as playDialogClose,
+} from "@/lib/sounds";
 
 const RISK_LABELS: Record<PermissionRequest["risk"], string> = {
   read: "Looks only",
   write: "Changes your project",
   destructive: "Deletes or overwrites",
+};
+
+const titleOf = ({ capture, share }: PermissionRequest): string => {
+  if (capture) {
+    return "Allow a recording?";
+  }
+  return share ? "Show the agent a picture?" : "Allow this action?";
+};
+
+const badgeOf = ({ capture, risk, share }: PermissionRequest): string => {
+  if (capture) {
+    return "Starts a capture";
+  }
+  return share ? "Shares a picture" : RISK_LABELS[risk];
 };
 
 /** Brings the window to the user's attention; a missing permission is fine. */
@@ -97,7 +114,7 @@ export function AgentPermissionPrompt() {
     <Credenza
       onOpenChange={(open) => {
         if (!open) {
-          sounds.dialogClose();
+          playDialogClose();
           answer(current, "deny");
         }
       }}
@@ -105,9 +122,7 @@ export function AgentPermissionPrompt() {
     >
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>
-            {current.capture ? "Allow a recording?" : "Allow this action?"}
-          </CredenzaTitle>
+          <CredenzaTitle>{titleOf(current)}</CredenzaTitle>
         </CredenzaHeader>
         <div className="space-y-3">
           <p className="text-sm leading-snug">
@@ -122,7 +137,7 @@ export function AgentPermissionPrompt() {
                   : "secondary"
               }
             >
-              {current.capture ? "Starts a capture" : RISK_LABELS[current.risk]}
+              {badgeOf(current)}
             </Badge>
             <span className="font-mono text-muted-foreground text-xs">
               {current.tool}
@@ -133,6 +148,13 @@ export function AgentPermissionPrompt() {
               This records your screen, a window, your camera or your
               microphone. The recording stays on this computer, but the agent
               can look at it afterwards.
+            </p>
+          )}
+          {current.share && (
+            <p className="text-muted-foreground text-xs leading-snug">
+              The agent gets a small still of one of your reference videos and
+              sends it to the AI provider it works with, for example Anthropic
+              for Claude Code. The video itself stays on this computer.
             </p>
           )}
           <pre className="max-h-48 overflow-auto rounded-md bg-muted/50 px-3 py-2 font-mono text-xs">
@@ -148,7 +170,7 @@ export function AgentPermissionPrompt() {
         <CredenzaFooter>
           <Button
             onClick={() => {
-              sounds.click();
+              playClick();
               answer(current, "deny");
             }}
             size="sm"
@@ -159,7 +181,7 @@ export function AgentPermissionPrompt() {
           {current.allowAlways && (
             <Button
               onClick={() => {
-                sounds.click();
+                playClick();
                 answer(current, "allow_always");
               }}
               size="sm"
@@ -170,7 +192,7 @@ export function AgentPermissionPrompt() {
           )}
           <Button
             onClick={() => {
-              sounds.click();
+              playClick();
               answer(current, "allow_once");
             }}
             size="sm"

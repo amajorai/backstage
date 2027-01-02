@@ -1,0 +1,587 @@
+{
+  "schemaVersion": 1,
+  "domain": "style",
+  "tools": [
+    {
+      "name": "backstage_add_reference_videos",
+      "title": "Add reference videos",
+      "description": "Add video files the user likes to a collection of references. Backstage measures each one on this computer, in the background: cuts, captions, titles, layout, colours and sound. Returns collectionId and the added references at once; follow the reading with backstage_list_references. Links do not work: Backstage downloads no videos, so ask the user for the files.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 60000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "description": "Absolute paths of video files on this computer (mp4, mov, m4v, mkv, webm, avi, wmv, flv, mpg, mpeg, ts)."
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Add to this collection. Without it, a new one is made."
+          },
+          "collectionName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Name of the new collection."
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_list_references",
+      "title": "List reference videos",
+      "description": "List the collections of reference videos and how far each video is read: waiting, reading (with progress from 0 to 1), ready or failed (with the problem in plain words). Ready videos show their main numbers.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Only this collection."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_get_reference",
+      "title": "Get what a reference video shows",
+      "description": "Everything measured in one reference video: pace, captions, titles, layout, colours and sound, each with a confidence from 0 to 1 and the moments it was seen (atMs, and a still for backstage_show_reference_still).",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The collection, from backstage_list_references."
+          },
+          "referenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The video, from backstage_list_references."
+          }
+        },
+        "required": [
+          "collectionId",
+          "referenceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_show_reference_still",
+      "title": "Show a still of a reference video",
+      "description": "Look at one still of a reference video, to check a finding. Backstage asks the user first, because the picture goes to your AI provider.",
+      "executor": "webview",
+      "risk": "read",
+      "confirm": "share",
+      "timeoutMs": 150000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The collection, from backstage_list_references."
+          },
+          "referenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The video, from backstage_list_references."
+          },
+          "frame": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "File name of the still, from a moment or an evidence line."
+          }
+        },
+        "required": [
+          "collectionId",
+          "referenceId",
+          "frame"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_make_style",
+      "title": "Make a style",
+      "description": "Make a saved style from the reference videos of a collection that are read. What most of the videos do becomes the style. Returns the style, its parts and where each part was seen.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The collection, from backstage_list_references."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Name of the style. Without it, the name of the collection."
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_list_styles",
+      "title": "List styles",
+      "description": "List the saved styles with their id, name and parts.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_get_style",
+      "title": "Get a style",
+      "description": "One saved style: the rules of each part (pace, captions, layout, titles), whether the part is on, and the evidence with the reference video, the moment and the still it comes from.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "styleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The style, from backstage_list_styles."
+          }
+        },
+        "required": [
+          "styleId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_save_style",
+      "title": "Create or change a style",
+      "description": "Change a saved style, or create one when styleId is left out (name is then needed). Only the given parts and fields change. A part the style does not have yet starts from Backstage's defaults.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "styleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The style to change. Without it, a new style is created."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Name of the new style, or a new name."
+          },
+          "pace": {
+            "type": "object",
+            "description": "How fast the video moves.",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Apply this part with the style (default true). Off keeps its values."
+              },
+              "cutsPerMinute": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 90,
+                "description": "Cuts and punch-in zooms a minute. 0 leaves the cuts alone."
+              },
+              "hookCuts": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8,
+                "description": "Cuts in the first 5 seconds."
+              },
+              "maxSilenceMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5000,
+                "description": "Longer pauses in speech are shortened to this (at least 250). 0 keeps every pause."
+              },
+              "punchIn": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 1.5,
+                "description": "Size of every second shot against the first. 1 is no zoom."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "captions": {
+            "type": "object",
+            "description": "The look of the captions.",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Apply this part with the style (default true). Off keeps its values."
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "bottom",
+                  "middle",
+                  "top"
+                ],
+                "description": "Where the captions sit."
+              },
+              "size": {
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 0.12,
+                "description": "Text height as a fraction of the shorter side of the video."
+              },
+              "maxWordsPerLine": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12,
+                "description": "Most words on one caption line."
+              },
+              "reveal": {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "build",
+                  "word"
+                ],
+                "description": "How words appear: line shows the whole line at once, build adds each word as it is said and keeps the earlier ones, word shows only the word being said."
+              },
+              "entrance": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pop",
+                  "fade",
+                  "rise",
+                  "bounce"
+                ],
+                "description": "How each word (or the line, with reveal line) comes in."
+              },
+              "entranceMs": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 800,
+                "description": "Length of the entrance in milliseconds."
+              },
+              "highlight": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "color",
+                  "spoken",
+                  "box"
+                ],
+                "description": "How the word being said stands out: color recolours it, spoken recolours every word said so far (karaoke), box puts a coloured box behind it."
+              },
+              "highlightColor": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 9,
+                "description": "Colour of the highlight, as #rrggbb."
+              },
+              "activeScale": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 1.5,
+                "description": "Size of the word being said against the others (1 is the same size)."
+              },
+              "upcomingOpacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Opacity of words not said yet, with reveal line (1 is fully shown)."
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "inter",
+                  "montserrat",
+                  "nunito",
+                  "playfair",
+                  "bebas",
+                  "anton",
+                  "mono"
+                ],
+                "description": "Typeface."
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 900,
+                "description": "Font weight, in steps of 100."
+              },
+              "uppercase": {
+                "type": "boolean",
+                "description": "Show the words in capitals."
+              },
+              "textColor": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 9,
+                "description": "Colour of the words, as #rrggbb."
+              },
+              "strokeColor": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 9,
+                "description": "Colour of the outline around the words, as #rrggbb."
+              },
+              "strokeWidth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.2,
+                "description": "Outline width as a fraction of the font size (0 for none)."
+              },
+              "shadow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Strength of the drop shadow (0 for none)."
+              },
+              "plateColor": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 9,
+                "description": "Colour of the box behind the line, as #rrggbb."
+              },
+              "plateOpacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Opacity of the box behind the line (0 for none)."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "layout": {
+            "type": "object",
+            "description": "The frame around the recording.",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Apply this part with the style (default true). Off keeps its values."
+              },
+              "aspect": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "16:9",
+                  "9:16",
+                  "1:1",
+                  "4:5",
+                  "4:3"
+                ],
+                "description": "Shape of the video. auto is the shape of the recording."
+              },
+              "backgroundColor": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 9,
+                "description": "One colour behind the video, as #rrggbb."
+              },
+              "padding": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.3,
+                "description": "Border around the video, fraction of the frame."
+              },
+              "radius": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.2,
+                "description": "Round corners, fraction of the shorter side."
+              },
+              "shadow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Strength of the shadow (0 for none)."
+              },
+              "keepCamera": {
+                "type": "boolean",
+                "description": "Leave the camera picture of the project as it is."
+              },
+              "keepCursor": {
+                "type": "boolean",
+                "description": "Leave the cursor of the project as it is."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "titles": {
+            "type": "object",
+            "description": "The look of titles.",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Apply this part with the style (default true). Off keeps its values."
+              },
+              "openingTitle": {
+                "type": "boolean",
+                "description": "Start the video with a title, made from the project name, when it has none."
+              },
+              "openingTitleMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000,
+                "description": "How long the opening title stays, in ms."
+              },
+              "uppercase": {
+                "type": "boolean",
+                "description": "Write the opening title in capitals."
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Anchor of titles, fraction of the width."
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Anchor of titles, fraction of the height."
+              },
+              "size": {
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 0.3,
+                "description": "Letter height, fraction of the shorter side."
+              },
+              "color": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 9,
+                "description": "Colour of the letters, as #rrggbb."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_apply_style",
+      "title": "Apply a style",
+      "description": "Apply a saved style to the recording open in the active video tab, as one step the user can undo. The pace cuts pauses and adds punch-in zooms, so the words of the talk are kept. Captions need a transcript: run backstage_transcribe_recording first. Returns every number of the style next to the same number in the video now.",
+      "executor": "webview",
+      "risk": "destructive",
+      "timeoutMs": 600000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "styleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The style, from backstage_list_styles."
+          },
+          "parts": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "enum": [
+                "pace",
+                "captions",
+                "layout",
+                "titles"
+              ]
+            },
+            "description": "Only these parts. Without it, every part the style has on."
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "When given, the call fails unless this recording is open in the active tab."
+          }
+        },
+        "required": [
+          "styleId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_check_style",
+      "title": "Check a video against a style",
+      "description": "Compare the recording open in the active video tab with a saved style and change nothing. Returns every number of the style next to the same number in the video, and whether they match.",
+      "executor": "webview",
+      "risk": "read",
+      "timeoutMs": 600000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "styleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The style, from backstage_list_styles."
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "When given, the call fails unless this recording is open in the active tab."
+          }
+        },
+        "required": [
+          "styleId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

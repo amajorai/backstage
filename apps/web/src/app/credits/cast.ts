@@ -59,6 +59,20 @@ export const LEADS: Lead[] = [
     links: [{ label: "Source", url: "https://github.com/snakers4/silero-vad" }],
   },
   {
+    slug: "pp-ocr",
+    role: "Words in videos",
+    name: "PP-OCR",
+    by: "PaddlePaddle",
+    part: "Reads captions and titles in the videos you learn a style from.",
+    license: {
+      name: "Apache 2.0",
+      url: "https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE",
+    },
+    links: [
+      { label: "Source", url: "https://github.com/PaddlePaddle/PaddleOCR" },
+    ],
+  },
+  {
     slug: "uhm",
     role: "Filler words",
     name: "Uhm",

@@ -18,6 +18,9 @@
 //! - `export::studio_export_start`, `studio_export_write`, `studio_export_finish`,
 //!   `studio_export_cancel`, `studio_reveal_export`
 //! - `background_image::studio_adopt_background_image`
+//! - `reference::studio_reference_measure`, `studio_reference_cancel`,
+//!   `studio_reference_keep_frames`, `studio_reference_remove` (contract in
+//!   `apps/desktop/src/studio/lib/native-reference.ts`)
 //!
 //! Capture toolbar, screenshots and capture shortcuts (contract in
 //! `apps/desktop/src/studio/lib/capture-native.ts`):
@@ -34,7 +37,8 @@
 //!   window, with `tray.rs`)
 //!
 //! Events: `studio-ffmpeg-progress`, `studio-recording-status`, `studio-export-progress`,
-//! `studio-recorder-hotkey` (`global_hotkeys.rs`), `studio-system-audio-lost` (`system_audio.rs`),
+//! `studio-reference-progress`, `studio-recorder-hotkey` (`global_hotkeys.rs`),
+//! `studio-system-audio-lost` (`system_audio.rs`),
 //! `capture-overlay-session` and `capture-screenshot-taken` (`screenshot.rs`),
 //! `capture-hud-visibility` (`capture_windows.rs`), `studio-capture-shortcut`
 //! (`capture_shortcuts.rs`), `capture-display-choice` (`capture_displays.rs`).
@@ -66,6 +70,7 @@ pub mod global_hotkeys;
 pub mod media;
 pub mod media_import;
 pub mod recorder;
+pub mod reference;
 pub mod screen_grab;
 pub mod screenshot;
 pub mod screenshot_files;
@@ -152,6 +157,7 @@ pub struct StudioState {
     pub screenshots: screenshot::ScreenshotState,
     pub capture_windows: capture_windows::CaptureWindowState,
     pub capture_shortcuts: capture_shortcuts::CaptureShortcutState,
+    pub references: reference::ReferenceState,
 }
 
 impl StudioState {
@@ -166,6 +172,7 @@ impl StudioState {
             screenshots: screenshot::ScreenshotState::new(),
             capture_windows: capture_windows::CaptureWindowState::new(),
             capture_shortcuts: capture_shortcuts::CaptureShortcutState::new(),
+            references: reference::ReferenceState::new(),
         }
     }
 }
@@ -177,17 +184,19 @@ impl Default for StudioState {
 }
 
 /// Called from the app exit hook in `lib.rs`. Ends a running recording
-/// (ffmpeg gets `q`, then a kill after a short wait) and kills export jobs,
-/// so no ffmpeg process outlives the app.
+/// (ffmpeg gets `q`, then a kill after a short wait) and kills export and
+/// reference jobs, so no ffmpeg process outlives the app.
 pub fn shutdown_blocking(app: &AppHandle) {
     let Some(state) = app.try_state::<StudioState>() else {
         return;
     };
     let recorder = state.recorder.shared();
     let exports = state.exports.shared();
+    let references = state.references.shared();
     tauri::async_runtime::block_on(async move {
         recorder::shutdown(recorder).await;
         export::shutdown(exports).await;
+        reference::shutdown(references).await;
     });
 }
 

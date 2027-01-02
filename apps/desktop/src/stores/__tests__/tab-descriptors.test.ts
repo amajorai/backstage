@@ -15,6 +15,7 @@ const LABELS: Record<PageId, string> = {
   gallery: "Home",
   "ai-generate": "Generate",
   "ai-projects": "Sessions",
+  styles: "Styles",
   trash: "Trash",
   settings: "Settings",
   explore: "Discovery",

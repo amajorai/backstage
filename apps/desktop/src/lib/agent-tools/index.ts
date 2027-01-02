@@ -6,6 +6,8 @@
 
 import { appImageHost } from "./app-host";
 import { createImageHandlers } from "./image";
+import { createStyleHandlers } from "./style";
+import { appStyleHost } from "./style-host";
 import {
   type AgentToolCall,
   errorMessage,
@@ -19,6 +21,7 @@ import { appVideoHost } from "./video-host";
 const handlers: ToolHandlerTable = {
   ...createImageHandlers(appImageHost),
   ...createVideoHandlers(appVideoHost),
+  ...createStyleHandlers(appStyleHost),
 };
 
 /** Runs one tool call and never throws: a failure is an `isError` outcome. */

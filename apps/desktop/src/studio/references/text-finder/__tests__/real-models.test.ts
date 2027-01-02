@@ -1,0 +1,85 @@
+// The bundled models read a real picture, through the same code as the
+// worker. Only the worker itself and its messages are left out.
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { env, InferenceSession } from "onnxruntime-web/wasm";
+import type { TextBox } from "@/studio/references/text-finder";
+import { readPlainPng } from "@/studio/references/text-finder/__tests__/read-png";
+import { onnxTextModels } from "@/studio/references/text-finder/onnx-models";
+import { parseCharacters } from "@/studio/references/text-finder/read-letters";
+import { readStill } from "@/studio/references/text-finder/read-still";
+
+const APP_FOLDER = path.resolve(import.meta.dir, "../../../../..");
+const MODELS = path.join(APP_FOLDER, "public/models/pp-ocr");
+const TIMEOUT_MS = 60_000;
+/** How far a side of a box may be from the edge of the letters, in pixels. */
+const NEAR = 20;
+
+const workerBefore = globalThis.Worker;
+let boxes: TextBox[] = [];
+
+const loadSession = (name: string): Promise<InferenceSession> =>
+  InferenceSession.create(readFileSync(path.join(MODELS, name)), {
+    executionProviders: ["wasm"],
+  });
+
+beforeAll(async () => {
+  env.wasm.numThreads = 1;
+  env.wasm.wasmBinary = readFileSync(
+    createRequire(import.meta.url).resolve(
+      "onnxruntime-web/ort-wasm-simd-threaded.wasm"
+    )
+  );
+  const models = onnxTextModels(
+    await loadSession("text_detection.onnx"),
+    await loadSession("text_recognition.onnx"),
+    parseCharacters(readFileSync(path.join(MODELS, "characters.txt"), "utf8"))
+  );
+  const picture = readPlainPng(path.join(import.meta.dir, "still.png"));
+  boxes = await readStill(picture, models, () => Promise.resolve());
+}, TIMEOUT_MS);
+
+afterAll(() => {
+  // The runtime puts Node's own kind of worker there.
+  globalThis.Worker = workerBefore;
+});
+
+const expectNear = (
+  box: TextBox,
+  letters: { left: number; top: number; right: number; bottom: number }
+): void => {
+  const sides = [
+    [box.x * 640, letters.left],
+    [box.y * 360, letters.top],
+    [(box.x + box.width) * 640, letters.right],
+    [(box.y + box.height) * 360, letters.bottom],
+  ];
+  for (const [found, drawn] of sides) {
+    expect(Math.abs(found - drawn)).toBeLessThan(NEAR);
+  }
+};
+
+describe("the bundled text models", () => {
+  test("read the title and the caption, one box each", () => {
+    expect(boxes.map((box) => box.text)).toEqual([
+      "My Morning Routine",
+      "wake up at 5 AM",
+    ]);
+  });
+
+  test("are sure of them", () => {
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) {
+      expect(box.confidence).toBeGreaterThan(0.8);
+    }
+  });
+
+  test("say where they are", () => {
+    const [title, caption] = boxes;
+    expectNear(title, { left: 44, top: 58, right: 557, bottom: 108 });
+    expectNear(caption, { left: 177, top: 284, right: 459, bottom: 323 });
+  });
+});
