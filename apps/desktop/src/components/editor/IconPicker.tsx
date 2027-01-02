@@ -4,6 +4,7 @@ import {
   CredenzaHeader,
   CredenzaTitle,
 } from "@repo/ui/credenza";
+import { neighbour, useSwipe } from "@repo/ui/hooks/use-touch";
 import { Input } from "@repo/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
@@ -11,6 +12,7 @@ import * as HugeIcons from "hugeicons-react";
 import * as LucideIcons from "lucide-react";
 import { Loader2, Search } from "lucide-react";
 import {
+  type ComponentType,
   forwardRef,
   type HTMLAttributes,
   useCallback,
@@ -32,6 +34,21 @@ import {
 } from "@/lib/recently-used";
 import * as sounds from "@/lib/sounds";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
+
+/** In the order of their tabs. */
+const ICON_TABS = ["lucide", "huge", "fluent"];
+
+/** The icon packs export components next to helpers in lower case. */
+const COMPONENT_NAME = /^[A-Z]/;
+
+type IconComponent = ComponentType<{
+  className?: string;
+  color?: string;
+  height?: number;
+  size?: number;
+  strokeWidth?: number;
+  width?: number;
+}>;
 
 interface IconPickerProps {
   open: boolean;
@@ -89,7 +106,9 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
       }
       return Object.keys(LucideIcons).filter(
         (key) =>
-          key !== "createLucideIcon" && key !== "icons" && /^[A-Z]/.test(key)
+          key !== "createLucideIcon" &&
+          key !== "icons" &&
+          COMPONENT_NAME.test(key)
       );
     } catch (e) {
       console.error("Error loading Lucide icons", e);
@@ -103,7 +122,7 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
         console.warn("HugeIcons import is undefined");
         return [];
       }
-      return Object.keys(HugeIcons).filter((key) => /^[A-Z]/.test(key));
+      return Object.keys(HugeIcons).filter((key) => COMPONENT_NAME.test(key));
     } catch (e) {
       console.error("Error loading Huge icons", e);
       return [];
@@ -114,14 +133,20 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
 
   const filteredIcons = useMemo(() => {
     const list = activeTab === "lucide" ? lucideList : hugeList;
-    if (!list) return [];
-    if (!searchTerm) return list;
+    if (!list) {
+      return [];
+    }
+    if (!searchTerm) {
+      return list;
+    }
     const lower = searchTerm.toLowerCase();
-    return list.filter((name) => name && name.toLowerCase().includes(lower));
+    return list.filter((name) => name.toLowerCase().includes(lower));
   }, [activeTab, searchTerm, lucideList, hugeList]);
 
   const filteredFluentEmojis = useMemo(() => {
-    if (!searchTerm) return fluentList;
+    if (!searchTerm) {
+      return fluentList;
+    }
     const lower = searchTerm.toLowerCase();
     return fluentList.filter(
       (emoji) =>
@@ -135,33 +160,11 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
     try {
       const Icon =
         library === "lucide"
-          ? (
-              LucideIcons as unknown as Record<
-                string,
-                React.ComponentType<{
-                  color?: string;
-                  height?: number;
-                  width?: number;
-                  size?: number;
-                  strokeWidth?: number;
-                  className?: string;
-                }>
-              >
-            )[name]
-          : (
-              HugeIcons as unknown as Record<
-                string,
-                React.ComponentType<{
-                  color?: string;
-                  height?: number;
-                  width?: number;
-                  size?: number;
-                  strokeWidth?: number;
-                  className?: string;
-                }>
-              >
-            )[name];
-      if (!Icon) return;
+          ? (LucideIcons as unknown as Record<string, IconComponent>)[name]
+          : (HugeIcons as unknown as Record<string, IconComponent>)[name];
+      if (!Icon) {
+        return;
+      }
 
       if (!renderToStaticMarkup) {
         console.error("renderToStaticMarkup is undefined");
@@ -270,19 +273,11 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
   ) => {
     const Icon =
       library === "lucide"
-        ? (
-            LucideIcons as unknown as Record<
-              string,
-              React.ComponentType<{ className?: string }>
-            >
-          )[name]
-        : (
-            HugeIcons as unknown as Record<
-              string,
-              React.ComponentType<{ className?: string }>
-            >
-          )[name];
-    if (!Icon) return null;
+        ? (LucideIcons as unknown as Record<string, IconComponent>)[name]
+        : (HugeIcons as unknown as Record<string, IconComponent>)[name];
+    if (!Icon) {
+      return null;
+    }
 
     return (
       <Tooltip key={key ?? name}>
@@ -321,11 +316,14 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
             {isLoading ? (
               <Loader2 className="size-7 animate-spin" />
             ) : (
+              // biome-ignore lint/performance/noImgElement: The desktop app has no Next image component.
               <img
                 alt={emoji.name}
                 className="size-7 object-contain"
+                height={28}
                 loading="lazy"
                 src={url}
+                width={28}
               />
             )}
           </button>
@@ -337,8 +335,18 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
     );
   };
 
+  const swipe = useSwipe((step) => {
+    const next = neighbour(ICON_TABS, activeTab, step);
+    if (next) {
+      sounds.click();
+      setActiveTab(next);
+    }
+  });
+
   const recentForTab = recentIcons.filter((r) => {
-    if (activeTab === "fluent") return r.library === "fluent";
+    if (activeTab === "fluent") {
+      return r.library === "fluent";
+    }
     return r.library === "lucide" || r.library === "huge";
   });
 
@@ -352,7 +360,7 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
     >
       <CredenzaContent
         className="flex h-[80vh] max-w-5xl flex-col gap-3"
-        drawerClassName="h-[50dvh] **:data-[slot=credenza-scroll]:gap-3"
+        drawerClassName="h-(--drawer-max) **:data-[slot=credenza-scroll]:gap-3"
       >
         <CredenzaHeader>
           <CredenzaTitle>Icon Picker</CredenzaTitle>
@@ -395,6 +403,7 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
             setActiveTab(v);
           }}
           value={activeTab}
+          {...swipe}
         >
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="lucide">

@@ -1,5 +1,6 @@
 "use client";
 
+import { neighbour, useSwipe } from "@repo/ui/hooks/use-touch";
 import type { Route } from "next";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -26,6 +27,7 @@ import { click as playClick } from "@/lib/sounds";
 import { Calendar } from "./calendar";
 import { PostCard } from "./post-card";
 import { PostsSample } from "./posts-sample";
+import { Reload } from "./reload";
 import { usePosts } from "./use-posts";
 
 const FILTER_NAMES: Record<Filter, string> = {
@@ -175,6 +177,13 @@ function Older({
 export function Posts({ linked }: { linked: boolean }) {
   const { change, chooseDay, day, view } = useView();
   const { loadAll, loadBack, posts, problem, reload, since } = usePosts();
+  const swipe = useSwipe((step) => {
+    const filter = neighbour(FILTERS, view.filter, step);
+    if (filter) {
+      playClick();
+      change({ filter });
+    }
+  });
   const waitsForYou =
     posts?.filter((post) => matchesFilter(post, "failed")).length ?? 0;
   const shown = (posts ?? []).filter((post) =>
@@ -221,6 +230,7 @@ export function Posts({ linked }: { linked: boolean }) {
             </button>
           ))}
         </fieldset>
+        <Reload onReload={loadAll} />
       </div>
       {problem ? (
         <div className="so-note" data-kind="bad" role="alert">
@@ -253,14 +263,14 @@ export function Posts({ linked }: { linked: boolean }) {
         />
       ) : null}
       {posts && view.layout === "list" ? (
-        <>
+        <div className="contents" {...swipe}>
           {shown.length === 0 ? (
             <Empty filter={view.filter} linked={linked} />
           ) : null}
           <PostList onChanged={reload} posts={coming} title="Coming up" />
           <PostList onChanged={reload} posts={past} title="History" />
           {since ? <Older loadBack={loadBack} since={since} /> : null}
-        </>
+        </div>
       ) : null}
     </div>
   );

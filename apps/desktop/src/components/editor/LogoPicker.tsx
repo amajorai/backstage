@@ -382,7 +382,7 @@ export function LogoPicker({ open, onOpenChange }: LogoPickerProps) {
     >
       <CredenzaContent
         className="flex h-[80vh] max-w-5xl flex-col gap-3"
-        drawerClassName="h-[50dvh] **:data-[slot=credenza-scroll]:gap-3"
+        drawerClassName="h-(--drawer-max) **:data-[slot=credenza-scroll]:gap-3"
       >
         <CredenzaHeader>
           <CredenzaTitle>Logo Picker</CredenzaTitle>

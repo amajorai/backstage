@@ -1,5 +1,6 @@
 "use client";
 
+import { neighbour, useSwipe } from "@repo/ui/hooks/use-touch";
 import { Tabs } from "fumadocs-ui/components/tabs";
 import {
   type ComponentProps,
@@ -13,10 +14,11 @@ type TabsProps = ComponentProps<typeof Tabs>;
 
 const SYNC_EVENT = "bs-tabs-change";
 const KEY_PREFIX = "bs-tabs:";
+const FIRST_SPACE = /\s/;
 
 /** The value fumadocs gives a tab of `items` (lower case, a dash for a space). */
 export function tabValue(item: string): string {
-  return item.toLowerCase().replace(/\s/, "-");
+  return item.toLowerCase().replace(FIRST_SPACE, "-");
 }
 
 /** The storage key of a set of tabs: the same items share one choice. */
@@ -42,10 +44,7 @@ export function RememberedTabs(props: TabsProps) {
   return <ItemTabs {...props} items={props.items} />;
 }
 
-function ItemTabs({
-  items,
-  ...props
-}: TabsProps & { items: string[] }) {
+function ItemTabs({ items, ...props }: TabsProps & { items: string[] }) {
   const key = tabsKey(items);
   // The key carries every value, so the effects below depend on it alone and
   // not on the items array, which an MDX page makes anew on each render.
@@ -61,9 +60,7 @@ function ItemTabs({
     } catch {
       // Storage can be off (private windows); the first tab shows then.
     }
-    setValue(
-      saved !== null && known.includes(saved) ? saved : known[first]
-    );
+    setValue(saved !== null && known.includes(saved) ? saved : known[first]);
   }, [key, first]);
 
   useBrowserLayoutEffect(() => {
@@ -106,11 +103,20 @@ function ItemTabs({
     window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: key }));
   };
 
+  // On a phone a swipe over the text goes to the tab next to it.
+  const swipe = useSwipe((step) => {
+    const next = neighbour(values, value, step);
+    if (next) {
+      choose(next);
+    }
+  });
+
   // fumadocs' Tabs keeps its own pick unless it is handed one; its types
   // leave these two props out, but it passes them on to the tab list.
-  const controlled = { value, onValueChange: choose } as unknown as Partial<
-    TabsProps
-  >;
+  const controlled = {
+    value,
+    onValueChange: choose,
+  } as unknown as Partial<TabsProps>;
 
-  return <Tabs items={items} {...props} {...controlled} />;
+  return <Tabs items={items} {...props} {...controlled} {...swipe} />;
 }

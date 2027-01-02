@@ -1,10 +1,6 @@
 import { Button } from "@repo/ui/button";
 import { Command, CommandInput, CommandList } from "@repo/ui/command";
-import {
-  Credenza,
-  CredenzaContent,
-  CredenzaTrigger,
-} from "@repo/ui/credenza";
+import { Credenza, CredenzaContent, CredenzaTrigger } from "@repo/ui/credenza";
 import { toast } from "@yusufceng1z/ding-react";
 import { Check, ChevronsUpDown, RefreshCw } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -133,7 +129,9 @@ export function FontFamilyField({ value, onChange }: FontFamilyFieldProps) {
               placeholder="Search font..."
               value={search}
             />
-            <CommandList>
+            {/* Virtuoso needs a height. In a phone drawer that is the room under
+                the handle, the title and the search field (8.5rem). */}
+            <CommandList className="[--font-list:300px] in-data-[slot=credenza-scroll]:[--font-list:calc(var(--drawer-max)_-_8.5rem)]">
               {filteredFonts.length === 0 ? (
                 <div className="p-2">
                   <p className="text-muted-foreground text-sm">
@@ -152,7 +150,7 @@ export function FontFamilyField({ value, onChange }: FontFamilyFieldProps) {
               ) : (
                 <Virtuoso
                   itemContent={fontOption}
-                  style={{ height: "300px" }}
+                  style={{ height: "var(--font-list)" }}
                   totalCount={filteredFonts.length}
                 />
               )}

@@ -6,6 +6,7 @@ import {
   DropDrawerSeparator,
   DropDrawerTrigger,
 } from "@repo/ui/dropdrawer";
+import { useHoldMenu } from "@repo/ui/hooks/use-touch";
 import { FolderPlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { TooltipButton } from "@/components/shared/TooltipButton";
@@ -52,6 +53,63 @@ function FolderTab({
   );
 }
 
+/** One folder: a tap filters by it, its dots or a hold open its menu. */
+function FolderItem({
+  active,
+  folder,
+  onSelect,
+  onRename,
+  onDelete,
+}: {
+  active: boolean;
+  folder: ArchiveFolder;
+  onSelect: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
+  const hold = useHoldMenu();
+  return (
+    <div
+      className="group relative flex pointer-coarse:select-none items-center"
+      {...hold}
+    >
+      <FolderTab active={active} color={folder.color} onClick={onSelect}>
+        {folder.name}
+      </FolderTab>
+      <DropDrawer>
+        <DropDrawerTrigger
+          className="flex h-5 w-5 items-center justify-center rounded opacity-0 pointer-coarse:opacity-100 hover:bg-accent group-hover:opacity-100"
+          title="Folder options"
+        >
+          <MoreHorizontal className="size-3" />
+        </DropDrawerTrigger>
+        <DropDrawerContent align="start" className="w-40">
+          <DropDrawerItem
+            onClick={() => {
+              sounds.click();
+              onRename();
+            }}
+          >
+            <Pencil className="mr-2 size-4" />
+            Rename
+          </DropDrawerItem>
+          <DropDrawerSeparator />
+          <DropDrawerItem
+            className="text-destructive focus:text-destructive"
+            onClick={() => {
+              sounds.delete_();
+              onDelete();
+            }}
+          >
+            <Trash2 className="mr-2 size-4" />
+            Delete
+          </DropDrawerItem>
+        </DropDrawerContent>
+      </DropDrawer>
+    </div>
+  );
+}
+
 /** Archive folder filter tabs with rename and delete menus and a new folder button. */
 export function ArchiveFolderTabs({
   folders,
@@ -70,45 +128,14 @@ export function ArchiveFolderTabs({
         All
       </FolderTab>
       {folders.map((folder) => (
-        <div className="group relative flex items-center" key={folder.id}>
-          <FolderTab
-            active={selectedFolderId === folder.id}
-            color={folder.color}
-            onClick={() => onSelect(folder.id)}
-          >
-            {folder.name}
-          </FolderTab>
-          <DropDrawer>
-            <DropDrawerTrigger
-              className="flex h-5 w-5 items-center justify-center rounded opacity-0 hover:bg-accent group-hover:opacity-100 pointer-coarse:opacity-100"
-              title="Folder options"
-            >
-              <MoreHorizontal className="size-3" />
-            </DropDrawerTrigger>
-            <DropDrawerContent align="start" className="w-40">
-              <DropDrawerItem
-                onClick={() => {
-                  sounds.click();
-                  onRename(folder);
-                }}
-              >
-                <Pencil className="mr-2 size-4" />
-                Rename
-              </DropDrawerItem>
-              <DropDrawerSeparator />
-              <DropDrawerItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => {
-                  sounds.delete_();
-                  onDelete(folder);
-                }}
-              >
-                <Trash2 className="mr-2 size-4" />
-                Delete
-              </DropDrawerItem>
-            </DropDrawerContent>
-          </DropDrawer>
-        </div>
+        <FolderItem
+          active={selectedFolderId === folder.id}
+          folder={folder}
+          key={folder.id}
+          onDelete={() => onDelete(folder)}
+          onRename={() => onRename(folder)}
+          onSelect={() => onSelect(folder.id)}
+        />
       ))}
       <TooltipButton
         aria-label="New archive folder"

@@ -5,6 +5,7 @@ import {
   DropDrawerItem,
   DropDrawerTrigger,
 } from "@repo/ui/dropdrawer";
+import { useHoldMenu } from "@repo/ui/hooks/use-touch";
 import { formatDistanceToNow } from "date-fns";
 import { GitBranch, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
@@ -86,9 +87,11 @@ export function SessionCardView({
   menu?: ReactNode;
   onOpen: () => void;
 }) {
+  const hold = useHoldMenu();
   return (
     <div
-      className="bs-session-card bs-card-in bs-card-lift group relative"
+      {...hold}
+      className="bs-session-card bs-card-in bs-card-lift group relative pointer-coarse:select-none"
       style={{ "--bs-card-i": index } as CSSProperties}
     >
       <button
@@ -171,7 +174,7 @@ export function SessionCard({
         <DropDrawer>
           <DropDrawerTrigger
             aria-label={`More for ${project.name}`}
-            className={`${buttonVariants({ variant: "secondary", size: "icon-sm" })} absolute top-3.5 right-3.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100`}
+            className={`${buttonVariants({ variant: "secondary", size: "icon-sm" })} absolute top-3.5 right-3.5 opacity-0 pointer-coarse:opacity-100 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100`}
           >
             <MoreHorizontal className="size-3.5" />
           </DropDrawerTrigger>

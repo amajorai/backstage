@@ -52,9 +52,10 @@ export { useCredenza };
  * - `variant="popover"` is a popover anchored to its trigger.
  * - `variant="sheet"` is a side panel on the `side` edge of the window.
  *
- * On a phone every variant is the same floating bottom drawer: at most half
- * the screen tall, its handle and header pinned at the top, its footer
- * pinned at the bottom and everything between them scrolling. Every part
+ * On a phone every variant is the same floating bottom drawer: it opens at
+ * most half the screen tall and can be pulled up to nearly all of it, its
+ * handle and header pinned at the top, its footer pinned at the bottom and
+ * everything between them scrolling. Every part
  * carries `data-slot="credenza-*"` (or the drawer's own slots) so an app can
  * style it in one place.
  */
@@ -162,6 +163,13 @@ function slotElement(
   return undefined;
 }
 
+/** What opens each variant. A sheet is a drawer and has its own trigger. */
+const TRIGGERS = {
+  alert: AlertDialogTrigger,
+  dialog: DialogTrigger,
+  popover: PopoverTrigger,
+} as const;
+
 /** Opens the Credenza. */
 function CredenzaTrigger({
   asChild,
@@ -182,12 +190,7 @@ function CredenzaTrigger({
       </DrawerTrigger>
     );
   }
-  const Trigger =
-    variant === "alert"
-      ? AlertDialogTrigger
-      : variant === "popover"
-        ? PopoverTrigger
-        : DialogTrigger;
+  const Trigger = TRIGGERS[variant];
   return (
     <Trigger data-slot="credenza-trigger" render={element} {...props}>
       {element ? undefined : children}
@@ -285,7 +288,7 @@ function CredenzaContent({
       <DrawerContent
         className={cn(
           "max-w-none sm:max-w-none",
-          variant === "sheet" && cn(className, "h-[50dvh]"),
+          variant === "sheet" && cn(className, "h-(--drawer-max)"),
           drawerClassName
         )}
         data-credenza=""
@@ -297,10 +300,9 @@ function CredenzaContent({
         ) : (
           <div
             className={PHONE_SCROLL}
+            // Sliders and colour fields in the body take the finger for
+            // themselves; anything else in it can pull the drawer.
             data-slot="credenza-scroll"
-            // Sliders, colour fields and lists in the body take the drag;
-            // the handle and the header above still pull the drawer down.
-            data-vaul-no-drag=""
           >
             {title === undefined ? null : (
               <DrawerHeader className="pb-2">

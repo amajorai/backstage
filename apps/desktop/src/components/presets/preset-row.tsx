@@ -5,6 +5,7 @@ import {
   DropDrawerSeparator,
   DropDrawerTrigger,
 } from "@repo/ui/dropdrawer";
+import { useHoldMenu } from "@repo/ui/hooks/use-touch";
 import { Ellipsis, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { PresetNameForm } from "@/components/presets/preset-name-form";
@@ -52,6 +53,7 @@ export const PresetRow = <T,>({
   onUpdate,
   onDelete,
 }: PresetRowProps<T>) => {
+  const hold = useHoldMenu();
   if (renaming) {
     return (
       <li className="flex items-center gap-2 px-1 py-1">
@@ -73,7 +75,10 @@ export const PresetRow = <T,>({
   }
 
   return (
-    <li className="group/preset flex items-center gap-1 rounded-lg transition-colors hover:bg-foreground/[0.05]">
+    <li
+      className="group/preset flex pointer-coarse:select-none items-center gap-1 rounded-lg transition-colors hover:bg-foreground/[0.05]"
+      {...hold}
+    >
       <button
         aria-label={`Apply the ${kindLabel} "${preset.name}"`}
         className={cn(
@@ -100,7 +105,7 @@ export const PresetRow = <T,>({
       <DropDrawer>
         <DropDrawerTrigger
           aria-label={`More actions for "${preset.name}"`}
-          className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-foreground/[0.07] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none group-hover/preset:opacity-100 aria-expanded:opacity-100"
+          className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 pointer-coarse:opacity-100 outline-none transition-opacity hover:bg-foreground/[0.07] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none group-hover/preset:opacity-100 aria-expanded:opacity-100"
           disabled={busy}
           onClick={() => playClick()}
         >

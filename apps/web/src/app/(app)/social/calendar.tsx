@@ -1,5 +1,6 @@
 "use client";
 
+import { useSwipe } from "@repo/ui/hooks/use-touch";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { errorWords } from "@/lib/social/api";
@@ -120,6 +121,7 @@ export function Calendar({
     const thisMonth = dayKey(first).slice(0, 7) === today.slice(0, 7);
     onChoose(thisMonth ? now : first);
   }
+  const swipe = useSwipe(turn);
 
   return (
     <>
@@ -162,7 +164,7 @@ export function Calendar({
             <span key={name}>{name}</span>
           ))}
         </div>
-        <div className="so-days" ref={grid}>
+        <div className="so-days" ref={grid} {...swipe}>
           {cells.map((cell) => {
             const key = dayKey(cell);
             const here = days.get(key) ?? [];

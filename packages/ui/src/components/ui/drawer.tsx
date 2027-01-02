@@ -1,7 +1,13 @@
 "use client";
 
 import type * as React from "react";
-import { useContext, useInsertionEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useInsertionEffect,
+  useRef,
+  useState,
+} from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
@@ -9,11 +15,28 @@ import {
   DialogContainerContext,
   DrawerPopupContext,
 } from "../../lib/dialog-container";
+import { attachDrawerTouch } from "../../lib/drawer-touch";
 
+/**
+ * A bottom drawer moves by `attachDrawerTouch`, which gives it two heights.
+ * Vaul's own drag and its own keyboard handling are off there (without a
+ * `Drawer.Handle`, `handleOnly` leaves nothing to drag by). The other sides
+ * keep Vaul's drag.
+ */
 function Drawer({
+  direction = "bottom",
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
-  return <DrawerPrimitive.Root data-slot="drawer" {...props} />;
+  const own =
+    direction === "bottom" ? { handleOnly: true, repositionInputs: false } : {};
+  return (
+    <DrawerPrimitive.Root
+      data-slot="drawer"
+      direction={direction}
+      {...own}
+      {...props}
+    />
+  );
 }
 
 function DrawerTrigger({
@@ -89,20 +112,23 @@ function DrawerOverlay({
 // drawers start below the desktop titlebar. `--initial-transform` is how far
 // Vaul moves a drawer to hide it, so it clears the gap as well. Vaul's own
 // ::after strip, which fills the screen edge under an edge-to-edge drawer,
-// would show in the gap, so it is hidden.
+// would show in the gap, so it is hidden. A phone keyboard lifts the card by
+// `--drawer-keyboard` (lib/drawer-touch.ts).
 const DRAWER_CARD =
-  "after:hidden [--drawer-gap:0.5rem] sm:[--drawer-gap:0.75rem] [--drawer-bottom:calc(var(--drawer-gap)_+_env(safe-area-inset-bottom))] [--drawer-top:calc(var(--titlebar-height,0px)_+_var(--drawer-gap))]";
+  "after:hidden [--drawer-gap:0.5rem] sm:[--drawer-gap:0.75rem] [--drawer-bottom:calc(var(--drawer-gap)_+_max(env(safe-area-inset-bottom),var(--drawer-keyboard,0px)))] [--drawer-top:calc(var(--titlebar-height,0px)_+_var(--drawer-gap))]";
 
 // Only a bottom drawer (the bottom sheet a dialog turns into on a phone or a
-// narrow window) is capped at half the screen: it grows with its content up
-// to 50dvh. A top drawer stops at 80vh. A left or right drawer is a side
+// narrow window) has two heights, `--drawer-max`: it opens with its content up
+// to half the screen, and a pull or a tap on its handle makes it grow up to
+// 2rem below the top, or to just below the app's titlebar. A drawer with a fixed height takes `h-(--drawer-max)`.
+// A top drawer stops at 80vh. A left or right drawer is a side
 // panel: it runs the full height of its edge at every width. In all of them
 // the handle, header and footer keep their size and stay put, the part
 // between them scrolls (CredenzaBody, or a drawer's own `min-h-0
 // overflow-y-auto` body), and a scroll that reaches the end of a list stops
 // there instead of moving the page behind.
 const DRAWER_HEIGHT =
-  "overscroll-contain **:overscroll-contain data-[vaul-drawer-direction=bottom]:max-h-[50dvh] data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:max-h-[80vh]";
+  "[--drawer-tall:calc(100dvh_-_var(--drawer-bottom)_-_var(--drawer-above,0px)_-_env(safe-area-inset-top)_-_max(2rem,var(--drawer-top)))] [--drawer-max:min(50dvh,var(--drawer-tall))] data-[drawer-size=full]:[--drawer-max:var(--drawer-tall)] overscroll-contain **:overscroll-contain data-[vaul-drawer-direction=bottom]:max-h-(--drawer-max) data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:max-h-[80vh]";
 
 const DRAWER_SIDES =
   "data-[vaul-drawer-direction=bottom]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=bottom]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=bottom]:[--initial-transform:calc(100%_+_var(--drawer-bottom))] data-[vaul-drawer-direction=top]:inset-x-(--drawer-gap) data-[vaul-drawer-direction=top]:top-(--drawer-top) data-[vaul-drawer-direction=top]:[--initial-transform:calc(100%_+_var(--drawer-top))] data-[vaul-drawer-direction=left]:top-(--drawer-top) data-[vaul-drawer-direction=left]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=left]:left-(--drawer-gap) data-[vaul-drawer-direction=left]:[--initial-transform:calc(100%_+_var(--drawer-gap))] data-[vaul-drawer-direction=right]:top-(--drawer-top) data-[vaul-drawer-direction=right]:bottom-(--drawer-bottom) data-[vaul-drawer-direction=right]:right-(--drawer-gap) data-[vaul-drawer-direction=right]:[--initial-transform:calc(100%_+_var(--drawer-gap))]";
@@ -140,6 +166,45 @@ function returnFocus(opener: Element | null) {
   }
   opener.focus({ preventScroll: true });
   return true;
+}
+
+/**
+ * The bar at the top of a bottom drawer. It carries the touch moves of the
+ * whole drawer, and a tap on it changes the height. Its label follows the
+ * height; on a drawer that cannot grow it is only a bar.
+ */
+function DrawerHandle() {
+  const handle = useRef<HTMLButtonElement>(null);
+  const closer = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const drawer = handle.current?.closest<HTMLElement>("[data-vaul-drawer]");
+    if (drawer?.dataset.vaulDrawerDirection !== "bottom") {
+      return;
+    }
+    return attachDrawerTouch(drawer, {
+      close: () => closer.current?.click(),
+    });
+  }, []);
+
+  return (
+    <>
+      <button
+        aria-label="Make taller"
+        className="relative mx-auto mt-4 hidden h-1.5 w-[100px] shrink-0 cursor-default touch-none rounded-full bg-muted outline-none before:absolute before:-inset-x-8 before:-top-6 before:-bottom-2 focus-visible:ring-3 focus-visible:ring-ring/30 data-grows:cursor-pointer data-grows:bg-muted-foreground/30 group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
+        data-drawer-handle=""
+        ref={handle}
+        type="button"
+      />
+      <DrawerPrimitive.Close
+        hidden
+        // Not a click for the card or row the drawer was opened from.
+        onClick={(event) => event.stopPropagation()}
+        ref={closer}
+        tabIndex={-1}
+      />
+    </>
+  );
 }
 
 function DrawerContent({
@@ -191,7 +256,7 @@ function DrawerContent({
         {...props}
       >
         <RememberOpener opener={opener} />
-        <div className="mx-auto mt-4 hidden h-1.5 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
+        <DrawerHandle />
         <DrawerPopupContext.Provider value={popups}>
           {children}
         </DrawerPopupContext.Provider>

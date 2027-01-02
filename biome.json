@@ -99,7 +99,9 @@
       "includes": [
         "apps/desktop/src/components/BottomToolbar.tsx",
         "apps/desktop/src/components/ExplorePage.tsx",
+        "apps/desktop/src/components/archive/ArchiveFolderTabs.tsx",
         "apps/desktop/src/components/editor/CarouselGeneratorDialog.tsx",
+        "apps/desktop/src/components/editor/IconPicker.tsx",
         "apps/desktop/src/components/editor/PageCarousel.tsx",
         "apps/desktop/src/components/editor/ToolOptionsBar.tsx",
         "apps/desktop/src/components/gallery/NewProjectDialog.tsx",
@@ -592,6 +594,19 @@
           },
           "style": {
             "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui/src/components/ui/credenza.tsx"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noBarrelFile": "off"
+          },
+          "style": {
+            "noExportedImports": "off"
           }
         }
       }

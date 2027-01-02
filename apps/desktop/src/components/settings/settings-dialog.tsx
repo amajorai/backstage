@@ -138,7 +138,7 @@ export function SettingsDialog() {
         <CredenzaContent
           aria-describedby={undefined}
           className="bs-settings @container/settings"
-          drawerClassName="@container/settings h-[50dvh] **:data-[slot=credenza-scroll]:px-0 **:data-[slot=credenza-scroll]:pb-0"
+          drawerClassName="@container/settings h-(--drawer-max) **:data-[slot=credenza-scroll]:px-0 **:data-[slot=credenza-scroll]:pb-0"
           showCloseButton={false}
         >
           <Tabs

@@ -92,7 +92,8 @@ function CommandList({
   return (
     <CommandPrimitive.List
       className={cn(
-        "no-scrollbar max-h-72 scroll-py-1 overflow-y-auto overflow-x-hidden outline-none",
+        // In a phone drawer the list is as tall as the drawer lets it be.
+        "no-scrollbar in-data-[slot=credenza-scroll]:max-h-none max-h-72 scroll-py-1 overflow-y-auto overflow-x-hidden outline-none",
         className
       )}
       data-slot="command-list"

@@ -3,7 +3,9 @@
  * drawer, like the website's and the app's (packages/ui drawer.tsx): the
  * page menu, the search, "On this page" and the page's Open menu. Each one
  * is a floating card 8px from the window edges (12px from 640px up), above
- * the home indicator's safe area, at most half the screen tall. Its list
+ * the home indicator's safe area. It opens at most half the screen tall, and
+ * a pull or a tap on its handle makes it nearly as tall as the screen
+ * (components/phone-drawers.tsx, which sets data-drawer-size). Its list
  * scrolls inside it, and a scroll that reaches the end stops there instead
  * of moving the page behind. The search row stays at the top of its drawer.
  *
@@ -12,12 +14,72 @@
  * the mini in portrait at 744px included, keeps the panels as they are.
  * The `html` in front of each rule puts it ahead of site-header.css.
  */
+.bs-drawer-handle {
+  display: none;
+}
+
 @media (max-width: 743px), (max-width: 767px) and (pointer: fine) {
   :root {
     --bs-drawer-gap: 8px;
     --bs-drawer-bottom: calc(
-      var(--bs-drawer-gap) + env(safe-area-inset-bottom)
+      var(--bs-drawer-gap) +
+      env(safe-area-inset-bottom)
     );
+  }
+
+  /* The two heights. The phone keyboard lifts a drawer by what it hides. */
+  html
+  :is(
+    #nd-sidebar-mobile,
+    .bs-search,
+    [data-toc-popover-content],
+    [data-radix-popper-content-wrapper] > [role="dialog"]
+  ) {
+    --bs-drawer-bottom: calc(
+      var(--bs-drawer-gap) +
+      max(env(safe-area-inset-bottom), var(--drawer-keyboard, 0px))
+    );
+    --bs-drawer-tall: calc(
+      100dvh -
+      var(--bs-drawer-bottom) -
+      var(--drawer-above, 0px) -
+      env(safe-area-inset-top) -
+      2rem
+    );
+    --bs-drawer-max: min(50dvh, var(--bs-drawer-tall));
+  }
+  html
+    :is(
+      #nd-sidebar-mobile,
+      .bs-search,
+      [data-toc-popover-content],
+      [data-radix-popper-content-wrapper] > [role="dialog"]
+    )[data-drawer-size="full"] {
+    --bs-drawer-max: var(--bs-drawer-tall);
+  }
+  html .bs-drawer-handle {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: 100px;
+    height: 6px;
+    margin: 14px auto 8px;
+    border-radius: 999px;
+    background: color-mix(
+      in oklab,
+      var(--color-fd-muted-foreground) 30%,
+      transparent
+    );
+    touch-action: none;
+  }
+  html .bs-drawer-handle::before {
+    content: "";
+    position: absolute;
+    inset: -14px -32px -8px;
+  }
+  html .bs-drawer-handle:focus-visible {
+    outline: 2px solid var(--color-fd-ring);
+    outline-offset: 3px;
   }
 
   /* The page menu, a side panel on an iPad. */
@@ -25,7 +87,7 @@
     inset: auto var(--bs-drawer-gap) var(--bs-drawer-bottom);
     width: auto;
     max-width: none;
-    max-height: 50dvh;
+    max-height: var(--bs-drawer-max);
   }
 
   /* Search: the box Fumadocs centres near the top becomes the drawer. */
@@ -35,7 +97,7 @@
     flex-direction: column;
     width: auto;
     max-width: none;
-    max-height: 50dvh;
+    max-height: var(--bs-drawer-max);
     translate: none;
     border-radius: 2rem;
   }
@@ -75,7 +137,10 @@
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
   }
-  html [data-toc-popover]:has([data-toc-popover-content][data-state="open"])::before {
+  html
+    [data-toc-popover]:has(
+      [data-toc-popover-content][data-state="open"]
+    )::before {
     content: "";
     position: fixed;
     inset: 0;
@@ -89,7 +154,7 @@
     z-index: 50;
     display: flex;
     flex-direction: column;
-    max-height: 50dvh;
+    max-height: var(--bs-drawer-max);
     padding-block: 8px;
     border: 1px solid var(--color-fd-border);
     border-radius: 2rem;
@@ -112,7 +177,7 @@
   }
   html [data-radix-popper-content-wrapper] > [role="dialog"] {
     max-width: none;
-    max-height: 50dvh;
+    max-height: var(--bs-drawer-max);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 8px;
@@ -133,7 +198,9 @@
   html #nd-sidebar-mobile[data-state="open"],
   html .bs-search[data-state="open"],
   html [data-toc-popover-content][data-state="open"],
-  html [data-radix-popper-content-wrapper] > [role="dialog"][data-state="open"] {
+  html
+    [data-radix-popper-content-wrapper]
+    > [role="dialog"][data-state="open"] {
     animation: bs-drawer-in 320ms cubic-bezier(0.32, 0.72, 0, 1);
   }
   html #nd-sidebar-mobile[data-state="closed"],

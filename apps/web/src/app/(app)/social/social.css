@@ -300,6 +300,41 @@
   min-height: 36px;
   padding: 0;
 }
+.so-reload {
+  margin-left: auto;
+  align-self: center;
+}
+.so-reload[data-busy] svg,
+.so-pull[data-busy] svg {
+  animation: so-reload 900ms linear infinite;
+}
+@keyframes so-reload {
+  to {
+    rotate: 1turn;
+  }
+}
+/* Comes down from the top of the screen with the finger. */
+.so-pull {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 16px);
+  left: 50%;
+  z-index: 60;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  pointer-events: none;
+  translate: -50% 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .so-reload[data-busy] svg,
+  .so-pull[data-busy] svg {
+    animation: none;
+  }
+}
 .so-week,
 .so-days {
   display: grid;

@@ -6,6 +6,7 @@ import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { PanelLeft } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect } from "react";
 
+import { PhoneDrawers } from "@/components/phone-drawers";
 import { SiteHeader } from "@/components/site-header";
 import { docsRoute } from "@/lib/shared";
 
@@ -30,6 +31,7 @@ export function DocsShell({
       themeSwitch={{ enabled: false }}
       tree={tree}
     >
+      <PhoneDrawers />
       {children}
     </DocsLayout>
   );

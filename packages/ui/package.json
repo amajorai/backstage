@@ -25,6 +25,9 @@
     "./dialog-container": {
       "default": "./src/lib/dialog-container.ts"
     },
+    "./drawer-touch": {
+      "default": "./src/lib/drawer-touch.ts"
+    },
     "./hooks/*": {
       "default": "./src/hooks/*.ts"
     },
