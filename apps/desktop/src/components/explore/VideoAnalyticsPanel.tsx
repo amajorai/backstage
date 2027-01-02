@@ -6,9 +6,10 @@ import {
   CredenzaHeader,
   CredenzaTitle,
 } from "@repo/ui/credenza";
+import { useTabSlide } from "@repo/ui/hooks/use-tab-slide";
 import { format, parseISO, subDays } from "date-fns";
 import { X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -18,6 +19,7 @@ import {
   YAxis,
 } from "recharts";
 import { YoutubeProblemNotice } from "@/components/explore/youtube-problem-notice";
+import { ChipMark } from "@/components/shared/FilterChip";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { useTimeZone } from "@/hooks/use-time-zone";
 import { logger } from "@/lib/logger";
@@ -70,6 +72,7 @@ const DATE_RANGE_OPTIONS: { value: DateRange; label: string; days: number }[] =
     { value: "28d", label: "28 days", days: 28 },
     { value: "90d", label: "90 days", days: 90 },
   ];
+const DATE_RANGES = DATE_RANGE_OPTIONS.map((option) => option.value);
 
 const CHART_PRIMARY = "var(--primary)";
 const CHART_MUTED = "var(--muted-foreground)";
@@ -122,53 +125,19 @@ export function VideoAnalyticsPanel({
   onSettings,
 }: VideoAnalyticsPanelProps) {
   const [dateRange, setDateRange] = useState<DateRange>("28d");
-  const [view, setView] = useState<AnalyticsViewData | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
+  // The sheet keeps its numbers while it closes.
+  const [shownId, setShownId] = useState(videoId);
+  if (videoId && videoId !== shownId) {
+    setShownId(videoId);
+  }
   const title = useYtMyChannelStore(
     (s) => s.videos.find((video) => video.id === videoId)?.title ?? null
   );
-
-  useEffect(() => {
-    if (!videoId) {
-      return;
-    }
-    let cancelled = false;
-    setView(null);
-    setError(null);
-
-    const days =
-      DATE_RANGE_OPTIONS.find((o) => o.value === dateRange)?.days ?? 28;
-    const today = new Date();
-    const endDate = format(today, "yyyy-MM-dd");
-    // Both ends count, so "7 days" is today and the six days before it.
-    const startDate = format(subDays(today, days - 1), "yyyy-MM-dd");
-
-    const load = async () => {
-      try {
-        const [[stats, daily], history] = await Promise.all([
-          withAccessToken((token) =>
-            Promise.all([
-              getVideoStats(token, videoId, startDate, endDate),
-              getVideoDailyViews(token, videoId, startDate, endDate),
-            ])
-          ),
-          loadHistory(videoId),
-        ]);
-        if (!cancelled) {
-          setView({ stats, daily, history });
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err);
-        }
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [videoId, dateRange, attempt]);
+  const slide = useTabSlide({
+    onTab: setDateRange,
+    tab: dateRange,
+    tabs: DATE_RANGES,
+  });
 
   return (
     <Credenza
@@ -201,47 +170,122 @@ export function VideoAnalyticsPanel({
         </CredenzaHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden p-4 in-drawer:[&_button]:min-h-12">
-          <div className="flex flex-wrap gap-2">
+          <div className="group/chips relative flex flex-wrap gap-2">
+            <ChipMark className="rounded-full" mark={slide.mark} />
             {DATE_RANGE_OPTIONS.map((opt) => (
               <button
                 aria-pressed={dateRange === opt.value}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 font-medium text-sm transition-colors",
+                  "rounded-full px-3.5 py-1.5 font-medium text-sm transition-colors group-data-sliding/chips:bg-muted max-md:transition-none",
                   dateRange === opt.value
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                 )}
+                data-tab={opt.value}
                 key={opt.value}
                 onClick={() => {
                   click();
-                  setDateRange(opt.value);
+                  slide.to(opt.value);
                 }}
                 type="button"
               >
-                {opt.label}
+                {/* Over the mark, which is over the fill of each chip. */}
+                <span className="relative">{opt.label}</span>
               </button>
             ))}
           </div>
 
-          {error ? (
-            <YoutubeProblemNotice
-              compact
-              error={error}
-              onRetry={() => setAttempt((n) => n + 1)}
-              onSettings={onSettings}
-            />
-          ) : (
-            <Skeleton
-              data={view}
-              label="Loading analytics"
-              sample={SAMPLE_ANALYTICS_VIEW}
+          {shownId && (
+            <div
+              className="in-drawer:-mx-4 shrink-0 in-drawer:touch-pan-y in-drawer:scroll-mt-24 in-drawer:px-4"
+              ref={slide.frame}
             >
-              {(loaded) => <AnalyticsView {...loaded} />}
-            </Skeleton>
+              <div>
+                {slide.panes.map((range) => (
+                  <div data-pane={range} key={`${shownId} ${range}`}>
+                    <RangeAnalytics
+                      onSettings={onSettings}
+                      range={range}
+                      videoId={shownId}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </CredenzaContent>
     </Credenza>
+  );
+}
+
+/** How a video did over one period; it loads once it is on the page. */
+function RangeAnalytics({
+  onSettings,
+  range,
+  videoId,
+}: {
+  onSettings: () => void;
+  range: DateRange;
+  videoId: string;
+}) {
+  const [view, setView] = useState<AnalyticsViewData | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  // Retry loads again
+  useEffect(() => {
+    let cancelled = false;
+    setView(null);
+    setError(null);
+
+    const days = DATE_RANGE_OPTIONS.find((o) => o.value === range)?.days ?? 28;
+    const today = new Date();
+    const endDate = format(today, "yyyy-MM-dd");
+    // Both ends count, so "7 days" is today and the six days before it.
+    const startDate = format(subDays(today, days - 1), "yyyy-MM-dd");
+
+    const load = async () => {
+      try {
+        const [[stats, daily], history] = await Promise.all([
+          withAccessToken((token) =>
+            Promise.all([
+              getVideoStats(token, videoId, startDate, endDate),
+              getVideoDailyViews(token, videoId, startDate, endDate),
+            ])
+          ),
+          loadHistory(videoId),
+        ]);
+        if (!cancelled) {
+          setView({ stats, daily, history });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err);
+        }
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [videoId, range, attempt]);
+
+  return error ? (
+    <YoutubeProblemNotice
+      compact
+      error={error}
+      onRetry={() => setAttempt((n) => n + 1)}
+      onSettings={onSettings}
+    />
+  ) : (
+    <Skeleton
+      data={view}
+      label="Loading analytics"
+      sample={SAMPLE_ANALYTICS_VIEW}
+    >
+      {(loaded) => <AnalyticsView {...loaded} />}
+    </Skeleton>
   );
 }
 
@@ -292,6 +336,8 @@ function AnalyticsView({ stats, daily, history }: AnalyticsViewData) {
 }
 
 function DailyViewsChart({ daily }: { daily: DailyViews[] }) {
+  // Two periods are on the page while they slide.
+  const shade = useId();
   return (
     <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-4">
       <ResponsiveContainer height={160} width="100%">
@@ -300,7 +346,7 @@ function DailyViewsChart({ daily }: { daily: DailyViews[] }) {
           margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
         >
           <defs>
-            <linearGradient id="yt-daily-views" x1="0" x2="0" y1="0" y2="1">
+            <linearGradient id={shade} x1="0" x2="0" y1="0" y2="1">
               <stop offset="5%" stopColor={CHART_PRIMARY} stopOpacity={0.3} />
               <stop offset="95%" stopColor={CHART_PRIMARY} stopOpacity={0} />
             </linearGradient>
@@ -332,7 +378,7 @@ function DailyViewsChart({ daily }: { daily: DailyViews[] }) {
           />
           <Area
             dataKey="views"
-            fill="url(#yt-daily-views)"
+            fill={`url(#${shade})`}
             name="Views"
             stroke={CHART_PRIMARY}
             strokeWidth={2}

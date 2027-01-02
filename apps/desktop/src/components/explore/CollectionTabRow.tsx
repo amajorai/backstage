@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/useFilenamingConvention: the explore components are PascalCase files; renaming this one pulls its importers into the change
 import {
   ContextMenu,
   ContextMenuContent,
@@ -9,9 +10,16 @@ import {
   ContextMenuTrigger,
 } from "@repo/ui/context-menu";
 import { Bookmark, Check, Folder, Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { CHIP_SLIDES, ChipMark } from "@/components/shared/FilterChip";
 import { isComposing } from "@/lib/shortcut-match";
-import * as sounds from "@/lib/sounds";
+import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import {
   ALL_SAVED_ID,
@@ -33,13 +41,19 @@ const COLOR_SWATCHES: { label: string; value: string | null }[] = [
 ];
 
 interface CollectionTabRowProps {
-  selectedCollectionId: string;
+  /** The mark of the active tab while the videos slide (useTabSlide). */
+  mark: RefObject<HTMLElement | null>;
+  /** Opens a collection with no slide, where the tabs themselves changed. */
+  onOpen: (id: string) => void;
   onSelect: (id: string) => void;
+  selectedCollectionId: string;
 }
 
 export function CollectionTabRow({
-  selectedCollectionId,
+  mark,
+  onOpen,
   onSelect,
+  selectedCollectionId,
 }: CollectionTabRowProps) {
   const collections = useYtCollectionsStore((s) => s.collections);
   const createCollection = useYtCollectionsStore((s) => s.createCollection);
@@ -72,9 +86,13 @@ export function CollectionTabRow({
   }, []);
 
   const commitRename = useCallback(async () => {
-    if (!renamingId) return;
+    if (!renamingId) {
+      return;
+    }
     const name = draftName.trim();
-    if (name) await renameCollection(renamingId, name);
+    if (name) {
+      await renameCollection(renamingId, name);
+    }
     setRenamingId(null);
     setDraftName("");
   }, [renamingId, draftName, renameCollection]);
@@ -85,19 +103,21 @@ export function CollectionTabRow({
   }, []);
 
   const handleCreate = useCallback(async () => {
-    sounds.click();
+    playClick();
     const created = await createCollection("New folder");
     if (created) {
-      onSelect(created.id);
+      onOpen(created.id);
       setRenamingId(created.id);
       setDraftName(created.name);
     }
-  }, [createCollection, onSelect]);
+  }, [createCollection, onOpen]);
 
   // Video-drop handlers (drop a video card onto a collection tab)
   const handleVideoDragOver = useCallback(
     (e: React.DragEvent, collectionId: string) => {
-      if (!e.dataTransfer.types.includes(COLLECTION_DRAG_MIME)) return;
+      if (!e.dataTransfer.types.includes(COLLECTION_DRAG_MIME)) {
+        return;
+      }
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
       setDragOverId(collectionId);
@@ -113,9 +133,11 @@ export function CollectionTabRow({
     async (e: React.DragEvent, collectionId: string) => {
       const videoId = e.dataTransfer.getData(COLLECTION_DRAG_MIME);
       setDragOverId(null);
-      if (!videoId || collectionId === ALL_SAVED_ID) return;
+      if (!videoId || collectionId === ALL_SAVED_ID) {
+        return;
+      }
       e.preventDefault();
-      sounds.click();
+      playClick();
       await addVideoToCollection(videoId, collectionId);
     },
     [addVideoToCollection]
@@ -157,7 +179,9 @@ export function CollectionTabRow({
       e.preventDefault();
       if (reorderFromIndex !== null && reorderOverIndex !== null) {
         let to = reorderOverIndex;
-        if (reorderFromIndex < reorderOverIndex) to--;
+        if (reorderFromIndex < reorderOverIndex) {
+          to--;
+        }
         if (to !== reorderFromIndex && to >= 0 && to < collections.length) {
           await reorderCollections(reorderFromIndex, to);
         }
@@ -174,7 +198,8 @@ export function CollectionTabRow({
   }, []);
 
   return (
-    <div className="scrollbar-none flex shrink-0 items-center gap-1 overflow-x-auto border-border/50 border-b px-5 py-2">
+    <div className="group/chips scrollbar-none relative flex shrink-0 items-center gap-1 overflow-x-auto border-border/50 border-b px-5 py-2">
+      <ChipMark mark={mark} />
       {/* All Saved pseudo-collection */}
       <CollectionTab
         active={selectedCollectionId === ALL_SAVED_ID}
@@ -182,12 +207,13 @@ export function CollectionTabRow({
         icon={<Bookmark className="size-3.5" />}
         label="All Saved"
         onClick={() => {
-          sounds.click();
+          playClick();
           onSelect(ALL_SAVED_ID);
         }}
         onDragLeave={handleVideoDragLeave}
         onDragOver={(e) => handleVideoDragOver(e, ALL_SAVED_ID)}
         onDrop={(e) => handleVideoDrop(e, ALL_SAVED_ID)}
+        tab={ALL_SAVED_ID}
       />
 
       {collections.map((col, index) => {
@@ -208,8 +234,11 @@ export function CollectionTabRow({
                   if (isComposing(e)) {
                     return;
                   }
-                  if (e.key === "Enter") commitRename();
-                  else if (e.key === "Escape") cancelRename();
+                  if (e.key === "Enter") {
+                    commitRename();
+                  } else if (e.key === "Escape") {
+                    cancelRename();
+                  }
                 }}
                 ref={inputRef}
                 style={{ width: `${Math.max(draftName.length + 1, 8)}ch` }}
@@ -220,6 +249,8 @@ export function CollectionTabRow({
         }
 
         return (
+          // biome-ignore lint/a11y/noStaticElementInteractions: this only takes drags that reorder the tabs; the tab inside is the control.
+          // biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above.
           <div
             className="relative shrink-0"
             draggable
@@ -242,13 +273,14 @@ export function CollectionTabRow({
                     icon={<Folder className="size-3.5" />}
                     label={col.name}
                     onClick={() => {
-                      sounds.click();
+                      playClick();
                       onSelect(col.id);
                     }}
                     onDoubleClick={() => beginRename(col)}
                     onDragLeave={handleVideoDragLeave}
                     onDragOver={(e) => handleVideoDragOver(e, col.id)}
                     onDrop={(e) => handleVideoDrop(e, col.id)}
+                    tab={col.id}
                   />
                 </div>
               </ContextMenuTrigger>
@@ -283,7 +315,7 @@ export function CollectionTabRow({
                   className="text-destructive focus:text-destructive"
                   onClick={async () => {
                     if (selectedCollectionId === col.id) {
-                      onSelect(ALL_SAVED_ID);
+                      onOpen(ALL_SAVED_ID);
                     }
                     await deleteCollection(col.id);
                   }}
@@ -314,6 +346,7 @@ interface CollectionTabProps {
   active: boolean;
   dropActive: boolean;
   color?: string | null;
+  tab: string;
   onClick: () => void;
   onDoubleClick?: () => void;
   onDragOver: (e: React.DragEvent) => void;
@@ -327,6 +360,7 @@ function CollectionTab({
   active,
   dropActive,
   color,
+  tab,
   onClick,
   onDoubleClick,
   onDragOver,
@@ -336,12 +370,14 @@ function CollectionTab({
   return (
     <button
       className={cn(
-        "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm transition-colors",
+        "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm transition-colors",
+        CHIP_SLIDES,
         active
           ? "bg-primary text-primary-foreground"
           : "text-muted-foreground hover:text-foreground",
         dropActive && "ring-2 ring-primary ring-offset-1 ring-offset-background"
       )}
+      data-tab={tab}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onDragLeave={onDragLeave}
@@ -350,7 +386,7 @@ function CollectionTab({
       style={color ? { color: active ? undefined : color } : undefined}
       type="button"
     >
-      <span style={color && !active ? { color } : undefined}>{icon}</span>
+      <span>{icon}</span>
       {label}
     </button>
   );

@@ -205,7 +205,7 @@ export const SourcePicker = ({
               className={cn(
                 "relative flex h-8 select-none items-center gap-1.5 rounded-full px-3.5 font-medium text-sm transition-colors disabled:opacity-50",
                 selected
-                  ? "bg-background text-foreground shadow-sm group-data-sliding/source:bg-transparent group-data-sliding/source:shadow-none group-data-sliding/source:transition-none max-md:dark:bg-foreground/20 max-md:dark:group-data-sliding/source:bg-transparent"
+                  ? "bg-background text-foreground shadow-sm group-data-sliding/source:bg-transparent group-data-sliding/source:shadow-none max-md:transition-none max-md:dark:bg-foreground/20 max-md:dark:group-data-sliding/source:bg-transparent"
                   : "text-muted-foreground hover:text-foreground"
               )}
               data-tab={tab.mode}

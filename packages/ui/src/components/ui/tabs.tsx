@@ -23,9 +23,9 @@ function Tabs({
 }
 
 // A phone in the dark gets a fill it can see. While the content slides the
-// mark carries the fill.
+// mark carries the fill, and hands it back without a fade.
 const ON_PHONE =
-  "max-md:dark:data-active:bg-foreground/20 group-data-sliding/tabs-list:bg-transparent! group-data-sliding/tabs-list:transition-none";
+  "max-md:dark:data-active:bg-foreground/20 group-data-sliding/tabs-list:bg-transparent! max-md:group-has-data-[slot=tabs-mark]/tabs-list:transition-none";
 
 const tabsListVariants = cva(
   "group/tabs-list relative inline-flex w-fit items-center justify-center rounded-full p-1 text-muted-foreground data-[variant=line]:rounded-none group-data-horizontal/tabs:h-9 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col group-data-vertical/tabs:rounded-2xl",

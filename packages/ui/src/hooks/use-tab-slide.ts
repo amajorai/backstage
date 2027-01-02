@@ -18,9 +18,11 @@ import { MOBILE_QUERY } from "./use-mobile";
  *
  * `onTab` must set `tab` at once. Where a route or the server decides it, keep
  * the choice in state here and let the route follow. `drag: false` is for
- * content where a finger has other work: then only a tap slides.
+ * content where a finger has other work: then only a tap slides. `atEdge` lets
+ * a list that scrolls to the side pass the finger on once it is at its end.
  */
 export function useTabSlide<T extends string>(options: {
+  atEdge?: boolean;
   drag?: boolean;
   onTab: (tab: T) => void;
   tab: T;
@@ -35,6 +37,7 @@ export function useTabSlide<T extends string>(options: {
   });
   const [slide] = useState(() =>
     createTabSlide({
+      atEdge: options.atEdge,
       beside: (next) => flushSync(() => setBeside(next)),
       drag: () => now.current.drag !== false,
       enabled: () => window.matchMedia(MOBILE_QUERY).matches,

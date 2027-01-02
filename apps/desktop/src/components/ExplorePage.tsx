@@ -1,32 +1,30 @@
 import { Button } from "@repo/ui/button";
-import { Bot, Heart, RotateCcw, Search, Settings, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
-import { CollectionTabRow } from "@/components/explore/CollectionTabRow";
-import { ExploreVideoCard } from "@/components/explore/ExploreVideoCard";
+import { useTabSlide } from "@repo/ui/hooks/use-tab-slide";
+import { Bot, Search, Settings } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ExploreFeed } from "@/components/explore/explore-feed";
+import { SavedVideos } from "@/components/explore/saved-videos";
 import {
   CATEGORIES,
+  type CategoryId,
   SAVED_CATEGORY_ID,
-  useExploreFeed,
+  TRENDING_ID,
 } from "@/components/explore/use-explore-feed";
 import { YoutubeAnalystPanel } from "@/components/explore/YoutubeAnalystPanel";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { ScrollFadeEffect } from "@/components/scroll-fade-effect";
-import { FilterChip } from "@/components/shared/FilterChip";
+import { ChipMark, FilterChip } from "@/components/shared/FilterChip";
 import { HistorySearchField } from "@/components/shared/HistorySearchField";
-import { Skeleton } from "@/components/shared/loading-skeleton";
 import { PageLayout } from "@/components/shared/PageLayout";
 import { PageNav } from "@/components/shared/PageNav";
 import { usePersistedViewMode } from "@/hooks/use-persisted-view-mode";
-import { GRID_COLUMNS } from "@/lib/grid-columns";
 import { RELEASE_FEATURES } from "@/lib/release-features";
-import { SAMPLE_VIDEOS } from "@/lib/skeleton-samples";
 import * as sounds from "@/lib/sounds";
 import type { YoutubeVideo } from "@/lib/youtube-api";
-import {
-  ALL_SAVED_ID,
-  useYtCollectionsStore,
-} from "@/stores/use-yt-collections-store";
-import { useYtFavouritesStore } from "@/stores/use-yt-favourites-store";
+import { getYoutubeApiKey } from "@/lib/youtube-store";
+import { ALL_SAVED_ID } from "@/stores/use-yt-collections-store";
+
+const CATEGORY_IDS = CATEGORIES.map((category) => category.id);
 
 interface ExplorePageProps {
   onRemix: (thumbnailUrl: string, title: string) => void;
@@ -40,7 +38,11 @@ export function ExplorePage({
   onSettings,
 }: ExplorePageProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const feed = useExploreFeed(scrollRef);
+  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [category, setCategory] = useState<CategoryId>(TRENDING_ID);
+  /** The submitted search; another one, or the same again, is a new round. */
+  const [search, setSearch] = useState({ query: "", round: 0 });
+  const [count, setCount] = useState(0);
   const [searchInput, setSearchInput] = useState("");
   const [viewMode, setViewMode] = usePersistedViewMode(
     "view-mode:explore",
@@ -49,97 +51,32 @@ export function ExplorePage({
   const [analystOpen, setAnalystOpen] = useState(false);
   const [collectionId, setCollectionId] = useState<string>(ALL_SAVED_ID);
 
-  const favouriteIds = useYtFavouritesStore((s) => s.favouriteIds);
-  const favourites = useYtFavouritesStore((s) => s.favourites);
-  const membership = useYtCollectionsStore((s) => s.membership);
+  useEffect(() => {
+    getYoutubeApiKey().then(setApiKey);
+  }, []);
 
-  const visibleFavourites = useMemo(
-    () =>
-      collectionId === ALL_SAVED_ID
-        ? favourites
-        : favourites.filter((f) => membership.get(f.id)?.has(collectionId)),
-    [favourites, membership, collectionId]
-  );
+  /** Starts the open feed over, with a search or without one. */
+  const restart = (query: string) =>
+    setSearch((last) => ({ query, round: last.round + 1 }));
+  const slide = useTabSlide({
+    // A search has no chip of its own to move the mark from.
+    drag: !search.query,
+    onTab: setCategory,
+    tab: category,
+    tabs: CATEGORY_IDS,
+  });
+  const openCategory = (id: CategoryId) => {
+    setSearchInput("");
+    if (id !== category && !search.query) {
+      slide.to(id);
+      return;
+    }
+    setCategory(id);
+    restart("");
+  };
 
-  const showSaved = feed.category === SAVED_CATEGORY_ID;
   const remix = (video: YoutubeVideo) =>
     onRemix(video.thumbnailUrl, video.title);
-  const grid = (
-    videos: YoutubeVideo[],
-    isFavourite: (id: string) => boolean
-  ) => (
-    <div className={`grid gap-4 ${GRID_COLUMNS[viewMode]}`}>
-      {videos.map((video) => (
-        <ExploreVideoCard
-          isFavourite={isFavourite(video.id)}
-          key={video.id}
-          onRemix={remix}
-          video={video}
-        />
-      ))}
-    </div>
-  );
-
-  const renderFeed = () => {
-    if (showSaved) {
-      return visibleFavourites.length === 0 ? (
-        <EmptyState
-          className="h-48"
-          description="Save videos to access them here"
-          icon={<Heart className="size-10" />}
-          title="No saved videos yet"
-        />
-      ) : (
-        grid(visibleFavourites, () => true)
-      );
-    }
-    if (!feed.isLoading && feed.error) {
-      return (
-        <EmptyState
-          action={{
-            icon: <RotateCcw className="size-4" />,
-            label: "Retry",
-            onClick: feed.retry,
-          }}
-          className="h-48"
-          description={feed.error}
-          descriptionClassName="max-w-sm"
-          icon={<X className="size-10" />}
-          title="Failed to load"
-        />
-      );
-    }
-    return (
-      <Skeleton
-        data={feed.isLoading ? null : feed.videos}
-        label="Loading videos"
-        sample={SAMPLE_VIDEOS}
-      >
-        {(videos) =>
-          videos.length === 0 ? (
-            <EmptyState
-              className="h-48"
-              description="Try a different search term"
-              icon={<Search className="size-10" />}
-              title="No results"
-            />
-          ) : (
-            <>
-              {grid(videos, (id) => favouriteIds.has(id))}
-              {feed.isLoadingMore && (
-                <Skeleton className="mt-4" label="Loading more videos" loading>
-                  {grid(
-                    SAMPLE_VIDEOS.slice(0, Number(viewMode) || 1),
-                    () => false
-                  )}
-                </Skeleton>
-              )}
-            </>
-          )
-        }
-      </Skeleton>
-    );
-  };
 
   const toolbar = (
     <>
@@ -149,16 +86,16 @@ export function ExplorePage({
       />
       <div className="absolute left-1/2 -translate-x-1/2">
         <HistorySearchField
-          count={feed.videos.length}
+          count={count}
           history="explore"
           onChange={setSearchInput}
           onClear={() => {
             setSearchInput("");
-            feed.clearSearch();
+            restart("");
           }}
           onSubmit={(q) => {
             setSearchInput(q);
-            feed.search(q);
+            restart(q);
           }}
           placeholder="Search YouTube"
           value={searchInput}
@@ -183,7 +120,7 @@ export function ExplorePage({
     </>
   );
 
-  if (!feed.apiKey) {
+  if (!apiKey) {
     return (
       <PageLayout toolbar={toolbar}>
         <EmptyState
@@ -208,30 +145,53 @@ export function ExplorePage({
               slides under the floating header. */}
           <ScrollFadeEffect
             className="bs-under-header flex-1 p-4"
-            onScroll={feed.loadMoreIfNearBottom}
             ref={scrollRef}
           >
-            <div className="scrollbar-none -mx-4 -mt-4 flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 py-3">
+            <div className="group/chips scrollbar-none relative -mx-4 -mt-4 flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 py-3">
+              <ChipMark mark={slide.mark} />
               {CATEGORIES.map((cat) => (
                 <FilterChip
-                  active={feed.category === cat.id && !feed.query}
-                  key={String(cat.id)}
-                  onClick={() => {
-                    setSearchInput("");
-                    feed.selectCategory(cat.id);
-                  }}
+                  active={category === cat.id && !search.query}
+                  key={cat.id}
+                  onClick={() => openCategory(cat.id)}
+                  tab={cat.id}
                 >
                   {cat.label}
                 </FilterChip>
               ))}
             </div>
-            {showSaved && (
-              <CollectionTabRow
-                onSelect={setCollectionId}
-                selectedCollectionId={collectionId}
-              />
-            )}
-            {renderFeed()}
+            <div
+              className="max-md:-mx-4 max-md:touch-pan-y max-md:touch-pinch-zoom max-md:scroll-mt-[calc(var(--bs-header-height,0px)+3.25rem)] max-md:px-4"
+              ref={slide.frame}
+            >
+              {/* A finger below a short page slides it too. */}
+              <div className="max-md:min-h-[60dvh]">
+                {slide.panes.map((id) => (
+                  <div data-pane={id} key={id}>
+                    {id === SAVED_CATEGORY_ID ? (
+                      <SavedVideos
+                        collectionId={collectionId}
+                        onCollection={setCollectionId}
+                        onRemix={remix}
+                        viewMode={viewMode}
+                      />
+                    ) : (
+                      <ExploreFeed
+                        apiKey={apiKey}
+                        category={id}
+                        key={search.round}
+                        onCount={setCount}
+                        onRemix={remix}
+                        open={id === category && slide.panes.length === 1}
+                        query={search.query}
+                        scrollRef={scrollRef}
+                        viewMode={viewMode}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           </ScrollFadeEffect>
         </div>
       </PageLayout>

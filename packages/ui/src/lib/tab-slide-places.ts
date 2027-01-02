@@ -1,8 +1,6 @@
 /** Where things are and go to, for tabs that slide (tab-slide.ts). */
 
 const SCROLLS = /auto|scroll/;
-const OWN =
-  "input, textarea, select, canvas, iframe, [contenteditable='true'], [role='slider']";
 
 export interface Place {
   height: number;
@@ -34,20 +32,20 @@ export const markStyle = (mark: HTMLElement, place: Place) => ({
     : { marginTop: px(place.row) }),
 });
 
-/** Whether what is under the finger moves to the side by itself. */
-export function movesSideways(from: Element, frame: Element) {
-  let el: Element | null = from;
-  for (; el && el !== frame; el = el.parentElement) {
-    const style = getComputedStyle(el);
-    if (
-      el.matches(OWN) ||
-      style.touchAction === "none" ||
-      (el.scrollWidth > el.clientWidth + 1 && SCROLLS.test(style.overflowX))
-    ) {
-      return true;
-    }
-  }
-  return false;
+/** Where a tab is on the screen, without a tilt it may have. */
+function boxOf(el: HTMLElement) {
+  const at = el.getBoundingClientRect();
+  // A tilt makes the measured box larger, around the same middle.
+  const real = (seen: number, own: number) =>
+    Math.abs(seen - own) > 1 ? own : seen;
+  const height = real(at.height, el.offsetHeight);
+  const width = real(at.width, el.offsetWidth);
+  return {
+    height,
+    left: at.left + (at.width - width) / 2,
+    top: at.top + (at.height - height) / 2,
+    width,
+  };
 }
 
 /** Where a tab is inside its bar. */
@@ -56,20 +54,20 @@ export function placeOf(
   tab: string | undefined
 ): Place | null {
   const bar = mark?.parentElement;
-  const first = bar?.querySelector("[data-tab]");
+  const first = bar?.querySelector<HTMLElement>("[data-tab]");
   const el =
     bar && tab !== undefined
-      ? bar.querySelector(`[data-tab="${CSS.escape(tab)}"]`)
+      ? bar.querySelector<HTMLElement>(`[data-tab="${CSS.escape(tab)}"]`)
       : null;
   if (!(bar && first && el)) {
     return null;
   }
   const box = bar.getBoundingClientRect();
-  const at = el.getBoundingClientRect();
+  const at = boxOf(el);
   return {
     height: at.height,
     left: at.left - box.left - bar.clientLeft + bar.scrollLeft,
-    row: at.top - first.getBoundingClientRect().top,
+    row: at.top - boxOf(first).top,
     top: at.top - box.top - bar.clientTop,
     width: at.width,
   };

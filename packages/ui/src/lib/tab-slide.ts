@@ -11,7 +11,8 @@
  *          move the bar has data-sliding: show the mark then, and take the
  *          active tab's own background away. Tabs may wrap into more rows:
  *          the mark's CSS is for the first row, the rest is added as margin.
- *          A mark with data-fit also takes the top and height of its tab.
+ *          A mark with data-fit also takes the top and height of its tab; one
+ *          with data-ink takes the tabs' text colours along.
  *   frame  Given to attach(). On phones: touch-action: pan-y pinch-zoom, and
  *          negative side margins with equal padding, so a pane leaves at the
  *          edge of the screen or card. scroll-margin-top: what stays on screen
@@ -22,11 +23,20 @@
  */
 
 import {
+  type Finger,
+  landed,
+  lately,
+  reads,
+  startOf,
+  thrown,
+  wayOf,
+} from "./tab-slide-finger";
+import { createTabInk } from "./tab-slide-ink";
+import {
   between,
   inView,
   markStyle,
   mix,
-  movesSideways,
   onTop,
   type Place,
   placeOf,
@@ -35,22 +45,17 @@ import {
 
 const MS = 320;
 const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
-/** The sides of the screen belong to the phone's own Back gesture, in px. */
-const EDGE = 24;
-/** How far a finger moves before its direction is read, in px. */
-const SLOP = 8;
-/** From this speed a finger that lets go turns the page, in px per ms. */
-const FLICK = 0.3;
-/** The speed is measured over the last moves of the finger, in ms. */
-const RECENT = 100;
-/** A finger that stood still this long before it let go is no flick, in ms. */
-const PAUSE = 80;
 /** At the first and last tab the content moves this much less. */
 const GIVE = 4;
 /** What a slide sets on the mark. */
 const MARK_STYLES = "left width top height margin-top transition".split(" ");
 
 export interface TabSlideParts {
+  /**
+   * A list that scrolls to the side under the finger keeps the finger only
+   * while it has more to show that way, such as a sheet with more columns.
+   */
+  atEdge?: boolean;
   /** Puts this tab's pane on the page beside the open one; null takes it off. */
   beside: (tab: string | null) => void;
   /** False where a finger on the content has other work; a tap still slides. */
@@ -66,58 +71,15 @@ export interface TabSlideParts {
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A finger on the content. */
-interface Finger {
-  /** The height of the open pane. */
-  base: number;
-  /** How far the content is moved. */
-  moved: number;
-  moving: boolean;
-  /** The frame's own padding, which a pane's height does not have. */
-  pad: number;
-  recent: { at: number; x: number }[];
-  /** How far the bar was scrolled before. */
-  scrolled: number | null;
-  start: number;
-  x: number;
-  y: number;
-}
-
-/** What the first moves of a finger are for; null when they do not say yet. */
-function reads({ x, y }: Finger, at: Touch, fingers: number) {
-  const across = Math.abs(at.clientX - x);
-  const down = Math.abs(at.clientY - y);
-  if (fingers > 1) {
-    return "page";
-  }
-  if (Math.max(across, down) < SLOP) {
-    return null;
-  }
-  return down > across ? "page" : "slide";
-}
-
-/** The last moves of a finger with this one; at least one before it. */
-function lately({ recent }: Finger, at: number, x: number) {
-  const late = recent.filter((each) => at - each.at < RECENT);
-  return [...(late.length > 0 ? late : recent.slice(-1)), { at, x }];
-}
-
-/** Which way a finger threw the content when it let go; 0 for no throw. */
-function thrown({ recent }: Finger, now: number) {
-  const [first] = recent;
-  const last = recent.at(-1) ?? first;
-  const speed = (last.x - first.x) / Math.max(1, last.at - first.at);
-  return now - last.at > PAUSE || Math.abs(speed) <= FLICK
-    ? 0
-    : Math.sign(speed);
-}
-
 export function createTabSlide(parts: TabSlideParts) {
   let frame: HTMLElement | null = null;
   let running: Animation[] = [];
   let lifted = false;
   /** The pane beside the open one while a finger moves it. */
   let next: string | null = null;
+  /** A finger moves the content now, so what is under it must not scroll. */
+  let taken = false;
+  const ink = createTabInk(parts.mark);
 
   const track = () => frame?.firstElementChild as HTMLElement;
   const width = () => frame?.clientWidth || 1;
@@ -186,6 +148,7 @@ export function createTabSlide(parts: TabSlideParts) {
   /** Gives the tabs their own look back. */
   function dropBar() {
     dropMark();
+    ink.drop();
     const bar = parts.mark()?.parentElement;
     if (bar) {
       delete bar.dataset.sliding;
@@ -241,7 +204,7 @@ export function createTabSlide(parts: TabSlideParts) {
       [{ transform: `translateX(${px(x)})` }, { transform: "translateX(0)" }],
       timing
     );
-    running = [main];
+    running = [main, ...ink.settle(timing)];
     if (mark && from && to) {
       running.push(
         mark.animate([markStyle(mark, from), markStyle(mark, to)], timing)
@@ -264,20 +227,31 @@ export function createTabSlide(parts: TabSlideParts) {
     };
   }
 
+  /** Opens `tab` with no slide, and gives back the pane a slide closed off. */
+  function openAtOnce(tab: string) {
+    parts.open(tab, null);
+    for (const el of (track()?.children ?? []) as Iterable<HTMLElement>) {
+      if (el.inert) {
+        unpark(el);
+      }
+    }
+  }
+
   /** Opens `tab`. `x` is how far a finger has already moved the content. */
   function to(tab: string, x = 0) {
     const old = parts.tab();
     const tabs = parts.tabs();
-    const step = Math.sign(tabs.indexOf(tab) - tabs.indexOf(old));
+    const at = tabs.indexOf(tab);
+    const step = at < 0 ? 0 : Math.sign(at - tabs.indexOf(old));
     if (tab === old) {
       return;
     }
     if (!(step && frame && parts.enabled())) {
-      parts.open(tab, null);
+      openAtOnce(tab);
       return;
     }
     if (still()) {
-      parts.open(tab, null);
+      openAtOnce(tab);
       const { box, top } = onTop(frame);
       box.scrollTo({ behavior: "instant", top: Math.min(box.scrollTop, top) });
       return;
@@ -290,6 +264,7 @@ export function createTabSlide(parts: TabSlideParts) {
     const was = frame.getBoundingClientRect().top;
     const { box, top } = onTop(frame);
     const scroll = Math.min(box.scrollTop, top);
+    ink.start();
     lift();
     // Keeps the page as long as it is while one pane takes the other's place.
     frame.style.height = px(height);
@@ -310,18 +285,6 @@ export function createTabSlide(parts: TabSlideParts) {
     settle(step * width() + x, from, height);
   }
 
-  /** Whether a finger that lands here may move the content. */
-  function takes(event: TouchEvent, touch: Touch, el: HTMLElement) {
-    return (
-      parts.enabled() &&
-      parts.drag?.() !== false &&
-      event.touches.length === 1 &&
-      touch.clientX > EDGE &&
-      touch.clientX < innerWidth - EDGE &&
-      !movesSideways(event.target as Element, el)
-    );
-  }
-
   /** Moves the mark, and the bar when it scrolls, along with the content. */
   function moveBar(finger: Finger, share: number) {
     const mark = parts.mark();
@@ -329,6 +292,7 @@ export function createTabSlide(parts: TabSlideParts) {
     if (mark && at) {
       Object.assign(mark.style, markStyle(mark, at), { transition: "none" });
     }
+    ink.mix(parts.tab(), next, share);
     const view = inView(mark, placeOf(mark, next ?? undefined));
     if (view) {
       finger.scrolled ??= view.box.scrollLeft;
@@ -341,7 +305,7 @@ export function createTabSlide(parts: TabSlideParts) {
 
   /** Puts the content where the finger is. */
   function follow(finger: Finger, el: HTMLElement, x: number) {
-    const way = x - finger.start;
+    const way = wayOf(finger, x);
     const side = way ? (toward(way) ?? null) : next;
     if (side !== next) {
       next = side;
@@ -378,22 +342,15 @@ export function createTabSlide(parts: TabSlideParts) {
   }
 
   function onTouchStart(event: TouchEvent) {
-    const [touch] = event.touches;
-    if (!(frame && touch && takes(event, touch, frame))) {
+    taken = false;
+    const finger =
+      frame && parts.enabled() && parts.drag?.() !== false
+        ? landed(event, frame, parts.atEdge === true)
+        : null;
+    if (!(frame && finger)) {
       return;
     }
-    const { clientX: x, clientY: y, identifier } = touch;
-    const finger: Finger = {
-      base: 0,
-      moved: 0,
-      moving: false,
-      pad: 0,
-      recent: [{ at: event.timeStamp, x }],
-      scrolled: null,
-      start: x,
-      x,
-      y,
-    };
+    const [{ identifier }] = event.touches;
     const stop = new AbortController();
     const quiet = { passive: true, signal: stop.signal };
     const ours = (e: TouchEvent) =>
@@ -401,13 +358,13 @@ export function createTabSlide(parts: TabSlideParts) {
 
     const begin = (el: HTMLElement, at: number) => {
       finger.moving = true;
-      // From where its direction was clear: a busy page gets few moves, and
-      // the first may already be a whole flick.
-      finger.start = x + Math.sign(at - x) * SLOP;
+      taken = true;
+      finger.start = startOf(finger, at);
       if (!still()) {
         tidy();
         finger.base = el.offsetHeight;
         finger.pad = finger.base - track().offsetHeight;
+        ink.rest();
         lift();
       }
     };
@@ -431,7 +388,7 @@ export function createTabSlide(parts: TabSlideParts) {
       }
       finger.recent = lately(finger, e.timeStamp, at);
       if (still()) {
-        finger.moved = at - finger.start;
+        finger.moved = wayOf(finger, at);
       } else {
         follow(finger, frame, at);
       }
@@ -457,13 +414,22 @@ export function createTabSlide(parts: TabSlideParts) {
     frame.addEventListener("touchcancel", (e) => end(e, false), quiet);
   }
 
+  /** Here from the start: one that is added during a touch comes too late. */
+  function onTouchMove(event: TouchEvent) {
+    if (taken && event.cancelable) {
+      event.preventDefault();
+    }
+  }
+
   return {
     /** Gives the slide its frame; returns what takes it away again. */
     attach(el: HTMLElement) {
       frame = el;
       el.addEventListener("touchstart", onTouchStart, { passive: true });
+      el.addEventListener("touchmove", onTouchMove, { passive: false });
       return () => {
         el.removeEventListener("touchstart", onTouchStart);
+        el.removeEventListener("touchmove", onTouchMove);
         for (const animation of running) {
           animation.onfinish = null;
           animation.cancel();
