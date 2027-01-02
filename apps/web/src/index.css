@@ -18,6 +18,7 @@
 @source "../../../packages/ui/src/components/ui/input.tsx";
 @source "../../../packages/ui/src/components/ui/popover.tsx";
 @source "../../../packages/ui/src/hooks/use-mobile.ts";
+@source "../../../packages/ui/src/hooks/use-tab-slide.ts";
 @source "../../../packages/ui/src/hooks/use-touch.ts";
 @source "../../../packages/ui/src/lib/as-child.ts";
 @source "../../../packages/ui/src/lib/dialog-container.ts";
@@ -25,6 +26,8 @@
 @source "../../../packages/ui/src/lib/drawer-steps.ts";
 @source "../../../packages/ui/src/lib/drawer-touch.ts";
 @source "../../../packages/ui/src/lib/sounds.ts";
+@source "../../../packages/ui/src/lib/tab-slide.ts";
+@source "../../../packages/ui/src/lib/tab-slide-places.ts";
 @source "../../../packages/ui/src/lib/utils.ts";
 
 /* Tauri drag spacer: only the explicit spacer drags, nothing else. */

@@ -118,8 +118,10 @@
   font-weight: 600;
   cursor: pointer;
 }
-.so-choice button:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .so-choice button:hover {
+    color: var(--fg);
+  }
 }
 .so-choice button[aria-pressed="true"] {
   background: var(--fg);

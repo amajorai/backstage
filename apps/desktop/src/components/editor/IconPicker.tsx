@@ -4,9 +4,15 @@ import {
   CredenzaHeader,
   CredenzaTitle,
 } from "@repo/ui/credenza";
-import { neighbour, useSwipe } from "@repo/ui/hooks/use-touch";
+import { useTabSlide } from "@repo/ui/hooks/use-tab-slide";
 import { Input } from "@repo/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsMark,
+  TabsTrigger,
+} from "@repo/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import * as HugeIcons from "hugeicons-react";
 import * as LucideIcons from "lucide-react";
@@ -15,6 +21,7 @@ import {
   type ComponentType,
   forwardRef,
   type HTMLAttributes,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -36,7 +43,16 @@ import * as sounds from "@/lib/sounds";
 import { useEditorStoreApi } from "@/stores/editor-store-context";
 
 /** In the order of their tabs. */
-const ICON_TABS = ["lucide", "huge", "fluent"];
+const ICON_TABS = ["lucide", "huge", "fluent"] as const;
+type IconTab = (typeof ICON_TABS)[number];
+
+/** The names with the searched words in them. */
+function matching(names: string[], search: string) {
+  const lower = search.toLowerCase();
+  return lower
+    ? names.filter((name) => name.toLowerCase().includes(lower))
+    : names;
+}
 
 /** The icon packs export components next to helpers in lower case. */
 const COMPONENT_NAME = /^[A-Z]/;
@@ -88,7 +104,7 @@ const iconGridComponents = {
 export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
   const editorStore = useEditorStoreApi();
   const [searchTerm, setSearchTerm] = useState("");
-  const [activeTab, setActiveTab] = useState("lucide");
+  const [activeTab, setActiveTab] = useState<IconTab>("lucide");
   const [loadingEmoji, setLoadingEmoji] = useState<string | null>(null);
   const [recentIcons, setRecentIcons] = useState<RecentIcon[]>([]);
 
@@ -131,17 +147,14 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
 
   const fluentList = useMemo(() => getAllFluentEmojis(), []);
 
-  const filteredIcons = useMemo(() => {
-    const list = activeTab === "lucide" ? lucideList : hugeList;
-    if (!list) {
-      return [];
-    }
-    if (!searchTerm) {
-      return list;
-    }
-    const lower = searchTerm.toLowerCase();
-    return list.filter((name) => name.toLowerCase().includes(lower));
-  }, [activeTab, searchTerm, lucideList, hugeList]);
+  // Each pack has its own list: on a phone two of them can be in view.
+  const filteredIcons = useMemo(
+    () => ({
+      huge: matching(hugeList, searchTerm),
+      lucide: matching(lucideList, searchTerm),
+    }),
+    [searchTerm, lucideList, hugeList]
+  );
 
   const filteredFluentEmojis = useMemo(() => {
     if (!searchTerm) {
@@ -335,13 +348,43 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
     );
   };
 
-  const swipe = useSwipe((step) => {
-    const next = neighbour(ICON_TABS, activeTab, step);
-    if (next) {
+  const slide = useTabSlide({
+    onTab: (tab: IconTab) => {
       sounds.click();
-      setActiveTab(next);
-    }
+      setActiveTab(tab);
+    },
+    tab: activeTab,
+    tabs: ICON_TABS,
   });
+
+  const renderGrid = (
+    count: number,
+    nothing: string,
+    renderItem: (index: number) => ReactNode
+  ) =>
+    count === 0 ? (
+      <div className="flex h-full items-center justify-center py-10 text-muted-foreground">
+        {nothing}
+      </div>
+    ) : (
+      <VirtuosoGrid
+        className="touch-pan-y"
+        components={iconGridComponents}
+        itemContent={renderItem}
+        overscan={200}
+        style={{ height: "100%", width: "100%" }}
+        totalCount={count}
+      />
+    );
+
+  const renderTab = (tab: IconTab) =>
+    tab === "fluent"
+      ? renderGrid(filteredFluentEmojis.length, "No emojis found", (index) =>
+          renderFluentEmojiButton(filteredFluentEmojis[index], index)
+        )
+      : renderGrid(filteredIcons[tab].length, "No icons found", (index) =>
+          renderIconButton(filteredIcons[tab][index], tab)
+        );
 
   const recentForTab = recentIcons.filter((r) => {
     if (activeTab === "fluent") {
@@ -398,26 +441,26 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
 
         <Tabs
           className="flex min-h-0 flex-1 flex-col"
-          onValueChange={(v) => {
-            sounds.click();
-            setActiveTab(v);
-          }}
+          onValueChange={slide.to}
           value={activeTab}
-          {...swipe}
         >
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="lucide">
+            <TabsMark ref={slide.mark} />
+            <TabsTrigger data-tab="lucide" value="lucide">
               Lucide (
               {activeTab === "lucide"
-                ? filteredIcons.length
+                ? filteredIcons.lucide.length
                 : lucideList.length}
               )
             </TabsTrigger>
-            <TabsTrigger value="huge">
+            <TabsTrigger data-tab="huge" value="huge">
               Huge (
-              {activeTab === "huge" ? filteredIcons.length : hugeList.length})
+              {activeTab === "huge"
+                ? filteredIcons.huge.length
+                : hugeList.length}
+              )
             </TabsTrigger>
-            <TabsTrigger value="fluent">
+            <TabsTrigger data-tab="fluent" value="fluent">
               Fluent (
               {activeTab === "fluent"
                 ? filteredFluentEmojis.length
@@ -426,59 +469,25 @@ export function IconPicker({ open, onOpenChange, onSelect }: IconPickerProps) {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent className="mt-2 min-h-0 flex-1" value="lucide">
-            {filteredIcons.length === 0 ? (
-              <div className="flex h-full items-center justify-center py-10 text-muted-foreground">
-                No icons found
-              </div>
-            ) : (
-              <VirtuosoGrid
-                components={iconGridComponents}
-                itemContent={(index) =>
-                  renderIconButton(filteredIcons[index], "lucide")
-                }
-                overscan={200}
-                style={{ height: "100%", width: "100%" }}
-                totalCount={filteredIcons.length}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent className="mt-2 min-h-0 flex-1" value="huge">
-            {filteredIcons.length === 0 ? (
-              <div className="flex h-full items-center justify-center py-10 text-muted-foreground">
-                No icons found
-              </div>
-            ) : (
-              <VirtuosoGrid
-                components={iconGridComponents}
-                itemContent={(index) =>
-                  renderIconButton(filteredIcons[index], "huge")
-                }
-                overscan={200}
-                style={{ height: "100%", width: "100%" }}
-                totalCount={filteredIcons.length}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent className="mt-2 min-h-0 flex-1" value="fluent">
-            {filteredFluentEmojis.length === 0 ? (
-              <div className="flex h-full items-center justify-center py-10 text-muted-foreground">
-                No emojis found
-              </div>
-            ) : (
-              <VirtuosoGrid
-                components={iconGridComponents}
-                itemContent={(index) =>
-                  renderFluentEmojiButton(filteredFluentEmojis[index], index)
-                }
-                overscan={200}
-                style={{ height: "100%", width: "100%" }}
-                totalCount={filteredFluentEmojis.length}
-              />
-            )}
-          </TabsContent>
+          <div
+            className="in-drawer:-mx-4 mt-2 min-h-0 flex-1 in-drawer:touch-pan-y in-drawer:px-4"
+            ref={slide.frame}
+          >
+            <div className="h-full">
+              {slide.panes.map((tab) => (
+                <TabsContent
+                  className="h-full"
+                  data-pane={tab}
+                  hidden={false}
+                  keepMounted
+                  key={tab}
+                  value={tab}
+                >
+                  {renderTab(tab)}
+                </TabsContent>
+              ))}
+            </div>
+          </div>
         </Tabs>
       </CredenzaContent>
     </Credenza>

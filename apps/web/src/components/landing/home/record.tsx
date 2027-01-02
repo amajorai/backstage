@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabSlide } from "@repo/ui/hooks/use-tab-slide";
 import {
   Mic,
   Monitor,
@@ -23,6 +24,8 @@ const MODES = [
   { id: "window", label: "Window", Icon: WindowIcon },
   { id: "region", label: "Region", Icon: Square },
 ] as const;
+
+const MODE_IDS = MODES.map(({ id }) => id);
 
 const FRAME_RATES = [
   { id: "30", label: "30 fps" },
@@ -182,6 +185,7 @@ const PHASE_NOTE: Record<Phase, string> = {
 
 function Recorder() {
   const [mode, setMode] = useState<Mode>("window");
+  const slide = useTabSlide({ onTab: setMode, tab: mode, tabs: MODE_IDS });
   const rec = useRecorder();
   const startRef = useRef<HTMLButtonElement>(null);
   const stopRef = useRef<HTMLButtonElement>(null);
@@ -205,8 +209,21 @@ function Recorder() {
         <div className="bh-rc-left">
           <h3>New recording</h3>
           <p className="bh-app-dim">Choose what to record, then press Start.</p>
-          <Segmented onChange={setMode} options={MODES} value={mode} />
-          <SourceList key={mode} mode={mode} />
+          <Segmented
+            mark={slide.mark}
+            onChange={slide.to}
+            options={MODES}
+            value={mode}
+          />
+          <div className="bh-rc-frame" ref={slide.frame}>
+            <div>
+              {slide.panes.map((shown) => (
+                <div data-pane={shown} key={shown}>
+                  <SourceList mode={shown} />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
         <div className="bh-rc-right">
           <span aria-hidden="true" className="bh-rc-cam" />

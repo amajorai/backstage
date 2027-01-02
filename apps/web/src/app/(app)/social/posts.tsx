@@ -1,10 +1,10 @@
 "use client";
 
-import { neighbour, useSwipe } from "@repo/ui/hooks/use-touch";
+import { useTabSlide } from "@repo/ui/hooks/use-tab-slide";
 import type { Route } from "next";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Skeleton } from "@/components/skeleton";
 import { errorWords } from "@/lib/social/api";
 import {
@@ -29,6 +29,7 @@ import { PostCard } from "./post-card";
 import { PostsSample } from "./posts-sample";
 import { Reload } from "./reload";
 import { usePosts } from "./use-posts";
+import "./posts-slide.css";
 
 const FILTER_NAMES: Record<Filter, string> = {
   all: "All",
@@ -40,6 +41,7 @@ const LAYOUTS: { id: Layout; name: string }[] = [
   { id: "list", name: "List" },
   { id: "calendar", name: "Calendar" },
 ];
+const LAYOUT_IDS = LAYOUTS.map(({ id }) => id);
 const NOTHING: Record<Filter, string> = {
   all: "Nothing here yet.",
   failed: "Nothing needs you.",
@@ -50,12 +52,22 @@ const A_YEAR = 365;
 
 /**
  * How the page is set. The address says it, so Back, Forward and a shared
- * link work. A plain address gets what this person chose last time.
+ * link work. A plain address gets what this person chose last time. The view
+ * is kept here too, because the address follows a moment after a tap.
  */
 function useView() {
   const query = useSearchParams();
-  const view = viewFrom(new URLSearchParams(query)) ?? PLAIN_VIEW;
+  const [view, setView] = useState(
+    () => viewFrom(new URLSearchParams(query)) ?? PLAIN_VIEW
+  );
   const day = query.get("day");
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new address is the reason to look
+  useLayoutEffect(() => {
+    // The address itself is never behind a second quick tap.
+    const now = new URLSearchParams(window.location.search);
+    setView(viewFrom(now) ?? PLAIN_VIEW);
+  }, [query]);
 
   const show = (next: View, nextDay: string | null) => {
     window.history.replaceState(null, "", viewQuery(next, nextDay));
@@ -70,6 +82,7 @@ function useView() {
   return {
     change: (part: Partial<View>) => {
       const next = { ...view, ...part };
+      setView(next);
       savedView.write(next);
       show(next, day);
     },
@@ -174,40 +187,70 @@ function Older({
   );
 }
 
+/** The posts of one filter. On a phone two of these can be in view. */
+function FilteredPosts({
+  filter,
+  linked,
+  onChanged,
+  posts,
+}: {
+  filter: Filter;
+  linked: boolean;
+  onChanged: (id: string) => Promise<void>;
+  posts: SocialPost[];
+}) {
+  const shown = posts.filter((post) => matchesFilter(post, filter));
+  const coming = shown.filter(isWaiting);
+  const past = shown.filter((post) => !isWaiting(post)).reverse();
+  return (
+    <div className="so-view" data-pane={filter}>
+      {shown.length === 0 ? <Empty filter={filter} linked={linked} /> : null}
+      <PostList onChanged={onChanged} posts={coming} title="Coming up" />
+      <PostList onChanged={onChanged} posts={past} title="History" />
+    </div>
+  );
+}
+
 export function Posts({ linked }: { linked: boolean }) {
   const { change, chooseDay, day, view } = useView();
   const { loadAll, loadBack, posts, problem, reload, since } = usePosts();
-  const swipe = useSwipe((step) => {
-    const filter = neighbour(FILTERS, view.filter, step);
-    if (filter) {
+  const filters = useTabSlide({
+    onTab: (filter: Filter) => {
       playClick();
       change({ filter });
-    }
+    },
+    tab: view.filter,
+    tabs: FILTERS,
+  });
+  // A finger on the list goes to the next filter, and one on the calendar to
+  // the next month. So only a tap slides from one to the other.
+  const layouts = useTabSlide({
+    drag: false,
+    onTab: (layout: Layout) => {
+      playClick();
+      change({ layout });
+    },
+    tab: view.layout,
+    tabs: LAYOUT_IDS,
   });
   const waitsForYou =
     posts?.filter((post) => matchesFilter(post, "failed")).length ?? 0;
-  const shown = (posts ?? []).filter((post) =>
-    matchesFilter(post, view.filter)
-  );
-  const coming = shown.filter(isWaiting);
-  const past = shown.filter((post) => !isWaiting(post)).reverse();
 
   return (
     <div className="bh-wrap so-room">
       <div className="so-bar">
         <fieldset className="so-choice">
           <legend className="sr-only">Which posts</legend>
+          <span aria-hidden="true" className="so-mark" ref={filters.mark} />
           {FILTERS.map((filter) => (
             <button
               aria-pressed={view.filter === filter}
+              data-tab={filter}
               key={filter}
-              onClick={() => {
-                playClick();
-                change({ filter });
-              }}
+              onClick={() => filters.to(filter)}
               type="button"
             >
-              {FILTER_NAMES[filter]}
+              <span className="so-word">{FILTER_NAMES[filter]}</span>
               {filter === "failed" && waitsForYou > 0 ? (
                 <span className="so-count">{waitsForYou}</span>
               ) : null}
@@ -216,17 +259,16 @@ export function Posts({ linked }: { linked: boolean }) {
         </fieldset>
         <fieldset className="so-choice">
           <legend className="sr-only">Show as</legend>
+          <span aria-hidden="true" className="so-mark" ref={layouts.mark} />
           {LAYOUTS.map((layout) => (
             <button
               aria-pressed={view.layout === layout.id}
+              data-tab={layout.id}
               key={layout.id}
-              onClick={() => {
-                playClick();
-                change({ layout: layout.id });
-              }}
+              onClick={() => layouts.to(layout.id)}
               type="button"
             >
-              {layout.name}
+              <span className="so-word">{layout.name}</span>
             </button>
           ))}
         </fieldset>
@@ -253,23 +295,42 @@ export function Posts({ linked }: { linked: boolean }) {
           <PostsSample />
         </Skeleton>
       ) : null}
-      {posts && view.layout === "calendar" ? (
-        <Calendar
-          day={day}
-          loadBack={loadBack}
-          onChanged={reload}
-          onChoose={chooseDay}
-          posts={shown}
-        />
-      ) : null}
-      {posts && view.layout === "list" ? (
-        <div className="contents" {...swipe}>
-          {shown.length === 0 ? (
-            <Empty filter={view.filter} linked={linked} />
-          ) : null}
-          <PostList onChanged={reload} posts={coming} title="Coming up" />
-          <PostList onChanged={reload} posts={past} title="History" />
-          {since ? <Older loadBack={loadBack} since={since} /> : null}
+      {posts ? (
+        <div className="so-frame" ref={layouts.frame}>
+          <div>
+            {layouts.panes.map((layout) =>
+              layout === "calendar" ? (
+                <div className="so-view" data-pane={layout} key={layout}>
+                  <Calendar
+                    day={day}
+                    loadBack={loadBack}
+                    onChanged={reload}
+                    onChoose={chooseDay}
+                    posts={posts.filter((post) =>
+                      matchesFilter(post, view.filter)
+                    )}
+                  />
+                </div>
+              ) : (
+                <div className="so-view" data-pane={layout} key={layout}>
+                  <div className="so-frame" ref={filters.frame}>
+                    <div>
+                      {filters.panes.map((filter) => (
+                        <FilteredPosts
+                          filter={filter}
+                          key={filter}
+                          linked={linked}
+                          onChanged={reload}
+                          posts={posts}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  {since ? <Older loadBack={loadBack} since={since} /> : null}
+                </div>
+              )
+            )}
+          </div>
         </div>
       ) : null}
     </div>

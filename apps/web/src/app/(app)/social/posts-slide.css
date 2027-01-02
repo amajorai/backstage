@@ -1,0 +1,46 @@
+/* While the posts slide on a phone, one mark moves between the buttons. The
+   words on it take the other colour, letter by letter. */
+.so-choice:has(> .so-mark) {
+  position: relative;
+  isolation: isolate;
+}
+.so-mark {
+  position: absolute;
+  top: 4px;
+  z-index: -1;
+  visibility: hidden;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--fg);
+}
+.so-choice[data-sliding] .so-mark {
+  visibility: visible;
+}
+.so-choice[data-sliding] button[aria-pressed] {
+  background: transparent;
+}
+.so-choice[data-sliding] .so-word {
+  color: #fff;
+  mix-blend-mode: difference;
+  opacity: 0.68;
+  transition: opacity 0.32s;
+}
+.so-choice[data-sliding] [aria-pressed="true"] .so-word {
+  opacity: 1;
+}
+/* Posts side by side while they slide. They leave at the edge of the screen. */
+.so-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.so-frame {
+  scroll-margin-top: 250px;
+}
+@media (max-width: 767px) {
+  .so-frame {
+    margin-inline: -24px;
+    padding-inline: 24px;
+    touch-action: pan-y pinch-zoom;
+  }
+}

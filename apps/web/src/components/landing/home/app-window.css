@@ -230,6 +230,13 @@
   .bh-app-seg[data-pill] > [data-on] {
     background: transparent;
   }
+  /* While the content slides on a phone, the second pill moves with it. */
+  .bh-app-seg > .t-tabs-pill + .t-tabs-pill {
+    transition: none;
+  }
+  .bh-app-seg[data-sliding] > .t-tabs-pill:first-child {
+    visibility: hidden;
+  }
   .bh-app-seg > [data-on] {
     background: #000;
     color: #fff;

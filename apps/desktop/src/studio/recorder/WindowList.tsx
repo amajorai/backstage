@@ -149,7 +149,7 @@ export const WindowList = ({
         </Button>
       </div>
       <div
-        className="overflow-y-auto rounded-3xl bg-muted/40"
+        className="in-drawer:touch-pan-y overflow-y-auto rounded-3xl bg-muted/40"
         style={{ height: height - 40 }}
       >
         {body}

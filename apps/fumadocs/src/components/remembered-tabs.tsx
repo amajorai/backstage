@@ -1,16 +1,27 @@
 "use client";
 
-import { neighbour, useSwipe } from "@repo/ui/hooks/use-touch";
-import { Tabs } from "fumadocs-ui/components/tabs";
+import { useTabSlide } from "@repo/ui/hooks/use-tab-slide";
+import {
+  Tab,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "fumadocs-ui/components/tabs";
 import {
   type ComponentProps,
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useState,
 } from "react";
 
 type TabsProps = ComponentProps<typeof Tabs>;
+
+/** The tabs whose text is on the page: one, and two while they slide. */
+const PanesContext = createContext<readonly string[] | null>(null);
 
 const SYNC_EVENT = "bs-tabs-change";
 const KEY_PREFIX = "bs-tabs:";
@@ -44,13 +55,46 @@ export function RememberedTabs(props: TabsProps) {
   return <ItemTabs {...props} items={props.items} />;
 }
 
-function ItemTabs({ items, ...props }: TabsProps & { items: string[] }) {
+/** The text of one tab, in RememberedTabs or in fumadocs' own. */
+export function RememberedTab({
+  children,
+  value,
+  ...props
+}: ComponentProps<typeof Tab>) {
+  const panes = useContext(PanesContext);
+  if (!(panes && value)) {
+    return (
+      <Tab value={value} {...props}>
+        {children}
+      </Tab>
+    );
+  }
+  const tab = tabValue(value);
+  const shown = panes.includes(tab);
+  return (
+    <TabsContent
+      className={shown ? "data-[state=inactive]:block" : undefined}
+      data-pane={tab}
+      forceMount={shown || undefined}
+      value={tab}
+      {...props}
+    >
+      {children}
+    </TabsContent>
+  );
+}
+
+function ItemTabs({
+  children,
+  items,
+  ...props
+}: TabsProps & { items: string[] }) {
   const key = tabsKey(items);
   // The key carries every value, so the effects below depend on it alone and
   // not on the items array, which an MDX page makes anew on each render.
   const values = key.slice(KEY_PREFIX.length).split("|");
   const first = Math.min(props.defaultIndex ?? 0, values.length - 1);
-  const [value, setValue] = useState<string | undefined>(values[first]);
+  const [value, setValue] = useState(values[first]);
 
   const read = useCallback(() => {
     const known = key.slice(KEY_PREFIX.length).split("|");
@@ -103,20 +147,48 @@ function ItemTabs({ items, ...props }: TabsProps & { items: string[] }) {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: key }));
   };
 
-  // On a phone a swipe over the text goes to the tab next to it.
-  const swipe = useSwipe((step) => {
-    const next = neighbour(values, value, step);
-    if (next) {
-      choose(next);
-    }
-  });
+  // On a phone this set slides. The others on the page change at once.
+  const slide = useTabSlide({ onTab: choose, tab: value, tabs: values });
 
   // fumadocs' Tabs keeps its own pick unless it is handed one; its types
   // leave these two props out, but it passes them on to the tab list.
   const controlled = {
     value,
-    onValueChange: choose,
+    onValueChange: slide.to,
   } as unknown as Partial<TabsProps>;
 
-  return <Tabs items={items} {...props} {...controlled} {...swipe} />;
+  return (
+    <Tabs {...props} {...controlled}>
+      <TabsList className="group/slide relative">
+        {props.label ? (
+          <span className="my-auto me-auto font-medium text-sm">
+            {props.label}
+          </span>
+        ) : null}
+        {items.map((item) => (
+          <TabsTrigger
+            className="pointer-coarse:outline-none group-data-sliding/slide:border-transparent!"
+            data-tab={tabValue(item)}
+            key={item}
+            value={tabValue(item)}
+          >
+            {item}
+          </TabsTrigger>
+        ))}
+        <span
+          aria-hidden="true"
+          className="invisible absolute bottom-0 h-px bg-fd-primary group-data-sliding/slide:visible"
+          ref={slide.mark}
+        />
+      </TabsList>
+      <div
+        className="scroll-mt-[calc(var(--fd-banner-height)+90px)] rounded-xl bg-fd-background max-md:touch-pan-y max-md:touch-pinch-zoom"
+        ref={slide.frame}
+      >
+        <div>
+          <PanesContext value={slide.panes}>{children}</PanesContext>
+        </div>
+      </div>
+    </Tabs>
+  );
 }

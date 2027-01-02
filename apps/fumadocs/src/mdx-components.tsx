@@ -1,13 +1,12 @@
 import Link, { type LinkProps } from "fumadocs-core/link";
 import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 import { Step, Steps } from "fumadocs-ui/components/steps";
-import { Tab } from "fumadocs-ui/components/tabs";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import { Anatomy } from "@/components/anatomy";
 import { DownloadFile, Downloads } from "@/components/download-file";
 import { Mermaid } from "@/components/mermaid";
-import { RememberedTabs } from "@/components/remembered-tabs";
+import { RememberedTab, RememberedTabs } from "@/components/remembered-tabs";
 import { isOwnSite } from "@/lib/shared";
 
 /** A comment in the page's HTML, which React has no element for. */
@@ -53,7 +52,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     Mermaid,
     Step,
     Steps,
-    Tab,
+    Tab: RememberedTab,
     // Windows, macOS or Linux: the pick is kept across pages and visits.
     Tabs: RememberedTabs,
     ...components,

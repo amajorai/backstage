@@ -168,12 +168,15 @@ export interface SegmentOption<T extends string> {
 /** A row of choices with one picked. They are buttons when given onChange. */
 export function Segmented<T extends string>({
   fit,
+  mark,
   onChange,
   options,
   value,
 }: {
   /** Stretch to the full width with equal parts. */
   fit?: boolean;
+  /** What moves with the content while it slides (useTabSlide). */
+  mark?: Ref<HTMLSpanElement>;
   onChange?: (value: T) => void;
   options: readonly SegmentOption<T>[];
   value: T;
@@ -181,6 +184,9 @@ export function Segmented<T extends string>({
   return (
     <div className="bh-app-seg t-tabs" data-fit={fit ? "" : undefined}>
       <TabsPill active={value} />
+      {mark ? (
+        <span aria-hidden="true" className="t-tabs-pill" ref={mark} />
+      ) : null}
       {options.map(({ Icon, id, label }) => {
         const content = (
           <>
@@ -193,6 +199,7 @@ export function Segmented<T extends string>({
           <button
             aria-pressed={value === id}
             data-on={on}
+            data-tab={id}
             key={id}
             onClick={() => {
               playClick();

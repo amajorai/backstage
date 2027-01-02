@@ -35,19 +35,9 @@ function scrollsSideways(target: Element, until: Element): boolean {
   return false;
 }
 
-/** The item `step` places on from `current`; none past either end. */
-export function neighbour<T>(
-  items: readonly T[],
-  current: T,
-  step: number
-): T | undefined {
-  const at = items.indexOf(current);
-  return at < 0 ? undefined : items[at + step];
-}
-
 /**
- * A quick move to the side goes one step on (1) or back (-1). Put the
- * handlers on the panel that changes, not on its row of tabs.
+ * A quick move to the side goes one step on (1) or back (-1), such as to
+ * another month. Tabs slide along with the finger instead: useTabSlide.
  */
 export function useSwipe(onStep: (step: 1 | -1) => void) {
   const from = useRef<{ at: number; x: number; y: number } | null>(null);

@@ -19,6 +19,17 @@
 .bh-rc-left > .bh-app-seg {
   margin-bottom: 14px;
 }
+/* The sources slide to the edge of the window on a phone. */
+.bh-rc-frame {
+  scroll-margin-top: 140px;
+}
+@media (max-width: 767px) {
+  .bh-rc-frame {
+    margin-inline: -22px;
+    padding-inline: 22px;
+    touch-action: pan-y pinch-zoom;
+  }
+}
 .bh-rc-list {
   display: flex;
   flex-direction: column;
@@ -230,6 +241,10 @@
   .bh-rc-grid {
     grid-template-columns: 1fr;
     padding: 16px;
+  }
+  .bh-rc-frame {
+    margin-inline: -16px;
+    padding-inline: 16px;
   }
   .bh-rc-right {
     display: none;

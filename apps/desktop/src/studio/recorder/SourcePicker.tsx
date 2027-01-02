@@ -1,3 +1,4 @@
+import { useTabSlide } from "@repo/ui/hooks/use-tab-slide";
 import { AppWindow, Monitor, SquareDashed } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Skeleton } from "@/components/shared/loading-skeleton";
@@ -73,7 +74,17 @@ export const SourcePicker = ({
   disabled = false,
 }: SourcePickerProps) => {
   const [mode, setMode] = useState<SourceMode>(target?.kind ?? "display");
-  const sources = useCaptureSources(enabled, mode === "window");
+  const tabs = TABS.filter(
+    (tab) =>
+      (tab.mode !== "window" || windowCapture) &&
+      (tab.mode !== "region" || regionCapture)
+  );
+  const slide = useTabSlide({
+    onTab: (next: SourceMode) => switchMode(next),
+    tab: mode,
+    tabs: tabs.map((tab) => tab.mode),
+  });
+  const sources = useCaptureSources(enabled, slide.panes.includes("window"));
   const { displays } = sources;
 
   // Pick the main display when nothing (or a display that is gone) is chosen.
@@ -93,16 +104,7 @@ export const SourcePicker = ({
     }
   }, [displays, mode, target, onTargetChange]);
 
-  const tabs = TABS.filter(
-    (tab) =>
-      (tab.mode !== "window" || windowCapture) &&
-      (tab.mode !== "region" || regionCapture)
-  );
-
   const switchMode = (next: SourceMode): void => {
-    if (next === mode) {
-      return;
-    }
     sounds.click();
     setMode(next);
     const display =
@@ -121,52 +123,55 @@ export const SourcePicker = ({
     }
   };
 
-  let panel: ReactNode;
-  if (sources.displaysError) {
-    panel = (
-      <p
-        className="flex items-center justify-center rounded-3xl bg-muted/40 px-6 text-center text-destructive text-sm"
-        role="alert"
-        style={{ height: PANEL_HEIGHT }}
-      >
-        {sources.displaysError}
-      </p>
-    );
-  } else if (displays.length === 0) {
-    panel = (
-      <Skeleton label="Loading displays" loading>
-        <div
-          className="rounded-3xl"
-          skullet-block=""
+  const panel = (shown: SourceMode): ReactNode => {
+    if (sources.displaysError) {
+      return (
+        <p
+          className="flex items-center justify-center rounded-3xl bg-muted/40 px-6 text-center text-destructive text-sm"
+          role="alert"
           style={{ height: PANEL_HEIGHT }}
+        >
+          {sources.displaysError}
+        </p>
+      );
+    }
+    if (displays.length === 0) {
+      return (
+        <Skeleton label="Loading displays" loading>
+          <div
+            className="rounded-3xl"
+            skullet-block=""
+            style={{ height: PANEL_HEIGHT }}
+          />
+        </Skeleton>
+      );
+    }
+    if (shown === "window") {
+      return (
+        <WindowList
+          disabled={disabled}
+          error={sources.windowsError}
+          height={PANEL_HEIGHT}
+          loading={sources.windowsLoading}
+          onRefresh={sources.refreshWindows}
+          onSelect={(windowId) => onTargetChange({ kind: "window", windowId })}
+          selectedId={target?.kind === "window" ? target.windowId : null}
+          windows={sources.windows}
         />
-      </Skeleton>
-    );
-  } else if (mode === "window") {
-    panel = (
-      <WindowList
-        disabled={disabled}
-        error={sources.windowsError}
-        height={PANEL_HEIGHT}
-        loading={sources.windowsLoading}
-        onRefresh={sources.refreshWindows}
-        onSelect={(windowId) => onTargetChange({ kind: "window", windowId })}
-        selectedId={target?.kind === "window" ? target.windowId : null}
-        windows={sources.windows}
-      />
-    );
-  } else if (mode === "region") {
-    panel = (
-      <RegionPicker
-        disabled={disabled}
-        displays={displays}
-        height={PANEL_HEIGHT}
-        onChange={onTargetChange}
-        value={target?.kind === "region" ? target : null}
-      />
-    );
-  } else {
-    panel = (
+      );
+    }
+    if (shown === "region") {
+      return (
+        <RegionPicker
+          disabled={disabled}
+          displays={displays}
+          height={PANEL_HEIGHT}
+          onChange={onTargetChange}
+          value={target?.kind === "region" ? target : null}
+        />
+      );
+    }
+    return (
       <DisplayMap
         disabled={disabled}
         displays={displays}
@@ -175,7 +180,7 @@ export const SourcePicker = ({
         selectedId={target?.kind === "display" ? target.displayId : null}
       />
     );
-  }
+  };
 
   return (
     <section
@@ -184,23 +189,29 @@ export const SourcePicker = ({
     >
       <div
         aria-label="Source"
-        className="flex gap-1 self-start rounded-full bg-muted/60 p-1"
+        className="group/source relative flex gap-1 self-start rounded-full bg-muted/60 p-1"
         role="tablist"
       >
+        <span
+          aria-hidden="true"
+          className="invisible absolute top-1 h-8 rounded-full bg-background shadow-sm group-data-sliding/source:visible dark:bg-foreground/20"
+          ref={slide.mark}
+        />
         {tabs.map((tab) => {
           const selected = tab.mode === mode;
           return (
             <button
               aria-selected={selected}
               className={cn(
-                "flex h-8 select-none items-center gap-1.5 rounded-full px-3.5 font-medium text-sm transition-colors disabled:opacity-50",
+                "relative flex h-8 select-none items-center gap-1.5 rounded-full px-3.5 font-medium text-sm transition-colors disabled:opacity-50",
                 selected
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "bg-background text-foreground shadow-sm group-data-sliding/source:bg-transparent group-data-sliding/source:shadow-none group-data-sliding/source:transition-none max-md:dark:bg-foreground/20 max-md:dark:group-data-sliding/source:bg-transparent"
                   : "text-muted-foreground hover:text-foreground"
               )}
+              data-tab={tab.mode}
               disabled={disabled}
               key={tab.mode}
-              onClick={() => switchMode(tab.mode)}
+              onClick={() => slide.to(tab.mode)}
               role="tab"
               type="button"
             >
@@ -210,7 +221,18 @@ export const SourcePicker = ({
           );
         })}
       </div>
-      {panel}
+      <div
+        className="in-drawer:-mx-6 in-drawer:touch-pan-y in-drawer:px-6"
+        ref={slide.frame}
+      >
+        <div>
+          {slide.panes.map((shown) => (
+            <div data-pane={shown} key={shown}>
+              {panel(shown)}
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
   );
 };
