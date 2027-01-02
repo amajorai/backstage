@@ -26,6 +26,10 @@ on:
         description: Parts to run, as a JSON list (also the names of the files in scripts/data-care)
         default: '["projects", "backup", "wipe", "video", "image"]'
         required: true
+      patch:
+        description: Test files that are not on master yet, as base commit:blob (see scripts/apply-patch.sh)
+        default: ""
+        required: false
 
 permissions:
   contents: read
@@ -45,6 +49,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           sparse-checkout: .github
+
+      - name: Apply the test files that are not on master yet
+        if: ${{ inputs.patch != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATCH: ${{ inputs.patch }}
+        run: bash .github/scripts/apply-patch.sh "$PATCH"
 
       - name: Download the old and the new installer
         shell: bash

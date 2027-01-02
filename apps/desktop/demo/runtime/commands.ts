@@ -2,6 +2,11 @@
 // status questions get a calm "not here" answer and anything that needs the
 // computer (recording, video export, local models) says so in plain words.
 
+import {
+  CAPTURE_SHORTCUT_KEYS,
+  type CaptureSettings,
+  type CaptureSettingsReport,
+} from "@/studio/lib/capture-native";
 import { readFile, urlFor } from "./vfs";
 
 type Row = Record<string, unknown>;
@@ -63,39 +68,55 @@ const setAgentPolicy = (wanted: unknown): void => {
 
 // `studio_capture_settings_get` and `_set`: the capture shortcuts and
 // screenshot options. The demo keeps them for the visit, with the same
-// defaults as the desktop app, and every shortcut reads as free.
-const CAPTURE_DEFAULTS = {
+// defaults as the desktop app, and every shortcut reads as free. The types are
+// the app's own, so a shortcut that is missing here fails the type check.
+const CAPTURE_DEFAULTS: CaptureSettings = {
   shortcutsEnabled: true,
   shortcuts: {
     screenshotArea: "Alt+Shift+S",
     screenshotDisplay: "Alt+Shift+F",
     toggleToolbar: "Alt+Shift+T",
     record: "Alt+Shift+R",
+    recordDisplay: "Alt+Shift+1",
+    recordArea: "Alt+Shift+2",
+    recordWindow: "Alt+Shift+3",
+    recordLastArea: "Alt+Shift+4",
+    screenshotWindow: "Alt+Shift+5",
+    screenshotLastArea: "Alt+Shift+6",
+    pauseRecording: "Alt+Shift+P",
+    stopRecording: "Alt+Shift+R",
+    cancelRecording: "Alt+Shift+X",
   },
   hideFromCapture: true,
   copyToClipboard: true,
   showPreview: true,
-  saveFolder: null as string | null,
+  saveFolder: null,
+  keepInTray: true,
 };
 let captureSettings = structuredClone(CAPTURE_DEFAULTS);
 
-const captureReport = () => ({
+const captureAvailability = (): CaptureSettingsReport["availability"] =>
+  Object.fromEntries(
+    CAPTURE_SHORTCUT_KEYS.map((key) => {
+      const label = captureSettings.shortcuts[key];
+      return [key, { label, available: label !== "", error: null }];
+    })
+  ) as CaptureSettingsReport["availability"];
+
+const captureReport = (): CaptureSettingsReport => ({
   settings: structuredClone(captureSettings),
   defaults: structuredClone(CAPTURE_DEFAULTS),
-  availability: Object.fromEntries(
-    Object.entries(captureSettings.shortcuts).map(([key, label]) => [
-      key,
-      { label, available: label !== "", error: null },
-    ])
-  ),
+  availability: captureAvailability(),
   defaultFolder: "C:\\Users\\you\\Pictures\\Backstage",
+  windowCapture: true,
+  tray: true,
 });
 
 const setCaptureSettings = (wanted: unknown): void => {
   if (wanted && typeof wanted === "object") {
     captureSettings = {
       ...captureSettings,
-      ...(wanted as Partial<typeof CAPTURE_DEFAULTS>),
+      ...(wanted as Partial<CaptureSettings>),
     };
   }
 };
