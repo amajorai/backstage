@@ -1,0 +1,141 @@
+# Speed inside the desktop app on a Windows runner: opening projects, the
+# canvas, typing, playback, scrubbing, a library of 2,000 items, idle
+# processor use and memory (.github/scripts/app-speed). Run it by hand before
+# and after a change that could make the app slower. Both builds are measured
+# on the same machine in turns; the table is in the run's summary, and the run
+# fails when the first one is clearly slower.
+name: App speed
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: What to measure (branch, tag or commit)
+        default: master
+      against:
+        description: What to compare with (branch, tag or commit). Empty is the newest release, "none" measures without.
+        default: ""
+      patch:
+        description: Measure a change that is not pushed, as <base commit>:<blob> (see try.yml). Replaces the first field.
+        default: ""
+      rounds:
+        description: How often each build is measured
+        default: "2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-speed-${{ inputs.patch || inputs.ref }}-${{ inputs.against }}
+
+jobs:
+  builds:
+    name: Choose the builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      head: ${{ steps.choose.outputs.head }}
+      base: ${{ steps.choose.outputs.base }}
+      matrix: ${{ steps.choose.outputs.matrix }}
+      head-name: ${{ steps.choose.outputs.head-name }}
+      base-name: ${{ steps.choose.outputs.base-name }}
+    steps:
+      - name: Choose
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+          AGAINST: ${{ inputs.against }}
+          PATCH: ${{ inputs.patch }}
+        run: |
+          commit() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" --jq .sha; }
+          if [ -n "$PATCH" ]; then head=${PATCH//:/-} name="the change"; else head=$(commit "$REF") name=$REF; fi
+          [ -n "$AGAINST" ] || AGAINST=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          base="" matrix='["head"]'
+          if [ "$AGAINST" != none ]; then base=$(commit "$AGAINST") matrix='["head","base"]'; fi
+          {
+            echo "head=$head"
+            echo "base=$base"
+            echo "head-name=$name"
+            echo "base-name=$AGAINST"
+            echo "matrix=$matrix"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.build }}
+    needs: builds
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        build: ${{ fromJSON(needs.builds.outputs.matrix) }}
+    env:
+      COMMIT: ${{ matrix.build == 'head' && needs.builds.outputs.head || needs.builds.outputs.base }}
+    steps:
+      - name: Look for an earlier build of the same commit
+        id: earlier
+        uses: actions/cache@v4
+        with:
+          path: speed-build/backstage.exe
+          key: app-speed-${{ env.COMMIT }}
+      - uses: actions/checkout@v4
+        if: steps.earlier.outputs.cache-hit != 'true'
+        with:
+          ref: ${{ matrix.build == 'head' && inputs.patch == '' && needs.builds.outputs.head || matrix.build == 'base' && needs.builds.outputs.base || github.ref }}
+          clean: false
+      - name: Put the change on
+        if: steps.earlier.outputs.cache-hit != 'true' && matrix.build == 'head' && inputs.patch != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATCH: ${{ inputs.patch }}
+        run: bash .github/scripts/apply-patch.sh "$PATCH"
+      - uses: ./.github/actions/setup-desktop
+        if: steps.earlier.outputs.cache-hit != 'true'
+      - name: Build as released, but with the DevTools port
+        if: steps.earlier.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          # webview_args.rs takes browser switches only with these checks on.
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+        run: |
+          (cd apps/desktop && bun run tauri build --no-bundle)
+          mkdir -p speed-build
+          cp apps/desktop/src-tauri/target/release/backstage.exe speed-build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.build }}
+          path: speed-build/backstage.exe
+          retention-days: 3
+
+  measure:
+    name: Measure
+    needs: [builds, build]
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@v4
+        with:
+          path: builds
+      - name: Get what draws the example data
+        run: pip install --quiet pillow numpy
+      - name: Measure
+        shell: bash
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+          HEAD_NAME: ${{ needs.builds.outputs.head-name }}
+          BASE_NAME: ${{ needs.builds.outputs.base-name }}
+        run: |
+          base=builds/build-base/backstage.exe
+          [ -f "$base" ] || base=""
+          bun .github/scripts/app-speed/run.mjs "$RUNNER_TEMP/app-speed" builds/build-head/backstage.exe $base
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-speed
+          path: ${{ runner.temp }}/app-speed
+          retention-days: 30
