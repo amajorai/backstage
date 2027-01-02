@@ -58,10 +58,12 @@ function Dump($n) { Els | ForEach-Object { "$($_.Current.ControlType.Programmati
 function CloseApp { Get-Process backstage -EA SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }; Start-Sleep 5; Get-Process backstage -EA SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 # The user's files: everything in the data folders except logs and files a
 # running app makes and drops by itself.
+# Each run of the app keeps an empty crash-notes\run-<process>-<id>.txt and the next
+# start takes it away, so that file is no data of the user.
 function DataFiles {
   foreach ($d in $data, $localData) {
     Get-ChildItem $d -Recurse -File -Force -EA SilentlyContinue |
-      Where-Object { $_.FullName -notmatch '\\(logs|EBWebView|cache|Cache)\\' -and $_.Name -notmatch '(\.tmp|\.lock|-journal|-wal|-shm|\.log)$' } |
+      Where-Object { $_.FullName -notmatch '\\(logs|EBWebView|cache|Cache)\\|\\crash-notes\\run-' -and $_.Name -notmatch '(\.tmp|\.lock|-journal|-wal|-shm|\.log)$' } |
       ForEach-Object { $_.FullName }
   }
 }
