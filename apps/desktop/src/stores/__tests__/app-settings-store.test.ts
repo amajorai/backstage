@@ -128,6 +128,12 @@ const SETTERS: [keyof State, keyof State, string, unknown][] = [
   ["setSoundsEnabled", "soundsEnabled", "sounds_enabled", false],
   ["setMcpPort", "mcpPort", "mcp_port", 40_000],
   ["setMcpBridgeEnabled", "mcpBridgeEnabled", "mcp_bridge_enabled", true],
+  [
+    "setDefaultEditStyleId",
+    "defaultEditStyleId",
+    "default_edit_style_id",
+    "style-1",
+  ],
 ];
 
 const DEFAULTS: Partial<State> = {
@@ -156,6 +162,7 @@ const DEFAULTS: Partial<State> = {
   soundsEnabled: true,
   mcpPort: 37_842,
   mcpBridgeEnabled: false,
+  defaultEditStyleId: null,
 };
 
 const callSetter = (name: keyof State, value: unknown) =>

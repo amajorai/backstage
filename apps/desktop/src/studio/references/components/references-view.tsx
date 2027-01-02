@@ -10,15 +10,16 @@ import { nextPresetName, type Preset } from "@/lib/presets/preset-collection";
 import { success as playSuccess } from "@/lib/sounds";
 import { pickVideos } from "@/studio/references/components/add-videos";
 import { CollectionCard } from "@/studio/references/components/collection-card";
+import { LinksNote } from "@/studio/references/components/links-note";
 import {
   LockNote,
   ToolsMissingNote,
 } from "@/studio/references/components/page-notes";
+import { makeStyle } from "@/studio/references/make-style";
 import {
   COLLECTION_NAME_BASE,
   createCollection,
   deleteCollection,
-  makeStyle,
   removeReference,
 } from "@/studio/references/reference-actions";
 import { useReferenceCollectionsStore } from "@/studio/references/references-store";
@@ -50,7 +51,9 @@ const removeText = (removing: Removing | null) => {
   return {
     title: `Remove "${removing?.reference.title ?? ""}"?`,
     description:
-      "What was found in this video is deleted. Your video file and the styles made from it stay.",
+      removing?.reference.source.type === "link"
+        ? "The link and what was found in this video are deleted. The styles made from it stay."
+        : "What was found in this video is deleted. Your video file and the styles made from it stay.",
     confirm: "Remove",
   };
 };
@@ -103,6 +106,7 @@ export const ReferencesView = ({
     <div className="flex flex-1 flex-col gap-3">
       <LockNote lock={lock} />
       <ToolsMissingNote />
+      <LinksNote />
       {naming ? (
         <div className="rounded-2xl border border-border bg-card p-3">
           <PresetNameForm
@@ -131,7 +135,7 @@ export const ReferencesView = ({
                 }
           }
           className="h-auto flex-1 py-16"
-          description="Add videos whose editing you like, or drop them here. Backstage finds their cuts, captions, titles and layout, and makes a style you can apply to your own videos."
+          description="Add videos whose editing you like: files, or links to YouTube. Backstage finds their cuts, captions, titles and layout, and makes a style you can apply to your own videos."
           descriptionClassName="mx-auto max-w-md text-balance"
           icon={<Clapperboard className="size-10" />}
           title="No reference videos yet"

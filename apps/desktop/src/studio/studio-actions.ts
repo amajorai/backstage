@@ -50,6 +50,25 @@ export const takeFinishedProject = async (
   }
 };
 
+/**
+ * The same for a video that did not exist before: a recording or an import.
+ * It also gets the user's default style, in the background.
+ */
+export const takeNewVideo = async (
+  projectDir: string,
+  project: StudioProject
+): Promise<void> => {
+  await takeFinishedProject(projectDir, project);
+  import("@/studio/presets/edit-style/default-style")
+    .then(({ applyDefaultStyle }) => applyDefaultStyle(project.id))
+    .catch((error) => {
+      logger.error(
+        { err: error, projectDir },
+        "[Studio] Could not load the default style"
+      );
+    });
+};
+
 type ImportModule = typeof import("@/studio/lib/import-video");
 type ImportedVideo = Awaited<ReturnType<ImportModule["pickAndImportVideo"]>>;
 
@@ -74,7 +93,7 @@ const runImport = async (
     if (!imported) {
       return "cancelled";
     }
-    await takeFinishedProject(imported.projectDir, imported.project);
+    await takeNewVideo(imported.projectDir, imported.project);
     successSound();
     toast.success("Video imported", { description: imported.project.name });
     return "imported";

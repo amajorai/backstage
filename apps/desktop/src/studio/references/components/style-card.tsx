@@ -1,5 +1,6 @@
 // A saved style: open it to see and change its parts, rename it in place,
-// copy it, save it as a file or delete it.
+// update it from its videos, apply it to videos, use it for new ones, copy
+// it, save it as a file or delete it.
 
 import {
   Collapsible,
@@ -8,6 +9,7 @@ import {
 } from "@repo/ui/collapsible";
 import {
   DropDrawer,
+  DropDrawerCheckboxItem,
   DropDrawerContent,
   DropDrawerItem,
   DropDrawerSeparator,
@@ -16,10 +18,13 @@ import {
 import { toast } from "@yusufceng1z/ding-react";
 import {
   ChevronRight,
+  Clapperboard,
   Copy,
   Download,
   Ellipsis,
   Pencil,
+  RefreshCw,
+  Star,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -30,16 +35,22 @@ import {
   click as playClick,
   dialogOpen as playDialogOpen,
   success as playSuccess,
+  switchOff as playSwitchOff,
+  switchOn as playSwitchOn,
 } from "@/lib/sounds";
+import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useEditStylesStore } from "@/studio/presets/edit-style/edit-style-store";
 import type { EditStyle } from "@/studio/presets/edit-style/types";
+import { ApplyToVideosDialog } from "@/studio/references/components/apply-to-videos-dialog";
 import { StyleEditor } from "@/studio/references/components/style-editor";
 import {
   PART_TITLES,
   partsOn,
 } from "@/studio/references/components/style-words";
+import { useStyleUpdate } from "@/studio/references/components/update-style-dialog";
 import { useStyleDraft } from "@/studio/references/components/use-style-draft";
 import { joinWords } from "@/studio/references/findings";
+import { useReferenceCollectionsStore } from "@/studio/references/references-store";
 import { copyStyle, saveStyleFile } from "@/studio/references/style-actions";
 
 /** "Pace, captions and layout". */
@@ -69,6 +80,26 @@ export const StyleCard = ({
   const { id, name } = preset;
   const { style, change } = useStyleDraft(preset);
   const [renaming, setRenaming] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const update = useStyleUpdate({ name, style, onChange: change });
+  const isDefault = useAppSettingsStore(
+    (state) => state.defaultEditStyleId === id
+  );
+  const hasCollection = useReferenceCollectionsStore((state) =>
+    state.presets.some((collection) => collection.id === style.collectionId)
+  );
+
+  const setForNew = (on: boolean) => {
+    if (on) {
+      playSwitchOn();
+    } else {
+      playSwitchOff();
+    }
+    useAppSettingsStore
+      .getState()
+      .setDefaultEditStyleId(on ? id : null)
+      .catch(() => undefined);
+  };
 
   const rename = async (next: string) => {
     const renamed =
@@ -133,6 +164,7 @@ export const StyleCard = ({
                 {name}
               </span>
               <span className="truncate text-muted-foreground text-xs">
+                {isDefault ? "For new videos. " : null}
                 {summaryOf(style)}
               </span>
             </span>
@@ -147,6 +179,35 @@ export const StyleCard = ({
             <Ellipsis className="size-4" />
           </DropDrawerTrigger>
           <DropDrawerContent align="end">
+            <DropDrawerItem
+              disabled={partsOn(style).length === 0}
+              onClick={() => {
+                playDialogOpen();
+                setApplying(true);
+              }}
+            >
+              <Clapperboard />
+              Apply to videos
+            </DropDrawerItem>
+            {hasCollection ? (
+              <DropDrawerItem
+                disabled={locked}
+                onClick={() => {
+                  update.start().catch(() => undefined);
+                }}
+              >
+                <RefreshCw />
+                Update from its videos
+              </DropDrawerItem>
+            ) : null}
+            <DropDrawerCheckboxItem
+              checked={isDefault}
+              onCheckedChange={(on) => setForNew(on === true)}
+            >
+              <Star />
+              Use for new videos
+            </DropDrawerCheckboxItem>
+            <DropDrawerSeparator />
             <DropDrawerItem disabled={locked} onClick={() => setRenaming(true)}>
               <Pencil />
               Rename
@@ -184,8 +245,21 @@ export const StyleCard = ({
         </DropDrawer>
       </header>
       <CollapsibleContent>
-        <StyleEditor locked={locked} onChange={change} style={style} />
+        <StyleEditor
+          locked={locked}
+          onChange={change}
+          style={style}
+          styleId={id}
+        />
       </CollapsibleContent>
+      {update.dialog}
+      {applying ? (
+        <ApplyToVideosDialog
+          name={name}
+          onClose={() => setApplying(false)}
+          style={style}
+        />
+      ) : null}
     </Collapsible>
   );
 };

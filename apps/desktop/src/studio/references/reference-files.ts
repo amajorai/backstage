@@ -111,9 +111,8 @@ export const copyDroppedFile = async (args: {
 };
 
 /** True when the video is our own copy of a dropped file, not the user's file. */
-const isDroppedCopy = async (reference: VideoReference): Promise<boolean> =>
-  reference.source.path ===
-  (await droppedCopyPath(reference.id, reference.source.path));
+const isDroppedCopy = async (id: string, path: string): Promise<boolean> =>
+  path === (await droppedCopyPath(id, path));
 
 /**
  * Deletes the copy of a dropped video once it was read. Never touches a
@@ -123,13 +122,17 @@ const isDroppedCopy = async (reference: VideoReference): Promise<boolean> =>
 export const deleteDroppedCopy = async (
   reference: VideoReference
 ): Promise<void> => {
+  const { id, source } = reference;
+  if (source.type !== "file") {
+    return;
+  }
   try {
-    if (await isDroppedCopy(reference)) {
-      await remove(reference.source.path);
+    if (await isDroppedCopy(id, source.path)) {
+      await remove(source.path);
     }
   } catch (error) {
     logger.warn(
-      { err: error, referenceId: reference.id },
+      { err: error, referenceId: id },
       "[References] Could not delete the copy of a dropped video"
     );
   }

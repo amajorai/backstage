@@ -7,6 +7,7 @@
 //   `collab/shared-edit-engine.ts`, with per-user undo and remote edits.
 
 import { UndoHistory } from "@/studio/lib/history";
+import type { UndoStep } from "@/studio/lib/saved-undo";
 import type { VideoEdit } from "@/studio/types";
 
 /** Called when the edit changed without the store asking (a remote edit). */
@@ -40,9 +41,18 @@ export interface EditEngine {
   subscribe: (listener: EditEngineListener) => () => void;
 }
 
-/** The solo engine: a plain undo history, nothing else can change the edit. */
-export const createLocalEditEngine = (initial: VideoEdit): EditEngine => {
-  const history = new UndoHistory<VideoEdit>(initial);
+/**
+ * The solo engine: a plain undo history, nothing else can change the edit.
+ * With `undo`, it starts with that one step behind it.
+ */
+export const createLocalEditEngine = (
+  initial: VideoEdit,
+  undo: UndoStep | null = null
+): EditEngine => {
+  const history = new UndoHistory<VideoEdit>(undo?.edit ?? initial);
+  if (undo) {
+    history.commit(initial, undo.label);
+  }
   return {
     get present() {
       return history.present;

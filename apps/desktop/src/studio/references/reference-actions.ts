@@ -1,16 +1,16 @@
-// What the user does with reference videos: add, stop, try again, remove,
-// and make a style from a collection. Reading itself is `reading-queue.ts`.
+// What the user does with reference videos: add, stop, try again, remove.
+// Reading itself is `reading-queue.ts`, a style of them `make-style.ts`.
 
 import { logger } from "@/lib/logger";
-import { nextPresetName, type Preset } from "@/lib/presets/preset-collection";
+import { nextPresetName } from "@/lib/presets/preset-collection";
 import { beginJob } from "@/lib/updates/running-jobs";
 import { projectNameFromPath } from "@/studio/lib/import-video";
 import { removeReferenceFiles } from "@/studio/lib/native-reference";
+import { linkKey } from "@/studio/references/links/parse-links";
 import {
-  buildEditStyle,
-  NothingMeasuredError,
-} from "@/studio/presets/edit-style/build";
-import type { EditStyle } from "@/studio/presets/edit-style/types";
+  wakeWatchQueue,
+  watchQueue,
+} from "@/studio/references/links/watch-queue";
 import {
   readingQueue,
   STOPPED_PROBLEM,
@@ -30,9 +30,9 @@ import {
   inTurn,
   useReferenceCollectionsStore,
 } from "@/studio/references/references-store";
-import { addStyle } from "@/studio/references/style-actions";
 import type {
-  ReferenceCollection,
+  LinkSource,
+  ReferenceSource,
   VideoReference,
 } from "@/studio/references/types";
 
@@ -57,6 +57,10 @@ const pathKey = (path: string): string => {
   return WINDOWS_PATH.test(key) ? key.toLowerCase() : key;
 };
 
+/** The same video gives the same key, whatever its path or link looks like. */
+const sourceKey = (source: ReferenceSource): string =>
+  source.type === "file" ? `file:${pathKey(source.path)}` : linkKey(source);
+
 const fingerprintOf = async (file: File): Promise<string> => {
   const text = `${file.name}|${file.size}|${file.lastModified}`;
   const digest = await crypto.subtle.digest(
@@ -74,12 +78,12 @@ const droppedPrefix = (fingerprint: string): string =>
 
 const newReference = (
   id: string,
-  path: string,
+  source: ReferenceSource,
   title: string
 ): VideoReference => ({
   id,
   title,
-  source: { type: "file", path },
+  source,
   addedAt: new Date().toISOString(),
   status: "waiting",
 });
@@ -113,15 +117,20 @@ export const createCollection = (name: string): Promise<string> =>
 export interface AddReferencesResult {
   collectionId: string;
   added: VideoReference[];
-  /** Files that were in the collection already. */
+  /** Files or links that were in the collection already. */
   skipped: number;
 }
 
-/** Adds video files from disk; they are read in the background. */
-export const addReferenceFiles = async (args: {
+/** Adds what is not in the collection yet, in the given order. */
+const addSources = async (args: {
   collectionId: string | null;
   collectionName?: string;
-  files: { path: string; title?: string }[];
+  entries: {
+    source: ReferenceSource;
+    title: string;
+    durationMs?: number;
+    problem?: string;
+  }[];
 }): Promise<AddReferencesResult> => {
   const collectionId = await ensureCollection(
     args.collectionId,
@@ -129,20 +138,17 @@ export const addReferenceFiles = async (args: {
   );
   let added: VideoReference[] = [];
   const found = await changeReferences(collectionId, (references) => {
-    const known = new Set(
-      references.map((reference) => pathKey(reference.source.path))
-    );
+    const known = new Set(references.map(({ source }) => sourceKey(source)));
     added = [];
-    for (const { path, title } of args.files) {
-      if (!known.has(pathKey(path))) {
-        known.add(pathKey(path));
-        added.push(
-          newReference(
-            crypto.randomUUID(),
-            path,
-            title?.trim() || projectNameFromPath(path)
-          )
-        );
+    for (const { source, title, durationMs, problem } of args.entries) {
+      const key = sourceKey(source);
+      if (!known.has(key)) {
+        known.add(key);
+        added.push({
+          ...newReference(crypto.randomUUID(), source, title),
+          ...(durationMs ? { durationMs } : {}),
+          ...(problem ? { status: "failed", problem } : {}),
+        });
       }
     }
     return [...references, ...added];
@@ -150,8 +156,92 @@ export const addReferenceFiles = async (args: {
   if (!found) {
     throw new Error("This collection was deleted.");
   }
+  return { collectionId, added, skipped: args.entries.length - added.length };
+};
+
+/** Adds video files from disk; they are read in the background. */
+export const addReferenceFiles = async ({
+  files,
+  ...to
+}: {
+  collectionId: string | null;
+  collectionName?: string;
+  files: { path: string; title?: string }[];
+}): Promise<AddReferencesResult> => {
+  const result = await addSources({
+    ...to,
+    entries: files.map(({ path, title }) => ({
+      source: { type: "file", path },
+      title: title?.trim() || projectNameFromPath(path),
+    })),
+  });
   wakeReadingQueue();
-  return { collectionId, added, skipped: args.files.length - added.length };
+  return result;
+};
+
+export interface NewLink {
+  link: LinkSource;
+  title: string;
+  durationMs?: number;
+  /** Why it is not put in the line for Gemini, such as an unlisted video. */
+  problem?: string;
+}
+
+/**
+ * Adds links. Nothing is sent by this: a YouTube link waits until the user
+ * agreed to Gemini, a link of another site until its file is added.
+ */
+export const addReferenceLinks = async ({
+  links,
+  ...to
+}: {
+  collectionId: string | null;
+  collectionName?: string;
+  links: NewLink[];
+}): Promise<AddReferencesResult> => {
+  const result = await addSources({
+    ...to,
+    entries: links.map(({ link, ...about }) => ({ ...about, source: link })),
+  });
+  wakeWatchQueue();
+  return result;
+};
+
+/** Gives a link its video file. From then on it is a file like any other. */
+export const addFileToLink = async (
+  collectionId: string,
+  referenceId: string,
+  path: string
+): Promise<void> => {
+  const source: ReferenceSource = { type: "file", path };
+  let twice = false;
+  const found = await changeReferences(collectionId, (references) => {
+    twice = references.some(
+      (reference) => sourceKey(reference.source) === sourceKey(source)
+    );
+    return twice
+      ? [...references]
+      : references.map((reference) =>
+          reference.id === referenceId && reference.source.type === "link"
+            ? {
+                // What Gemini said goes: the file is measured from scratch.
+                id: reference.id,
+                title: reference.title,
+                addedAt: reference.addedAt,
+                source,
+                status: "waiting",
+              }
+            : reference
+        );
+  });
+  if (twice) {
+    throw new Error("This file is in the collection already.");
+  }
+  if (!found) {
+    throw new Error("This collection was deleted.");
+  }
+  watchQueue.stop(referenceId);
+  wakeReadingQueue();
 };
 
 const removeEntry = (
@@ -180,16 +270,14 @@ const removeFiles = async (referenceIds: readonly string[]): Promise<void> => {
 /** Copies one dropped file in. Returns why it failed, or null. */
 const copyIn = async (
   collectionId: string,
-  reference: VideoReference,
-  file: File,
+  { id, path, file }: { id: string; path: string; file: File },
   abort: AbortController
 ): Promise<string | null> => {
-  const { id } = reference;
   const { setCopying } = useReadingStore.getState();
   try {
     await copyDroppedFile({
       file,
-      path: reference.source.path,
+      path,
       referenceId: id,
       onProgress: (fraction) => setCopying(id, fraction),
       signal: abort.signal,
@@ -248,11 +336,15 @@ export const addDroppedVideos = async (args: {
       const id = `${prefix}${crypto.randomUUID().slice(0, 8)}`;
       const path = await droppedCopyPath(id, file.name);
       const reference: VideoReference = {
-        ...newReference(id, path, projectNameFromPath(file.name)),
+        ...newReference(
+          id,
+          { type: "file", path },
+          projectNameFromPath(file.name)
+        ),
         status: "failed",
         problem: COPY_CUT_OFF_PROBLEM,
       };
-      return { file, prefix, reference };
+      return { file, path, prefix, reference };
     })
   );
   let fresh: typeof planned = [];
@@ -284,12 +376,16 @@ export const addDroppedVideos = async (args: {
   const endJob = beginJob("Copying reference videos");
   const added: VideoReference[] = [];
   try {
-    for (const { file, reference } of fresh) {
+    for (const { file, path, reference } of fresh) {
       const abort = copies.get(reference.id);
       if (!abort) {
         continue;
       }
-      const problem = await copyIn(collectionId, reference, file, abort);
+      const problem = await copyIn(
+        collectionId,
+        { id: reference.id, path, file },
+        abort
+      );
       if (problem) {
         problems.push(problem);
       } else if (!abort.signal.aborted) {
@@ -307,6 +403,12 @@ export const addDroppedVideos = async (args: {
   };
 };
 
+/** Ends what is being done for a video, whichever line it is in. */
+const stopReading = async (referenceId: string): Promise<void> => {
+  watchQueue.stop(referenceId);
+  await readingQueue.stop(referenceId);
+};
+
 /** Stops a video that is copied, waits or is being read. */
 export const stopReference = async (
   collectionId: string,
@@ -322,12 +424,18 @@ export const stopReference = async (
       ? { ...reference, status: "failed", problem: STOPPED_PROBLEM }
       : reference
   );
-  await readingQueue.stop(referenceId);
+  await stopReading(referenceId);
 };
+
+/** A link nobody but the user can watch: it only waits for its file. */
+export const needsFile = ({ source }: VideoReference): boolean =>
+  source.type === "link" && source.videoId === undefined;
 
 /** True when reading the video again can work. */
 export const canRetry = (reference: VideoReference): boolean =>
-  reference.status === "failed" && reference.problem !== COPY_CUT_OFF_PROBLEM;
+  reference.status === "failed" &&
+  reference.problem !== COPY_CUT_OFF_PROBLEM &&
+  !needsFile(reference);
 
 /** Puts a failed or stopped video back in the line. */
 export const retryReference = async (
@@ -342,6 +450,7 @@ export const retryReference = async (
     return { ...kept, status: "waiting" };
   });
   wakeReadingQueue();
+  wakeWatchQueue();
 };
 
 /** Takes a video out of the collection and deletes its stills. */
@@ -352,7 +461,7 @@ export const removeReference = async (
   copies.get(referenceId)?.abort();
   await removeEntry(collectionId, referenceId);
   // Also ends the ffmpeg job; `stop` ends the part after it.
-  await readingQueue.stop(referenceId).catch(() => undefined);
+  await stopReading(referenceId).catch(() => undefined);
   await removeFiles([referenceId]);
 };
 
@@ -372,37 +481,9 @@ export const deleteCollection = async (collectionId: string): Promise<void> => {
   const ids = removed?.value.references.map(({ id }) => id) ?? [];
   for (const id of ids) {
     copies.get(id)?.abort();
-    await readingQueue.stop(id).catch(() => undefined);
+    await stopReading(id).catch(() => undefined);
   }
   await removeFiles(ids);
-};
-
-/** The style, or why there is none: read, but with nothing clear in it. */
-const styleFrom = ({ id, value }: Preset<ReferenceCollection>): EditStyle => {
-  try {
-    return buildEditStyle(id, value.references);
-  } catch (error) {
-    const read = value.references.some(({ status }) => status === "ready");
-    if (read && error instanceof NothingMeasuredError) {
-      throw new Error(
-        "Nothing in these videos was clear enough to make a style from. Add more videos."
-      );
-    }
-    throw error;
-  }
-};
-
-/** Makes a style from the videos of a collection that were read. */
-export const makeStyle = async (
-  collectionId: string,
-  name?: string
-): Promise<Preset<EditStyle>> => {
-  await useReferenceCollectionsStore.getState().load();
-  const collection = findCollection(collectionId);
-  if (!collection) {
-    throw new Error("This collection was deleted.");
-  }
-  return await addStyle(name?.trim() || collection.name, styleFrom(collection));
 };
 
 /** The address of a still, for an `<img>`. */

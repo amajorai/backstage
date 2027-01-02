@@ -14,6 +14,7 @@ import {
   type ReferenceMeasurement,
   type SoundFinding,
   type TitleFinding,
+  type ZoomFinding,
 } from "@/studio/references/types";
 
 /** "cuts, captions and titles". */
@@ -224,6 +225,11 @@ const soundLines = (sound: SoundFinding): string[] => [
     : [`Range ${tidy(sound.loudnessRange)} LU between quiet and loud`]),
 ];
 
+const zoomLines = (zooms: ZoomFinding): string[] => [
+  `About ${tidy(zooms.zoomsPerMinute)} zooms a minute, ${zooms.kind === "slow" ? "slow pushes" : "quick punches"}`,
+  `${formatPercent(zooms.strength - 1)} closer in ${seconds(zooms.durationMs)}`,
+];
+
 const row = <T>(
   key: string,
   title: string,
@@ -245,6 +251,13 @@ const row = <T>(
         moments: placesOf(measured.moments),
       };
 };
+
+const zoomRow = (
+  zooms: Measured<ZoomFinding> | null
+): [string, FindingRow | null] => [
+  "zooms",
+  row("zooms", "Zooms", zooms, (value) => ({ lines: zoomLines(value) })),
+];
 
 /** Every finding of a video, and the things that were looked for in vain. */
 export const describeFindings = (
@@ -285,6 +298,8 @@ export const describeFindings = (
         lines: soundLines(sound),
       })),
     ],
+    // A video read before zooms were looked for says nothing about them.
+    ...(measurement.zooms === undefined ? [] : [zoomRow(measurement.zooms)]),
   ];
   return {
     rows: found.flatMap(([, finding]) => (finding ? [finding] : [])),

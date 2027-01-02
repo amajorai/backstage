@@ -282,6 +282,19 @@ export interface StudioProject {
    * image; absent on every other project.
    */
   designId?: string;
+  /**
+   * The edit before a change made while the video was closed (see
+   * `lib/saved-undo.ts`). The open editor takes it as its first undo step.
+   */
+  savedUndo?: SavedUndo;
+}
+
+export interface SavedUndo {
+  /** The schema `edit` was written in; the project's own may be newer. */
+  schemaVersion: number;
+  edit: VideoEdit;
+  /** Names the change, e.g. "Apply style". */
+  label: string;
 }
 
 /**

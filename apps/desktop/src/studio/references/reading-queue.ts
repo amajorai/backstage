@@ -3,6 +3,8 @@
 // only the stills the findings point to are kept. It starts with the app.
 // What is left to read is the status saved with each reference, so closing
 // the app loses nothing, and one video that fails does not stop the rest.
+// Links have a line of their own (`links/watch-queue.ts`), so a file never
+// waits for the internet.
 
 import { logger } from "@/lib/logger";
 import {
@@ -63,6 +65,7 @@ const momentsOf = (measurement: ReferenceMeasurement): Moment[] => [
   ...(measurement.layout?.moments ?? []),
   ...(measurement.colour?.moments ?? []),
   ...(measurement.sound?.moments ?? []),
+  ...(measurement.zooms?.moments ?? []),
 ];
 
 /** The still shown in the list: about a quarter in, past most intros. */
@@ -96,7 +99,7 @@ export const framesToKeep = (
  * Rust answers with a sentence for the user, and so does a plain `Error` of
  * the measuring; a `TypeError` and the like is our own fault.
  */
-const problemOf = (error: unknown): string => {
+export const readingProblemOf = (error: unknown): string => {
   if (typeof error === "string" && error) {
     return error;
   }
@@ -105,26 +108,38 @@ const problemOf = (error: unknown): string => {
     : UNKNOWN_PROBLEM;
 };
 
-interface QueueEntry {
+/** A waiting video, with what its line needs to read it. */
+export interface QueueEntry<T> {
   collectionId: string;
   reference: VideoReference;
+  work: T;
 }
 
-const nextWaiting = (skipped: ReadonlySet<string>): QueueEntry | null => {
-  let next: QueueEntry | null = null;
+/** The oldest waiting video `workOf` gives work for, in every collection. */
+export const nextWaiting = <T>(
+  skipped: ReadonlySet<string>,
+  workOf: (reference: VideoReference) => T | null
+): QueueEntry<T> | null => {
+  let next: QueueEntry<T> | null = null;
   for (const collection of useReferenceCollectionsStore.getState().presets) {
     for (const reference of collection.value.references) {
+      const work =
+        reference.status === "waiting" && !skipped.has(reference.id)
+          ? workOf(reference)
+          : null;
       if (
-        reference.status === "waiting" &&
-        !skipped.has(reference.id) &&
+        work !== null &&
         (next === null || reference.addedAt < next.reference.addedAt)
       ) {
-        next = { collectionId: collection.id, reference };
+        next = { collectionId: collection.id, reference, work };
       }
     }
   }
   return next;
 };
+
+const filePathOf = ({ source }: VideoReference): string | null =>
+  source.type === "file" ? source.path : null;
 
 const setProgress = (referenceId: string, fraction: number): void => {
   const { reading } = useReadingStore.getState();
@@ -145,14 +160,14 @@ export const createReadingQueue = (deps: ReadingDeps) => {
   } | null = null;
 
   const measure = async (
-    reference: VideoReference,
+    { reference, work: path }: QueueEntry<string>,
     jobId: string,
     signal: AbortSignal
   ) => {
     const raw = await deps.measureFile({
       jobId,
       referenceId: reference.id,
-      path: reference.source.path,
+      path,
     });
     signal.throwIfAborted();
     setProgress(reference.id, FFMPEG_SHARE);
@@ -178,10 +193,8 @@ export const createReadingQueue = (deps: ReadingDeps) => {
     return { measurement, poster, durationMs: raw.durationMs };
   };
 
-  const readOne = async ({
-    collectionId,
-    reference,
-  }: QueueEntry): Promise<void> => {
+  const readOne = async (entry: QueueEntry<string>): Promise<void> => {
+    const { collectionId, reference } = entry;
     const { id } = reference;
     const abort = new AbortController();
     const jobId = crypto.randomUUID();
@@ -198,7 +211,7 @@ export const createReadingQueue = (deps: ReadingDeps) => {
       }
       abort.signal.throwIfAborted();
       const { measurement, poster, durationMs } = await measure(
-        reference,
+        entry,
         jobId,
         abort.signal
       );
@@ -223,7 +236,7 @@ export const createReadingQueue = (deps: ReadingDeps) => {
       await changeReference(collectionId, id, (latest) => ({
         ...latest,
         status: "failed",
-        problem: stopped ? STOPPED_PROBLEM : problemOf(error),
+        problem: stopped ? STOPPED_PROBLEM : readingProblemOf(error),
       }));
     } finally {
       current = null;
@@ -260,7 +273,7 @@ export const createReadingQueue = (deps: ReadingDeps) => {
       if (useReferenceCollectionsStore.getState().lock) {
         return;
       }
-      let next = nextWaiting(skipped);
+      let next = nextWaiting(skipped, filePathOf);
       while (next && (await toolsReady())) {
         try {
           await readOne(next);
@@ -268,7 +281,7 @@ export const createReadingQueue = (deps: ReadingDeps) => {
           logger.error({ err: error }, "[References] Could not save a status");
           skipped.add(next.reference.id);
         }
-        next = nextWaiting(skipped);
+        next = nextWaiting(skipped, filePathOf);
       }
       if (!next) {
         useReadingStore.setState({ toolsMissing: false });

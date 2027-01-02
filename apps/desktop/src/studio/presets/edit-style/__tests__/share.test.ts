@@ -22,6 +22,23 @@ describe("a style as a file", () => {
     expect(back.value.layout?.value).toEqual(value.layout?.value);
   });
 
+  test("does not say which parts were changed by hand", () => {
+    const { pace, zooms } = buildEditStyle("liked", [
+      videoOf("a", { zooms: {} }),
+    ]);
+    if (!(pace && zooms)) {
+      throw new Error("a part is missing");
+    }
+    const text = exportEditStyle({
+      name: "Mine",
+      value: { ...value, pace: { ...pace, changed: true }, zooms },
+    });
+    expect(text).not.toContain("changed");
+    const back = importEditStyle(text);
+    expect(back.value.pace?.changed).toBeUndefined();
+    expect(back.value.zooms?.value).toEqual(zooms.value);
+  });
+
   test("never carries or reads a picture on this computer", () => {
     if (!value.layout) {
       throw new Error("no layout");

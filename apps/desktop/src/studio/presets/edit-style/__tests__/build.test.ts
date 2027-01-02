@@ -59,6 +59,48 @@ describe("buildEditStyle", () => {
     });
   });
 
+  test("takes the zooms of the usual kind and the middle loudness", () => {
+    const style = buildEditStyle("liked", [
+      videoOf("a", { zooms: {}, loudness: -14 }),
+      videoOf("b", { zooms: {}, loudness: -15 }),
+      videoOf("c", {
+        zooms: { kind: "slow", strength: 1.1, durationMs: 4000 },
+        loudness: -22,
+      }),
+    ]);
+    expect(style.zooms?.value).toEqual({ scale: 1.4, easeMs: 400 });
+    expect(style.zooms?.evidence).toHaveLength(3);
+    expect(style.sound?.value).toEqual({ loudness: -15 });
+    expect(style.sound?.evidence[0].text).toBe("-14 LUFS in Video a");
+  });
+
+  test("leaves out zooms that may not be any, and sound nobody measured", () => {
+    const style = buildEditStyle("liked", [
+      videoOf("a", { zooms: null }),
+      videoOf("b"),
+    ]);
+    expect(style.zooms ?? null).toBeNull();
+    expect(style.sound ?? null).toBeNull();
+  });
+
+  test("keeps the numbers of zooms and sound inside their limits", () => {
+    const style = sanitizeEditStyle({
+      zooms: { on: true, value: { scale: 9, easeMs: -5 }, changed: true },
+      sound: { on: false, value: { loudness: 3 }, changed: "yes" },
+    });
+    expect(style?.zooms).toEqual({
+      on: true,
+      value: { scale: 3, easeMs: 0 },
+      evidence: [],
+      changed: true,
+    });
+    expect(style?.sound).toEqual({
+      on: false,
+      value: { loudness: -8 },
+      evidence: [],
+    });
+  });
+
   test("is the same after it was stored and read", () => {
     const style = buildEditStyle("liked", [videoOf("a"), videoOf("b")]);
     expect(sanitizeEditStyle(JSON.parse(JSON.stringify(style)))).toEqual(style);

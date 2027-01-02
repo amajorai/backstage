@@ -3,18 +3,24 @@
 
 import { Button } from "@repo/ui/button";
 import { toast } from "@yusufceng1z/ding-react";
-import { FileUp, FolderPlus, Plus } from "lucide-react";
+import { FileUp, FolderPlus, Link, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { runPresetTask } from "@/components/presets/run-preset-task";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { Skeleton } from "@/components/shared/loading-skeleton";
-import { click as playClick, success as playSuccess } from "@/lib/sounds";
+import {
+  click as playClick,
+  dialogOpen as playDialogOpen,
+  success as playSuccess,
+} from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { useEditStylesStore } from "@/studio/presets/edit-style/edit-style-store";
+import { AddLinksDialog } from "@/studio/references/components/add-links-dialog";
 import {
   dropVideos,
   pickVideos,
 } from "@/studio/references/components/add-videos";
+import { openAddLinks } from "@/studio/references/components/links-ui-store";
 import { ReferencesView } from "@/studio/references/components/references-view";
 import { StylesView } from "@/studio/references/components/styles-view";
 import { useVideoDrop } from "@/studio/references/components/use-video-drop";
@@ -25,6 +31,7 @@ import {
   saveView,
   type StylesView as View,
 } from "@/studio/references/components/view-state";
+import { WatchConsentDialog } from "@/studio/references/components/watch-consent-dialog";
 import { useReferenceCollectionsStore } from "@/studio/references/references-store";
 import { openStyleFile } from "@/studio/references/style-actions";
 
@@ -123,7 +130,8 @@ export const StylesPage = () => {
           <div className="min-w-0">
             <h1 className="font-semibold text-lg">Styles</h1>
             <p className="text-[13px] text-muted-foreground">
-              Videos are read on this computer and nothing is sent.
+              Video files are read on this computer. YouTube links go to Gemini
+              only after you agree.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -140,6 +148,18 @@ export const StylesPage = () => {
                 >
                   <FolderPlus />
                   New collection
+                </Button>
+                <Button
+                  disabled={!loaded || collectionsLock !== null}
+                  onClick={() => {
+                    playDialogOpen();
+                    openAddLinks(null);
+                  }}
+                  size="sm"
+                  variant="secondary"
+                >
+                  <Link />
+                  Add links
                 </Button>
                 <Button
                   disabled={!loaded || collectionsLock !== null}
@@ -200,6 +220,8 @@ export const StylesPage = () => {
           <StylesView onImport={startImport} onOpen={open} openId={openStyle} />
         ) : null}
       </div>
+      <AddLinksDialog />
+      <WatchConsentDialog />
     </div>
   );
 };

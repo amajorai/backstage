@@ -5,6 +5,7 @@
 
 import { lazy, Suspense, useEffect } from "react";
 import { deferredDialog } from "@/components/shared/deferred-dialog";
+import { logger } from "@/lib/logger";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { captureShowsCountdown } from "@/studio/capture-bridge/capture-bridge-store";
 import { useCaptureBridge } from "@/studio/capture-bridge/use-capture-bridge";
@@ -25,7 +26,7 @@ import { opensRecorderDialog } from "@/studio/recorder/recorder-phase";
 import { startReadingQueue } from "@/studio/references/reading-queue";
 import { recorderStore } from "@/studio/stores/recorder-store";
 import { useStudioUiStore } from "@/studio/stores/studio-ui-store";
-import { takeFinishedProject } from "@/studio/studio-actions";
+import { takeNewVideo } from "@/studio/studio-actions";
 
 const VideoExportDialog = lazy(() =>
   import("@/studio/components/VideoExportDialog").then((m) => ({
@@ -149,9 +150,7 @@ const useFinishedRecordings = (): void => {
   useEffect(
     () =>
       recorderStore.getState().onRecorded((output) => {
-        takeFinishedProject(output.projectDir, output.project).catch(
-          () => undefined
-        );
+        takeNewVideo(output.projectDir, output.project).catch(() => undefined);
       }),
     []
   );
@@ -179,6 +178,12 @@ export const StudioHost = () => {
   // Goes on with the reference videos that were not read yet.
   useEffect(() => {
     startReadingQueue();
+    // Not with the app's first code: it brings the AI providers along.
+    import("@/studio/references/links/watch-queue")
+      .then(({ startWatchQueue }) => startWatchQueue())
+      .catch((error) => {
+        logger.error({ err: error }, "[References] Links could not go on");
+      });
   }, []);
 
   return (

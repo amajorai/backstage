@@ -1,5 +1,6 @@
-// Stored reference videos inside their limits: a reference without an id or a
-// file is dropped, a damaged finding reads as "not found". Pure.
+// Stored reference videos inside their limits: a reference without an id or
+// without a file or link is dropped, a damaged finding reads as "not found".
+// Pure.
 
 import {
   isPlainObject,
@@ -11,6 +12,7 @@ import {
   readOneOf,
   readString,
 } from "@/lib/presets/sanitize-fields";
+import { cleanLink } from "@/studio/references/links/parse-links";
 import type {
   CaptionFinding,
   ColourFinding,
@@ -20,16 +22,19 @@ import type {
   PaceNumbers,
   ReferenceCollection,
   ReferenceMeasurement,
+  ReferenceSource,
   ReferenceStatus,
   SoundFinding,
   TitleFinding,
   VideoReference,
+  ZoomFinding,
 } from "@/studio/references/types";
 
 const MAX_MOMENTS = 12;
 const MAX_TITLES = 50;
 const MAX_PALETTE = 5;
 const MAX_TITLE_LENGTH = 200;
+const MAX_ZOOM_STRENGTH = 10;
 
 /** What Rust takes as the name of a reference's folder. */
 const REFERENCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -198,6 +203,13 @@ const readSound = (value: PlainObject): SoundFinding => ({
   loudnessRange: numberOrNull(value.loudnessRange),
 });
 
+const readZooms = (value: PlainObject): ZoomFinding => ({
+  zoomsPerMinute: positive(value.zoomsPerMinute),
+  kind: readOneOf(value.kind, ["quick", "slow"], "quick"),
+  strength: readNumber(value.strength, 1, 1, MAX_ZOOM_STRENGTH),
+  durationMs: positive(value.durationMs),
+});
+
 export const sanitizeMeasurement = (
   value: unknown
 ): ReferenceMeasurement | null => {
@@ -219,6 +231,10 @@ export const sanitizeMeasurement = (
     layout: readMeasured(value.layout, readLayout),
     colour: readMeasured(value.colour, readColour),
     sound: readMeasured(value.sound, readSound),
+    // Missing says more than null: nobody looked for zooms in this video yet.
+    ...(value.zooms === undefined
+      ? {}
+      : { zooms: readMeasured(value.zooms, readZooms) }),
   };
 };
 
@@ -232,13 +248,23 @@ const readStatus = (value: unknown): ReferenceStatus => {
   return status === "reading" ? "waiting" : status;
 };
 
+/** A link is checked again: only a web address that is really a video's. */
+const readSource = (value: unknown): ReferenceSource | null => {
+  const source = readObject(value);
+  if (source.type === "link") {
+    return cleanLink(readString(source.url, ""));
+  }
+  const path = readString(source.path, "");
+  return path ? { type: "file", path } : null;
+};
+
 const readReference = (value: unknown): VideoReference | null => {
   if (!isPlainObject(value)) {
     return null;
   }
   const id = readString(value.id, "");
-  const path = readString(readObject(value.source).path, "");
-  if (!(isReferenceId(id) && path)) {
+  const source = readSource(value.source);
+  if (!(isReferenceId(id) && source)) {
     return null;
   }
   const measurement = sanitizeMeasurement(value.measurement) ?? undefined;
@@ -253,7 +279,7 @@ const readReference = (value: unknown): VideoReference | null => {
   return {
     id,
     title: readString(value.title, "").slice(0, MAX_TITLE_LENGTH) || "Video",
-    source: { type: "file", path },
+    source,
     addedAt: readString(value.addedAt, new Date(0).toISOString()),
     status,
     ...(status === "failed" && problem ? { problem } : {}),

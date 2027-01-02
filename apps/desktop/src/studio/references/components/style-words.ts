@@ -9,6 +9,7 @@ import {
   STYLE_PART_KEYS,
   type StylePartKey,
   type TitleRule,
+  type ZoomRule,
 } from "@/studio/presets/edit-style/types";
 import { describeTitleStyle } from "@/studio/presets/title-style";
 
@@ -19,6 +20,8 @@ export const PART_TITLES: Record<StylePartKey, string> = {
   captions: "Captions",
   layout: "Layout",
   titles: "Titles",
+  zooms: "Zooms",
+  sound: "Sound",
 };
 
 export const seconds = (ms: number): string =>
@@ -61,6 +64,15 @@ const describeTitles = ({ look, openingTitle }: TitleRule): string => {
   return openingTitle ? `${words}, title at the start` : words;
 };
 
+/** From this long on, a zoom is a slow push. */
+const SLOW_MS = 1500;
+
+const describeZooms = ({ scale, easeMs }: ZoomRule): string =>
+  `${easeMs >= SLOW_MS ? "Slow" : "Quick"} zooms, ${formatPercent(scale - 1)} closer in ${seconds(easeMs)}`;
+
+export const loudnessWords = (loudness: number): string =>
+  `${Math.round(loudness * 10) / 10} LUFS`;
+
 /** One line for a part; null when the style does not have it. */
 export const describePart = (
   style: EditStyle,
@@ -73,6 +85,12 @@ export const describePart = (
       return style.captions && describeCaptionStyle(style.captions.value);
     case "layout":
       return style.layout && describeLayout(style.layout.value);
+    case "zooms":
+      return style.zooms ? describeZooms(style.zooms.value) : null;
+    case "sound":
+      return style.sound
+        ? `Voice at ${loudnessWords(style.sound.value.loudness)}`
+        : null;
     default:
       return style.titles && describeTitles(style.titles.value);
   }
@@ -80,7 +98,7 @@ export const describePart = (
 
 /** The parts the style has, in the order they are shown. */
 export const partsOf = (style: EditStyle): StylePartKey[] =>
-  STYLE_PART_KEYS.filter((part) => style[part] !== null);
+  STYLE_PART_KEYS.filter((part) => style[part]);
 
 /** The parts it has and uses. */
 export const partsOn = (style: EditStyle): StylePartKey[] =>

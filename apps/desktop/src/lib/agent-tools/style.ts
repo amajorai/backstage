@@ -21,10 +21,12 @@ import {
   STYLE_PART_KEYS,
   type StyleCheck,
 } from "@/studio/presets/edit-style/types";
+import { makeStyle } from "@/studio/references/make-style";
 import { useReadingStore } from "@/studio/references/reading-store";
 import {
+  type AddReferencesResult,
   addReferenceFiles,
-  makeStyle,
+  addReferenceLinks,
 } from "@/studio/references/reference-actions";
 import { useReferenceCollectionsStore } from "@/studio/references/references-store";
 import { addStyle } from "@/studio/references/style-actions";
@@ -32,7 +34,10 @@ import type {
   ReferenceCollection,
   VideoReference,
 } from "@/studio/references/types";
+import { linksFromArgs, linkWaitsFor } from "./style-links";
+import { startingStyle } from "./style-parts-tool";
 import { partsFromArgs, styleFromArgs } from "./style-tool-args";
+import { applyToRecordings } from "./style-videos-tool";
 import {
   fail,
   ok,
@@ -111,11 +116,14 @@ const findReference = async (
 /** How far one video is, and its main numbers once it is read. */
 const referenceInfo = (reference: VideoReference): Record<string, unknown> => {
   const { reading } = useReadingStore.getState();
-  const { durationMs, measurement, problem } = reference;
+  const { durationMs, measurement, problem, source } = reference;
+  const waitsFor = linkWaitsFor(reference);
   return {
     referenceId: reference.id,
     title: reference.title,
     status: reference.status,
+    ...(source.type === "link" ? { link: source.url } : {}),
+    ...(waitsFor ? { waitsFor } : {}),
     ...(reading?.referenceId === reference.id
       ? { progress: reading.fraction }
       : {}),
@@ -127,10 +135,22 @@ const referenceInfo = (reference: VideoReference): Record<string, unknown> => {
             cutsPerMinute: measurement.pace?.value.cutsPerMinute ?? null,
             captions: measurement.captions !== null,
             titles: measurement.titles.length,
+            zoomsPerMinute: measurement.zooms?.value.zoomsPerMinute ?? null,
+            loudnessLufs: measurement.sound?.value.loudness ?? null,
             aspect: measurement.layout?.value.aspect ?? null,
           },
         }
       : {}),
+  };
+};
+
+const addedInfo = (reference: VideoReference): Record<string, unknown> => {
+  const waitsFor = linkWaitsFor(reference);
+  return {
+    referenceId: reference.id,
+    title: reference.title,
+    ...(waitsFor ? { waitsFor } : {}),
+    ...(reference.problem ? { problem: reference.problem } : {}),
   };
 };
 
@@ -177,15 +197,36 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
     if (collectionId && !collections.some(({ id }) => id === collectionId)) {
       return fail(NO_COLLECTION);
     }
-    const result = await addReferenceFiles({
-      collectionId,
-      collectionName: str(args, "collectionName"),
-      files: paths.map((path) => ({ path })),
-    });
+    const found = await linksFromArgs(args);
+    if (paths.length === 0 && found.links.length === 0) {
+      return fail(
+        found.problems.join("\n") || "Give paths of video files, or links."
+      );
+    }
+    const results: AddReferencesResult[] = [];
+    if (paths.length > 0) {
+      results.push(
+        await addReferenceFiles({
+          collectionId,
+          collectionName: str(args, "collectionName"),
+          files: paths.map((path) => ({ path })),
+        })
+      );
+    }
+    if (found.links.length > 0) {
+      results.push(
+        await addReferenceLinks({
+          collectionId: results[0]?.collectionId ?? collectionId,
+          collectionName: str(args, "collectionName"),
+          links: found.links,
+        })
+      );
+    }
     return ok({
-      collectionId: result.collectionId,
-      added: result.added.map(({ id, title }) => ({ referenceId: id, title })),
-      alreadyThere: result.skipped,
+      collectionId: results[0]?.collectionId,
+      added: results.flatMap(({ added }) => added.map(addedInfo)),
+      alreadyThere: results.reduce((sum, { skipped }) => sum + skipped, 0),
+      ...(found.problems.length > 0 ? { notAdded: found.problems } : {}),
     });
   },
 
@@ -257,11 +298,14 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
       if (!name) {
         return fail("A new style needs a name.");
       }
-      const value = styleFromArgs(args);
+      const value = styleFromArgs(
+        args,
+        await startingStyle(args, undefined, await loadStyles())
+      );
       return value
         ? ok(fullStyle(await addStyle(name, value)))
         : fail(
-            "A new style needs at least one of pace, captions, layout, titles."
+            `A new style needs at least one of ${STYLE_PART_KEYS.join(", ")}.`
           );
     }
     const style = await findStyle(args);
@@ -269,7 +313,10 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
       return fail(NO_STYLE);
     }
     const store = useEditStylesStore.getState();
-    const value = styleFromArgs(args, style.value);
+    const value = styleFromArgs(
+      args,
+      await startingStyle(args, style.value, await loadStyles())
+    );
     if (value) {
       await store.replaceValue(styleId, value);
     }
@@ -285,6 +332,13 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
     if (!style) {
       return fail(NO_STYLE);
     }
+    const parts = partsFromArgs(args);
+    const recordings = strList(args, "recordings") ?? [];
+    if (recordings.length > 0) {
+      return ok(
+        await applyToRecordings(recordings, style.value, parts, host.context)
+      );
+    }
     const video = resolveVideo(host, args);
     if (isOutcome(video)) {
       return video;
@@ -292,7 +346,7 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
     const checks = await applyEditStyleToEditor(
       video.editor,
       style.value,
-      partsFromArgs(args),
+      parts,
       host.context
     );
     return ok(checkResult(video.projectId, checks));

@@ -28,6 +28,17 @@ describe("findings in words", () => {
     expect(pace.moments).toEqual([{ atMs: 1200, frame: "0001.jpg" }]);
   });
 
+  test("say how the zooms look, when they were looked for", () => {
+    const { rows } = describeFindings(
+      found({ zooms: { kind: "slow", strength: 1.2, durationMs: 4000 } })
+    );
+    const zooms = rows.find(({ key }) => key === "zooms");
+    expect(zooms?.lines.join(" ")).toContain("slow pushes");
+    expect(zooms?.lines.join(" ")).toContain("20%");
+    expect(describeFindings(found({ zooms: null })).missing).toContain("zooms");
+    expect(describeFindings(found()).missing).not.toContain("zooms");
+  });
+
   test("say that a guess stays out of styles", () => {
     const { rows } = describeFindings(found({ confidence: 0.2 }));
     expect(rows[0].sureness).toContain("left out of styles");
@@ -43,7 +54,9 @@ describe("findings in words", () => {
 
 describe("stored collections", () => {
   test("come back the same", () => {
-    const collection = { references: [videoOf("a"), videoOf("b")] };
+    const collection = {
+      references: [videoOf("a"), videoOf("b", { zooms: {}, loudness: -14 })],
+    };
     expect(
       sanitizeReferenceCollection(JSON.parse(JSON.stringify(collection)))
     ).toEqual(collection);

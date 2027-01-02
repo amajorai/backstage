@@ -10,6 +10,8 @@ interface ReferenceStillProps {
   referenceId: string;
   /** File name of the still; without one the icon shows. */
   name: string | undefined;
+  /** Address of a picture to show when there is no still. */
+  picture?: string;
   /** What it shows; empty when the text next to it says the same. */
   alt: string;
   width: number;
@@ -20,6 +22,7 @@ interface ReferenceStillProps {
 export const ReferenceStill = ({
   referenceId,
   name,
+  picture,
   alt,
   width,
   height,
@@ -29,7 +32,7 @@ export const ReferenceStill = ({
 
   useEffect(() => {
     let current = true;
-    setSrc(null);
+    setSrc(name ? null : (picture ?? null));
     if (name) {
       frameUrl(referenceId, name)
         .then((url) => {
@@ -43,7 +46,7 @@ export const ReferenceStill = ({
     return () => {
       current = false;
     };
-  }, [referenceId, name]);
+  }, [referenceId, name, picture]);
 
   return (
     <span

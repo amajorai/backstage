@@ -6,6 +6,7 @@ import { readHexColor } from "@/lib/presets/sanitize-fields";
 import { BUILT_IN_TITLES } from "@/studio/presets/built-in-titles";
 import { pickCaptionStyle } from "@/studio/presets/caption-style";
 import {
+  DEFAULT_LOUDNESS,
   DEFAULT_OPENING_TITLE_MS,
   DEFAULT_PUNCH_IN,
   sanitizeEditStyle,
@@ -14,10 +15,12 @@ import {
   type EditStyle,
   type LayoutRule,
   type PaceRule,
+  type SoundRule,
   STYLE_PART_KEYS,
   type StylePart,
   type StylePartKey,
   type TitleRule,
+  type ZoomRule,
 } from "@/studio/presets/edit-style/types";
 import {
   DEFAULT_CAMERA_SETTINGS,
@@ -28,7 +31,7 @@ import {
 import { captionPatchFromArgs } from "./caption-tool-args";
 import { bool, num, obj, pick, str, strList, type ToolArgs } from "./types";
 
-const EMPTY_STYLE: EditStyle = {
+export const EMPTY_STYLE: EditStyle = {
   pace: null,
   captions: null,
   layout: null,
@@ -57,6 +60,10 @@ const DEFAULT_TITLES: TitleRule = {
   openingTitleMs: DEFAULT_OPENING_TITLE_MS,
   uppercase: false,
 };
+
+const DEFAULT_ZOOMS: ZoomRule = { scale: 1.5, easeMs: 450 };
+
+const DEFAULT_SOUND: SoundRule = { loudness: DEFAULT_LOUDNESS };
 
 const paceFrom = (args: ToolArgs, now: PaceRule): PaceRule => {
   const maxSilenceMs = num(args, "maxSilenceMs");
@@ -101,22 +108,29 @@ const titlesFrom = (args: ToolArgs, now: TitleRule): TitleRule => {
   };
 };
 
-/** A changed part keeps no evidence: its numbers are not the videos' now. */
+/**
+ * A changed part keeps no evidence: its numbers are not the videos' now. It
+ * counts as set by hand, so an update from the videos leaves it alone.
+ */
 const changePart = <T>(
   args: ToolArgs | undefined,
-  part: StylePart<T> | null,
+  part: StylePart<T> | null | undefined,
   start: T,
   change: (args: ToolArgs, now: T) => T
 ): StylePart<T> | null => {
   if (!args) {
-    return part;
+    return part ?? null;
   }
   const on = bool(args, "on") ?? true;
   const switched = Object.keys(args).every((key) => key === "on");
+  if (part && switched) {
+    return { ...part, on };
+  }
   return {
     on,
     value: change(args, part?.value ?? start),
-    evidence: part && switched ? part.evidence : [],
+    evidence: [],
+    changed: true,
   };
 };
 
@@ -149,11 +163,26 @@ export const styleFromArgs = (
       DEFAULT_TITLES,
       titlesFrom
     ),
+    zooms: changePart(
+      obj(args, "zooms"),
+      now.zooms,
+      DEFAULT_ZOOMS,
+      (given, zooms) => ({ ...zooms, ...pick(given, ["scale", "easeMs"]) })
+    ),
+    sound: changePart(
+      obj(args, "sound"),
+      now.sound,
+      DEFAULT_SOUND,
+      (given, sound) => ({ ...sound, ...pick(given, ["loudness"]) })
+    ),
   });
 
 /** The parts an agent named; undefined when it named none. */
-export const partsFromArgs = (args: ToolArgs): StylePartKey[] | undefined => {
-  const named = strList(args, "parts");
+export const partsFromArgs = (
+  args: ToolArgs,
+  field: "parts" | "takeParts" = "parts"
+): StylePartKey[] | undefined => {
+  const named = strList(args, field);
   return named && named.length > 0
     ? STYLE_PART_KEYS.filter((key) => named.includes(key))
     : undefined;

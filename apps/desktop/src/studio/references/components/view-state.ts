@@ -1,5 +1,11 @@
-// What the page remembers on this computer: the list that is shown and the
-// style that is open.
+// What the page remembers on this computer: the list that is shown, the
+// style that is open, and how videos were taken from the last list.
+
+import {
+  DEFAULT_LIST_COUNT,
+  type ListMode,
+  listCount,
+} from "@/studio/references/links/pick-links";
 
 const STORAGE_PREFIX = "backstage:styles-page:";
 
@@ -34,3 +40,18 @@ export const readOpenStyle = (): string | null => read("open-style");
 
 export const saveOpenStyle = (styleId: string | null): void =>
   save("open-style", styleId);
+
+/** How videos were taken from a playlist or channel the last time. */
+export const readListChoice = (): { mode: ListMode; count: number } => {
+  const mode = read("list-mode");
+  const count = read("list-count");
+  return {
+    mode: mode === "most-watched" || mode === "by-hand" ? mode : "newest",
+    count: count === null ? DEFAULT_LIST_COUNT : listCount(Number(count)),
+  };
+};
+
+export const saveListChoice = (mode: ListMode, count: number): void => {
+  save("list-mode", mode);
+  save("list-count", String(count));
+};

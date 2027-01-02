@@ -17,6 +17,7 @@ import {
 import {
   ChevronRight,
   Ellipsis,
+  Link,
   Pencil,
   Plus,
   Trash2,
@@ -37,6 +38,7 @@ import {
   dropVideos,
   pickVideos,
 } from "@/studio/references/components/add-videos";
+import { openAddLinks } from "@/studio/references/components/links-ui-store";
 import { ReferenceRow } from "@/studio/references/components/reference-row";
 import { useVideoDrop } from "@/studio/references/components/use-video-drop";
 import { renameCollection } from "@/studio/references/reference-actions";
@@ -135,7 +137,7 @@ export const CollectionCard = ({
             </span>
           </CollapsibleTrigger>
         )}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           <Button
             disabled={locked}
             onClick={() => {
@@ -147,6 +149,18 @@ export const CollectionCard = ({
           >
             <Plus />
             Add videos
+          </Button>
+          <Button
+            disabled={locked}
+            onClick={() => {
+              playDialogOpen();
+              openAddLinks(id);
+            }}
+            size="sm"
+            variant="ghost"
+          >
+            <Link />
+            Add links
           </Button>
           <Button
             disabled={nothingRead || busy}
@@ -194,7 +208,7 @@ export const CollectionCard = ({
       <CollapsibleContent className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[ending-style]:h-0 data-[starting-style]:h-0 motion-reduce:transition-none">
         {references.length === 0 ? (
           <p className="px-2 pt-2 pb-1 text-[13px] text-muted-foreground">
-            Drop videos here, or choose them with Add videos.
+            Drop videos here, or use Add videos or Add links.
           </p>
         ) : (
           <ul className="flex flex-col gap-0.5 pt-2">

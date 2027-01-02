@@ -123,6 +123,17 @@ export interface SoundFinding {
   loudnessRange: number | null;
 }
 
+/** Zooms inside a shot. A jump to a closer picture is a cut, not a zoom. */
+export interface ZoomFinding {
+  zoomsPerMinute: number;
+  /** A short punch, or a push of more than a second and a half. */
+  kind: "quick" | "slow";
+  /** How much larger the picture gets: 1.2 is a fifth closer. */
+  strength: number;
+  /** How long it takes to get there. */
+  durationMs: number;
+}
+
 /** Everything measured in one video. Null parts were looked for and not found. */
 export interface ReferenceMeasurement {
   /** Raised when the measuring gets better, so older ones can be read again. */
@@ -136,6 +147,8 @@ export interface ReferenceMeasurement {
   layout: Measured<LayoutFinding> | null;
   colour: Measured<ColourFinding> | null;
   sound: Measured<SoundFinding> | null;
+  /** Missing when the video was read before Backstage looked for zooms. */
+  zooms?: Measured<ZoomFinding> | null;
 }
 
 /**
@@ -144,11 +157,30 @@ export interface ReferenceMeasurement {
  */
 export type ReferenceStatus = "waiting" | "reading" | "ready" | "failed";
 
+/** A video file on this computer, measured here. */
+export interface FileSource {
+  type: "file";
+  path: string;
+}
+
+/**
+ * A link. With a `videoId` it is a YouTube video, which Gemini can watch once
+ * the user agreed. Without one it is another site: Backstage downloads no
+ * videos, so it waits until the user adds the file.
+ */
+export interface LinkSource {
+  type: "link";
+  url: string;
+  videoId?: string;
+}
+
+export type ReferenceSource = FileSource | LinkSource;
+
 export interface VideoReference {
   id: string;
   /** Name shown to the user: the file name without its ending. */
   title: string;
-  source: { type: "file"; path: string };
+  source: ReferenceSource;
   addedAt: string;
   status: ReferenceStatus;
   problem?: string;

@@ -5,18 +5,9 @@
 import {
   type AiContext,
   isVideoLocked,
-  NoSpeechTrackError,
   speechTranscript,
 } from "@/studio/ai/actions";
-import { type PcmAudio, pcmDurationMs } from "@/studio/ai/audio-source";
 import { liveAiContext } from "@/studio/ai/engines/live";
-import {
-  MIN_SILENCE_LENGTH_MS,
-  silencesBetween,
-  speechSegments,
-  speechThreshold,
-} from "@/studio/ai/vad-segments";
-import type { TimeRange } from "@/studio/lib/timeline";
 import {
   applyEditStyle,
   type StyleContext,
@@ -28,55 +19,14 @@ import type {
   StyleCheck,
   StylePartKey,
 } from "@/studio/presets/edit-style/types";
+import { readPauses, readVoice } from "@/studio/presets/edit-style/video-sound";
 import { withBackground } from "@/studio/presets/layout-look";
 import { importPresetImage } from "@/studio/presets/preset-images";
 import type { VideoEditorStore } from "@/studio/stores/video-editor-store";
 
 export const APPLY_STYLE_LABEL = "Apply style";
 
-const SENSITIVITY = 0.5;
-
-/** Pauses already heard, kept as long as the decoded sound they are from. */
-const heard = new WeakMap<PcmAudio, TimeRange[]>();
-
-/** Every pause of the recording, source time; none when it has no sound. */
-const readPauses = async (
-  editor: VideoEditorStore,
-  ai: AiContext
-): Promise<TimeRange[]> => {
-  let audio: PcmAudio;
-  try {
-    audio = await ai.loadAudio(editor);
-  } catch (error) {
-    if (error instanceof NoSpeechTrackError) {
-      return [];
-    }
-    throw error;
-  }
-  const known = heard.get(audio);
-  if (known) {
-    return known;
-  }
-  const { frameMs, probabilities } = await ai.engines.vad.analyse(audio, {});
-  const speech = speechSegments(probabilities, frameMs, {
-    onThreshold: speechThreshold(SENSITIVITY),
-  });
-  // A recording without one word is not one long pause to cut away.
-  const pauses =
-    speech.length === 0
-      ? []
-      : silencesBetween(speech, pcmDurationMs(audio), {
-          minSilenceMs: MIN_SILENCE_LENGTH_MS,
-          paddingMs: 0,
-        }).map(({ start, end }) => ({
-          start: start + audio.offsetMs,
-          end: end + audio.offsetMs,
-        }));
-  heard.set(audio, pauses);
-  return pauses;
-};
-
-/** What the style needs to know of the video; listens only for the pace. */
+/** What the style needs to know of the video; listens only for pace and sound. */
 export const readStyleContext = async (
   editor: VideoEditorStore,
   style: EditStyle,
@@ -87,6 +37,7 @@ export const readStyleContext = async (
     project: editor.getState().project,
     silences,
     words: speechTranscript(editor)?.words ?? [],
+    ...(style.sound?.on ? { voice: await readVoice(editor, ai) } : {}),
     createId: () => crypto.randomUUID(),
   };
 };

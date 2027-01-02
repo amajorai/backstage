@@ -1,7 +1,7 @@
 // Measures one video from what ffmpeg found (`native-reference.ts`) and its
-// stills: pace, layout, colour, captions, titles and sound. Each part says
-// "not found" (null) rather than guess. Everything that decides something is
-// in the pure files next to this one; here the stills are loaded, in turns,
+// stills: pace, layout, colour, captions, titles, zooms and sound. Each part
+// says "not found" (null) rather than guess. Everything that decides something
+// is in the pure files next to this one; here the stills are loaded, in turns,
 // so the window stays quick while a video is read.
 
 import type { FrameSample, RawReference } from "@/studio/lib/native-reference";
@@ -14,9 +14,10 @@ import {
   printFrame,
 } from "@/studio/references/measure/frame-print";
 import { measureLayout } from "@/studio/references/measure/layout";
-import { momentsOverall } from "@/studio/references/measure/moments";
+import { momentsAt, momentsOverall } from "@/studio/references/measure/moments";
 import { spreadOver } from "@/studio/references/measure/numbers";
 import { measurePace } from "@/studio/references/measure/pace";
+import { cropGrey, greyCopy } from "@/studio/references/measure/picture-scale";
 import { readWords } from "@/studio/references/measure/read-words";
 import {
   createStillMap,
@@ -29,6 +30,10 @@ import {
   type StillSource,
 } from "@/studio/references/measure/still-source";
 import { spreadStills } from "@/studio/references/measure/text-plan";
+import {
+  measureZooms,
+  type TimedStill,
+} from "@/studio/references/measure/zooms";
 import type { findText as FindText } from "@/studio/references/text-finder";
 import type {
   Measured,
@@ -37,7 +42,7 @@ import type {
 } from "@/studio/references/types";
 
 /** Raise when the numbers get better, so older ones are measured again. */
-export const MEASURE_VERSION = 1;
+export const MEASURE_VERSION = 2;
 
 export interface MeasureDeps {
   /** The pixels of a still, by its file name. */
@@ -55,6 +60,8 @@ const ROWS_AT_ONCE = 60;
 
 interface Stills {
   prints: Map<string, FramePrint>;
+  /** Small grey copies of all of them, for the zooms. */
+  greys: TimedStill[];
   /** A few stills over the whole video, for what stays and what moves. */
   kept: ImageData[];
 }
@@ -65,6 +72,7 @@ const loadStills = async (
   onProgress: (fraction: number) => void
 ): Promise<Stills> => {
   const prints = new Map<string, FramePrint>();
+  const greys: TimedStill[] = [];
   const kept: ImageData[] = [];
   const keep = new Set(spreadOver(spreadStills(raw.frames), MAP_STILLS));
   const ordered: FrameSample[] = [...raw.frames].sort(
@@ -74,6 +82,7 @@ const loadStills = async (
     const image = await source.load(frame);
     if (image) {
       prints.set(frame.name, printFrame(image));
+      greys.push({ atMs: frame.atMs, still: greyCopy(image) });
       if (keep.has(frame)) {
         kept.push(image);
       }
@@ -81,7 +90,7 @@ const loadStills = async (
     onProgress((index + 1) / ordered.length);
     await source.breathe();
   }
-  return { prints, kept };
+  return { prints, greys, kept };
 };
 
 const mapStills = async (
@@ -125,7 +134,7 @@ export const measureReference = async (
     }
   };
   const source = createStillSource(loadFrame, signal);
-  const { prints, kept } = await loadStills(raw, source, (part) =>
+  const { prints, greys, kept } = await loadStills(raw, source, (part) =>
     report(part * LOADED)
   );
   if (kept.length === 0) {
@@ -146,6 +155,17 @@ export const measureReference = async (
   await source.breathe();
   const layout = measureLayout(raw, border, camera, raw.frames, kept.length);
   const colour = measureColour(kept, raw.frames, border?.rect ?? null);
+  const zooms = await measureZooms(
+    border
+      ? greys.map(({ atMs, still }) => ({
+          atMs,
+          still: cropGrey(still, border.rect, kept[0].width),
+        }))
+      : greys,
+    cuts.cuts,
+    raw.durationMs,
+    source.breathe
+  );
   report(LOOKED);
 
   const words = await readWords({
@@ -167,5 +187,12 @@ export const measureReference = async (
     layout,
     colour,
     sound: measureSound(raw),
+    zooms: zooms && {
+      ...zooms,
+      moments: momentsAt(
+        raw.frames,
+        zooms.moments.map(({ atMs }) => atMs)
+      ),
+    },
   };
 };

@@ -1,6 +1,7 @@
 // A style made from reference videos: the saved looks of today's presets
-// (captions, layout, titles) plus rules for the pace. Saved as a preset
-// entry (`edit-style-store.ts`), so only add optional fields. Pure types.
+// (captions, layout, titles) plus rules for the pace, the zooms and the
+// sound. Saved as a preset entry (`edit-style-store.ts`), so only add
+// optional fields. Pure types.
 
 import type { CaptionStyle } from "@/studio/presets/caption-style";
 import type { LayoutLook } from "@/studio/presets/layout-look";
@@ -21,6 +22,11 @@ export interface StylePart<T> {
   on: boolean;
   value: T;
   evidence: StyleEvidence[];
+  /**
+   * The user set this part (by hand, from another style, or through an
+   * agent): an update from the videos keeps it unless they say otherwise.
+   */
+  changed?: true;
 }
 
 export interface PaceRule {
@@ -49,11 +55,26 @@ export interface TitleRule {
   uppercase: boolean;
 }
 
+/** How the zooms of a video look. It changes zooms, it never adds any. */
+export interface ZoomRule {
+  /** How much closer a zoom goes: 1.2 is a fifth closer. */
+  scale: number;
+  /** How long a zoom takes to get there; short is a punch, long a slow push. */
+  easeMs: number;
+}
+
+export interface SoundRule {
+  /** How loud the voice is, LUFS. */
+  loudness: number;
+}
+
 export const STYLE_PART_KEYS = [
   "pace",
   "captions",
   "layout",
   "titles",
+  "zooms",
+  "sound",
 ] as const;
 export type StylePartKey = (typeof STYLE_PART_KEYS)[number];
 
@@ -63,6 +84,9 @@ export interface EditStyle {
   captions: StylePart<CaptionStyle> | null;
   layout: StylePart<LayoutRule> | null;
   titles: StylePart<TitleRule> | null;
+  /** Missing in styles made before zooms and sound were measured. */
+  zooms?: StylePart<ZoomRule> | null;
+  sound?: StylePart<SoundRule> | null;
   /** The collection it was made from; null for one made by hand or imported. */
   collectionId: string | null;
 }

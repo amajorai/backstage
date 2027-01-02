@@ -28,8 +28,10 @@ import type {
   EditStyle,
   LayoutRule,
   PaceRule,
+  SoundRule,
   StyleEvidence,
   StylePart,
+  ZoomRule,
 } from "@/studio/presets/edit-style/types";
 import {
   type CaptionFinding,
@@ -39,6 +41,7 @@ import {
   type PaceNumbers,
   type ReferenceMeasurement,
   type VideoReference,
+  type ZoomFinding,
 } from "@/studio/references/types";
 import {
   type BackgroundStyle,
@@ -82,7 +85,7 @@ const isList = <T>(seen: Seen<T>[]): seen is SeenList<T> => seen.length > 0;
 /** The sure findings of one kind. Null when fewer than half the videos have it. */
 const seenIn = <T>(
   references: readonly VideoReference[],
-  read: (measurement: ReferenceMeasurement) => Measured<T> | null
+  read: (measurement: ReferenceMeasurement) => Measured<T> | null | undefined
 ): SeenList<T> | null => {
   const seen: Seen<T>[] = [];
   for (const reference of references) {
@@ -290,6 +293,43 @@ const buildLayout = (seen: SeenList<LayoutFinding>): StylePart<LayoutRule> => {
   };
 };
 
+const sayZooms = (zooms: ZoomFinding): string =>
+  `${Math.round(zooms.zoomsPerMinute * 10) / 10} ${
+    zooms.kind === "slow" ? "slow" : "quick"
+  } zooms a minute, ${formatPercent(zooms.strength - 1)} closer`;
+
+/** Slow pushes and quick punches have no middle: only the usual kind counts. */
+const buildZooms = (seen: SeenList<ZoomFinding>): StylePart<ZoomRule> => {
+  const kind = vote(pickField(seen, (zooms) => zooms.kind));
+  const same = seen.filter(({ value }) => value.kind === kind);
+  const usual = isList(same) ? same : seen;
+  return {
+    on: true,
+    value: {
+      scale: Math.round(middle(usual, ({ strength }) => strength) * 100) / 100,
+      easeMs: Math.round(middle(usual, ({ durationMs }) => durationMs)),
+    },
+    evidence: evidenceOf(seen, sayZooms),
+  };
+};
+
+const buildSound = (seen: SeenList<number>): StylePart<SoundRule> => ({
+  on: true,
+  value: { loudness: Math.round(weightedMedian(seen) * 10) / 10 },
+  evidence: evidenceOf(
+    seen,
+    (loudness) => `${Math.round(loudness * 10) / 10} LUFS`
+  ),
+});
+
+/** The loudness alone; a video without sound has none. */
+const loudnessOf = ({
+  sound,
+}: ReferenceMeasurement): Measured<number> | null =>
+  sound && sound.value.loudness !== null
+    ? { ...sound, value: sound.value.loudness }
+    : null;
+
 const titlesIn = (references: readonly VideoReference[]): SeenTitle[] =>
   references.flatMap((reference) =>
     (reference.measurement?.titles ?? [])
@@ -328,12 +368,16 @@ export const buildEditStyle = (
       : null
   );
   const layout = seenIn(read, (measured) => measured.layout);
+  const zooms = seenIn(read, (measured) => measured.zooms);
+  const sound = seenIn(read, loudnessOf);
   // Through the read of stored styles: every number ends inside its limits.
   const style = sanitizeEditStyle({
     pace: pace && buildPace(pace),
     captions: captions && buildCaptions(captions),
     layout: layout && buildLayout(layout),
     titles: buildTitles(titlesIn(read), read.length, DEFAULT_OPENING_TITLE_MS),
+    zooms: zooms && buildZooms(zooms),
+    sound: sound && buildSound(sound),
     collectionId,
   });
   if (!style) {

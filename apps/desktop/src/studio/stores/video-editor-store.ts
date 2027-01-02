@@ -32,6 +32,7 @@ import { timelineDuration } from "@/studio/lib/editing/frame";
 import { deepEqual } from "@/studio/lib/history";
 import { clamp } from "@/studio/lib/math";
 import { saveProject } from "@/studio/lib/project-storage";
+import { takeSavedUndo } from "@/studio/lib/saved-undo";
 import {
   createEditorAutosave,
   type EditorAutosave,
@@ -235,8 +236,9 @@ export const createVideoEditorStore = (
   options: CreateVideoEditorStoreOptions
 ): VideoEditorStore => {
   const { projectDir, cursorTrack } = options;
-  const sourceDurationMs = options.project.sources.display.durationMs;
-  let engine: EditEngine = createLocalEditEngine(options.project.edit);
+  const { project, undo } = takeSavedUndo(options.project);
+  const sourceDurationMs = project.sources.display.durationMs;
+  let engine: EditEngine = createLocalEditEngine(project.edit, undo);
   let unsubscribeEngine: () => void = () => undefined;
   const sampler = createCursorSampler(cursorTrack, sourceDurationMs);
 
@@ -295,7 +297,7 @@ export const createVideoEditorStore = (
 
     return {
       projectDir,
-      project: options.project,
+      project,
       edit: engine.present,
       cursorTrack,
       media: options.media,

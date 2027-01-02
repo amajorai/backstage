@@ -73,6 +73,11 @@ interface ReadVideo {
   transcripts: Transcript[] | undefined;
 }
 
+/** What this style needs to hear was listened for. */
+const hasHeard = ({ context, listened }: ReadVideo, style: EditStyle) =>
+  (listened || !style.pace?.on) &&
+  (context.voice !== undefined || !style.sound?.on);
+
 interface Comparison {
   before: StyleCheck[];
   after: StyleCheck[];
@@ -90,7 +95,7 @@ const useComparison = (
       wanted &&
       read &&
       read.transcripts === project.transcripts &&
-      (read.listened || !wanted.pace?.on);
+      hasHeard(read, wanted);
     if (!ready) {
       return null;
     }
@@ -209,7 +214,7 @@ const StylePicker = () => {
   const comparison = useComparison(wanted, read);
   const trackLocked = locked === true && wanted?.pace?.on === true;
 
-  /** Reads the words, and for the pace also the pauses, of this video. */
+  /** Reads the words of this video, and the sound for the parts that need it. */
   const compare = async (next: EditStyle) => {
     reads.current += 1;
     const turn = reads.current;
@@ -245,8 +250,8 @@ const StylePicker = () => {
       ? [...parts, part]
       : parts.filter((candidate) => candidate !== part);
     setPicked({ styleId, parts: next });
-    // The pauses are only listened for when the pace is wanted.
-    if (on && part === "pace" && style && read && !read.listened) {
+    // The sound is only listened to for the parts that need it.
+    if (on && style && read && !hasHeard(read, withParts(style, next))) {
       startCompare(withParts(style, next));
     }
   };

@@ -14,7 +14,7 @@ import { StagePlan } from "./stage-plan";
 // Every fact on this page was checked against the app's code on master
 // (2 December 2026). When the app changes what it sends, change this page
 // and the date below.
-const UPDATED = "30 December 2026";
+const UPDATED = "2 January 2027";
 
 const PAGE = sitePage("/privacy");
 
@@ -216,6 +216,14 @@ export default function PrivacyPage() {
                   it any time in Settings.
                 </li>
                 <li>
+                  <strong>YouTube links you add as style references.</strong>{" "}
+                  Only after you agree in the app, Backstage sends the links of
+                  these public videos, with questions about how they are edited,
+                  to the Gemini API with your own key. Google takes the videos
+                  from YouTube. Reference videos you add as files are measured
+                  on your machine and are not sent.
+                </li>
+                <li>
                   <strong>Agents you connect</strong>, such as Claude Code, talk
                   to Backstage over a private connection on your own machine,
                   locked with a token. They can use Backstage's tools, including
@@ -362,7 +370,10 @@ export default function PrivacyPage() {
                   <strong>YouTube.</strong> If you connect your channel, the app
                   talks to YouTube directly, with your sign-in, to show your
                   channel stats and upload the thumbnails you choose. The
-                  sign-in stays encrypted on your machine.
+                  sign-in stays encrypted on your machine. When you or an agent
+                  you connected adds YouTube links as style references, the app
+                  asks YouTube for their titles, lengths and pictures, with your
+                  own YouTube key if you set one up.
                 </li>
               </ul>
             </Scene>
@@ -378,6 +389,9 @@ export default function PrivacyPage() {
                   AI.
                 </li>
                 <li>Remove your Gemini key in Settings.</li>
+                <li>
+                  Stop sending YouTube links to Gemini on the Styles page.
+                </li>
                 <li>
                   To see or delete what we hold about your account, email{" "}
                   <a href="mailto:hello@amajor.ai">hello@amajor.ai</a>.

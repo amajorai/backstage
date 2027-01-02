@@ -10,6 +10,7 @@ import { createDialogGuard } from "@/studio/lib/dialog-guard";
 import { IMPORT_VIDEO_EXTENSIONS } from "@/studio/lib/import-video";
 import {
   addDroppedVideos,
+  addFileToLink,
   addReferenceFiles,
 } from "@/studio/references/reference-actions";
 
@@ -17,7 +18,8 @@ const FAILURE = "The videos could not be added";
 
 const claimPicker = createDialogGuard();
 
-const report = (added: number, skipped: number): void => {
+/** Says how many videos are new; the others are the same as before. */
+export const reportAdded = (added: number, skipped: number): void => {
   if (added > 0) {
     playSuccess();
     toast.success(`Added ${countLabel(added, "video")}`, {
@@ -60,8 +62,36 @@ export const pickVideos = async (
         collectionId,
         files: picked.map((path) => ({ path })),
       });
-      report(added.length, skipped);
+      reportAdded(added.length, skipped);
     }, FAILURE);
+  } finally {
+    release();
+  }
+};
+
+/** Asks for the file of a video that was added as a link. */
+export const pickFileForLink = async (
+  collectionId: string,
+  referenceId: string,
+  title: string
+): Promise<void> => {
+  const release = claimPicker();
+  if (!release) {
+    return;
+  }
+  try {
+    await runPresetTask(async () => {
+      const path = await open({
+        multiple: false,
+        directory: false,
+        title: `Choose the file of "${title}"`,
+        filters: [{ name: "Videos", extensions: IMPORT_VIDEO_EXTENSIONS }],
+      });
+      if (path) {
+        await addFileToLink(collectionId, referenceId, path);
+        playSuccess();
+      }
+    }, "The file could not be added");
   } finally {
     release();
   }
@@ -77,7 +107,7 @@ export const dropVideos = async (
       collectionId,
       files,
     });
-    report(added.length, skipped);
+    reportAdded(added.length, skipped);
     if (problems.length > 0) {
       playError();
       toast.error(

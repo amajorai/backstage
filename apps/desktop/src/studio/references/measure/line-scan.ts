@@ -136,10 +136,16 @@ export const shareOutside = (
   return freeBelow ? under : Math.min(over, under);
 };
 
+/** A plate goes on past the letters; the finder's box may end with them. */
+const PAST_LETTERS = 0.15;
+
 /** Wide unbroken stretches: a box or a plate, not letters. */
 const isSolid = ({ pixels, box }: LineScan, colour: Rgb): boolean => {
   const longest: number[] = [];
-  for (let y = box.top; y < box.bottom; y += 1) {
+  const past = Math.ceil((box.bottom - box.top) * PAST_LETTERS);
+  const first = Math.max(0, box.top - past);
+  const end = Math.min(pixels.height, box.bottom + past);
+  for (let y = first; y < end; y += 1) {
     let run = 0;
     let most = 0;
     for (let x = box.left; x < box.right; x += 1) {

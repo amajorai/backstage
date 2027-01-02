@@ -61,6 +61,8 @@ interface StylePartSectionProps {
   evidence: readonly StyleEvidence[];
   locked: boolean;
   onToggle: (on: boolean) => void;
+  /** Takes the part from another style, when there is one. */
+  take: ReactNode;
   /** The fields for the values. */
   children: ReactNode;
 }
@@ -72,6 +74,7 @@ export const StylePartSection = ({
   evidence,
   locked,
   onToggle,
+  take,
   children,
 }: StylePartSectionProps) => {
   const titleId = useId();
@@ -102,13 +105,16 @@ export const StylePartSection = ({
       {evidence.length > 0 ? <EvidenceList evidence={evidence} /> : null}
       {locked ? null : (
         <Collapsible className="flex flex-col" onOpenChange={() => playClick()}>
-          <CollapsibleTrigger className="group/values -ml-1 flex h-7 w-fit items-center gap-1 rounded-lg pr-2 pl-1 text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30">
-            <ChevronRight
-              aria-hidden="true"
-              className="size-3.5 shrink-0 transition-transform duration-200 group-data-[panel-open]/values:rotate-90 motion-reduce:transition-none"
-            />
-            Change the values
-          </CollapsibleTrigger>
+          <div className="-ml-1 flex flex-wrap items-center gap-x-2">
+            <CollapsibleTrigger className="group/values flex h-7 w-fit items-center gap-1 rounded-lg pr-2 pl-1 text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30">
+              <ChevronRight
+                aria-hidden="true"
+                className="size-3.5 shrink-0 transition-transform duration-200 group-data-[panel-open]/values:rotate-90 motion-reduce:transition-none"
+              />
+              Change the values
+            </CollapsibleTrigger>
+            {take}
+          </div>
           <CollapsibleContent>
             <div className="grid @2xl:grid-cols-2 grid-cols-1 items-start gap-x-10 gap-y-3 pt-2">
               {children}

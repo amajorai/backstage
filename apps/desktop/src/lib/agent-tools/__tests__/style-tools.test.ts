@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { ToolOutcome } from "@/lib/agent-tools/types";
+import type { RecordingItem } from "@/studio/lib/recording-library";
 import {
   LENGTH_MS,
   projectOf,
@@ -19,13 +20,18 @@ const { useEditStylesStore } = await import(
 const { useReferenceCollectionsStore } = await import(
   "@/studio/references/references-store"
 );
+const { useWatchConsentStore } = await import(
+  "@/studio/references/links/watch-consent"
+);
 const { createStyleHandlers } = await import("@/lib/agent-tools/style");
+const { pickRecordings } = await import("@/lib/agent-tools/style-videos-tool");
 
 type StyleToolHost = import("@/lib/agent-tools/style").StyleToolHost;
 
 const PROJECT_DIR = "/rec/first";
 const COLLECTION = "liked";
 const SAVED_AT = "2027-01-02T00:00:00Z";
+const realFetch = globalThis.fetch;
 const unused = () => Promise.reject(new Error("not used here"));
 
 const setup = () => {
@@ -113,6 +119,7 @@ beforeEach(() => {
 
 // The stores live as long as the test run: leave them as a new app has them.
 afterAll(() => {
+  globalThis.fetch = realFetch;
   const empty = { presets: [], loaded: false, lock: null };
   useEditStylesStore.setState(empty);
   useReferenceCollectionsStore.setState(empty);
@@ -185,6 +192,88 @@ describe("references", () => {
   });
 });
 
+describe("links as references", () => {
+  const KNOWN = "aaaaaaaaaa1";
+  const GONE = "bbbbbbbbbb2";
+
+  // No YouTube key: only titles can be asked, and one video is gone.
+  beforeEach(() => {
+    useWatchConsentStore.setState({ choice: null });
+    fake.commands.set("secure_storage_retrieve", () => null);
+    globalThis.fetch = ((url: string) =>
+      Promise.resolve(
+        url.includes(KNOWN)
+          ? Response.json({ title: "Launch day" })
+          : new Response("", { status: 404 })
+      )) as unknown as typeof fetch;
+  });
+
+  test("adds what it can and says what is wrong with the rest", async () => {
+    const { call } = setup();
+    const data = dataOf(
+      await call("add_reference_videos", {
+        collectionId: COLLECTION,
+        links: [
+          `https://youtu.be/${KNOWN}`,
+          `https://www.youtube.com/shorts/${KNOWN}`,
+          `https://youtu.be/${GONE}`,
+          "https://www.youtube.com/@name",
+          "https://vimeo.com/1",
+          "launch video",
+        ],
+      })
+    );
+    expect(data.collectionId).toBe(COLLECTION);
+    expect(data.added).toMatchObject([
+      {
+        title: "Launch day",
+        waitsFor: expect.stringContaining("Only the user can do that."),
+      },
+      {
+        title: "vimeo.com/1",
+        waitsFor: expect.stringContaining("has to add the file"),
+      },
+    ]);
+    const problems = (data.notAdded as string[]).join("\n");
+    expect(data.notAdded).toHaveLength(3);
+    expect(problems).toContain(GONE);
+    expect(problems).toContain("your own YouTube key");
+    expect(problems).toContain("launch video is not a web link");
+  });
+
+  test("cannot agree for the user", async () => {
+    const { call } = setup();
+    await call("add_reference_videos", {
+      links: [`https://youtu.be/${KNOWN}`],
+      consent: true,
+      agreed: true,
+    });
+    expect(useWatchConsentStore.getState().choice).toBeNull();
+    const data = dataOf(await call("list_references"));
+    expect(data.collections).toMatchObject([
+      {},
+      {
+        references: [
+          {
+            status: "waiting",
+            link: `https://www.youtube.com/watch?v=${KNOWN}`,
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("needs a file or a link", async () => {
+    const { call } = setup();
+    expect((await call("add_reference_videos")).isError).toBe(true);
+    const outcome = await call("add_reference_videos", {
+      links: ["https://www.youtube.com/@name"],
+    });
+    expect(outcome.isError).toBe(true);
+    expect(useReferenceCollectionsStore.getState().presets).toHaveLength(1);
+  });
+});
+
 describe("styles", () => {
   test("makes a style from a collection and reads it back", async () => {
     const { call } = setup();
@@ -250,6 +339,117 @@ describe("styles", () => {
       captions: before.captions,
       titles: { on: false, value: before.titles.value },
     });
+  });
+
+  test("sets zooms and sound, which then count as changed by hand", async () => {
+    const { call } = setup();
+    const made = dataOf(
+      await call("save_style", {
+        name: "Calm",
+        zooms: { easeMs: 3000 },
+        sound: { loudness: -16 },
+      })
+    );
+    expect(made.style).toMatchObject({
+      zooms: { on: true, value: { scale: 1.5, easeMs: 3000 }, changed: true },
+      sound: { on: true, value: { loudness: -16 }, changed: true },
+    });
+  });
+
+  test("takes parts from another style", async () => {
+    const { call } = setup();
+    const source = dataOf(
+      await call("save_style", {
+        name: "Source",
+        pace: { cutsPerMinute: 33 },
+        sound: { loudness: -12 },
+      })
+    );
+    const made = dataOf(
+      await call("save_style", {
+        name: "Mixed",
+        takeFrom: source.styleId,
+        takeParts: ["pace"],
+        zooms: { scale: 1.3 },
+      })
+    );
+    expect(made.style).toMatchObject({
+      pace: { value: { cutsPerMinute: 33 }, changed: true },
+      zooms: { value: { scale: 1.3 } },
+    });
+    expect(Object.keys(made.style as object)).not.toContain("sound");
+
+    const mixed = { name: "More", takeFrom: source.styleId };
+    await expect(
+      call("save_style", { ...mixed, takeParts: ["titles"] })
+    ).rejects.toThrow('"Source" has no titles');
+    await expect(
+      call("save_style", { name: "More", takeFrom: "gone" })
+    ).rejects.toThrow("no style with the id");
+    expect(useEditStylesStore.getState().presets).toHaveLength(2);
+  });
+
+  test("updates a style from its videos and keeps what was set", async () => {
+    const { call } = setup();
+    const { styleId } = dataOf(
+      await call("make_style", { collectionId: COLLECTION })
+    );
+    await call("save_style", { styleId, pace: { cutsPerMinute: 4 } });
+    useReferenceCollectionsStore.setState(({ presets }) => ({
+      presets: presets.map((collection) => ({
+        ...collection,
+        value: {
+          references: [
+            videoOf("c", {
+              pace: { cutsPerMinute: 30 },
+              captions: { size: 0.05 },
+            }),
+          ],
+        },
+      })),
+    }));
+    const kept = dataOf(
+      await call("save_style", { styleId, updateFromVideos: "keep" })
+    );
+    expect(kept.style).toMatchObject({
+      pace: { value: { cutsPerMinute: 4 } },
+      captions: { value: { size: 0.05 } },
+    });
+    const replaced = dataOf(
+      await call("save_style", { styleId, updateFromVideos: "replace" })
+    );
+    expect(replaced.style).toMatchObject({
+      pace: { value: { cutsPerMinute: 30 } },
+    });
+    await expect(
+      call("save_style", { name: "New", updateFromVideos: "keep" })
+    ).rejects.toThrow("needs a styleId");
+  });
+
+  test("finds recordings by id, or by a name only one has", () => {
+    const item = (id: string, name: string): RecordingItem => ({
+      id,
+      name,
+      projectDir: `/recordings/${id}`,
+      kind: "recording",
+      createdAt: 0,
+      updatedAt: 0,
+      durationMs: LENGTH_MS,
+      width: 1920,
+      height: 1080,
+      posterPath: null,
+      deletedAt: null,
+    });
+    const items = [item("1", "Demo"), item("2", "Talk"), item("3", "Talk")];
+    const { found, notFound } = pickRecordings(items, [
+      "demo",
+      "1",
+      "3",
+      "Talk",
+      "Other",
+    ]);
+    expect(found.map(({ id }) => id)).toEqual(["1", "3"]);
+    expect(notFound).toEqual(["Talk", "Other"]);
   });
 
   test("applies a style as one undo step and returns the checks", async () => {

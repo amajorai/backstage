@@ -1,16 +1,26 @@
 // One video of a collection: where it stands, and once it was read, what
 // was found in it.
 
-import { ChevronRight, RotateCcw, Square, Trash2 } from "lucide-react";
+import { Button } from "@repo/ui/button";
+import {
+  ChevronRight,
+  FileVideo,
+  RotateCcw,
+  Square,
+  Trash2,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { runPresetTask } from "@/components/presets/run-preset-task";
 import { TooltipButton } from "@/components/shared/TooltipButton";
 import { click as playClick } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { formatRecordingDuration } from "@/studio/lib/recording-library";
+import { pickFileForLink } from "@/studio/references/components/add-videos";
 import { FindingsList } from "@/studio/references/components/findings-list";
 import { ProgressLine } from "@/studio/references/components/progress-line";
 import { ReferenceStill } from "@/studio/references/components/reference-still";
+import { useLinkStanding } from "@/studio/references/components/use-link-standing";
+import { youtubePicture } from "@/studio/references/links/parse-links";
 import { useReadingStore } from "@/studio/references/reading-store";
 import {
   canRetry,
@@ -69,17 +79,21 @@ export const ReferenceRow = ({
   locked,
   onRemove,
 }: ReferenceRowProps) => {
-  const { id, title, status, measurement } = reference;
+  const { id, title, status, measurement, source } = reference;
   const reading = useReadingStore((state) =>
     state.reading?.referenceId === id ? state.reading.fraction : null
   );
   const copying = useReadingStore((state) => state.copying[id] ?? null);
   const [open, setOpen] = useState(false);
   const findingsId = useId();
-  const standing = standingOf(reference, reading, copying);
+  const link = useLinkStanding(reference);
+  const standing = link
+    ? { text: link.text, fraction: null }
+    : standingOf(reference, reading, copying);
   const failed = status === "failed" && copying === null;
   const underway =
-    copying !== null || status === "waiting" || status === "reading";
+    link?.underway ??
+    (copying !== null || status === "waiting" || status === "reading");
 
   const words = (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -105,6 +119,11 @@ export const ReferenceRow = ({
       alt=""
       height={POSTER_HEIGHT}
       name={reference.poster}
+      picture={
+        source.type === "link" && source.videoId
+          ? youtubePicture(source.videoId)
+          : undefined
+      }
       referenceId={id}
       width={POSTER_WIDTH}
     />
@@ -135,7 +154,27 @@ export const ReferenceRow = ({
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-3 py-1.5 pr-2 pl-9">
             {poster}
-            {words}
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              {words}
+              {link?.offerFile ? (
+                <Button
+                  aria-label={`Add the file of "${title}"`}
+                  className="self-start"
+                  disabled={locked}
+                  onClick={() => {
+                    playClick();
+                    pickFileForLink(collectionId, id, title).catch(
+                      () => undefined
+                    );
+                  }}
+                  size="xs"
+                  variant="secondary"
+                >
+                  <FileVideo />
+                  Add the file
+                </Button>
+              ) : null}
+            </div>
           </div>
         )}
         {underway ? (

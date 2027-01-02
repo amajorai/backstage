@@ -4,6 +4,7 @@ import { waiting } from "@/studio/references/__tests__/samples";
 import { installFakeTauri } from "@/test-support/fake-tauri";
 
 const fake = await installFakeTauri();
+const { makeStyle } = await import("@/studio/references/make-style");
 const actions = await import("@/studio/references/reference-actions");
 const { STOPPED_PROBLEM } = await import("@/studio/references/reading-queue");
 const { useReadingStore } = await import("@/studio/references/reading-store");
@@ -186,12 +187,12 @@ describe("a video in a collection", () => {
 
   test("makes a style once it was read", async () => {
     const id = await add(waiting("a"));
-    await expect(actions.makeStyle(id)).rejects.toThrow(
+    await expect(makeStyle(id)).rejects.toThrow(
       "None of these videos has been read yet"
     );
     const ready = await add(videoOf("b"));
-    const first = await actions.makeStyle(ready);
-    const second = await actions.makeStyle(ready);
+    const first = await makeStyle(ready);
+    const second = await makeStyle(ready);
     expect([first.name, second.name]).toEqual(["Liked", "Liked 2"]);
     expect(first.value.collectionId).toBe(ready);
     expect(useEditStylesStore.getState().presets).toHaveLength(2);
@@ -199,7 +200,7 @@ describe("a video in a collection", () => {
 
   test("says when nothing in it was clear enough", async () => {
     const id = await add(videoOf("a", { confidence: 0.1, titles: [] }));
-    await expect(actions.makeStyle(id)).rejects.toThrow(
+    await expect(makeStyle(id)).rejects.toThrow(
       "Nothing in these videos was clear enough"
     );
   });

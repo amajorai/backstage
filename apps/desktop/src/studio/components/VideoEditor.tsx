@@ -11,24 +11,20 @@ import { useEditorShortcuts } from "@/studio/components/use-editor-shortcuts";
 import { VideoEditorWorkspace } from "@/studio/components/VideoEditorWorkspace";
 import { adoptBackgroundImage } from "@/studio/lib/background-image";
 import { missingTracksMessage } from "@/studio/lib/missing-tracks";
+import { loadCursorSafely, loadMediaUrls } from "@/studio/lib/project-media";
 import {
-  loadCursorTrack,
   loadProject,
   mediaExists,
-  mediaUrl,
   ProjectFileMissingError,
 } from "@/studio/lib/project-storage";
 import {
   createVideoEditorStore,
-  type EditorMediaUrls,
   VideoEditorProvider,
   type VideoEditorStore,
 } from "@/studio/stores/video-editor-store";
 import {
-  type CursorTrackFile,
   hasRecording,
   type RecordingProject,
-  type StudioProject,
   UnsupportedSchemaError,
 } from "@/studio/types";
 
@@ -67,35 +63,6 @@ type LoadState =
 /** Long enough to read two sentences. */
 const WARNING_MS = 10_000;
 
-const urlIfPresent = async (
-  projectDir: string,
-  fileName: string | undefined
-): Promise<string | null> => {
-  if (!fileName) {
-    return null;
-  }
-  if (!(await mediaExists(projectDir, fileName))) {
-    return null;
-  }
-  return await mediaUrl(projectDir, fileName);
-};
-
-const loadCursorSafely = async (
-  projectDir: string,
-  project: StudioProject
-): Promise<CursorTrackFile | null> => {
-  try {
-    return await loadCursorTrack(projectDir, project);
-  } catch (error) {
-    // Without cursor data the video still edits; only the drawn cursor is lost.
-    logger.warn(
-      { err: error, projectDir },
-      "[VideoEditor] Cursor track unreadable"
-    );
-    return null;
-  }
-};
-
 const openProject = async (projectDir: string): Promise<LoadState> => {
   const project = await adoptBackgroundImage(
     projectDir,
@@ -121,20 +88,10 @@ const openProject = async (projectDir: string): Promise<LoadState> => {
       message: `The file ${display.path} is no longer in the project folder, so there is nothing to edit.`,
     };
   }
-  const [cursorTrack, displayUrl, camera, microphone, systemAudio] =
-    await Promise.all([
-      loadCursorSafely(projectDir, project),
-      mediaUrl(projectDir, display.path),
-      urlIfPresent(projectDir, project.sources.camera?.path),
-      urlIfPresent(projectDir, project.sources.microphone?.path),
-      urlIfPresent(projectDir, project.sources.systemAudio?.path),
-    ]);
-  const media: EditorMediaUrls = {
-    display: displayUrl,
-    camera,
-    microphone,
-    systemAudio,
-  };
+  const [cursorTrack, media] = await Promise.all([
+    loadCursorSafely(projectDir, project),
+    loadMediaUrls(projectDir, project),
+  ]);
   return {
     status: "ready",
     store: createVideoEditorStore({ projectDir, project, cursorTrack, media }),

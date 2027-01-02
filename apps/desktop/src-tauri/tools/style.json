@@ -5,10 +5,10 @@
     {
       "name": "backstage_add_reference_videos",
       "title": "Add reference videos",
-      "description": "Add video files the user likes to a collection of references. Backstage measures each one on this computer, in the background: cuts, captions, titles, layout, colours and sound. Returns collectionId and the added references at once; follow the reading with backstage_list_references. Links do not work: Backstage downloads no videos, so ask the user for the files.",
+      "description": "Add videos the user likes to a collection of references: files with paths, links with links, or both. Files are measured on this computer, in the background: cuts, captions, titles, layout, colours and sound. Public YouTube videos are watched by Google's Gemini with the user's own key, but only after the user agreed to that in Backstage; no tool can agree for them. Links of other sites wait until the user adds the file, because Backstage downloads no videos. Returns collectionId and the added references, each with waitsFor when the user has to do something first; tell the user about it. Links that do not work are in notAdded. Follow the reading with backstage_list_references.",
       "executor": "webview",
       "risk": "write",
-      "timeoutMs": 60000,
+      "timeoutMs": 120000,
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -23,6 +23,31 @@
             },
             "description": "Absolute paths of video files on this computer (mp4, mov, m4v, mkv, webm, avi, wmv, flv, mpg, mpeg, ts)."
           },
+          "links": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "description": "Web links of videos, Shorts, playlists and channels. Playlists and channels need the user's own YouTube key in Backstage."
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "most-watched"
+            ],
+            "description": "Which videos of a playlist or channel to take. Default: newest; for a playlist that is its own order."
+          },
+          "perList": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "How many videos to take of each playlist or channel. Default: 10."
+          },
           "collectionId": {
             "type": "string",
             "minLength": 1,
@@ -36,16 +61,14 @@
             "description": "Name of the new collection."
           }
         },
-        "required": [
-          "paths"
-        ],
+        "required": [],
         "additionalProperties": false
       }
     },
     {
       "name": "backstage_list_references",
       "title": "List reference videos",
-      "description": "List the collections of reference videos and how far each video is read: waiting, reading (with progress from 0 to 1), ready or failed (with the problem in plain words). Ready videos show their main numbers.",
+      "description": "List the collections of reference videos and how far each video is read: waiting, reading (with progress from 0 to 1), ready or failed (with the problem in plain words). A link that cannot go on says in waitsFor why. Ready videos show their main numbers.",
       "executor": "webview",
       "risk": "read",
       "timeoutMs": 30000,
@@ -200,7 +223,7 @@
     {
       "name": "backstage_save_style",
       "title": "Create or change a style",
-      "description": "Change a saved style, or create one when styleId is left out (name is then needed). Only the given parts and fields change. A part the style does not have yet starts from Backstage's defaults.",
+      "description": "Change a saved style, or create one when styleId is left out (name is then needed). Only the given parts and fields change. It can also take parts over from another style, or update the style from its reference videos. A part the style does not have yet starts from Backstage's defaults.",
       "executor": "webview",
       "risk": "write",
       "timeoutMs": 30000,
@@ -507,6 +530,79 @@
             },
             "required": [],
             "additionalProperties": false
+          },
+          "zooms": {
+            "type": "object",
+            "description": "How the zooms the video already has look. The style adds no zooms.",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Apply this part with the style (default true). Off keeps its values."
+              },
+              "scale": {
+                "type": "number",
+                "minimum": 1.05,
+                "maximum": 3,
+                "description": "How far a zoom goes in. 1.5 makes things half as big again."
+              },
+              "easeMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8000,
+                "description": "Time a zoom takes to go in, in ms. About 300 is a quick punch, 3000 a slow push."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "sound": {
+            "type": "object",
+            "description": "How loud the voice is.",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Apply this part with the style (default true). Off keeps its values."
+              },
+              "loudness": {
+                "type": "number",
+                "minimum": -30,
+                "maximum": -8,
+                "description": "Loudness of the voice in LUFS. Online videos are often near -14."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "takeFrom": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Take parts over from this style, from backstage_list_styles. The fields given for a part are changed after that."
+          },
+          "takeParts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "enum": [
+                "pace",
+                "captions",
+                "layout",
+                "titles",
+                "zooms",
+                "sound"
+              ]
+            },
+            "description": "The parts to take with takeFrom. Without it, every part that style has."
+          },
+          "updateFromVideos": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "replace"
+            ],
+            "description": "Update the style from the reference videos it was made from, for example after new ones were read. keep leaves the parts that were changed by hand, replace takes them from the videos too: ask the user first."
           }
         },
         "required": [],
@@ -516,7 +612,7 @@
     {
       "name": "backstage_apply_style",
       "title": "Apply a style",
-      "description": "Apply a saved style to the recording open in the active video tab, as one step the user can undo. The pace cuts pauses and adds punch-in zooms, so the words of the talk are kept. Captions need a transcript: run backstage_transcribe_recording first. Returns every number of the style next to the same number in the video now.",
+      "description": "Apply a saved style to the recording open in the active video tab, as one step the user can undo. The pace cuts pauses and adds punch-in zooms, so the words of the talk are kept. Captions need a transcript: run backstage_transcribe_recording first. Returns every number of the style next to the same number in the video now. With recordings it changes those recordings instead, open or not, and returns one result for each; every one can be undone when it is opened.",
       "executor": "webview",
       "risk": "destructive",
       "timeoutMs": 600000,
@@ -531,14 +627,16 @@
           },
           "parts": {
             "type": "array",
-            "maxItems": 4,
+            "maxItems": 6,
             "items": {
               "type": "string",
               "enum": [
                 "pace",
                 "captions",
                 "layout",
-                "titles"
+                "titles",
+                "zooms",
+                "sound"
               ]
             },
             "description": "Only these parts. Without it, every part the style has on."
@@ -547,6 +645,17 @@
             "type": "string",
             "maxLength": 200,
             "description": "When given, the call fails unless this recording is open in the active tab."
+          },
+          "recordings": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Apply to these recordings instead of the one in the active tab: their names as the library shows them, or their ids. A name that fits none returns the recordings there are."
           }
         },
         "required": [

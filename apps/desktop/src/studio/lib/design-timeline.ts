@@ -279,6 +279,8 @@ const refreshTimeline = async (
         oldPageIds: link.pageIds,
         newPageIds: pageIds,
       }),
+      // It fits the old pages, not these.
+      savedUndo: undefined,
     };
     const saved = await saveProject(link.projectDir, next);
     if (old.path !== fileName) {

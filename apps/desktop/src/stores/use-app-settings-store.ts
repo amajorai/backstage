@@ -83,6 +83,8 @@ interface SavedSettings {
   mcpPort: number;
   /** The local MCP bridge listens only while this is on. Off by default. */
   mcpBridgeEnabled: boolean;
+  /** The saved style a new recording or import gets; null for none. */
+  defaultEditStyleId: string | null;
 }
 
 type SettingName = keyof SavedSettings;
@@ -129,6 +131,7 @@ const FIELDS: {
   soundsEnabled: { key: "sounds_enabled", initial: true },
   mcpPort: { key: "mcp_port", initial: 37_842 },
   mcpBridgeEnabled: { key: "mcp_bridge_enabled", initial: false },
+  defaultEditStyleId: { key: "default_edit_style_id", initial: null },
 };
 
 const SETTING_NAMES = Object.keys(FIELDS) as SettingName[];
@@ -171,6 +174,7 @@ interface AppSettingsState extends SavedSettings {
   setSoundsEnabled: (enabled: boolean) => Promise<void>;
   setMcpPort: (port: number) => Promise<void>;
   setMcpBridgeEnabled: (enabled: boolean) => Promise<void>;
+  setDefaultEditStyleId: (styleId: string | null) => Promise<void>;
   loadSettings: () => Promise<void>;
 }
 
@@ -298,6 +302,8 @@ export const useAppSettingsStore = create<AppSettingsState>()((set) => {
       save("onboardingCompleted", completed),
     setSoundsEnabled: (enabled) => save("soundsEnabled", enabled),
     setMcpPort: (port) => save("mcpPort", port),
+
+    setDefaultEditStyleId: (styleId) => save("defaultEditStyleId", styleId),
 
     // Saved first: the native side starts the bridge only while the saved
     // switch is on, and reads it again at the next launch.

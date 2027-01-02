@@ -10,6 +10,7 @@ import type {
   ReferenceMeasurement,
   TitleFinding,
   VideoReference,
+  ZoomFinding,
 } from "@/studio/references/types";
 import {
   createDefaultEdit,
@@ -135,6 +136,13 @@ export const LAYOUT: LayoutFinding = {
   camera: null,
 };
 
+export const ZOOMS: ZoomFinding = {
+  zoomsPerMinute: 4,
+  kind: "quick",
+  strength: 1.4,
+  durationMs: 400,
+};
+
 export const videoOf = (
   id: string,
   parts: {
@@ -142,6 +150,10 @@ export const videoOf = (
     captions?: Partial<CaptionFinding> | null;
     titles?: Partial<TitleFinding>[];
     layout?: Partial<LayoutFinding>;
+    /** Left out: this video was read before zooms were looked for. */
+    zooms?: Partial<ZoomFinding> | null;
+    /** LUFS; left out: no sound was measured. */
+    loudness?: number;
     confidence?: number;
   } = {}
 ): VideoReference => {
@@ -161,7 +173,15 @@ export const videoOf = (
     ),
     layout: measured({ ...LAYOUT, ...parts.layout }, sure),
     colour: null,
-    sound: null,
+    sound:
+      parts.loudness === undefined
+        ? null
+        : measured({ loudness: parts.loudness, loudnessRange: 6 }, sure),
+    ...(parts.zooms === undefined
+      ? {}
+      : {
+          zooms: parts.zooms && measured({ ...ZOOMS, ...parts.zooms }, sure),
+        }),
   };
   return {
     id,

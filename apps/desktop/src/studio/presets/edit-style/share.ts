@@ -25,8 +25,11 @@ export class StyleFileError extends Error {
   }
 }
 
-const withoutEvidence = <T>(part: StylePart<T> | null): StylePart<T> | null =>
-  part ? { ...part, evidence: [] } : null;
+/** The look alone: whose hand changed it says nothing to someone else. */
+const onlyLook = <T>(
+  part: StylePart<T> | null | undefined
+): StylePart<T> | null =>
+  part ? { on: part.on, value: part.value, evidence: [] } : null;
 
 const withoutPicture = (rule: LayoutRule): LayoutRule =>
   rule.frame.background.type === "image"
@@ -34,16 +37,17 @@ const withoutPicture = (rule: LayoutRule): LayoutRule =>
     : rule;
 
 const toShare = (style: EditStyle): EditStyle => ({
-  pace: withoutEvidence(style.pace),
-  captions: withoutEvidence(style.captions),
-  layout: style.layout
-    ? {
-        ...style.layout,
-        value: withoutPicture(style.layout.value),
-        evidence: [],
-      }
-    : null,
-  titles: withoutEvidence(style.titles),
+  pace: onlyLook(style.pace),
+  captions: onlyLook(style.captions),
+  layout: onlyLook(
+    style.layout && {
+      ...style.layout,
+      value: withoutPicture(style.layout.value),
+    }
+  ),
+  titles: onlyLook(style.titles),
+  ...(style.zooms ? { zooms: onlyLook(style.zooms) } : {}),
+  ...(style.sound ? { sound: onlyLook(style.sound) } : {}),
   collectionId: null,
 });
 

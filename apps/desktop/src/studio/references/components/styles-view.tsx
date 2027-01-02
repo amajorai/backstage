@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/gallery/EmptyState";
 import { runPresetTask } from "@/components/presets/run-preset-task";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { Preset } from "@/lib/presets/preset-collection";
+import { useAppSettingsStore } from "@/stores/use-app-settings-store";
 import { useEditStylesStore } from "@/studio/presets/edit-style/edit-style-store";
 import type { EditStyle } from "@/studio/presets/edit-style/types";
 import { LockNote } from "@/studio/references/components/page-notes";
@@ -25,6 +26,10 @@ export const StylesView = ({ openId, onOpen, onImport }: StylesViewProps) => {
   const remove = ({ id }: Preset<EditStyle>) =>
     runPresetTask(async () => {
       await useEditStylesStore.getState().remove(id);
+      const settings = useAppSettingsStore.getState();
+      if (settings.defaultEditStyleId === id) {
+        await settings.setDefaultEditStyleId(null);
+      }
     }, "The style could not be deleted");
 
   return (
