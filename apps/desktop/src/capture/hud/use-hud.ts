@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { nextHudSize } from "@/capture/hud/hud-size";
 import {
   type CaptureHudState,
   type HudPresentation,
@@ -57,6 +58,8 @@ export interface HudPresentationState {
   preview: ScreenshotResult | null;
   /** True between asking Rust to show the preview and the window showing. */
   previewShowPending: boolean;
+  /** Shown or about to be, known before the next render. */
+  isWanted: () => boolean;
   dismissPreview: () => void;
   hide: () => void;
 }
@@ -157,11 +160,17 @@ export const useHudPresentation = (
     }
   }, []);
 
+  const isWanted = useCallback(
+    () => visibleRef.current || pendingRef.current,
+    []
+  );
+
   return {
     visible,
     presentation,
     preview,
     previewShowPending,
+    isWanted,
     dismissPreview,
     hide,
   };
@@ -170,12 +179,16 @@ export const useHudPresentation = (
 /**
  * Keeps the native HUD window the size of `content` (logical px) while it is
  * on screen, and shows it for a pending preview once the card is measured.
+ * A hide takes the preview out of the content, and the observer of the render
+ * before can report that smaller size: it asks `isWanted`, not its own render,
+ * or the window would come back at once.
  */
 export const useHudWindowSize = (
   content: RefObject<HTMLElement | null>,
-  { visible, presentation, previewShowPending }: HudPresentationState
+  { visible, presentation, previewShowPending, isWanted }: HudPresentationState
 ): void => {
   const lastSent = useRef("");
+  const shown = visible || previewShowPending;
   useEffect(() => {
     const element = content.current;
     if (!element) {
@@ -184,23 +197,24 @@ export const useHudWindowSize = (
     const anchor: HudAnchor =
       presentation === "preview" ? "bottom-right" : "bottom-center";
     const report = (): void => {
-      if (!(visible || previewShowPending)) {
-        lastSent.current = "";
-        return;
-      }
       const box = element.getBoundingClientRect();
       const width = Math.ceil(box.width);
       const height = Math.ceil(box.height);
-      const key = `${anchor}:${width}x${height}`;
-      if (width === 0 || height === 0 || key === lastSent.current) {
+      const wanted = shown && isWanted();
+      const key = nextHudSize(
+        { wanted, anchor, width, height },
+        lastSent.current
+      );
+      const changed = key !== lastSent.current;
+      lastSent.current = key;
+      if (!(wanted && changed)) {
         return;
       }
-      lastSent.current = key;
       hudShow({ anchor, width, height, focus: false }).catch(() => undefined);
     };
     const observer = new ResizeObserver(report);
     observer.observe(element);
     report();
     return () => observer.disconnect();
-  }, [content, visible, presentation, previewShowPending]);
+  }, [content, shown, presentation, isWanted]);
 };

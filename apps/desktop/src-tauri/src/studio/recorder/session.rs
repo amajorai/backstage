@@ -270,6 +270,10 @@ pub(super) fn emit_status(app: &AppHandle, shared: &RecorderShared) -> Recording
     status
 }
 
+pub(super) fn is_recording(shared: &RecorderShared) -> bool {
+    lock(&shared.view).phase == Phase::Recording
+}
+
 /// True when the view says "recording" but ffmpeg has closed its progress pipe.
 pub(super) fn recording_has_ended(shared: &RecorderShared) -> bool {
     let view = lock(&shared.view);
@@ -287,15 +291,19 @@ pub(super) fn recording_has_ended(shared: &RecorderShared) -> bool {
 /// `generation` exists. It also notices an ffmpeg that ended on its own
 /// (the display was disconnected, the GPU driver was reset) and turns that
 /// into a pause that says why, so the status never claims "recording" while
-/// nothing records.
+/// nothing records. The same goes for a display that is gone while ffmpeg
+/// goes on with black pictures, see `DisplayWatch`.
 pub(super) fn spawn_ticker(app: AppHandle, shared: SharedRecorder, generation: u64) {
     tauri::async_runtime::spawn(async move {
+        let mut watch = DisplayWatch::default();
         loop {
             tokio::time::sleep(STATUS_PERIOD).await;
             if shared.generation.load(Ordering::SeqCst) != generation {
                 break;
             }
-            if recording_has_ended(&shared) {
+            if !is_recording(&shared) {
+                watch = DisplayWatch::default();
+            } else {
                 // Asked before the session is held: the answer comes from the main thread.
                 let displays = capture::list_displays(&app).ok();
                 // Skipped while a command holds the session; the next tick tries again.
@@ -304,7 +312,13 @@ pub(super) fn spawn_ticker(app: AppHandle, shared: SharedRecorder, generation: u
                         break;
                     }
                     if let Some(session) = control.as_mut() {
-                        if let Some(segment) = session.current.take() {
+                        let gone = watch.is_gone(&session.target.display, displays.as_deref());
+                        let lost = if gone || recording_has_ended(&shared) {
+                            session.current.take()
+                        } else {
+                            None
+                        };
+                        if let Some(segment) = lost {
                             let finished = end_segment(segment, Duration::from_secs(2)).await;
                             session.record_finished(finished);
                             let reason = lost_reason(

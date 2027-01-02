@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  closesRecorderDialog,
   eventFromNativePhase,
   hasSession,
   opensRecorderDialog,
@@ -59,6 +60,17 @@ describe("recorder phases", () => {
     expect(opensRecorderDialog("countdown", "recording")).toBe(false);
     expect(opensRecorderDialog("recording", "setup")).toBe(false);
     expect(opensRecorderDialog("countdown", "error")).toBe(false);
+  });
+
+  test("only a recording that begins closes the record dialog", () => {
+    expect(closesRecorderDialog("countdown", "recording")).toBe(true);
+    // The page was reloaded and found a take still running.
+    expect(closesRecorderDialog("setup", "recording")).toBe(true);
+    // Opened while a take runs, or that take goes on after a pause.
+    expect(closesRecorderDialog("recording", "recording")).toBe(false);
+    expect(closesRecorderDialog("paused", "recording")).toBe(false);
+    expect(closesRecorderDialog("recording", "finishing")).toBe(false);
+    expect(closesRecorderDialog("countdown", "setup")).toBe(false);
   });
 
   test("native status changes map to events", () => {

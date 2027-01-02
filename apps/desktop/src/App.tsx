@@ -50,7 +50,7 @@ import { type ProjectTabEntry, useTabsStore } from "@/stores/use-tabs-store";
 import { toggleCaptureToolbar } from "@/studio/capture-bridge/capture-actions";
 import { openRecorder } from "@/studio/stores/studio-ui-store";
 import { importVideoFromDisk } from "@/studio/studio-actions";
-import { StudioHost } from "@/studio/studio-host";
+import { RecorderDialogHost, StudioHost } from "@/studio/studio-host";
 
 // Pages and heavy dialogs load on first use so startup only parses the
 // gallery shell. Each one pulls large dependencies (Konva, recharts, the
@@ -400,6 +400,7 @@ export default function App() {
             title="New Folder"
           />
           <SettingsDialog />
+          <RecorderDialogHost />
           <CommandPaletteShortcut
             onOpenChange={setCommandOpen}
             open={commandOpen}

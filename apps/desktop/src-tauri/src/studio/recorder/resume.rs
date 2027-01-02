@@ -40,6 +40,33 @@ pub(super) fn display_now(
     answer
 }
 
+/// A graphics driver that restarts takes its displays away for a moment, so
+/// only a display that is missing this many times in a row is gone.
+const LOOKS_WITHOUT_DISPLAY: u32 = 3;
+
+/// Watches the display of a running take. A display that is not the main one
+/// is captured from the desktop (gdigrab), which goes on with black pictures
+/// when the display is pulled out, so ffmpeg never says that it is gone.
+#[derive(Default)]
+pub(super) struct DisplayWatch {
+    missed: u32,
+}
+
+impl DisplayWatch {
+    /// One look at the displays. True once the display is gone for good.
+    pub(super) fn is_gone(
+        &mut self,
+        started_on: &capture::CaptureDisplay,
+        displays: Option<&[capture::CaptureDisplay]>,
+    ) -> bool {
+        self.missed = match display_now(started_on, displays) {
+            DisplayNow::Gone => self.missed.saturating_add(1),
+            DisplayNow::Same | DisplayNow::Changed => 0,
+        };
+        self.missed >= LOOKS_WITHOUT_DISPLAY
+    }
+}
+
 /// Why the take must not resume, as a sentence, or None when it may.
 pub(super) fn resume_refusal(
     started_on: &capture::CaptureDisplay,

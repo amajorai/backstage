@@ -9,12 +9,15 @@ import {
   type FfmpegStatus,
   ffmpegStatus,
 } from "@/studio/lib/native";
+import { captureBlocked } from "@/studio/recorder/CaptureGate";
 
 export interface RecorderReadiness {
   ffmpeg: FfmpegStatus | null;
   capabilities: CaptureCapabilities | null;
   /** True until both answers are in for the first time. */
   loading: boolean;
+  /** The answers were read since the dialog opened, not the time before. */
+  answered: boolean;
   /** True while "Check again" runs. */
   checking: boolean;
   /** A native call failed (for example the Rust side is missing). */
@@ -23,11 +26,29 @@ export interface RecorderReadiness {
   recheck: () => void;
 }
 
+/** True when a recording can start: the video tools and the screen are there. */
+export const recorderIsReady = ({
+  ffmpeg,
+  capabilities,
+}: Pick<RecorderReadiness, "ffmpeg" | "capabilities">): boolean =>
+  ffmpeg?.state === "ready" &&
+  capabilities !== null &&
+  !captureBlocked(capabilities);
+
+/**
+ * True when nothing is left to set up. The answers of the last time stay on
+ * screen while the new ones are read, and they can be wrong by now.
+ */
+export const setupIsSolved = (
+  readiness: Pick<RecorderReadiness, "ffmpeg" | "capabilities" | "answered">
+): boolean => readiness.answered && recorderIsReady(readiness);
+
 export const useRecorderReadiness = (open: boolean): RecorderReadiness => {
   const [ffmpeg, setFfmpeg] = useState<FfmpegStatus | null>(null);
   const [capabilities, setCapabilities] = useState<CaptureCapabilities | null>(
     null
   );
+  const [answered, setAnswered] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [request, setRequest] = useState(0);
@@ -45,6 +66,7 @@ export const useRecorderReadiness = (open: boolean): RecorderReadiness => {
         if (!cancelled) {
           setFfmpeg(nextFfmpeg);
           setCapabilities(nextCapabilities);
+          setAnswered(true);
         }
       })
       .catch((readError: unknown) => {
@@ -59,6 +81,7 @@ export const useRecorderReadiness = (open: boolean): RecorderReadiness => {
       });
     return () => {
       cancelled = true;
+      setAnswered(false);
     };
   }, [open, request]);
 
@@ -67,6 +90,7 @@ export const useRecorderReadiness = (open: boolean): RecorderReadiness => {
   return {
     ffmpeg,
     capabilities,
+    answered,
     loading: (ffmpeg === null || capabilities === null) && error === null,
     checking,
     error,

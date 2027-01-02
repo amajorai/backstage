@@ -58,6 +58,31 @@ fn a_take_resumes_only_on_the_display_it_started_on() {
 }
 
 #[test]
+fn a_take_ends_when_its_display_stays_away() {
+    let started_on = display("B", 1920, 1920);
+    let there = vec![display("A", 0, 1920), display("B", 1920, 1920)];
+    let resized = vec![display("A", 0, 1920), display("B", 1920, 1280)];
+    let away = vec![display("A", 0, 1920)];
+
+    // Gone three times in a row, and it stays gone.
+    let mut watch = DisplayWatch::default();
+    let looks: Vec<bool> = (0..4).map(|_| watch.is_gone(&started_on, Some(&away))).collect();
+    assert_eq!(looks, [false, false, true, true]);
+
+    // A driver that restarts, another size, and a list that could not be
+    // read do not end the take; the count begins again after each.
+    for between in [Some(there.as_slice()), Some(resized.as_slice()), None] {
+        let mut watch = DisplayWatch::default();
+        assert!(!watch.is_gone(&started_on, Some(&away)));
+        assert!(!watch.is_gone(&started_on, Some(&away)));
+        assert!(!watch.is_gone(&started_on, between));
+        assert!(!watch.is_gone(&started_on, Some(&away)));
+        assert!(!watch.is_gone(&started_on, Some(&away)));
+        assert!(watch.is_gone(&started_on, Some(&away)));
+    }
+}
+
+#[test]
 fn a_lost_capture_never_asks_for_a_resume_that_is_refused() {
     let started_on = display("B", 1920, 1920);
     // An area in the corner of the display, inside it before and after.

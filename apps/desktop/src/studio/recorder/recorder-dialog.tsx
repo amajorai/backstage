@@ -15,8 +15,13 @@ import { STUDIO_ACCENT } from "@/studio/components/studio-theme";
 import { CaptureGate, captureBlocked } from "@/studio/recorder/CaptureGate";
 import { CountdownView } from "@/studio/recorder/CountdownView";
 import { FfmpegSetup } from "@/studio/recorder/FfmpegSetup";
+import { closesRecorderDialog } from "@/studio/recorder/recorder-phase";
 import { RecorderSetup } from "@/studio/recorder/recorder-setup";
-import { useRecorderReadiness } from "@/studio/recorder/use-recorder-readiness";
+import {
+  recorderIsReady,
+  setupIsSolved,
+  useRecorderReadiness,
+} from "@/studio/recorder/use-recorder-readiness";
 import { recorderStore, useRecorder } from "@/studio/stores/recorder-store";
 
 export interface RecorderDialogProps {
@@ -70,23 +75,24 @@ export const RecorderDialog = ({ open, onOpenChange }: RecorderDialogProps) => {
   }, [open]);
 
   // Recording began: hand over to the recording bar.
+  const phaseBefore = useRef(phase);
   useEffect(() => {
-    if (open && phase === "recording") {
+    const before = phaseBefore.current;
+    phaseBefore.current = phase;
+    if (open && closesRecorderDialog(before, phase)) {
       onOpenChangeRef.current(false);
     }
   }, [open, phase]);
 
-  const ready =
-    readiness.ffmpeg?.state === "ready" &&
-    readiness.capabilities !== null &&
-    !captureBlocked(readiness.capabilities);
+  const ready = recorderIsReady(readiness);
+  const solved = setupIsSolved(readiness);
 
   // The toolbar says why it could not start; that is solved here.
   useEffect(() => {
-    if (open && ready) {
+    if (open && solved) {
       clearReadinessNotice();
     }
-  }, [open, ready]);
+  }, [open, solved]);
 
   const start = (): void => {
     recorderStore

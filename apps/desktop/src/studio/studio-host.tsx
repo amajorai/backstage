@@ -1,10 +1,12 @@
 // Renders the studio's app-level pieces ONCE near the root of the main
-// window: the record dialog, the recording bar, the video export dialog and
-// the recorder shortcuts. Every entry point (Record button, menus, command
-// palette, shortcut) only flips state in `studio-ui-store`.
+// window: the recording bar, the video export dialog and the recorder
+// shortcuts, and apart from them the record dialog. Every entry point (Record
+// button, menus, command palette, shortcut) only flips state in
+// `studio-ui-store`.
 
 import { lazy, Suspense, useEffect } from "react";
 import { deferredDialog } from "@/components/shared/deferred-dialog";
+import { WindowDialogs } from "@/components/shared/window-dialogs";
 import { logger } from "@/lib/logger";
 import { useRecordingsStore } from "@/stores/use-recordings-store";
 import { captureShowsCountdown } from "@/studio/capture-bridge/capture-bridge-store";
@@ -156,9 +158,21 @@ const useFinishedRecordings = (): void => {
   );
 };
 
-export const StudioHost = () => {
+/**
+ * The record dialog, over the whole window: a take that is saved opens its
+ * editor tab under it. It stands before the toasts, so those show over it.
+ */
+export const RecorderDialogHost = () => {
   const recorderOpen = useStudioUiStore((state) => state.recorderOpen);
   const setRecorderOpen = useStudioUiStore((state) => state.setRecorderOpen);
+  return (
+    <WindowDialogs>
+      <RecorderDialog onOpenChange={setRecorderOpen} open={recorderOpen} />
+    </WindowDialogs>
+  );
+};
+
+export const StudioHost = () => {
   const exportRequest = useStudioUiStore((state) => state.exportRequest);
   const closeExport = useStudioUiStore((state) => state.closeExport);
 
@@ -188,7 +202,6 @@ export const StudioHost = () => {
 
   return (
     <>
-      <RecorderDialog onOpenChange={setRecorderOpen} open={recorderOpen} />
       <RecordingBar />
       {exportRequest ? (
         <Suspense fallback={null}>

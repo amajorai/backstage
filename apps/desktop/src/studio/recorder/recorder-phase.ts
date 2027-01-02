@@ -90,6 +90,17 @@ export const opensRecorderDialog = (
 ): boolean => after === "countdown" && before !== "countdown";
 
 /**
+ * True when the record dialog must go for this phase change: the recording
+ * that was started begins. A dialog opened while a take runs stays and says
+ * that it waits, also when that take is paused and resumed.
+ */
+export const closesRecorderDialog = (
+  before: RecorderPhase,
+  after: RecorderPhase
+): boolean =>
+  after === "recording" && before !== "recording" && before !== "paused";
+
+/**
  * What a native status means for the recorder phase. The native side can
  * pause or resume on its own (later: an agent tool or a tray menu), and can
  * end a session that crashed. Returns the event to apply, or null.
