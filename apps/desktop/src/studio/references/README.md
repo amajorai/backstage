@@ -70,6 +70,9 @@ makeStyle(collectionId: string, name?: string): Promise<Preset<EditStyle>>
 | `presets/edit-style/apply-to-projects.ts` | several videos at once, one result for each |
 | `presets/edit-style/zoom-rule.ts`, `references/measure/zooms.ts`, `picture-scale.ts` | zooms |
 | `presets/edit-style/sound-rule.ts`, `loudness.ts`, `video-sound.ts` | loudness of the voice |
+| `references/thumbnail-actions.ts`, `thumbnail-picture.ts`, `measure/thumbnail.ts` | measure the thumbnail of a reference |
+| `presets/edit-style/thumbnail-rule.ts`, `thumbnail-text.ts`, `thumbnail-preview.ts` | the thumbnail part on an open image: preview, then one undo step |
+| `presets/edit-style/thumbnail-prompt.ts` | the thumbnail part in words, for an AI image |
 
 Rules that must stay:
 
@@ -85,6 +88,13 @@ Rules that must stay:
   first undo step. An open video always goes through its own editor.
 - The default style is applied after the editor opened. When it fails, the
   video stays as it was recorded.
+
+- The thumbnail part is for images only. Code for videos goes over
+  `VIDEO_PART_KEYS`, code for the whole style over `STYLE_PART_KEYS`.
+- The picture of a thumbnail is never kept or sent: only numbers and colours.
+  An AI image gets the words of `thumbnailPrompt`, shown before sending.
+- The person or thing in front is found with the local background remover,
+  never with `lib/bg-removal-pipeline.ts`, which can send a picture to Gemini.
 
 ## Links
 

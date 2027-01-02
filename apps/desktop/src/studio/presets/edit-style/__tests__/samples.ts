@@ -8,6 +8,7 @@ import type {
   Measured,
   PaceNumbers,
   ReferenceMeasurement,
+  ThumbnailFinding,
   TitleFinding,
   VideoReference,
   ZoomFinding,
@@ -143,6 +144,29 @@ export const ZOOMS: ZoomFinding = {
   durationMs: 400,
 };
 
+export const THUMBNAIL: ThumbnailFinding = {
+  colour: {
+    brightness: 0.4,
+    contrast: 0.7,
+    saturation: 0.6,
+    warmth: 0.2,
+    palette: ["#101828", "#ffd600"],
+  },
+  text: {
+    words: 3,
+    share: 0.2,
+    x: 0.3,
+    y: 0.25,
+    size: 0.2,
+    textColor: "#ffd600",
+    strokeColor: "#000000",
+    plateColor: null,
+    uppercase: true,
+    bold: true,
+  },
+  subject: { x: 0.75, y: 0.6, width: 0.4, height: 0.8 },
+};
+
 export const videoOf = (
   id: string,
   parts: {
@@ -154,6 +178,8 @@ export const videoOf = (
     zooms?: Partial<ZoomFinding> | null;
     /** LUFS; left out: no sound was measured. */
     loudness?: number;
+    /** Left out: no thumbnail was measured. */
+    thumbnail?: Partial<ThumbnailFinding>;
     confidence?: number;
   } = {}
 ): VideoReference => {
@@ -190,5 +216,17 @@ export const videoOf = (
     addedAt: "2027-01-02T00:00:00Z",
     status: "ready",
     measurement,
+    ...(parts.thumbnail
+      ? {
+          thumbnail: {
+            from: "link" as const,
+            found: {
+              value: { ...THUMBNAIL, ...parts.thumbnail },
+              confidence: sure,
+              moments: [],
+            },
+          },
+        }
+      : {}),
   };
 };

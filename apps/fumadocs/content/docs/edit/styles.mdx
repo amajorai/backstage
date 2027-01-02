@@ -6,7 +6,7 @@ icon: SwatchBook
 
 Show Backstage a few videos whose editing you like. It measures how they are made and turns that into a **style**: how often they cut, what the captions look like, the shape and border of the picture, and how titles look. Then you apply the style to your own video with one click.
 
-A style holds numbers and looks only. No footage, music, logo or voice of the other video ends up in yours.
+A style holds numbers and looks only. No footage, picture, music, logo or voice of the other video ends up in yours.
 
 <Callout type="info" title="Your files stay on your computer">
 
@@ -57,14 +57,25 @@ Click a video that was read. Backstage shows what it found, how sure it is, and 
 - **Titles**: place, size, colours and how long they stay.
 - **Zooms**: how many a minute, how close they go, and whether they are slow or quick. Videos you added before this was measured must be read again.
 - **Colours** and **sound**: how bright and colourful it is, and how loud.
+- **Thumbnail**: its main colours and light, how many words are on it, where, how big and in which colours, and where the person or thing in front stands.
 
 Findings that Backstage is not sure of are left out of styles.
+
+### Measure a thumbnail
+
+When you add a YouTube link, Backstage gets its thumbnail from YouTube and measures it. This happens on your computer, also when you do not let Gemini watch the video. Only numbers and colours are kept, not the picture and not what the words say.
+
+Open the **Thumbnail** menu on the line of a video for more:
+
+- **Measure the YouTube thumbnail** measures it again and also looks for the person or thing in front. The first time, this downloads the model that [removes backgrounds](/docs/design/background-removal).
+- **Choose a thumbnail picture** measures a picture of your own, for a video file or a video on another site.
+- **Forget the thumbnail** removes what was found.
 
 ## Make a style
 
 Press **Make style** on a collection. What most of its videos do becomes the style, and it opens in the **Styles** list. More videos of the same kind make a better style.
 
-Open a style to see its parts: **Pace**, **Captions**, **Layout**, **Titles**, **Zooms** and **Sound**. Each part says where it was seen, has a switch, and every value in it can be changed by hand. Changes are saved as you make them.
+Open a style to see its parts: **Pace**, **Captions**, **Layout**, **Titles**, **Zooms**, **Sound** and **Thumbnail**. Each part says where it was seen, has a switch, and every value in it can be changed by hand. Changes are saved as you make them.
 
 The menu next to a style has **Rename**, **Make a copy**, **Export** and **Delete**. **Export** saves the style as a file you can share. **Import a style** brings one in.
 
@@ -112,6 +123,12 @@ Choose **Apply to videos** in the menu next to a style, pick the videos and appl
 
 Turn on **Use for new videos** in the menu next to a style. Every new recording or import then gets it once, and one undo takes it off. Only one style can be the one for new videos.
 
+## Use a style for thumbnails
+
+The **Thumbnail** part changes pictures, never your video. When you [make an image with AI](/docs/design/ai-images), choose the style under **Thumbnail style**. It is there once a style has a **Thumbnail** part that is on.
+
+Backstage turns the style into a few words, for example about the colours and where the text stands, and sends them with your prompt to your AI image provider. You see exactly these words before you start. The thumbnail it was measured from is not sent.
+
 ## Use styles with an agent
 
-An agent connected to Backstage can do all of this too: add videos and links, follow the reading, make and change a style, take parts from another style, update it from its videos, apply it to one or several recordings and check the numbers. See [What agents can do](/docs/agents/overview). Before an agent sees a still of a reference video, Backstage [asks you](/docs/agents/permissions). An agent cannot agree for you that Gemini watches links: that is only asked in the app.
+An agent connected to Backstage can do all of this too: add videos and links, follow the reading, make and change a style, take parts from another style, update it from its videos, apply it to one or several recordings and check the numbers. It can also measure a thumbnail, and put the thumbnail part of a style on the image that is open in front: it can show you the changes first, and one undo takes them back. See [What agents can do](/docs/agents/overview). Before an agent sees a still of a reference video, Backstage [asks you](/docs/agents/permissions). An agent cannot agree for you that Gemini watches links: that is only asked in the app.

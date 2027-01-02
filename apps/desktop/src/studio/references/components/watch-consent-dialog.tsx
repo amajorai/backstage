@@ -28,7 +28,7 @@ const FACTS = [
   },
   {
     title: "What is never sent",
-    text: "Your own videos, files and projects.",
+    text: "Your own videos, files and projects, and the thumbnails: those are measured on this computer.",
   },
   {
     title: "What comes back",

@@ -1,11 +1,16 @@
 // A style made from reference videos: the saved looks of today's presets
-// (captions, layout, titles) plus rules for the pace, the zooms and the
-// sound. Saved as a preset entry (`edit-style-store.ts`), so only add
-// optional fields. Pure types.
+// (captions, layout, titles) plus rules for the pace, the zooms, the sound
+// and the thumbnail. Saved as a preset entry (`edit-style-store.ts`), so only
+// add optional fields. Pure types.
 
 import type { CaptionStyle } from "@/studio/presets/caption-style";
 import type { LayoutLook } from "@/studio/presets/layout-look";
 import type { TitleStyle } from "@/studio/presets/title-style";
+import type {
+  ColourFinding,
+  ThumbnailSubject,
+  ThumbnailText,
+} from "@/studio/references/types";
 
 /** Why a part has its value, with the place it was seen. */
 export interface StyleEvidence {
@@ -68,7 +73,17 @@ export interface SoundRule {
   loudness: number;
 }
 
-export const STYLE_PART_KEYS = [
+/** How a thumbnail looks. Applied to pictures, never to a video. */
+export interface ThumbnailRule {
+  colour: ColourFinding;
+  /** Null when the thumbnails have no words; words of the user stay. */
+  text: Omit<ThumbnailText, "share"> | null;
+  /** Where the person or thing in front stands; null when nobody knows. */
+  subject: ThumbnailSubject | null;
+}
+
+/** The parts that change a video. */
+export const VIDEO_PART_KEYS = [
   "pace",
   "captions",
   "layout",
@@ -76,6 +91,7 @@ export const STYLE_PART_KEYS = [
   "zooms",
   "sound",
 ] as const;
+export const STYLE_PART_KEYS = [...VIDEO_PART_KEYS, "thumbnail"] as const;
 export type StylePartKey = (typeof STYLE_PART_KEYS)[number];
 
 export interface EditStyle {
@@ -87,6 +103,8 @@ export interface EditStyle {
   /** Missing in styles made before zooms and sound were measured. */
   zooms?: StylePart<ZoomRule> | null;
   sound?: StylePart<SoundRule> | null;
+  /** Missing in styles made before thumbnails were measured. */
+  thumbnail?: StylePart<ThumbnailRule> | null;
   /** The collection it was made from; null for one made by hand or imported. */
   collectionId: string | null;
 }

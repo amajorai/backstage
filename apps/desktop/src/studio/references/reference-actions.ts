@@ -230,6 +230,10 @@ export const addFileToLink = async (
                 addedAt: reference.addedAt,
                 source,
                 status: "waiting",
+                // Its picture stays the same one.
+                ...(reference.thumbnail
+                  ? { thumbnail: reference.thumbnail }
+                  : {}),
               }
             : reference
         );

@@ -1,8 +1,13 @@
-// The real `StyleToolHost`: the video tab in front, the local speech
-// detector, and the stills kept of a reference video.
+// The real `StyleToolHost`: the video tab and the image tab in front, the
+// local speech detector, the stills kept of a reference video, and what
+// measures a thumbnail.
 
+import { drawPage } from "@/studio/presets/edit-style/thumbnail-preview";
 import { stillUrl } from "@/studio/references/reference-files";
+import { pictureTools } from "@/studio/references/thumbnail-picture";
+import { appImageHost } from "./app-host";
 import type { StyleToolHost } from "./style";
+import type { ThumbnailToolHost } from "./style-thumbnail-tool";
 import type { ToolImage } from "./types";
 import { appVideoHost } from "./video-host";
 
@@ -31,4 +36,15 @@ const loadStill = async (
   };
 };
 
-export const appStyleHost: StyleToolHost = { ...appVideoHost, loadStill };
+const activeImage: ThumbnailToolHost["activeImage"] = () => {
+  const project = appImageHost.activeProject();
+  return project
+    ? { projectId: project.id, editor: appImageHost.editor() }
+    : null;
+};
+
+export const appStyleHost: StyleToolHost = {
+  ...appVideoHost,
+  loadStill,
+  thumbnails: { activeImage, draw: drawPage, picture: pictureTools },
+};

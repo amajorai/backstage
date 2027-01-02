@@ -24,6 +24,9 @@ import { buildAutoPrompt } from "@/lib/image-generation";
 import { click as playClick } from "@/lib/sounds";
 import { withItem } from "@/lib/toggle-in-set";
 import type { Layer } from "@/stores/use-editor-store";
+import { thumbnailPrompt } from "@/studio/presets/edit-style/thumbnail-prompt";
+import { ThumbnailPromptSection } from "@/studio/references/components/thumbnail-prompt-section";
+import { useThumbnailStyles } from "@/studio/references/components/use-thumbnail-styles";
 
 interface GeminiImagePageProps {
   /** Beside an editor: true while the arrow keys move its layers. */
@@ -223,6 +226,7 @@ export function GeminiImagePage({
   const projects = useFullImages(projectIds);
   const remix = useRemixSource(remixSourceUrl);
   const characterSet = useCharacterSet();
+  const thumbnailStyle = useThumbnailStyles();
 
   useShortcuts(
     imageArrowKeys(images.length, setViewingIndex, areArrowKeysTaken)
@@ -247,11 +251,16 @@ export function GeminiImagePage({
       ...(await collectInputs()),
       ...characterSet.urls,
     ];
-    const autoPrompt = buildAutoPrompt({
-      hasRemix: Boolean(remixSourceUrl),
-      hasCharacterSet: characterSet.urls.length > 0,
-      hasInputImages: inputImages.length > 0,
-    });
+    const autoPrompt = [
+      buildAutoPrompt({
+        hasRemix: Boolean(remixSourceUrl),
+        hasCharacterSet: characterSet.urls.length > 0,
+        hasInputImages: inputImages.length > 0,
+      }),
+      thumbnailStyle.chosen ? thumbnailPrompt(thumbnailStyle.chosen.rule) : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     if (!(autoPrompt || prompt.trim())) {
       setError("Please enter a prompt");
       return;
@@ -322,6 +331,7 @@ export function GeminiImagePage({
         />
       )}
       <CharacterSetSection characterSet={characterSet} />
+      <ThumbnailPromptSection choice={thumbnailStyle} />
     </>
   );
 

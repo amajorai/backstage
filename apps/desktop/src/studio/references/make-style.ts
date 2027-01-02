@@ -18,7 +18,9 @@ const styleFrom = ({ id, value }: Preset<ReferenceCollection>): EditStyle => {
   try {
     return buildEditStyle(id, value.references);
   } catch (error) {
-    const read = value.references.some(({ status }) => status === "ready");
+    const read = value.references.some(
+      ({ status, thumbnail }) => status === "ready" || thumbnail
+    );
     if (read && error instanceof NothingMeasuredError) {
       throw new Error(
         "Nothing in these videos was clear enough to make a style from. Add more videos."
@@ -28,7 +30,7 @@ const styleFrom = ({ id, value }: Preset<ReferenceCollection>): EditStyle => {
   }
 };
 
-/** Makes a style from the videos of a collection that were read. */
+/** Makes a style from the videos and thumbnails that were read. */
 export const makeStyle = async (
   collectionId: string,
   name?: string

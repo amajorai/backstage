@@ -10,6 +10,8 @@ import {
   DEFAULT_OPENING_TITLE_MS,
   DEFAULT_PUNCH_IN,
   sanitizeEditStyle,
+  THUMBNAIL_SUBJECT,
+  THUMBNAIL_TEXT,
 } from "@/studio/presets/edit-style/sanitize";
 import {
   type EditStyle,
@@ -19,7 +21,9 @@ import {
   STYLE_PART_KEYS,
   type StylePart,
   type StylePartKey,
+  type ThumbnailRule,
   type TitleRule,
+  VIDEO_PART_KEYS,
   type ZoomRule,
 } from "@/studio/presets/edit-style/types";
 import {
@@ -65,6 +69,18 @@ const DEFAULT_ZOOMS: ZoomRule = { scale: 1.5, easeMs: 450 };
 
 const DEFAULT_SOUND: SoundRule = { loudness: DEFAULT_LOUDNESS };
 
+const DEFAULT_THUMBNAIL: ThumbnailRule = {
+  colour: {
+    brightness: 0.5,
+    contrast: 0.5,
+    saturation: 0.5,
+    warmth: 0,
+    palette: [],
+  },
+  text: null,
+  subject: null,
+};
+
 const paceFrom = (args: ToolArgs, now: PaceRule): PaceRule => {
   const maxSilenceMs = num(args, "maxSilenceMs");
   return {
@@ -107,6 +123,41 @@ const titlesFrom = (args: ToolArgs, now: TitleRule): TitleRule => {
     },
   };
 };
+
+/** The words or the subject: `false` takes them out, any field puts them in. */
+const thumbnailPiece = <T extends object>(
+  has: boolean | undefined,
+  now: T | null,
+  start: T,
+  change: ToolArgs | undefined
+): T | null => {
+  const wanted = has ?? Boolean(now || change);
+  return wanted ? { ...(now ?? start), ...change } : null;
+};
+
+const COLOUR_KEYS = [
+  "brightness",
+  "contrast",
+  "saturation",
+  "warmth",
+  "palette",
+];
+
+const thumbnailFrom = (args: ToolArgs, now: ThumbnailRule): ThumbnailRule => ({
+  colour: { ...now.colour, ...pick(args, COLOUR_KEYS) },
+  text: thumbnailPiece(
+    bool(args, "hasText"),
+    now.text,
+    THUMBNAIL_TEXT,
+    obj(args, "text")
+  ),
+  subject: thumbnailPiece(
+    bool(args, "hasSubject"),
+    now.subject,
+    THUMBNAIL_SUBJECT,
+    obj(args, "subject")
+  ),
+});
 
 /**
  * A changed part keeps no evidence: its numbers are not the videos' now. It
@@ -175,7 +226,19 @@ export const styleFromArgs = (
       DEFAULT_SOUND,
       (given, sound) => ({ ...sound, ...pick(given, ["loudness"]) })
     ),
+    thumbnail: changePart(
+      obj(args, "thumbnail"),
+      now.thumbnail,
+      DEFAULT_THUMBNAIL,
+      thumbnailFrom
+    ),
   });
+
+/** Only the parts for videos can be applied to one. */
+const NAMED: Record<"parts" | "takeParts", readonly StylePartKey[]> = {
+  parts: VIDEO_PART_KEYS,
+  takeParts: STYLE_PART_KEYS,
+};
 
 /** The parts an agent named; undefined when it named none. */
 export const partsFromArgs = (
@@ -184,6 +247,6 @@ export const partsFromArgs = (
 ): StylePartKey[] | undefined => {
   const named = strList(args, field);
   return named && named.length > 0
-    ? STYLE_PART_KEYS.filter((key) => named.includes(key))
+    ? NAMED[field].filter((key) => named.includes(key))
     : undefined;
 };

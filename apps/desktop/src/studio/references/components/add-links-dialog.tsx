@@ -44,6 +44,7 @@ import { isListLink, keysOf } from "@/studio/references/links/pick-links";
 import { useWatchConsentStore } from "@/studio/references/links/watch-consent";
 import { addReferenceLinks } from "@/studio/references/reference-actions";
 import { useReferenceCollectionsStore } from "@/studio/references/references-store";
+import { measureNewLinkPictures } from "@/studio/references/thumbnail-actions";
 
 const videoKey = (videoId: string): string =>
   linkKey({ type: "link", url: youtubeUrl(videoId), videoId });
@@ -138,6 +139,9 @@ const AddLinksForm = ({ collectionId }: { collectionId: string | null }) => {
       const forGemini = result.added.some(
         ({ source, status }) =>
           source.type === "link" && source.videoId && status === "waiting"
+      );
+      measureNewLinkPictures(result.collectionId, result.added).catch(
+        () => undefined
       );
       if (forGemini && useWatchConsentStore.getState().choice === null) {
         askWatchConsent();

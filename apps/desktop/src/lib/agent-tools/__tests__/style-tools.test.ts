@@ -77,6 +77,11 @@ const setup = () => {
       shown.push([referenceId, frame]);
       return Promise.resolve({ data: "c3RpbGw=", mimeType: "image/jpeg" });
     },
+    thumbnails: {
+      activeImage: () => null,
+      draw: unused,
+      picture: { open: unused, findText: unused },
+    },
   };
   const handlers = createStyleHandlers(host);
   const call = async (

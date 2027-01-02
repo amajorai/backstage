@@ -55,7 +55,10 @@ describe("findings in words", () => {
 describe("stored collections", () => {
   test("come back the same", () => {
     const collection = {
-      references: [videoOf("a"), videoOf("b", { zooms: {}, loudness: -14 })],
+      references: [
+        videoOf("a"),
+        videoOf("b", { zooms: {}, loudness: -14, thumbnail: {} }),
+      ],
     };
     expect(
       sanitizeReferenceCollection(JSON.parse(JSON.stringify(collection)))

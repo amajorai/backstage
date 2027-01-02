@@ -30,10 +30,11 @@ export const freshStyleOf = async (
   }
   const { references } = collection.value;
   const videos = references.filter(({ status }) => status === "ready").length;
+  const read = videos > 0 || references.some(({ thumbnail }) => thumbnail);
   try {
     return { style: buildEditStyle(collection.id, references), videos };
   } catch (error) {
-    if (videos > 0 && error instanceof NothingMeasuredError) {
+    if (read && error instanceof NothingMeasuredError) {
       throw new Error(
         "Nothing in these videos was clear enough to update the style from. Add more videos."
       );
@@ -59,7 +60,9 @@ export const refinedWords = (
       ? `Updated: ${partWords(updated)}`
       : "The style already matches its videos",
   description: [
-    `${videos} ${videos === 1 ? "video" : "videos"} read.`,
+    videos > 0
+      ? `${videos} ${videos === 1 ? "video" : "videos"} read.`
+      : "Only thumbnails were read.",
     ...(kept.length > 0 ? [`Kept as you set it: ${partWords(kept)}.`] : []),
   ].join(" "),
 });

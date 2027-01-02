@@ -48,7 +48,7 @@ const tidy = (value: number): string => String(Math.round(value * 10) / 10);
 
 const seconds = (ms: number): string => `${tidy(ms / MS_PER_SECOND)} s`;
 
-const surenessOf = (confidence: number): string => {
+export const surenessOf = (confidence: number): string => {
   if (confidence >= SURE) {
     return "Sure";
   }
@@ -94,7 +94,11 @@ const REVEAL_WORDS: Record<CaptionFinding["reveal"], string> = {
   word: "one word at a time",
 };
 
-const letterWords = (finding: { bold: boolean; uppercase: boolean }): string =>
+/** "bold capitals". */
+export const letterWords = (finding: {
+  bold: boolean;
+  uppercase: boolean;
+}): string =>
   [
     finding.bold ? "bold" : "regular",
     finding.uppercase ? "capitals" : "letters",
@@ -202,7 +206,8 @@ const grade = (
   return value > high ? words[2] : words[1];
 };
 
-const colourLine = (colour: ColourFinding): string =>
+/** "Dark, strong contrast, vivid colours, warm". */
+export const colourLine = (colour: ColourFinding): string =>
   [
     grade(colour.brightness, DARK, BRIGHT, ["Dark", "Medium light", "Bright"]),
     grade(colour.contrast, SOFT, STRONG, [

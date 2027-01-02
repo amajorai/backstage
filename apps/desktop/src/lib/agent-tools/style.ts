@@ -28,14 +28,24 @@ import {
   addReferenceFiles,
   addReferenceLinks,
 } from "@/studio/references/reference-actions";
-import { useReferenceCollectionsStore } from "@/studio/references/references-store";
 import { addStyle } from "@/studio/references/style-actions";
-import type {
-  ReferenceCollection,
-  VideoReference,
-} from "@/studio/references/types";
+import { measureNewLinkPictures } from "@/studio/references/thumbnail-actions";
+import type { VideoReference } from "@/studio/references/types";
 import { linksFromArgs, linkWaitsFor } from "./style-links";
+import {
+  findReference,
+  findStyle,
+  isNetworkPath,
+  loadCollections,
+  loadStyles,
+  NO_COLLECTION,
+  NO_STYLE,
+} from "./style-lookup";
 import { startingStyle } from "./style-parts-tool";
+import {
+  createThumbnailHandlers,
+  type ThumbnailToolHost,
+} from "./style-thumbnail-tool";
 import { partsFromArgs, styleFromArgs } from "./style-tool-args";
 import { applyToRecordings } from "./style-videos-tool";
 import {
@@ -44,7 +54,6 @@ import {
   okWithImage,
   str,
   strList,
-  type ToolArgs,
   type ToolHandlerTable,
   type ToolImage,
 } from "./types";
@@ -53,25 +62,17 @@ import { isOutcome, resolveVideo, type VideoToolHost } from "./video";
 export interface StyleToolHost extends VideoToolHost {
   /** One still of a reference video, as kept on disk. */
   loadStill: (referenceId: string, frame: string) => Promise<ToolImage>;
+  thumbnails: ThumbnailToolHost;
 }
 
-const NO_COLLECTION =
-  "There is no such collection. Call backstage_list_references for the ids.";
-const NO_REFERENCE =
-  "There is no such video in this collection. Call backstage_list_references for the ids.";
-const NO_STYLE =
-  "There is no such style. Call backstage_list_styles for the ids.";
 const TOOLS_MISSING =
   "Backstage has to download its video tools before it can read videos. Ask the user to open the Styles page and set them up.";
-
-/** Another computer on the network, or a device: never opened for an agent. */
-const NETWORK_PATH = /^[\\/]{2}/;
 
 const seconds = (ms: number): number => Math.round(ms / 10) / 100;
 
 /** Why this path cannot be a reference, or null. */
 const pathProblem = (path: string): string | null => {
-  if (NETWORK_PATH.test(path)) {
+  if (isNetworkPath(path)) {
     return `${path} is on another computer. Copy the video to this one first.`;
   }
   return IMPORT_VIDEO_EXTENSIONS.includes(fileExtension(path))
@@ -79,44 +80,10 @@ const pathProblem = (path: string): string | null => {
     : `${path} is not a video file.`;
 };
 
-const loadCollections = async (): Promise<Preset<ReferenceCollection>[]> => {
-  await useReferenceCollectionsStore.getState().load();
-  return useReferenceCollectionsStore.getState().presets;
-};
-
-const loadStyles = async (): Promise<Preset<EditStyle>[]> => {
-  await useEditStylesStore.getState().load();
-  return useEditStylesStore.getState().presets;
-};
-
-const findStyle = async (
-  args: ToolArgs
-): Promise<Preset<EditStyle> | undefined> => {
-  const styles = await loadStyles();
-  return styles.find(({ id }) => id === str(args, "styleId"));
-};
-
-const findReference = async (
-  args: ToolArgs
-): Promise<VideoReference | string> => {
-  const collections = await loadCollections();
-  const collection = collections.find(
-    ({ id }) => id === str(args, "collectionId")
-  );
-  if (!collection) {
-    return NO_COLLECTION;
-  }
-  return (
-    collection.value.references.find(
-      ({ id }) => id === str(args, "referenceId")
-    ) ?? NO_REFERENCE
-  );
-};
-
 /** How far one video is, and its main numbers once it is read. */
 const referenceInfo = (reference: VideoReference): Record<string, unknown> => {
   const { reading } = useReadingStore.getState();
-  const { durationMs, measurement, problem, source } = reference;
+  const { durationMs, measurement, problem, source, thumbnail } = reference;
   const waitsFor = linkWaitsFor(reference);
   return {
     referenceId: reference.id,
@@ -141,6 +108,7 @@ const referenceInfo = (reference: VideoReference): Record<string, unknown> => {
           },
         }
       : {}),
+    ...(thumbnail ? { thumbnailMeasured: true } : {}),
   };
 };
 
@@ -214,13 +182,18 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
       );
     }
     if (found.links.length > 0) {
-      results.push(
-        await addReferenceLinks({
-          collectionId: results[0]?.collectionId ?? collectionId,
-          collectionName: str(args, "collectionName"),
-          links: found.links,
-        })
-      );
+      const added = await addReferenceLinks({
+        collectionId: results[0]?.collectionId ?? collectionId,
+        collectionName: str(args, "collectionName"),
+        links: found.links,
+      });
+      results.push(added);
+      // In the background, as on the Styles page.
+      measureNewLinkPictures(
+        added.collectionId,
+        added.added,
+        host.thumbnails.picture
+      ).catch(() => undefined);
     }
     return ok({
       collectionId: results[0]?.collectionId,
@@ -255,10 +228,11 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
     if (typeof reference === "string") {
       return fail(reference);
     }
-    const { measurement } = reference;
+    const { measurement, thumbnail } = reference;
     return ok({
       ...referenceInfo(reference),
       ...(measurement ? { measurement } : {}),
+      ...(thumbnail ? { thumbnail } : {}),
     });
   },
 
@@ -368,4 +342,6 @@ export const createStyleHandlers = (host: StyleToolHost): ToolHandlerTable => ({
     );
     return ok(checkResult(video.projectId, checks));
   },
+
+  ...createThumbnailHandlers(host.thumbnails),
 });

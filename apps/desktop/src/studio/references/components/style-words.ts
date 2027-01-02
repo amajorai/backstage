@@ -9,9 +9,11 @@ import {
   STYLE_PART_KEYS,
   type StylePartKey,
   type TitleRule,
+  VIDEO_PART_KEYS,
   type ZoomRule,
 } from "@/studio/presets/edit-style/types";
 import { describeTitleStyle } from "@/studio/presets/title-style";
+import { describeThumbnailRule } from "@/studio/references/thumbnail-words";
 
 const SECOND_MS = 1000;
 
@@ -22,6 +24,7 @@ export const PART_TITLES: Record<StylePartKey, string> = {
   titles: "Titles",
   zooms: "Zooms",
   sound: "Sound",
+  thumbnail: "Thumbnail",
 };
 
 export const seconds = (ms: number): string =>
@@ -91,15 +94,27 @@ export const describePart = (
       return style.sound
         ? `Voice at ${loudnessWords(style.sound.value.loudness)}`
         : null;
+    case "thumbnail":
+      return style.thumbnail
+        ? describeThumbnailRule(style.thumbnail.value)
+        : null;
     default:
       return style.titles && describeTitles(style.titles.value);
   }
 };
 
-/** The parts the style has, in the order they are shown. */
+/** The parts for videos the style has, in the order they are shown. */
 export const partsOf = (style: EditStyle): StylePartKey[] =>
+  VIDEO_PART_KEYS.filter((part) => style[part]);
+
+/** The parts for videos it has and uses. */
+export const partsOn = (style: EditStyle): StylePartKey[] =>
+  VIDEO_PART_KEYS.filter((part) => style[part]?.on);
+
+/** All parts it has, also the one for thumbnails. */
+export const allPartsOf = (style: EditStyle): StylePartKey[] =>
   STYLE_PART_KEYS.filter((part) => style[part]);
 
-/** The parts it has and uses. */
-export const partsOn = (style: EditStyle): StylePartKey[] =>
+/** All parts it has and uses. */
+export const allPartsOn = (style: EditStyle): StylePartKey[] =>
   STYLE_PART_KEYS.filter((part) => style[part]?.on);

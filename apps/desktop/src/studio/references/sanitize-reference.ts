@@ -13,9 +13,9 @@ import {
   readString,
 } from "@/lib/presets/sanitize-fields";
 import { cleanLink } from "@/studio/references/links/parse-links";
+import { readColour, readSubject } from "@/studio/references/read-picture";
 import type {
   CaptionFinding,
-  ColourFinding,
   LayoutFinding,
   Measured,
   Moment,
@@ -24,7 +24,9 @@ import type {
   ReferenceMeasurement,
   ReferenceSource,
   ReferenceStatus,
+  ReferenceThumbnail,
   SoundFinding,
+  ThumbnailFinding,
   TitleFinding,
   VideoReference,
   ZoomFinding,
@@ -32,7 +34,6 @@ import type {
 
 const MAX_MOMENTS = 12;
 const MAX_TITLES = 50;
-const MAX_PALETTE = 5;
 const MAX_TITLE_LENGTH = 200;
 const MAX_ZOOM_STRENGTH = 10;
 
@@ -187,17 +188,6 @@ const readLayout = (value: PlainObject): LayoutFinding => {
   };
 };
 
-const readColour = (value: PlainObject): ColourFinding => ({
-  brightness: fraction(value.brightness, 0.5),
-  contrast: fraction(value.contrast, 0.5),
-  saturation: fraction(value.saturation, 0.5),
-  warmth: readNumber(value.warmth, 0, -1, 1),
-  palette: (Array.isArray(value.palette) ? value.palette : [])
-    .map((color) => readHexColor(color, ""))
-    .filter(Boolean)
-    .slice(0, MAX_PALETTE),
-});
-
 const readSound = (value: PlainObject): SoundFinding => ({
   loudness: numberOrNull(value.loudness),
   loudnessRange: numberOrNull(value.loudnessRange),
@@ -209,6 +199,36 @@ const readZooms = (value: PlainObject): ZoomFinding => ({
   strength: readNumber(value.strength, 1, 1, MAX_ZOOM_STRENGTH),
   durationMs: positive(value.durationMs),
 });
+
+const readThumbnailText = (value: PlainObject): ThumbnailFinding["text"] => ({
+  words: positive(value.words, 1),
+  share: fraction(value.share),
+  x: fraction(value.x, 0.5),
+  y: fraction(value.y, 0.5),
+  size: fraction(value.size, 0.15),
+  textColor: readHexColor(value.textColor, "#ffffff"),
+  strokeColor: colorOrNull(value.strokeColor),
+  plateColor: colorOrNull(value.plateColor),
+  uppercase: readBoolean(value.uppercase, false),
+  bold: readBoolean(value.bold, false),
+});
+
+const readThumbnailFinding = (value: PlainObject): ThumbnailFinding => ({
+  colour: readColour(readObject(value.colour)),
+  text: isPlainObject(value.text) ? readThumbnailText(value.text) : null,
+  // Missing says more than null: nobody looked for a subject yet.
+  ...(value.subject === undefined
+    ? {}
+    : { subject: readSubject(value.subject) }),
+});
+
+const readThumbnail = (value: unknown): ReferenceThumbnail | null => {
+  const thumbnail = readObject(value);
+  const found = readMeasured(thumbnail.found, readThumbnailFinding);
+  return found
+    ? { from: readOneOf(thumbnail.from, ["link", "picture"], "picture"), found }
+    : null;
+};
 
 export const sanitizeMeasurement = (
   value: unknown
@@ -268,6 +288,7 @@ const readReference = (value: unknown): VideoReference | null => {
     return null;
   }
   const measurement = sanitizeMeasurement(value.measurement) ?? undefined;
+  const thumbnail = readThumbnail(value.thumbnail);
   const poster = readFrameName(value.poster);
   const durationMs = positive(value.durationMs);
   let status = readStatus(value.status);
@@ -286,6 +307,7 @@ const readReference = (value: unknown): VideoReference | null => {
     ...(durationMs > 0 ? { durationMs } : {}),
     ...(poster ? { poster } : {}),
     ...(measurement ? { measurement } : {}),
+    ...(thumbnail ? { thumbnail } : {}),
   };
 };
 

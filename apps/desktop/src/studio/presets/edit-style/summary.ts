@@ -62,7 +62,8 @@ const CHANNELS = [1, 3, 5] as const;
 const channelsOf = (color: string): number[] =>
   CHANNELS.map((at) => Number.parseInt(color.slice(at, at + 2), HEX));
 
-const distance = (a: string, b: string): number => {
+/** How far two `#rrggbb` colours are apart. */
+export const hexDistance = (a: string, b: string): number => {
   const other = channelsOf(b);
   return Math.hypot(
     ...channelsOf(a).map((channel, index) => channel - other[index])
@@ -79,7 +80,7 @@ export const middleColor = (
   for (const { value } of items) {
     let cost = 0;
     for (const other of items) {
-      cost += distance(value, other.value) * other.weight;
+      cost += hexDistance(value, other.value) * other.weight;
     }
     if (cost < bestCost) {
       best = value;

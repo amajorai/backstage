@@ -151,6 +151,47 @@ export interface ReferenceMeasurement {
   zooms?: Measured<ZoomFinding> | null;
 }
 
+/** All the words in a thumbnail together. Sizes and places are fractions. */
+export interface ThumbnailText {
+  words: number;
+  /** Share of the picture the lines of words cover. */
+  share: number;
+  /** Centre of the largest words. */
+  x: number;
+  y: number;
+  /** Letter height of the largest words over the shorter side. */
+  size: number;
+  /** `#rrggbb`. */
+  textColor: string;
+  strokeColor: string | null;
+  plateColor: string | null;
+  uppercase: boolean;
+  bold: boolean;
+}
+
+/** The person or thing in front: its centre and size, fractions. */
+export interface ThumbnailSubject {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ThumbnailFinding {
+  colour: ColourFinding;
+  /** Null when there are no words in the picture. */
+  text: ThumbnailText | null;
+  /** Null when nothing stands in front, missing when nobody looked. */
+  subject?: ThumbnailSubject | null;
+}
+
+/** The picture itself is never kept, only what was measured in it. */
+export interface ReferenceThumbnail {
+  /** The picture of the YouTube link, or one the user picked. */
+  from: "link" | "picture";
+  found: Measured<ThumbnailFinding>;
+}
+
 /**
  * `waiting` and `reading` go on by themselves after a restart; `failed`
  * keeps `problem`, in words the user can act on.
@@ -188,6 +229,8 @@ export interface VideoReference {
   /** Still shown in the library, a file name in the frames folder. */
   poster?: string;
   measurement?: ReferenceMeasurement;
+  /** Apart from the measurement: a video nobody read yet can have one. */
+  thumbnail?: ReferenceThumbnail;
 }
 
 /** The value of one collection; its id and name are the preset's. */

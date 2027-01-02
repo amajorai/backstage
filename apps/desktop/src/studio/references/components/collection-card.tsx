@@ -80,7 +80,9 @@ export const CollectionCard = ({
   const { over, handlers } = useVideoDrop((files) => {
     dropVideos(id, files).catch(() => undefined);
   }, locked);
-  const nothingRead = !references.some(({ status }) => status === "ready");
+  const nothingRead = !references.some(
+    ({ status, thumbnail }) => status === "ready" || thumbnail
+  );
 
   const rename = async (next: string) => {
     const renamed =

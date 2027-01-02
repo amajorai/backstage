@@ -7,6 +7,7 @@ import {
   type CaptionStyle,
   pickCaptionStyle,
 } from "@/studio/presets/caption-style";
+import { buildThumbnail } from "@/studio/presets/edit-style/build-thumbnail";
 import {
   buildTitles,
   type SeenTitle,
@@ -62,7 +63,7 @@ const BOLD_WEIGHT = 800;
 const NORMAL_WEIGHT = 600;
 const SECOND_MS = 1000;
 
-/** No video of the collection could be read, so there is nothing to copy. */
+/** No video or thumbnail of the collection was read: nothing to copy. */
 export class NothingMeasuredError extends Error {
   constructor() {
     super(
@@ -349,7 +350,7 @@ const titlesIn = (references: readonly VideoReference[]): SeenTitle[] =>
       })
   );
 
-/** The style of the videos that were read. */
+/** The style of the videos and the thumbnails that were read. */
 export const buildEditStyle = (
   collectionId: string,
   references: readonly VideoReference[]
@@ -357,7 +358,8 @@ export const buildEditStyle = (
   const read = references.filter(
     ({ status, measurement }) => status === "ready" && measurement
   );
-  if (read.length === 0) {
+  const thumbnail = buildThumbnail(references);
+  if (read.length === 0 && !thumbnail) {
     throw new NothingMeasuredError();
   }
   const pace = seenIn(read, (measured) => measured.pace);
@@ -378,6 +380,7 @@ export const buildEditStyle = (
     titles: buildTitles(titlesIn(read), read.length, DEFAULT_OPENING_TITLE_MS),
     zooms: zooms && buildZooms(zooms),
     sound: sound && buildSound(sound),
+    thumbnail,
     collectionId,
   });
   if (!style) {

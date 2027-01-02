@@ -4,7 +4,9 @@
 import {
   isPlainObject,
   readBoolean,
+  readHexColor,
   readNumber,
+  readObject,
   readString,
 } from "@/lib/presets/sanitize-fields";
 import { sanitizeCaptionStyle } from "@/studio/presets/caption-style";
@@ -16,14 +18,16 @@ import {
   STYLE_PART_KEYS,
   type StyleEvidence,
   type StylePart,
+  type ThumbnailRule,
   type TitleRule,
   type ZoomRule,
 } from "@/studio/presets/edit-style/types";
 import { sanitizeLayoutLook } from "@/studio/presets/layout-look";
 import { sanitizeTitleStyle } from "@/studio/presets/title-style";
+import { readColour, readSubject } from "@/studio/references/read-picture";
 import { DEFAULT_ZOOM_EASE_MS, DEFAULT_ZOOM_SCALE } from "@/studio/types";
 
-/** 1: pace, captions, layout and titles; zooms and sound are optional. */
+/** 1: pace, captions, layout and titles; the other parts are optional. */
 export const EDIT_STYLE_SCHEMA_VERSION = 1;
 
 /** Limits of the rules, used here and by the style editor. */
@@ -36,6 +40,8 @@ export const STYLE_LIMITS = {
   zoomScale: { min: 1.05, max: 3 },
   zoomEaseMs: { min: 0, max: 8000 },
   loudness: { min: -30, max: -8 },
+  thumbnailWords: { min: 1, max: 30 },
+  thumbnailTextSize: { min: 0.04, max: 0.6 },
 } as const;
 
 /** How much closer every second shot is when nothing else was asked for. */
@@ -182,6 +188,57 @@ export const sanitizeSoundRule = (value: unknown): SoundRule | null => {
   return { loudness: readNumber(value.loudness, DEFAULT_LOUDNESS, min, max) };
 };
 
+/** The words of a thumbnail when a style gets them by hand. */
+export const THUMBNAIL_TEXT: NonNullable<ThumbnailRule["text"]> = {
+  words: 3,
+  x: 0.5,
+  y: 0.5,
+  size: 0.15,
+  textColor: "#ffffff",
+  strokeColor: null,
+  plateColor: null,
+  uppercase: false,
+  bold: true,
+};
+/** The person or thing in front when a style gets it by hand. */
+export const THUMBNAIL_SUBJECT: NonNullable<ThumbnailRule["subject"]> = {
+  x: 0.5,
+  y: 0.5,
+  width: 0.4,
+  height: 0.7,
+};
+
+const sanitizeThumbnailText = (value: unknown): ThumbnailRule["text"] => {
+  if (!isPlainObject(value)) {
+    return null;
+  }
+  const { thumbnailWords: words, thumbnailTextSize: size } = STYLE_LIMITS;
+  const usual = THUMBNAIL_TEXT;
+  return {
+    words: Math.round(
+      readNumber(value.words, usual.words, words.min, words.max)
+    ),
+    x: readNumber(value.x, usual.x, 0, 1),
+    y: readNumber(value.y, usual.y, 0, 1),
+    size: readNumber(value.size, usual.size, size.min, size.max),
+    textColor: readHexColor(value.textColor, usual.textColor),
+    strokeColor: readHexColor(value.strokeColor, "") || null,
+    plateColor: readHexColor(value.plateColor, "") || null,
+    uppercase: readBoolean(value.uppercase, usual.uppercase),
+    bold: readBoolean(value.bold, usual.bold),
+  };
+};
+
+/** A thumbnail part without any look of the picture has nothing to say. */
+export const sanitizeThumbnailRule = (value: unknown): ThumbnailRule | null =>
+  isPlainObject(value) && isPlainObject(value.colour)
+    ? {
+        colour: readColour(readObject(value.colour)),
+        text: sanitizeThumbnailText(value.text),
+        subject: readSubject(value.subject),
+      }
+    : null;
+
 /** Null when the value is not a style: not one part of it can be read. */
 export const sanitizeEditStyle = (value: unknown): EditStyle | null => {
   if (!isPlainObject(value)) {
@@ -189,6 +246,7 @@ export const sanitizeEditStyle = (value: unknown): EditStyle | null => {
   }
   const zooms = readPart(value.zooms, sanitizeZoomRule);
   const sound = readPart(value.sound, sanitizeSoundRule);
+  const thumbnail = readPart(value.thumbnail, sanitizeThumbnailRule);
   const style: EditStyle = {
     pace: readPart(value.pace, sanitizePaceRule),
     captions: readPart(value.captions, sanitizeCaptionStyle),
@@ -196,6 +254,7 @@ export const sanitizeEditStyle = (value: unknown): EditStyle | null => {
     titles: readPart(value.titles, sanitizeTitleRule),
     ...(zooms ? { zooms } : {}),
     ...(sound ? { sound } : {}),
+    ...(thumbnail ? { thumbnail } : {}),
     collectionId:
       typeof value.collectionId === "string" ? value.collectionId : null,
   };

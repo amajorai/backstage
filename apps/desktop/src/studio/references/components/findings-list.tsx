@@ -1,10 +1,15 @@
-// What was found in one video: plain words, the colours, and the stills the
-// finding comes from with their time in the video.
+// What was found in one video and its thumbnail: plain words, the colours,
+// and the stills the finding comes from with their time in the video.
 
 import { formatRecordingDuration } from "@/studio/lib/recording-library";
 import { ReferenceStill } from "@/studio/references/components/reference-still";
-import { describeFindings, joinWords } from "@/studio/references/findings";
-import type { Moment, ReferenceMeasurement } from "@/studio/references/types";
+import {
+  describeFindings,
+  type FindingRow,
+  joinWords,
+} from "@/studio/references/findings";
+import { describeThumbnail } from "@/studio/references/thumbnail-words";
+import type { Moment, VideoReference } from "@/studio/references/types";
 
 const STILL_WIDTH = 112;
 const STILL_HEIGHT = 63;
@@ -50,21 +55,38 @@ const MomentStills = ({ referenceId, moments }: MomentStillsProps) => (
   </ul>
 );
 
-interface FindingsListProps {
-  referenceId: string;
-  measurement: ReferenceMeasurement;
-}
+const Colours = ({ finding }: { finding: FindingRow }) => (
+  <ul
+    aria-label={`Colours: ${finding.title}`}
+    className="flex flex-wrap gap-x-3 gap-y-1"
+  >
+    {finding.colours.map((colour) => (
+      <li
+        className="flex items-center gap-1.5 text-muted-foreground text-xs"
+        key={colour}
+      >
+        <span
+          aria-hidden="true"
+          className="size-3.5 rounded border border-foreground/15"
+          style={{ backgroundColor: colour }}
+        />
+        {colour}
+      </li>
+    ))}
+  </ul>
+);
 
-export const FindingsList = ({
-  referenceId,
-  measurement,
-}: FindingsListProps) => {
-  const { rows, missing } = describeFindings(measurement);
+export const FindingsList = ({ reference }: { reference: VideoReference }) => {
+  const { id, measurement, thumbnail } = reference;
+  const { rows, missing } = measurement
+    ? describeFindings(measurement)
+    : { rows: [], missing: [] };
+  const all = thumbnail ? [...rows, describeThumbnail(thumbnail)] : rows;
   return (
     <div className="flex flex-col gap-4">
-      {rows.length > 0 ? (
+      {all.length > 0 ? (
         <dl className="flex flex-col gap-4">
-          {rows.map((finding) => (
+          {all.map((finding) => (
             <div className="flex flex-col gap-1.5" key={finding.key}>
               <dt className="flex flex-wrap items-baseline gap-x-2 font-medium text-[13px]">
                 {finding.title}
@@ -79,30 +101,10 @@ export const FindingsList = ({
                   ))}
                 </ul>
                 {finding.colours.length > 0 ? (
-                  <ul
-                    aria-label={`Colours: ${finding.title}`}
-                    className="flex flex-wrap gap-x-3 gap-y-1"
-                  >
-                    {finding.colours.map((colour) => (
-                      <li
-                        className="flex items-center gap-1.5 text-muted-foreground text-xs"
-                        key={colour}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-3.5 rounded border border-foreground/15"
-                          style={{ backgroundColor: colour }}
-                        />
-                        {colour}
-                      </li>
-                    ))}
-                  </ul>
+                  <Colours finding={finding} />
                 ) : null}
                 {finding.moments.length > 0 ? (
-                  <MomentStills
-                    moments={finding.moments}
-                    referenceId={referenceId}
-                  />
+                  <MomentStills moments={finding.moments} referenceId={id} />
                 ) : null}
               </dd>
             </div>

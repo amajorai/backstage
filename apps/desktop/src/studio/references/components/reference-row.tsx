@@ -19,6 +19,7 @@ import { pickFileForLink } from "@/studio/references/components/add-videos";
 import { FindingsList } from "@/studio/references/components/findings-list";
 import { ProgressLine } from "@/studio/references/components/progress-line";
 import { ReferenceStill } from "@/studio/references/components/reference-still";
+import { ThumbnailMenu } from "@/studio/references/components/thumbnail-menu";
 import { useLinkStanding } from "@/studio/references/components/use-link-standing";
 import { youtubePicture } from "@/studio/references/links/parse-links";
 import { useReadingStore } from "@/studio/references/reading-store";
@@ -79,7 +80,8 @@ export const ReferenceRow = ({
   locked,
   onRemove,
 }: ReferenceRowProps) => {
-  const { id, title, status, measurement, source } = reference;
+  const { id, title, status, source } = reference;
+  const found = Boolean(reference.measurement ?? reference.thumbnail);
   const reading = useReadingStore((state) =>
     state.reading?.referenceId === id ? state.reading.fraction : null
   );
@@ -129,10 +131,27 @@ export const ReferenceRow = ({
     />
   );
 
+  const fileButton = link?.offerFile ? (
+    <Button
+      aria-label={`Add the file of "${title}"`}
+      className="self-start"
+      disabled={locked}
+      onClick={() => {
+        playClick();
+        pickFileForLink(collectionId, id, title).catch(() => undefined);
+      }}
+      size="xs"
+      variant="secondary"
+    >
+      <FileVideo />
+      Add the file
+    </Button>
+  ) : null;
+
   return (
     <li className="flex flex-col">
       <div className="flex items-center gap-1 rounded-xl transition-colors hover:bg-foreground/[0.04]">
-        {measurement ? (
+        {found ? (
           <button
             aria-controls={findingsId}
             aria-expanded={open}
@@ -156,27 +175,16 @@ export const ReferenceRow = ({
             {poster}
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               {words}
-              {link?.offerFile ? (
-                <Button
-                  aria-label={`Add the file of "${title}"`}
-                  className="self-start"
-                  disabled={locked}
-                  onClick={() => {
-                    playClick();
-                    pickFileForLink(collectionId, id, title).catch(
-                      () => undefined
-                    );
-                  }}
-                  size="xs"
-                  variant="secondary"
-                >
-                  <FileVideo />
-                  Add the file
-                </Button>
-              ) : null}
+              {fileButton}
             </div>
           </div>
         )}
+        {found ? fileButton : null}
+        <ThumbnailMenu
+          collectionId={collectionId}
+          locked={locked}
+          reference={reference}
+        />
         {underway ? (
           <TooltipButton
             aria-label={`Stop "${title}"`}
@@ -223,9 +231,9 @@ export const ReferenceRow = ({
           <Trash2 />
         </TooltipButton>
       </div>
-      {measurement && open ? (
+      {found && open ? (
         <div className="pt-2 pr-2 pb-4 pl-9" id={findingsId}>
-          <FindingsList measurement={measurement} referenceId={id} />
+          <FindingsList reference={reference} />
         </div>
       ) : null}
     </li>

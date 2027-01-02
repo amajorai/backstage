@@ -44,6 +44,7 @@ import type { EditStyle } from "@/studio/presets/edit-style/types";
 import { ApplyToVideosDialog } from "@/studio/references/components/apply-to-videos-dialog";
 import { StyleEditor } from "@/studio/references/components/style-editor";
 import {
+  allPartsOn,
   PART_TITLES,
   partsOn,
 } from "@/studio/references/components/style-words";
@@ -55,7 +56,7 @@ import { copyStyle, saveStyleFile } from "@/studio/references/style-actions";
 
 /** "Pace, captions and layout". */
 const summaryOf = (style: EditStyle): string => {
-  const [first, ...others] = partsOn(style).map((part) => PART_TITLES[part]);
+  const [first, ...others] = allPartsOn(style).map((part) => PART_TITLES[part]);
   return first
     ? joinWords([first, ...others.map((title) => title.toLowerCase())])
     : "Every part is off";

@@ -15,11 +15,12 @@ import { PaceFields } from "@/studio/references/components/pace-fields";
 import { SoundFields } from "@/studio/references/components/sound-fields";
 import { StylePartSection } from "@/studio/references/components/style-part-section";
 import {
+  allPartsOf,
   describePart,
   PART_TITLES,
-  partsOf,
 } from "@/studio/references/components/style-words";
 import { TakePartMenu } from "@/studio/references/components/take-part-menu";
+import { ThumbnailFields } from "@/studio/references/components/thumbnail-fields";
 import { TitleFields } from "@/studio/references/components/title-fields";
 import { ZoomFields } from "@/studio/references/components/zoom-fields";
 
@@ -52,7 +53,7 @@ const PartFields = ({
   style,
   onChange,
 }: Pick<StyleEditorProps, "style" | "onChange"> & { part: StylePartKey }) => {
-  const { pace, captions, layout, titles, zooms, sound } = style;
+  const { pace, captions, layout, titles, zooms, sound, thumbnail } = style;
   if (part === "pace" && pace) {
     return (
       <PaceFields
@@ -116,6 +117,19 @@ const PartFields = ({
       />
     );
   }
+  if (part === "thumbnail" && thumbnail) {
+    return (
+      <ThumbnailFields
+        onChange={(patch) =>
+          onChange((now) => ({
+            ...now,
+            thumbnail: patched(now.thumbnail, patch),
+          }))
+        }
+        value={thumbnail.value}
+      />
+    );
+  }
   return null;
 };
 
@@ -140,7 +154,7 @@ export const StyleEditor = ({
 
   return (
     <div className="@container divide-y divide-border px-2">
-      {partsOf(style).map((part) => (
+      {allPartsOf(style).map((part) => (
         <StylePartSection
           evidence={style[part]?.evidence ?? []}
           key={part}

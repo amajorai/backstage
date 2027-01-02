@@ -145,6 +145,14 @@ const WEBVIEW_HANDLERS: Record<ToolDomain, ToolHandlerTable> = {
   style: createStyleHandlers({
     ...unusedVideoHost,
     loadStill: () => Promise.reject(new Error("not used by this test")),
+    thumbnails: {
+      activeImage: () => null,
+      draw: () => Promise.reject(new Error("not used by this test")),
+      picture: {
+        open: () => Promise.reject(new Error("not used by this test")),
+        findText: () => Promise.reject(new Error("not used by this test")),
+      },
+    },
   } satisfies StyleToolHost),
   jobs: {},
 };

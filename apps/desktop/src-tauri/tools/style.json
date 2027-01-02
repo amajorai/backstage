@@ -5,7 +5,7 @@
     {
       "name": "backstage_add_reference_videos",
       "title": "Add reference videos",
-      "description": "Add videos the user likes to a collection of references: files with paths, links with links, or both. Files are measured on this computer, in the background: cuts, captions, titles, layout, colours and sound. Public YouTube videos are watched by Google's Gemini with the user's own key, but only after the user agreed to that in Backstage; no tool can agree for them. Links of other sites wait until the user adds the file, because Backstage downloads no videos. Returns collectionId and the added references, each with waitsFor when the user has to do something first; tell the user about it. Links that do not work are in notAdded. Follow the reading with backstage_list_references.",
+      "description": "Add videos the user likes to a collection of references: files with paths, links with links, or both. Files are measured on this computer, in the background: cuts, captions, titles, layout, colours and sound. Public YouTube videos are watched by Google's Gemini with the user's own key, but only after the user agreed to that in Backstage; no tool can agree for them. Links of other sites wait until the user adds the file, because Backstage downloads no videos. Returns collectionId and the added references, each with waitsFor when the user has to do something first; tell the user about it. Links that do not work are in notAdded. The thumbnail of a YouTube link is measured on this computer, see backstage_measure_reference_thumbnail. Follow the reading with backstage_list_references.",
       "executor": "webview",
       "risk": "write",
       "timeoutMs": 120000,
@@ -89,7 +89,7 @@
     {
       "name": "backstage_get_reference",
       "title": "Get what a reference video shows",
-      "description": "Everything measured in one reference video: pace, captions, titles, layout, colours and sound, each with a confidence from 0 to 1 and the moments it was seen (atMs, and a still for backstage_show_reference_still).",
+      "description": "Everything measured in one reference video: pace, captions, titles, layout, colours, sound and the thumbnail when it was measured, each with a confidence from 0 to 1 and the moments it was seen (atMs, and a still for backstage_show_reference_still).",
       "executor": "webview",
       "risk": "read",
       "timeoutMs": 30000,
@@ -157,7 +157,7 @@
     {
       "name": "backstage_make_style",
       "title": "Make a style",
-      "description": "Make a saved style from the reference videos of a collection that are read. What most of the videos do becomes the style. Returns the style, its parts and where each part was seen.",
+      "description": "Make a saved style from the reference videos and thumbnails of a collection that are read. What most of the videos do becomes the style. Returns the style, its parts and where each part was seen.",
       "executor": "webview",
       "risk": "write",
       "timeoutMs": 30000,
@@ -200,7 +200,7 @@
     {
       "name": "backstage_get_style",
       "title": "Get a style",
-      "description": "One saved style: the rules of each part (pace, captions, layout, titles), whether the part is on, and the evidence with the reference video, the moment and the still it comes from.",
+      "description": "One saved style: the rules of each part (pace, captions, layout, titles, zooms, sound, thumbnail), whether the part is on, and the evidence with the reference video, the moment and the still it comes from.",
       "executor": "webview",
       "risk": "read",
       "timeoutMs": 30000,
@@ -573,6 +573,150 @@
             "required": [],
             "additionalProperties": false
           },
+          "thumbnail": {
+            "type": "object",
+            "description": "How a thumbnail looks. It changes pictures, with backstage_apply_thumbnail_style, never a video.",
+            "properties": {
+              "on": {
+                "type": "boolean",
+                "description": "Offer this part where thumbnails are made (default true). Off keeps its values."
+              },
+              "brightness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How light the picture is, 0 is black and 1 is white."
+              },
+              "contrast": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How far light and dark are apart. 1 is half black, half white."
+              },
+              "saturation": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How strong the colours are. 0 is grey."
+              },
+              "warmth": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1,
+                "description": "Below 0 is blue, above 0 is red."
+              },
+              "palette": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "type": "string",
+                  "minLength": 7,
+                  "maxLength": 7
+                },
+                "description": "The main colours, the most used one first, as #rrggbb."
+              },
+              "hasText": {
+                "type": "boolean",
+                "description": "False takes the words out of the style. Giving text puts them in."
+              },
+              "text": {
+                "type": "object",
+                "description": "The largest words on the picture.",
+                "properties": {
+                  "words": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30,
+                    "description": "How many words there are."
+                  },
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Centre of the words, fraction of the width."
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Centre of the words, fraction of the height."
+                  },
+                  "size": {
+                    "type": "number",
+                    "minimum": 0.04,
+                    "maximum": 0.6,
+                    "description": "Letter height, fraction of the shorter side."
+                  },
+                  "textColor": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 7,
+                    "description": "Colour of the letters, as #rrggbb."
+                  },
+                  "strokeColor": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 7,
+                    "description": "Colour of the outline, as #rrggbb, or none."
+                  },
+                  "plateColor": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 7,
+                    "description": "Colour of the box behind the words, as #rrggbb, or none."
+                  },
+                  "uppercase": {
+                    "type": "boolean",
+                    "description": "All in capitals."
+                  },
+                  "bold": {
+                    "type": "boolean",
+                    "description": "Bold letters."
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "hasSubject": {
+                "type": "boolean",
+                "description": "False takes the person or thing in front out of the style. Giving subject puts it in."
+              },
+              "subject": {
+                "type": "object",
+                "description": "Where the person or thing in front stands.",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Its centre, fraction of the width."
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Its centre, fraction of the height."
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Its width, fraction of the width of the picture."
+                  },
+                  "height": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Its height, fraction of the height of the picture."
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
           "takeFrom": {
             "type": "string",
             "minLength": 1,
@@ -582,7 +726,7 @@
           "takeParts": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 6,
+            "maxItems": 7,
             "items": {
               "type": "string",
               "enum": [
@@ -591,7 +735,8 @@
                 "layout",
                 "titles",
                 "zooms",
-                "sound"
+                "sound",
+                "thumbnail"
               ]
             },
             "description": "The parts to take with takeFrom. Without it, every part that style has."
@@ -612,7 +757,7 @@
     {
       "name": "backstage_apply_style",
       "title": "Apply a style",
-      "description": "Apply a saved style to the recording open in the active video tab, as one step the user can undo. The pace cuts pauses and adds punch-in zooms, so the words of the talk are kept. Captions need a transcript: run backstage_transcribe_recording first. Returns every number of the style next to the same number in the video now. With recordings it changes those recordings instead, open or not, and returns one result for each; every one can be undone when it is opened.",
+      "description": "Apply a saved style to the recording open in the active video tab, as one step the user can undo. The pace cuts pauses and adds punch-in zooms, so the words of the talk are kept. Captions need a transcript: run backstage_transcribe_recording first. Returns every number of the style next to the same number in the video now. With recordings it changes those recordings instead, open or not, and returns one result for each; every one can be undone when it is opened. The thumbnail part changes no video: use backstage_apply_thumbnail_style.",
       "executor": "webview",
       "risk": "destructive",
       "timeoutMs": 600000,
@@ -684,6 +829,74 @@
             "type": "string",
             "maxLength": 200,
             "description": "When given, the call fails unless this recording is open in the active tab."
+          }
+        },
+        "required": [
+          "styleId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_measure_reference_thumbnail",
+      "title": "Measure a thumbnail",
+      "description": "Measure the thumbnail of a reference video on this computer: its colours and light, how much text is on it, where, how big and in which colours, and where the person or thing in front stands. Without path it is YouTube's own picture of a YouTube link. With path it is that picture, for any reference video. Only numbers and colours are kept, never the picture or what the words say. Thumbnails of new YouTube links are measured by themselves, without the person or thing in front. backstage_make_style puts them in the thumbnail part of the style.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 600000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The collection, from backstage_list_references."
+          },
+          "referenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The video, from backstage_list_references."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path of a picture on this computer: png, jpg, webp or gif."
+          }
+        },
+        "required": [
+          "collectionId",
+          "referenceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backstage_apply_thumbnail_style",
+      "title": "Apply a style to a thumbnail",
+      "description": "Put the thumbnail part of a saved style on the image project open in the active tab, as one step the user can undo. It changes the light of large photos, or the colour of a plain background, and the look, size and place of the words. What the words say stays, and locked or hidden layers are left alone. Returns every change with its value before and after, and notes on what only the user can do. Call it with previewOnly first and show the user the changes.",
+      "executor": "webview",
+      "risk": "write",
+      "timeoutMs": 60000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "styleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The style, from backstage_list_styles."
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "When given, the call fails unless this image project is open in the active tab."
+          },
+          "previewOnly": {
+            "type": "boolean",
+            "description": "Only return what would change and change nothing (default false)."
           }
         },
         "required": [

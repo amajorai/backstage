@@ -48,6 +48,7 @@ const toShare = (style: EditStyle): EditStyle => ({
   titles: onlyLook(style.titles),
   ...(style.zooms ? { zooms: onlyLook(style.zooms) } : {}),
   ...(style.sound ? { sound: onlyLook(style.sound) } : {}),
+  ...(style.thumbnail ? { thumbnail: onlyLook(style.thumbnail) } : {}),
   collectionId: null,
 });
 
